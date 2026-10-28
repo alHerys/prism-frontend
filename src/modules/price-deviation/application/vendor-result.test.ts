@@ -20,7 +20,9 @@ const document = (id: string, kind: "OE" | "OFFER", vendorId?: string): Document
   pairs: [],
   acknowledged: true,
 });
-function data(): PriceDeviationData {
+function data(): {
+  -readonly [K in keyof PriceDeviationData]: Array<PriceDeviationData[K][number]>;
+} {
   const oe = document("oe", "OE"),
     a = document("a-offer", "OFFER", "a"),
     b = document("b-offer", "OFFER", "b");

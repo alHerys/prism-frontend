@@ -9,7 +9,7 @@ import { validateCatalog } from "./catalog";
 import { parseOwnerEstimate } from "../owner-estimate/parser";
 import { parseOfferSpreadsheet } from "../spreadsheet/offer-parser";
 import { createLocalRuntime } from "../local/runtime";
-import { LocalStore } from "../local/store";
+import { LocalStore } from "../local/state/store";
 import { createPreparedA5Extraction } from "./sources";
 import { copy } from "../../shared/kernel/validation";
 

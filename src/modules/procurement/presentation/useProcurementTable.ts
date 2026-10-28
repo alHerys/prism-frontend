@@ -9,7 +9,7 @@ export function useProcurementTable({
   onSearchChange,
   searchLabel = "Cari pengadaan",
 }: {
-  items: Procurement[];
+  items: readonly Procurement[];
   search?: string;
   onSearchChange?: (s: string) => void;
   searchLabel?: string;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { A5_FIXTURES, FIXTURE_PREFERENCES } from "./fixtures";
-import { createTestSession } from "./test-session";
+import { A5_FIXTURES, FIXTURE_PREFERENCES } from "./fixtures/prepared";
+import { createTestSession } from "./testing/test-session";
 async function confirmedHEA() {
   const service = createTestSession();
   for (const doc of service.getState().documents.filter((d) => d.kind === "FORM_A5")) {

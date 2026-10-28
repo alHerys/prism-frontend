@@ -1,20 +1,25 @@
-import { createIntakeStore } from "./intake-store";
-import { createIntakeAssets } from "./intake-assets";
-import { createA5Publication } from "./intake-publication";
+import { createIntakeStore } from "./intake/intake-store";
+import { createIntakeAssets } from "./intake/intake-assets";
+import { createA5Publication } from "./intake/intake-publication";
 import { createA5Intelligence } from "../http/a5-intelligence";
 import type { A5ExtractionPort } from "../../modules/documents/application/intake-ports";
-import { toDocument, toLocalUpload } from "./document-mapping";
-import type { LocalStore } from "./store";
-import { createProcurement, addVendor } from "./procurement";
+import { toDocument, toLocalUpload } from "./documents/document-mapping";
+import type { LocalStore } from "./state/store";
+import { createProcurement, addVendor } from "./procurement/procurement";
 import {
   uploadRegisteredDocument,
   reviewDocument,
   confirmDocument,
   removeOwnerEstimate,
   removeVendorDocument,
-} from "./documents";
-import { setPreferences, confirmPreferences, evaluateHEA } from "./hea";
-import { selectGroup, reviewPairs, confirmPairs, evaluateDeviation } from "./price-deviation";
+} from "./documents/documents";
+import { setPreferences, confirmPreferences, evaluateHEA } from "./evaluations/hea";
+import {
+  selectGroup,
+  reviewPairs,
+  confirmPairs,
+  evaluateDeviation,
+} from "./evaluations/price-deviation";
 import {
   setHistoricalMetadata,
   publishHistory,
@@ -22,12 +27,12 @@ import {
   estimate,
   getPreparedStatistics,
   createBankSnapshot,
-} from "./historical";
-import { recordExport } from "./snapshots";
-import { processLocalDocument } from "./process-document";
-import { availableDocuments } from "./file-registry";
-import { createOfferSpreadsheetAdapter } from "./offer-spreadsheet";
-import { createOwnerEstimateAdapter } from "./owner-estimate";
+} from "./historical/historical";
+import { recordExport } from "./evaluations/snapshots";
+import { processLocalDocument } from "./documents/process-document";
+import { availableDocuments } from "./documents/file-registry";
+import { createOfferSpreadsheetAdapter } from "./documents/offer-spreadsheet";
+import { createOwnerEstimateAdapter } from "./documents/owner-estimate";
 import type { DocumentKind } from "../../modules/documents/domain/models";
 import type { DocumentProcessing } from "../../modules/documents/application/ports";
 import type { ProcurementGateway } from "../../modules/procurement/application/ports";

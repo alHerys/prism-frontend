@@ -1,4 +1,4 @@
-import { createTestSession } from "../../../infrastructure/local/test-session";
+import { createTestSession } from "../../../infrastructure/local/testing/test-session";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { transferableAbortController } from "node:util";
 import { createMemoryRouter, RouterProvider } from "react-router";

@@ -1,7 +1,7 @@
 import type { HEAGateway } from "../../modules/hea/application/ports";
 import { reviewedPreferences } from "../../modules/hea/domain/preferences";
 import type { EvaluationCoordinator } from "./evaluations";
-import type { LocalStore } from "../local/store";
+import type { LocalStore } from "../local/state/store";
 import { copy, DomainError } from "../../shared/kernel/validation";
 
 export function createCalculatingHEA(

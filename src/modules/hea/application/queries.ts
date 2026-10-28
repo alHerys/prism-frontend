@@ -4,8 +4,8 @@ import type { Vendor } from "../../procurement/domain/models";
 import type { Snapshot } from "../../evaluations/domain/models";
 
 export interface HEAData {
-  documents: DocumentRecord[];
-  vendors: Vendor[];
-  snapshots: Snapshot[];
+  readonly documents: readonly DocumentRecord[];
+  readonly vendors: readonly Vendor[];
+  readonly snapshots: readonly Snapshot[];
 }
 export type HEAQueries = ReadStore<HEAData>;

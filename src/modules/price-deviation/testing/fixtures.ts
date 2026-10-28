@@ -32,7 +32,9 @@ export const priceDocument = (
   pairs: [],
   acknowledged: true,
 });
-export function priceData(): PriceDeviationData {
+export function priceData(): {
+  -readonly [K in keyof PriceDeviationData]: Array<PriceDeviationData[K][number]>;
+} {
   const oe = priceDocument("oe", "OE"),
     a = priceDocument("a-offer", "OFFER", "a"),
     b = priceDocument("b-offer", "OFFER", "b");

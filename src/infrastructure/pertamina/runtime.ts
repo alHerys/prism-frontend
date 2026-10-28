@@ -1,8 +1,7 @@
+import { createPertaminaSpreadsheets } from "./spreadsheets";
 import { resolvePriceSnapshotScope } from "../../modules/price-deviation/application/queries";
 import { createLocalRuntime } from "../local/runtime-factory";
-import { createOwnerEstimateAdapter } from "../local/owner-estimate";
-import { createOfferSpreadsheetAdapter } from "../local/offer-spreadsheet";
-import { createA5Publication } from "../local/intake-publication";
+import { createA5Publication } from "../local/intake/intake-publication";
 import { parseOwnerEstimate } from "../owner-estimate/parser";
 import { parseOfferSpreadsheet } from "../spreadsheet/offer-parser";
 import type { SpreadsheetSheet } from "../../modules/documents/domain/spreadsheet";
@@ -16,56 +15,20 @@ import { createCalculatingHEA } from "./preferences";
 import { seedPertamina } from "./seed";
 import { currentResultStore } from "./result-store";
 import { copy } from "../../shared/kernel/validation";
-import { addVendor } from "../local/procurement";
+import { addVendor } from "../local/procurement/procurement";
 
 export function createPertaminaRuntime(
   catalog: PertaminaCatalog,
   sheets: { oe: SpreadsheetSheet; offer: SpreadsheetSheet },
 ) {
   let evaluations!: EvaluationCoordinator;
-  const runtime = createLocalRuntime(false, false, undefined, (base, store) => {
+  const configure: NonNullable<Parameters<typeof createLocalRuntime>[3]> = (base, store) => {
     evaluations = createEvaluationCoordinator(store, catalog);
-    const saved = (documentId: string) => {
-      const document = store.doc(documentId);
-      document.status = "CONFIRMED";
-      evaluations.refreshPrice(document.procurementId);
-    };
-    const published = (documentId: string) => {
-      const document = store.doc(documentId);
-      if (document.kind === "OFFER") {
-        for (const older of store.state.documents)
-          if (
-            older.id !== document.id &&
-            older.procurementId === document.procurementId &&
-            older.vendorId === document.vendorId &&
-            older.kind === "OFFER" &&
-            !older.removedAt &&
-            !older.supersededBy
-          )
-            older.supersededBy = document.id;
-      }
-      evaluations.refreshPrice(document.procurementId);
-    };
-    const oe = createOwnerEstimateAdapter(store, { saved, published }),
-      offer = createOfferSpreadsheetAdapter(store, { saved, published });
-    const ownerEstimate = {
-      ...oe,
-      prepare: async (...args: Parameters<typeof oe.prepare>) => {
-        const known = await recognizeSource(catalog, args[0], "OE");
-        return oe.prepare(known.file, args[1]);
-      },
-      saveAndConfirm: (input: Parameters<typeof oe.saveAndConfirm>[0]) =>
-        oe.saveAndConfirm({ ...input, acknowledged: true }),
-    };
-    const offerSpreadsheet = {
-      ...offer,
-      prepare: async (...args: Parameters<typeof offer.prepare>) => {
-        const known = await recognizeSource(catalog, args[0], "OFFER");
-        return offer.prepare(known.file, args[1]);
-      },
-      saveAndConfirm: (input: Parameters<typeof offer.saveAndConfirm>[0]) =>
-        offer.saveAndConfirm({ ...input, acknowledged: true }),
-    };
+    const { ownerEstimate, offerSpreadsheet } = createPertaminaSpreadsheets(
+      store,
+      catalog,
+      evaluations,
+    );
     const publication = createA5Publication(store, evaluations.refreshHEA);
     seedPertamina(store, catalog, sheets, evaluations);
     return {
@@ -93,7 +56,15 @@ export function createPertaminaRuntime(
         ],
       },
     };
-  });
+  };
+  const runtime = createLocalRuntime(false, false, undefined, configure);
+  return withCurrentResults(runtime, evaluations);
+}
+
+function withCurrentResults(
+  runtime: ReturnType<typeof createLocalRuntime>,
+  evaluations: EvaluationCoordinator,
+) {
   return {
     ...runtime,
     hea: {

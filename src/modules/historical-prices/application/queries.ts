@@ -5,9 +5,9 @@ import type { Procurement } from "../../procurement/domain/models";
 import type { DocumentRecord } from "../../documents/domain/models";
 
 export interface HistoricalPricesData {
-  historicalItems: HistoricalItem[];
-  estimates: Estimate[];
-  procurements: Procurement[];
-  documents: DocumentRecord[];
+  readonly historicalItems: readonly HistoricalItem[];
+  readonly estimates: readonly Estimate[];
+  readonly procurements: readonly Procurement[];
+  readonly documents: readonly DocumentRecord[];
 }
 export type HistoricalPricesQueries = ReadStore<HistoricalPricesData>;

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { expect, it, vi } from "vitest";
-import { createTestSession } from "./test-session";
+import { createTestSession } from "./testing/test-session";
 
 it("preserves all seeded values, IDs, event order and prepared snapshots from the original service", () => {
   vi.useFakeTimers();

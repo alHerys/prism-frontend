@@ -1,5 +1,5 @@
 import { ResultPanel } from "../../evaluations/presentation/ResultPanel";
-import { createTestSession } from "../../../infrastructure/local/test-session";
+import { createTestSession } from "../../../infrastructure/local/testing/test-session";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -10,7 +10,7 @@ import { ApplicationProviders } from "../../../app/providers/ApplicationProvider
 import { ToastProvider } from "../../../shared/ui/toast-provider";
 
 import { HEAPanel } from "../../hea/presentation/HEAPanel";
-import { ProcurementTable } from "./ProcurementTable.tsx";
+import { ProcurementTable } from "./ProcurementTable";
 afterEach(cleanup);
 describe("Preferensi evaluasi", () => {
   it("evaluates all current confirmed A5 files without a selection panel", async () => {

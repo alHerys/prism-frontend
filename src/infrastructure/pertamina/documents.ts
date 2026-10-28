@@ -1,12 +1,12 @@
 import type { DocumentsGateway } from "../../modules/documents/application/ports";
 import type { A5Values } from "../../modules/documents/domain/models";
-import type { LocalStore } from "../local/store";
+import type { LocalStore } from "../local/state/store";
 import { reviewedDocument } from "../../modules/documents/domain/review";
 import { ensureCurrentDocument } from "../../modules/documents/domain/replacement";
-import { toDocument, toLocalDocument } from "../local/document-mapping";
+import { toDocument, toLocalDocument } from "../local/documents/document-mapping";
 import type { EvaluationCoordinator } from "./evaluations";
 import { copy, decimal, DomainError } from "../../shared/kernel/validation";
-import { removeOwnerEstimate, removeVendorDocument } from "../local/documents";
+import { removeOwnerEstimate, removeVendorDocument } from "../local/documents/documents";
 import type { PertaminaCatalog } from "./catalog";
 
 export function createSavingDocuments(

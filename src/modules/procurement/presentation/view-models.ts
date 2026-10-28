@@ -3,7 +3,7 @@ import type * as React from "react";
 export type ProcurementSortKey = "name" | "vendors";
 
 export interface ProcurementTableModel {
-  items: import("../domain/models").Procurement[];
+  items: readonly import("../domain/models").Procurement[];
   onSearchChange: ((s: string) => void) | undefined;
   searchLabel: string;
   state: import("../application/queries").ProcurementData;
@@ -18,11 +18,11 @@ export interface ProcurementTableModel {
   setPage: React.Dispatch<React.SetStateAction<number>>;
   size: string;
   setSize: React.Dispatch<React.SetStateAction<string>>;
-  filtered: import("../domain/models").Procurement[];
+  filtered: readonly import("../domain/models").Procurement[];
   count: number;
   pages: number;
   current: number;
-  shown: import("../domain/models").Procurement[];
+  shown: readonly import("../domain/models").Procurement[];
 }
 
 export interface ProcurementListModel {

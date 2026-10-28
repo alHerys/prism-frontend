@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { createA5IntakeUseCases } from "./intake-use-cases";
-import { createIntakeStore } from "../../../infrastructure/local/intake-store";
+import { createIntakeStore } from "../../../infrastructure/local/intake/intake-store";
 import type { A5Candidate, IntakeSource, ExistingA5Vendor } from "../domain/intake";
 import type { A5ExtractionPort, IntakeAssets } from "./intake-ports";
 import type { BinarySource } from "../../../shared/kernel/binary-source";

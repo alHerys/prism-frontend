@@ -4,9 +4,9 @@ import type { DocumentRecord } from "../../documents/domain/models";
 import type { Snapshot } from "../../evaluations/domain/models";
 
 export interface PriceDeviationData {
-  documents: DocumentRecord[];
-  vendors: Vendor[];
-  snapshots: Snapshot[];
+  readonly documents: readonly DocumentRecord[];
+  readonly vendors: readonly Vendor[];
+  readonly snapshots: readonly Snapshot[];
 }
 export type PriceDeviationQueries = ReadStore<PriceDeviationData>;
 

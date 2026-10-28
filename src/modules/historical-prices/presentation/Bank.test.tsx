@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it } from "vitest";
-import { createTestSession } from "../../../infrastructure/local/test-session";
+import { createTestSession } from "../../../infrastructure/local/testing/test-session";
 import { createLocalRuntime } from "../../../infrastructure/local/runtime";
 import { createTestApplication as createApplication } from "../../../testing/application";
 import { ApplicationProviders } from "../../../app/providers/ApplicationProviders";

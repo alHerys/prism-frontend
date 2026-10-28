@@ -1,11 +1,11 @@
 import { currentPriceSources } from "../../modules/price-deviation/application/queries";
-import type { LocalStore } from "../local/store";
+import type { LocalStore } from "../local/state/store";
 import type { PertaminaCatalog } from "./catalog";
 import {
   decimalHEACalculator,
   localHEAPolicy,
 } from "../../modules/hea/infrastructure/decimal-calculator";
-import { snapshot } from "../local/snapshots";
+import { snapshot } from "../local/evaluations/snapshots";
 import { copy } from "../../shared/kernel/validation";
 import { vendorNameKey } from "../../shared/kernel/vendor-name";
 

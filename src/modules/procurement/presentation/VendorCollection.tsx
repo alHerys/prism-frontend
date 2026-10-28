@@ -143,7 +143,7 @@ export function VendorCollection({
   empty,
 }: {
   vendors: Vendor[];
-  documents: DocumentRecord[];
+  documents: readonly DocumentRecord[];
   heading?: { title: string; description: string };
   actions?: ReactNode;
   empty?: ReactNode;

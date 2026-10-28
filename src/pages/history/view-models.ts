@@ -2,11 +2,11 @@ import type * as React from "react";
 
 export interface HistoryPageModel {
   state: {
-    documents: import("../../modules/documents/domain/models").DocumentRecord[];
-    procurements: import("../../modules/procurement/domain/models").Procurement[];
-    vendors: import("../../modules/procurement/domain/models").Vendor[];
-    snapshots: import("../../modules/evaluations/domain/models").Snapshot[];
-    events: import("../../modules/evaluations/domain/models").Activity[];
+    documents: readonly import("../../modules/documents/domain/models").DocumentRecord[];
+    procurements: readonly import("../../modules/procurement/domain/models").Procurement[];
+    vendors: readonly import("../../modules/procurement/domain/models").Vendor[];
+    snapshots: readonly import("../../modules/evaluations/domain/models").Snapshot[];
+    events: readonly import("../../modules/evaluations/domain/models").Activity[];
   };
   tab: string;
   setTab: React.Dispatch<React.SetStateAction<string>>;
@@ -20,10 +20,10 @@ export interface HistoryPageModel {
   setStart: React.Dispatch<React.SetStateAction<string>>;
   end: string;
   setEnd: React.Dispatch<React.SetStateAction<string>>;
-  events: import("../../modules/evaluations/domain/models").Activity[];
-  results: import("../../modules/evaluations/domain/models").Snapshot[];
+  events: readonly import("../../modules/evaluations/domain/models").Activity[];
+  results: readonly import("../../modules/evaluations/domain/models").Snapshot[];
   activityChart: [string, number][];
   maxCount: number;
-  visibleDocuments: import("../../modules/documents/domain/models").DocumentRecord[];
+  visibleDocuments: readonly import("../../modules/documents/domain/models").DocumentRecord[];
   procurementName: (id?: string | undefined) => string;
 }

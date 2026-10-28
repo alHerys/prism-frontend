@@ -4,9 +4,9 @@ import type { Procurement } from "../../procurement/domain/models";
 import type { Vendor } from "../../procurement/domain/models";
 
 export interface DocumentsData {
-  documents: DocumentRecord[];
-  procurements: Procurement[];
-  vendors: Vendor[];
+  readonly documents: readonly DocumentRecord[];
+  readonly procurements: readonly Procurement[];
+  readonly vendors: readonly Vendor[];
 }
 export type DocumentsQueries = ReadStore<DocumentsData>;
 

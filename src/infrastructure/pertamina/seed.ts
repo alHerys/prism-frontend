@@ -1,10 +1,10 @@
 import type { PertaminaCatalog } from "./catalog";
-import type { LocalStore } from "../local/store";
+import type { LocalStore } from "../local/state/store";
 import type { EvaluationCoordinator } from "./evaluations";
 import type { SpreadsheetSheet } from "../../modules/documents/domain/spreadsheet";
 import { identifySpreadsheet } from "../../modules/documents/domain/spreadsheet";
 import { copy } from "../../shared/kernel/validation";
-import type { LocalDocumentRecord } from "../local/state";
+import type { LocalDocumentRecord } from "../local/state/state";
 
 function seedDocument(
   store: LocalStore,
