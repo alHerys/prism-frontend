@@ -58,6 +58,9 @@ test("review editing and dirty-exit protection remain usable above the action ba
   page,
 }, info) => {
   await page.goto("/pengadaan/proc-terminal/review/doc-21");
+  await expect(page.locator(".a5-review-header")).toBeVisible();
+  const opener = page.getByRole("button", { name: "Periksa nilai", exact: true });
+  if (await opener.count()) await opener.click();
   const input = page.getByLabel("TKDN jasa (%)", { exact: true });
   await input.fill("31");
   await expect(input).toBeFocused();
