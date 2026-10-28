@@ -104,10 +104,21 @@ test("notification controls affect actual creation while safety errors remain vi
     page.getByRole("link", { name: "Uji preferensi notifikasi", exact: true }),
   ).toBeVisible();
   await ready(page, "/pengadaan/proc-terminal/review/doc-21");
-  await page.getByLabel("TKDN jasa (%)").fill("25");
-  await expect(page.getByRole("button", { name: "Konfirmasi data", exact: true })).toBeDisabled();
-  await page.getByRole("button", { name: "Simpan perubahan", exact: true }).click();
-  await expect(page.locator(".toast")).toContainText("Konfirmasi diperlukan");
+  const reviewDrawer = page.getByRole("button", { name: "Periksa nilai", exact: true });
+  if (await reviewDrawer.isVisible()) await reviewDrawer.click();
+  await page.getByLabel("TKDN jasa (%)").fill("101");
+  await page.getByRole("button", { name: "Konfirmasi data", exact: true }).click();
+  const confirmation = page.getByRole("dialog", { name: "Konfirmasi data dokumen" });
+  for (const acknowledgement of await confirmation.getByRole("checkbox").all()) {
+    await acknowledgement.check();
+  }
+  await confirmation.getByRole("button", { name: "Konfirmasi data", exact: true }).click();
+  await expect(page.locator(".review-editor .alert.error")).toHaveText(
+    "Persentase harus berupa rasio 0 hingga 1.",
+  );
+  await expect(confirmation).not.toBeVisible();
+  await expect(page.getByRole("alert")).toContainText("Persentase harus berupa rasio 0 hingga 1.");
+  await expect(page.getByLabel("TKDN jasa (%)")).toHaveValue("101");
   await page.screenshot({
     path: info.outputPath("review-safety.png"),
     fullPage: true,
@@ -187,7 +198,10 @@ test("muted evaluation, export and publication still perform real business actio
   await page.getByRole("heading", { name: /Penggantian Jalur Pipa/, level: 1 }).click();
   await page.keyboard.press("g");
   await page.keyboard.press("r");
-  await expect(page.locator(".history-event")).toHaveCount(count + 1);
+  // Evaluation and successful export each publish their own audit event.
+  await expect(page.locator(".history-event")).toHaveCount(count + 2);
+  await expect(page.locator(".history-event").nth(0)).toContainText("Laporan Excel dibuat");
+  await expect(page.locator(".history-event").nth(1)).toContainText("Evaluasi HEA selesai");
   await ready(page, "/bank");
   await page.getByRole("button", { name: "Tambah dokumen historis", exact: true }).click();
   await page

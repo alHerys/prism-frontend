@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { StrictMode } from "react";
 import { Link, MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, expect, it } from "vitest";
 import { createLocalRuntime } from "../../infrastructure/local/runtime";
@@ -32,18 +33,20 @@ function SessionScreen() {
     </>
   );
 }
-it("keeps session state when route content remounts without leaking into another instance", async () => {
+it("keeps session state through StrictMode and route remounts without leaking into another instance", async () => {
   const service = createLocalRuntime(false);
   const other = createLocalRuntime(false);
   render(
-    <ApplicationProviders application={createApplication(service)}>
-      <MemoryRouter>
-        <Routes>
-          <Route path="/" element={<SessionScreen />} />
-          <Route path="/lain" element={<SessionScreen key="lain" />} />
-        </Routes>
-      </MemoryRouter>
-    </ApplicationProviders>,
+    <StrictMode>
+      <ApplicationProviders application={createApplication(service)}>
+        <MemoryRouter>
+          <Routes>
+            <Route path="/" element={<SessionScreen />} />
+            <Route path="/lain" element={<SessionScreen key="lain" />} />
+          </Routes>
+        </MemoryRouter>
+      </ApplicationProviders>
+    </StrictMode>,
   );
   fireEvent.click(screen.getByRole("button", { name: "Buat" }));
   expect(await screen.findByText("1 pengadaan")).toBeInTheDocument();
