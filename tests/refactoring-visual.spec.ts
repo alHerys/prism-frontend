@@ -55,3 +55,32 @@ test("workspace dashboard and document picker", async ({ page }) => {
   }
   await expect(page).toHaveScreenshot("vendor-documents.png");
 });
+
+test("vendor table filters stay bounded and restore trigger focus", async ({ page }) => {
+  await page.goto("/pengadaan/proc-terminal?tab=ringkasan");
+  await page.getByRole("button", { name: "Tabel", exact: true }).click();
+  const table = page.getByRole("table", { name: "vendor", exact: true });
+  const body = await table.locator("tbody").innerText();
+  const sort = table.getByRole("button", { name: "Nama Vendor", exact: true });
+  await sort.click();
+  await expect(table.getByRole("columnheader", { name: "Nama Vendor" })).toHaveAttribute(
+    "aria-sort",
+    "ascending",
+  );
+  const trigger = table.getByRole("button", { name: "Filter dan urutkan vendor" });
+  await trigger.click();
+  const menu = page.getByRole("dialog", { name: "Filter dan urutkan vendor" });
+  await expect(menu).toBeVisible();
+  const bounds = await menu.boundingBox();
+  expect(bounds!.x).toBeGreaterThanOrEqual(0);
+  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  await menu.getByLabel("Cari di tabel").fill("no-such-vendor");
+  await expect(table.getByText("Tidak ada baris sesuai filter.")).toBeVisible();
+  await menu.getByRole("button", { name: "Reset tabel", exact: true }).click();
+  await expect(table.locator("tbody")).toHaveText(body.replace(/\s+/g, " ").trim(), {
+    useInnerText: true,
+  });
+  await page.keyboard.press("Escape");
+  await expect(menu).not.toBeVisible();
+  await expect(trigger).toBeFocused();
+});

@@ -1,13 +1,9 @@
+import { DataTableFilterMenu } from "./data-table-filter-menu";
+import { DataTablePagination } from "./data-table-pagination";
 import { ArrowDown } from "@phosphor-icons/react/dist/csr/ArrowDown";
 import { ArrowUp } from "@phosphor-icons/react/dist/csr/ArrowUp";
-import { CaretLeft } from "@phosphor-icons/react/dist/csr/CaretLeft";
-import { CaretRight } from "@phosphor-icons/react/dist/csr/CaretRight";
-import { FunnelSimple } from "@phosphor-icons/react/dist/csr/FunnelSimple";
-import { X } from "@phosphor-icons/react/dist/csr/X";
-import * as Dialog from "@radix-ui/react-dialog";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { SelectField } from "./select-field";
 import { tableRows } from "./table-state";
 import type { TableColumn } from "./table-state";
 import "./data-table.css";
@@ -82,141 +78,40 @@ export function DataTable<T>({
     };
   }, [open]);
   const menu = (
-    <Dialog.Root open={open} onOpenChange={setOpen} modal={false}>
-      <Dialog.Trigger asChild>
-        <button
-          ref={trigger}
-          type="button"
-          className="data-table-filter-trigger"
-          data-filtered={filtered}
-          aria-label={`Filter dan urutkan ${label}`}
-        >
-          <FunnelSimple size={17} aria-hidden="true" />
-          <span>Filter</span>
-        </button>
-      </Dialog.Trigger>
-      <Dialog.Portal>
-        <Dialog.Content className="data-table-filter-menu" style={position}>
-          <div className="data-table-filter-heading">
-            <Dialog.Title>Filter dan urutkan {label}</Dialog.Title>
-            <Dialog.Close asChild>
-              <button type="button" aria-label={`Tutup filter ${label}`}>
-                <X size={17} aria-hidden="true" />
-              </button>
-            </Dialog.Close>
-          </div>
-          <Dialog.Description className="sr-only">
-            Pilihan langsung diterapkan pada tampilan baris tabel.
-          </Dialog.Description>
-          <fieldset>
-            <legend>Urutkan berdasarkan</legend>
-            <label>
-              <input
-                type="radio"
-                name={`${id}-sort`}
-                checked={sort === undefined}
-                onChange={() => {
-                  setSort(undefined);
-                  setPage(1);
-                }}
-              />
-              Urutan awal
-            </label>
-            {columns.map(
-              (column, index) =>
-                column.value && (
-                  <label key={index}>
-                    <input
-                      type="radio"
-                      name={`${id}-sort`}
-                      checked={sort === index}
-                      onChange={() => {
-                        setSort(index);
-                        setPage(1);
-                      }}
-                    />
-                    {column.label}
-                  </label>
-                ),
-            )}
-          </fieldset>
-          <fieldset>
-            <legend>Arah urutan</legend>
-            {[true, false].map((value) => (
-              <label key={String(value)}>
-                <input
-                  type="radio"
-                  name={`${id}-direction`}
-                  checked={ascending === value}
-                  disabled={sort === undefined}
-                  onChange={() => {
-                    setAscending(value);
-                    setPage(1);
-                  }}
-                />
-                {value ? "Menaik" : "Menurun"}
-              </label>
-            ))}
-          </fieldset>
-          {!search && (
-            <div className="data-table-query">
-              <label htmlFor={`${id}-query`}>Cari di tabel</label>
-              <input
-                id={`${id}-query`}
-                value={query}
-                onChange={(event) => {
-                  setQuery(event.target.value);
-                  setPage(1);
-                }}
-              />
-            </div>
-          )}
-          {columns.map(
-            (column, index) =>
-              column.filter && (
-                <fieldset key={index}>
-                  <legend>{column.label}</legend>
-                  <label>
-                    <input
-                      type="radio"
-                      name={`${id}-filter-${index}`}
-                      checked={!filters[index]}
-                      onChange={() => {
-                        setFilters((old) => ({ ...old, [index]: "" }));
-                        setPage(1);
-                      }}
-                    />
-                    Semua
-                  </label>
-                  {[...new Set(rows.map((row) => column.filter!(row)))]
-                    .filter(Boolean)
-                    .sort()
-                    .map((option) => (
-                      <label key={option}>
-                        <input
-                          type="radio"
-                          name={`${id}-filter-${index}`}
-                          checked={filters[index] === option}
-                          onChange={() => {
-                            setFilters((old) => ({ ...old, [index]: option }));
-                            setPage(1);
-                          }}
-                        />
-                        {option}
-                      </label>
-                    ))}
-                </fieldset>
-              ),
-          )}
-          <p className="data-table-count" role="status">
-            {shown.length} dari {rows.length} baris
-          </p>
-          <button type="button" className="btn small" onClick={reset}>
-            Reset tabel
-          </button>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <DataTableFilterMenu
+      open={open}
+      setOpen={setOpen}
+      trigger={trigger}
+      filtered={filtered}
+      label={label}
+      position={position}
+      id={id}
+      sort={sort}
+      columns={columns}
+      ascending={ascending}
+      externalSearch={!!search}
+      query={query}
+      filters={filters}
+      rows={rows}
+      shownCount={shown.length}
+      reset={reset}
+      onSort={(value) => {
+        setSort(value);
+        setPage(1);
+      }}
+      onAscending={(value) => {
+        setAscending(value);
+        setPage(1);
+      }}
+      onQuery={(value) => {
+        setQuery(value);
+        setPage(1);
+      }}
+      onFilter={(index, value) => {
+        setFilters((old) => ({ ...old, [index]: value }));
+        setPage(1);
+      }}
+    />
   );
   return (
     <div className="data-table">
@@ -282,41 +177,17 @@ export function DataTable<T>({
         </tbody>
       </table>
       {rows.length > 10 && (
-        <div className="table-pagination">
-          <label className="page-size">
-            Tampilkan{" "}
-            <SelectField
-              ariaLabel={`Jumlah baris ${label} per halaman`}
-              value={size}
-              onValueChange={(value) => {
-                setSize(value);
-                setPage(1);
-              }}
-              items={["10", "25", "50"].map((value) => ({ value, label: value }))}
-            />
-          </label>
-          <div className="pagination-controls">
-            <button
-              type="button"
-              className="btn small"
-              disabled={current === 1}
-              onClick={() => setPage(current - 1)}
-            >
-              <CaretLeft /> Sebelumnya
-            </button>
-            <span className="page-number" aria-label={`Halaman ${current} dari ${pages}`}>
-              {current}
-            </span>
-            <button
-              type="button"
-              className="btn small"
-              disabled={current === pages}
-              onClick={() => setPage(current + 1)}
-            >
-              Selanjutnya <CaretRight />
-            </button>
-          </div>
-        </div>
+        <DataTablePagination
+          label={label}
+          size={size}
+          current={current}
+          pages={pages}
+          onSize={(value) => {
+            setSize(value);
+            setPage(1);
+          }}
+          onPage={setPage}
+        />
       )}
     </div>
   );

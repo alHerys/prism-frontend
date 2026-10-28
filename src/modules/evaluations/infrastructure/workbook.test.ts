@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Snapshot } from "../domain/models";
-import { buildSnapshotWorkbook, percentageText } from "./workbook";
+import { buildSnapshotWorkbook } from "./workbook";
+import { percentageText } from "../application/audit-report";
 const snapshot: Snapshot = {
   id: "hea-test",
   procurementId: "p1",

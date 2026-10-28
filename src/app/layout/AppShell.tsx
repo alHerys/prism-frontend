@@ -1,21 +1,20 @@
+import {
+  links,
+  generalLinks,
+  Brand,
+  Navigation,
+  GeneralNavigation,
+  SidebarFooter,
+} from "./ShellNavigation";
+import { ShellPageHeading } from "./ShellPageHeading";
+import { ShellSearchHeader } from "./ShellSearchHeader";
+import { ShellLogoutDialog } from "./ShellLogoutDialog";
 import { CaretLeft } from "@phosphor-icons/react/dist/csr/CaretLeft";
 import { CaretRight } from "@phosphor-icons/react/dist/csr/CaretRight";
-import { ClockCounterClockwise } from "@phosphor-icons/react/dist/csr/ClockCounterClockwise";
-import { Database } from "@phosphor-icons/react/dist/csr/Database";
-import { Folder } from "@phosphor-icons/react/dist/csr/Folder";
 import { List } from "@phosphor-icons/react/dist/csr/List";
-import { MagnifyingGlass } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
-import { SquaresFour } from "@phosphor-icons/react/dist/csr/SquaresFour";
-import { Gear } from "@phosphor-icons/react/dist/csr/Gear";
-import { Question } from "@phosphor-icons/react/dist/csr/Question";
-import { SignOut } from "@phosphor-icons/react/dist/csr/SignOut";
-import { Hash } from "@phosphor-icons/react/dist/csr/Hash";
-import { Briefcase } from "@phosphor-icons/react/dist/csr/Briefcase";
-import { CalendarBlank } from "@phosphor-icons/react/dist/csr/CalendarBlank";
-import { BuildingOffice } from "@phosphor-icons/react/dist/csr/BuildingOffice";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Link, NavLink, useLocation, useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { useProcurementData } from "../../modules/procurement/presentation/binding";
 import { Hint } from "../../shared/ui/hint";
 import { AppRoutes } from "../router/AppRoutes";
@@ -26,16 +25,6 @@ import { useToast } from "../../shared/ui/toast-provider";
 import { useWorkspaceShortcuts } from "./useWorkspaceShortcuts";
 import "../../shared/styles/features/workspace.css";
 
-const links = [
-  ["/", "Dashboard", SquaresFour],
-  ["/pengadaan", "Pengadaan", Folder],
-  ["/bank", "Bank Data OE", Database],
-  ["/riwayat", "Riwayat & Statistik", ClockCounterClockwise],
-] as const;
-const generalLinks = [
-  ["/pengaturan", "Pengaturan", Gear],
-  ["/bantuan", "Bantuan", Question],
-] as const;
 const descriptions: Record<string, string> = {
   "/": "Pantau pengadaan, pemeriksaan dokumen, dan pekerjaan yang perlu ditindaklanjuti.",
   "/pengadaan": "Kelola vendor, dokumen, dan hasil evaluasi dalam satu ruang kerja.",
@@ -49,110 +38,7 @@ function subscribeViewport(listener: () => void) {
   media.addEventListener("change", listener);
   return () => media.removeEventListener("change", listener);
 }
-function GeneralNavigation({
-  onNavigate,
-  collapsed = false,
-  onLogout,
-}: {
-  onNavigate?: () => void;
-  collapsed?: boolean;
-  onLogout: (element: HTMLElement) => void;
-}) {
-  return (
-    <nav className="nav general-navigation" aria-label="Navigasi umum">
-      <div className="nav-group-divider" aria-hidden="true" />
-      {generalLinks.map(([url, label, Icon]) => {
-        const link = (
-          <NavLink to={url} aria-label={label} onClick={onNavigate}>
-            {({ isActive }) => (
-              <>
-                <Icon size={21} weight={isActive ? "fill" : "regular"} aria-hidden="true" />
-                <span>{label}</span>
-              </>
-            )}
-          </NavLink>
-        );
-        return (
-          <div key={url} className="nav-entry">
-            {collapsed ? <Hint label={label}>{link}</Hint> : link}
-          </div>
-        );
-      })}
-      <div className="nav-entry">
-        {collapsed ? (
-          <Hint label="Keluar">
-            <button
-              className="nav-logout"
-              aria-label="Keluar"
-              onClick={(event) => onLogout(event.currentTarget)}
-            >
-              <SignOut size={21} aria-hidden="true" />
-              <span>Keluar</span>
-            </button>
-          </Hint>
-        ) : (
-          <button
-            className="nav-logout"
-            aria-label="Keluar"
-            onClick={(event) => onLogout(event.currentTarget)}
-          >
-            <SignOut size={21} aria-hidden="true" />
-            <span>Keluar</span>
-          </button>
-        )}
-      </div>
-    </nav>
-  );
-}
 const narrowViewport = () => window.matchMedia("(max-width: 1023px)").matches;
-function Navigation({
-  onNavigate,
-  collapsed = false,
-}: {
-  onNavigate?: () => void;
-  collapsed?: boolean;
-}) {
-  return (
-    <nav className="nav" aria-label="Navigasi utama">
-      {links.map(([url, label, Icon]) => {
-        const link = (
-          <NavLink to={url} end={url === "/"} aria-label={label} onClick={onNavigate}>
-            {({ isActive }) => (
-              <>
-                <Icon size={21} weight={isActive ? "fill" : "regular"} aria-hidden="true" />
-                <span>{label}</span>
-              </>
-            )}
-          </NavLink>
-        );
-        return (
-          <div key={url} className="nav-entry">
-            {collapsed ? <Hint label={label}>{link}</Hint> : link}
-          </div>
-        );
-      })}
-    </nav>
-  );
-}
-function Brand({ onNavigate }: { onNavigate?: () => void }) {
-  return (
-    <Link className="brand" to="/" aria-label="PRISM Dashboard" onClick={onNavigate}>
-      <img className="logo-full" src="/prism_expand.svg" alt="PRISM" />
-      <img className="logo-symbol" src="/prism_shrink.svg" alt="PRISM" />
-    </Link>
-  );
-}
-function SidebarFooter() {
-  return (
-    <div className="sidebar-foot">
-      <p className="sidebar-organization">
-        <span>PT Pertamina Patra Niaga</span>
-        <span>Regional Kalimantan</span>
-      </p>
-      <div className="sidebar-brand-stripe" aria-hidden="true" />
-    </div>
-  );
-}
 export function AppShell() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -283,142 +169,47 @@ export function AppShell() {
               </Dialog.Portal>
             </Dialog.Root>
           )}
-          <form
-            className="shell-search"
-            role="search"
-            onSubmit={(event) => {
-              event.preventDefault();
+          <ShellSearchHeader
+            isHelp={isHelp}
+            isDashboard={location.pathname === "/"}
+            query={isHelp ? helpSearch.query : search}
+            onQueryChange={isHelp ? helpSearch.setQuery : setSearch}
+            onSubmit={() => {
               if (!isHelp) navigate(`/pengadaan?cari=${encodeURIComponent(search)}`);
             }}
-          >
-            <MagnifyingGlass size={20} aria-hidden="true" />
-            <input
-              ref={searchInput}
-              aria-label={
-                isHelp
-                  ? "Cari artikel bantuan"
-                  : location.pathname === "/"
-                    ? "Cari pengadaan"
-                    : "Cari pengadaan di ruang kerja"
-              }
-              name="cari"
-              placeholder={isHelp ? "Cari artikel bantuan…" : "Cari pengadaan…"}
-              value={isHelp ? helpSearch.query : search}
-              onChange={(event) =>
-                isHelp ? helpSearch.setQuery(event.target.value) : setSearch(event.target.value)
-              }
-            />
-          </form>
-          <div className="shell-context">
-            <Link
-              to="/pengaturan"
-              className="workspace-identity workspace-profile"
-              aria-label="Buka profil ruang kerja"
-            >
-              <span className="workspace-avatar" aria-hidden="true">
-                {initials}
-              </span>
-              <span className="workspace-profile-name">
-                {preferences.profile.name || "Ruang kerja PRISM"}
-                <small>{preferences.profile.role || "Evaluasi pengadaan"}</small>
-              </span>
-            </Link>
-          </div>
+            searchInput={searchInput}
+            initials={initials}
+            profile={preferences.profile}
+          />
         </header>
         <section className="shell-surface">
-          <header className="shell-page-heading">
-            <div className="shell-heading">
-              {procurement && (
-                <Link className="shell-back" to="/pengadaan">
-                  <CaretLeft size={13} /> Semua pengadaan
-                </Link>
-              )}
-              <h1>{title}</h1>
-              {procurement ? (
-                <dl className="procurement-heading-meta">
-                  <div>
-                    <dt className="sr-only">Kode pengadaan</dt>
-                    <dd>
-                      <Hash size={17} aria-hidden="true" />
-                      <span>{procurement.number}</span>
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="sr-only">Fungsi</dt>
-                    <dd>
-                      <Briefcase size={17} aria-hidden="true" />
-                      <span>{procurement.functionName}</span>
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="sr-only">Dibuat</dt>
-                    <dd>
-                      <CalendarBlank size={17} aria-hidden="true" />
-                      <span>
-                        Dibuat{" "}
-                        <time dateTime={procurement.createdAt}>
-                          {dateTime(procurement.createdAt)}
-                        </time>
-                      </span>
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="sr-only">Vendor</dt>
-                    <dd>
-                      <BuildingOffice size={17} aria-hidden="true" />
-                      <span>{vendorCount} vendor</span>
-                    </dd>
-                  </div>
-                </dl>
-              ) : (
-                <p>{description}</p>
-              )}
-            </div>
-            <div id="page-header-actions" />
-          </header>
+          <ShellPageHeading
+            procurement={procurement}
+            title={title}
+            description={description}
+            vendorCount={vendorCount}
+            dateTime={dateTime}
+          />
           {content}
         </section>
       </main>
-      <Dialog.Root open={logoutOpen} onOpenChange={setLogoutOpen}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="modal-overlay" />
-          <Dialog.Content
-            className="modal logout-dialog"
-            onOpenAutoFocus={(event) => {
-              event.preventDefault();
-              logoutCancel.current?.focus();
-            }}
-            onCloseAutoFocus={(event) => {
-              event.preventDefault();
-              (logoutOpener.current?.isConnected
-                ? logoutOpener.current
-                : mobileMenu.current
-              )?.focus();
-            }}
-          >
-            <Dialog.Title asChild>
-              <h2>Keluar dari PRISM?</h2>
-            </Dialog.Title>
-            <Dialog.Description asChild>
-              <p>Fitur keluar belum tersedia. Data dan pekerjaan Anda tidak akan diubah.</p>
-            </Dialog.Description>
-            <div className="modal-actions">
-              <button ref={logoutCancel} className="btn" onClick={() => setLogoutOpen(false)}>
-                Tetap di PRISM
-              </button>
-              <button
-                className="btn logout-confirm"
-                onClick={() => {
-                  setLogoutOpen(false);
-                  toast("Logout belum tersedia. Anda tetap berada di PRISM.");
-                }}
-              >
-                Keluar
-              </button>
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <ShellLogoutDialog
+        logoutOpen={logoutOpen}
+        setLogoutOpen={setLogoutOpen}
+        logoutCancel={logoutCancel}
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          logoutCancel.current?.focus();
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          (logoutOpener.current?.isConnected ? logoutOpener.current : mobileMenu.current)?.focus();
+        }}
+        onConfirm={() => {
+          setLogoutOpen(false);
+          toast("Logout belum tersedia. Anda tetap berada di PRISM.");
+        }}
+      />
     </div>
   );
 }
