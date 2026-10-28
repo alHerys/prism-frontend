@@ -1,7 +1,11 @@
+import type { PriceDeviationUseCases } from "./commands";
 import type { PriceDeviationGateway } from "./ports";
 import type { Delay } from "../../../shared/kernel/binary-source";
 
-export function createPriceDeviationUseCases(gateway: PriceDeviationGateway, delay: Delay) {
+export function createPriceDeviationUseCases(
+  gateway: PriceDeviationGateway,
+  delay: Delay,
+): PriceDeviationUseCases {
   return {
     selectGroup: (...args: Parameters<PriceDeviationGateway["selectGroup"]>) =>
       gateway.selectGroup(...args),
@@ -15,4 +19,3 @@ export function createPriceDeviationUseCases(gateway: PriceDeviationGateway, del
     },
   };
 }
-export type PriceDeviationUseCases = ReturnType<typeof createPriceDeviationUseCases>;

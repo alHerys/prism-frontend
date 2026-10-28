@@ -1,8 +1,9 @@
+import type { HEAUseCases } from "./commands";
 import type { HEAGateway } from "./ports";
 import type { Delay } from "../../../shared/kernel/binary-source";
 import type { Preferences } from "../domain/models";
 
-export function createHEAUseCases(gateway: HEAGateway, delay: Delay) {
+export function createHEAUseCases(gateway: HEAGateway, delay: Delay): HEAUseCases {
   return {
     setPreferences: (...args: Parameters<HEAGateway["setPreferences"]>) =>
       gateway.setPreferences(...args),
@@ -29,4 +30,3 @@ export function createHEAUseCases(gateway: HEAGateway, delay: Delay) {
     },
   };
 }
-export type HEAUseCases = ReturnType<typeof createHEAUseCases>;

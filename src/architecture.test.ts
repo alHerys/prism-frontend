@@ -1,9 +1,12 @@
 // @vitest-environment node
 import { expect, it } from "vitest";
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { Linter } from "eslint";
 import parser from "@typescript-eslint/parser";
 // @ts-expect-error The repository's ESLint plugin is a JavaScript tooling module.
-import { architecture } from "../eslint.architecture.js";
+import { architecture, createArchitectureRule } from "../eslint.architecture.js";
 const root = new URL("..", import.meta.url).pathname;
 const linter = new Linter();
 function inspect(file: string, code: string) {
@@ -21,6 +24,24 @@ function inspect(file: string, code: string) {
   );
 }
 it.each([
+  [
+    "src/pages/dashboard/bad.ts",
+    'import { HEAPanel } from "../../modules/hea/presentation/internal/HEAPanel";',
+  ],
+  [
+    "src/pages/dashboard/bad.ts",
+    'import { binding } from "../../modules/hea/presentation/internal/binding";',
+  ],
+  [
+    "src/modules/documents/application/bad.ts",
+    'import type { Gateway } from "../../hea/application/internal/ports";',
+  ],
+  [
+    "src/app/bootstrap/bad.ts",
+    'import { createTestApplication } from "../../testing/application";',
+  ],
+  ["src/shared/kernel/bad.ts", 'export { data } from "./example.test";'],
+
   ["src/modules/documents/domain/bad.ts", 'import { useState } from "react";'],
   [
     "src/modules/documents/application/bad.ts",
@@ -83,4 +104,50 @@ it.each([
   ],
 ])("permits an intentional dependency in %s", (file, code) => {
   expect(inspect(file, code)).toEqual([]);
+});
+
+it.each([
+  'import type { Value } from "./branch";',
+  'export { value } from "./branch";',
+  'const load = () => import("./branch");',
+  'type Value = import("./branch").Value;',
+  'import { value } from "@kernel/branch";',
+])("detects cycles through resolved directory entries: %s", (code) => {
+  const fixture = mkdtempSync(path.join(tmpdir(), "prism-architecture-"));
+  try {
+    mkdirSync(path.join(fixture, "src/shared/kernel/branch"), { recursive: true });
+    writeFileSync(
+      path.join(fixture, "tsconfig.json"),
+      JSON.stringify({
+        compilerOptions: {
+          moduleResolution: "bundler",
+          baseUrl: ".",
+          paths: { "@kernel/*": ["src/shared/kernel/*"] },
+        },
+      }),
+    );
+    const entry = path.join(fixture, "src/shared/kernel/entry.ts");
+    const child = path.join(fixture, "src/shared/kernel/branch/index.ts");
+    writeFileSync(entry, code);
+    writeFileSync(child, 'export { value } from "../entry";');
+    const verify = () =>
+      new Linter({ cwd: fixture }).verify(
+        code,
+        [
+          {
+            files: ["**/*.ts"],
+            languageOptions: { parser },
+            plugins: { prism: { rules: { architecture: createArchitectureRule(fixture) } } },
+            rules: { "prism/architecture": "error" },
+          },
+        ],
+        { filename: entry },
+      );
+    expect(verify().some((message) => message.message.includes("circular"))).toBe(true);
+    // A fresh lint session must not reuse the previous graph after a file changes.
+    writeFileSync(child, "export const value = 1; export type Value = number;");
+    expect(verify()).toEqual([]);
+  } finally {
+    rmSync(fixture, { recursive: true, force: true });
+  }
 });

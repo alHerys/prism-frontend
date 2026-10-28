@@ -5,7 +5,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { ApplicationProviders } from "../../../app/providers/ApplicationProviders";
-import { createApplication } from "../../../app/bootstrap/application";
+import { createTestApplication as createApplication } from "../../../testing/application";
 import { createLocalRuntime } from "../../../infrastructure/local/runtime";
 import { ToastProvider } from "../../../shared/ui/toast-provider";
 import { Review } from "./Review";

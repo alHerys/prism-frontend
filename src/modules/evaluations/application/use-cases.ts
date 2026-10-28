@@ -1,3 +1,4 @@
+import type { EvaluationsUseCases } from "./commands";
 import { requirePriceSnapshot } from "../../price-deviation/application/queries";
 import type { EvaluationsGateway, SnapshotExporter } from "./ports";
 import type { ProcurementQueries } from "../../procurement/application/queries";
@@ -6,7 +7,7 @@ export function createEvaluationsUseCases(
   gateway: EvaluationsGateway,
   procurements: ProcurementQueries,
   exporter: SnapshotExporter,
-) {
+): EvaluationsUseCases {
   return {
     previewHEA: async (snapshot: Snapshot) => {
       if (snapshot.module !== "HEA" || !exporter.previewHEA)
@@ -35,4 +36,3 @@ export function createEvaluationsUseCases(
     },
   };
 }
-export type EvaluationsUseCases = ReturnType<typeof createEvaluationsUseCases>;

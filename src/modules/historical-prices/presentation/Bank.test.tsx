@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it } from "vitest";
 import { createTestSession } from "../../../infrastructure/local/test-session";
 import { createLocalRuntime } from "../../../infrastructure/local/runtime";
-import { createApplication } from "../../../app/bootstrap/application";
+import { createTestApplication as createApplication } from "../../../testing/application";
 import { ApplicationProviders } from "../../../app/providers/ApplicationProviders";
 import BankPage from "./BankPage";
 afterEach(cleanup);

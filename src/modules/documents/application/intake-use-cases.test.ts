@@ -40,9 +40,14 @@ function setup() {
   };
   const publish = vi.fn(async () => ({ documentId: "confirmed-id" }));
   let existing: ExistingA5Vendor[] = [];
-  const commands = createA5IntakeUseCases(store, assets, extraction, {
-    existing: () => existing,
-    publish,
+  const commands = createA5IntakeUseCases({
+    store: store,
+    assets: assets,
+    extraction: extraction,
+    publication: {
+      existing: () => existing,
+      publish,
+    },
   });
   const finish = (index: number, name = `Vendor ${index}`) =>
     waiting[index].resolve({

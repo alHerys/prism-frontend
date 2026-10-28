@@ -46,7 +46,7 @@ function fake() {
     gateway,
     processing,
     prices,
-    commands: createDocumentsUseCases(gateway, processing, prices),
+    commands: createDocumentsUseCases({ gateway: gateway, processing: processing, prices: prices }),
   };
 }
 it("uses the revision returned by group selection before saving pairs", async () => {

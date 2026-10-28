@@ -1,5 +1,5 @@
 import { createModuleBinding } from "../../../shared/ui/module-binding";
-import type { HistoricalPricesUseCases } from "../application/use-cases";
+import type { HistoricalPricesUseCases } from "../application/commands";
 import type { HistoricalPricesData } from "../application/queries";
 const binding = createModuleBinding<HistoricalPricesUseCases, HistoricalPricesData>(
   "HistoricalPrices",

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useNavigate, useLocation } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createLocalRuntime } from "../../../infrastructure/local/runtime";
-import { createApplication } from "../../../app/bootstrap/application";
+import { createTestApplication as createApplication } from "../../../testing/application";
 import { ApplicationProviders } from "../../../app/providers/ApplicationProviders";
 import { PDPanel } from "./PDPanel";
 import { ResultPanel } from "../../evaluations/presentation/ResultPanel";

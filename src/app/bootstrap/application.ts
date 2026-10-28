@@ -1,6 +1,6 @@
 import { createA5IntakeUseCases } from "../../modules/documents/application/intake-use-cases";
 import type { SnapshotExporter } from "../../modules/evaluations/application/ports";
-import { createLocalRuntime } from "../../infrastructure/local/runtime";
+import type { Application, ApplicationDependencies } from "./contracts";
 import { createProcurementUseCases } from "../../modules/procurement/application/use-cases";
 import { createDocumentsUseCases } from "../../modules/documents/application/use-cases";
 import { createHEAUseCases } from "../../modules/hea/application/use-cases";
@@ -9,28 +9,17 @@ import { createHistoricalPricesUseCases } from "../../modules/historical-prices/
 import { createEvaluationsUseCases } from "../../modules/evaluations/application/use-cases";
 
 export function createApplication(
-  runtime = createLocalRuntime(true, true),
-  exporter: SnapshotExporter = {
-    previewHEA: async (snapshot, procurement) => {
-      const { previewHEAReport } =
-        await import("../../modules/evaluations/infrastructure/workbook");
-      return previewHEAReport(snapshot, procurement);
-    },
-    download: async (snapshot, procurement) => {
-      const { downloadSnapshot } =
-        await import("../../modules/evaluations/infrastructure/workbook");
-      await downloadSnapshot(snapshot, procurement);
-    },
-  },
-) {
-  const documents = createDocumentsUseCases(
-    runtime.documents.gateway,
-    runtime.processing,
-    runtime.priceDeviation.gateway,
-    runtime.ownerEstimate,
-    runtime.offerSpreadsheet,
-    runtime.reviewWorkflow,
-  );
+  runtime: ApplicationDependencies,
+  exporter: SnapshotExporter,
+): Application {
+  const documents = createDocumentsUseCases({
+    gateway: runtime.documents.gateway,
+    processing: runtime.processing,
+    prices: runtime.priceDeviation.gateway,
+    ownerEstimate: runtime.ownerEstimate,
+    offerSpreadsheet: runtime.offerSpreadsheet,
+    reviewWorkflow: runtime.reviewWorkflow,
+  });
   const evaluations = createEvaluationsUseCases(
     runtime.evaluations.gateway,
     runtime.procurement.queries,
@@ -42,13 +31,13 @@ export function createApplication(
       queries: runtime.procurement.queries,
     },
     intake: {
-      commands: createA5IntakeUseCases(
-        runtime.intake.store,
-        runtime.intake.assets,
-        runtime.intake.extraction,
-        runtime.intake.publication,
-        runtime.reviewWorkflow,
-      ),
+      commands: createA5IntakeUseCases({
+        store: runtime.intake.store,
+        assets: runtime.intake.assets,
+        extraction: runtime.intake.extraction,
+        publication: runtime.intake.publication,
+        reviewWorkflow: runtime.reviewWorkflow,
+      }),
       queries: runtime.intake.store,
     },
     documents: { commands: documents, queries: runtime.documents.queries },
@@ -61,15 +50,14 @@ export function createApplication(
       queries: runtime.priceDeviation.queries,
     },
     historicalPrices: {
-      commands: createHistoricalPricesUseCases(
-        runtime.historicalPrices.gateway,
-        runtime.delay,
-        documents,
-        evaluations,
-      ),
+      commands: createHistoricalPricesUseCases({
+        gateway: runtime.historicalPrices.gateway,
+        delay: runtime.delay,
+        documents: documents,
+        evaluations: evaluations,
+      }),
       queries: runtime.historicalPrices.queries,
     },
     evaluations: { commands: evaluations, queries: runtime.evaluations.queries },
   };
 }
-export type Application = ReturnType<typeof createApplication>;

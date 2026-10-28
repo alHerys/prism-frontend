@@ -1,5 +1,5 @@
 import { createModuleBinding } from "../../../shared/ui/module-binding";
-import type { HEAUseCases } from "../application/use-cases";
+import type { HEAUseCases } from "../application/commands";
 import type { HEAData } from "../application/queries";
 const binding = createModuleBinding<HEAUseCases, HEAData>("HEA");
 export const HEAProvider = binding.Provider;

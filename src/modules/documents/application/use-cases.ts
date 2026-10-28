@@ -1,24 +1,26 @@
+import type { DocumentsUseCases, SaveReviewInput } from "./commands";
 import type { DocumentsGateway, DocumentProcessing, ReviewWorkflow } from "./ports";
 import type { PriceDeviationGateway } from "../../price-deviation/application/ports";
 import type { BinarySource } from "../../../shared/kernel/binary-source";
-import type { A5Values, DocumentKind, DocumentRecord, UploadInput } from "../domain/models";
-import type { PricePair } from "../../price-deviation/domain/models";
+import type { DocumentKind, DocumentRecord, UploadInput } from "../domain/models";
 import type { OfferSpreadsheetPort } from "./offer-spreadsheet-ports";
 import type { OwnerEstimatePort } from "./owner-estimate-ports";
-export interface SaveReviewInput {
-  document: DocumentRecord;
-  values?: A5Values;
-  group?: string;
-  pairs: PricePair[];
+export interface DocumentsDependencies {
+  gateway: DocumentsGateway;
+  processing: DocumentProcessing;
+  prices: Pick<PriceDeviationGateway, "selectGroup" | "reviewPairs" | "confirmPairs">;
+  ownerEstimate?: OwnerEstimatePort;
+  offerSpreadsheet?: OfferSpreadsheetPort;
+  reviewWorkflow?: ReviewWorkflow;
 }
-export function createDocumentsUseCases(
-  gateway: DocumentsGateway,
-  processing: DocumentProcessing,
-  prices: Pick<PriceDeviationGateway, "selectGroup" | "reviewPairs" | "confirmPairs">,
-  ownerEstimate?: OwnerEstimatePort,
-  offerSpreadsheet?: OfferSpreadsheetPort,
-  reviewWorkflow: ReviewWorkflow = "SEPARATE_CONFIRMATION",
-) {
+export function createDocumentsUseCases({
+  gateway,
+  processing,
+  prices,
+  ownerEstimate,
+  offerSpreadsheet,
+  reviewWorkflow = "SEPARATE_CONFIRMATION",
+}: DocumentsDependencies): DocumentsUseCases {
   const oe = () => {
     if (!ownerEstimate) throw new Error("Pembacaan OE belum tersedia.");
     return ownerEstimate;
@@ -84,4 +86,3 @@ export function createDocumentsUseCases(
       gateway.confirmDocument(...args),
   };
 }
-export type DocumentsUseCases = ReturnType<typeof createDocumentsUseCases>;

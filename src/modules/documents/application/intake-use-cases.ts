@@ -1,3 +1,4 @@
+import type { A5IntakeUseCases } from "./intake-commands";
 import type { BinarySource } from "../../../shared/kernel/binary-source";
 import { copy } from "../../../shared/kernel/validation";
 import {
@@ -17,13 +18,20 @@ import type {
 } from "./intake-ports";
 import type { ReviewWorkflow } from "./ports";
 
-export function createA5IntakeUseCases(
-  store: IntakeStore,
-  assets: IntakeAssets,
-  extraction: A5ExtractionPort,
-  publication: A5PublicationPort,
-  reviewWorkflow: ReviewWorkflow = "SEPARATE_CONFIRMATION",
-) {
+export interface A5IntakeDependencies {
+  store: IntakeStore;
+  assets: IntakeAssets;
+  extraction: A5ExtractionPort;
+  publication: A5PublicationPort;
+  reviewWorkflow?: ReviewWorkflow;
+}
+export function createA5IntakeUseCases({
+  store,
+  assets,
+  extraction,
+  publication,
+  reviewWorkflow = "SEPARATE_CONFIRMATION",
+}: A5IntakeDependencies): A5IntakeUseCases {
   let sequence = 0;
   let active = 0;
   const running = new Set<string>();
@@ -259,4 +267,3 @@ export function createA5IntakeUseCases(
     },
   };
 }
-export type A5IntakeUseCases = ReturnType<typeof createA5IntakeUseCases>;

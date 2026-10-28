@@ -5,7 +5,7 @@ import { ToastProvider } from "../../shared/ui/toast-provider";
 import { AppShell } from "../layout/AppShell";
 
 import { preferencesStorage } from "../bootstrap/runtime";
-import type { Application } from "../bootstrap/application";
+import type { Application } from "../bootstrap/contracts";
 
 export const createAppRouter = (application: Application) =>
   createBrowserRouter([

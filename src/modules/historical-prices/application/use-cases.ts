@@ -1,14 +1,21 @@
-import type { EvaluationsUseCases } from "../../evaluations/application/use-cases";
-import type { DocumentsUseCases } from "../../documents/application/use-cases";
+import type { HistoricalPricesUseCases } from "./commands";
+import type { EvaluationsUseCases } from "../../evaluations/application/commands";
+import type { DocumentsUseCases } from "../../documents/application/commands";
 import type { HistoricalPricesGateway } from "./ports";
 import type { Delay } from "../../../shared/kernel/binary-source";
 
-export function createHistoricalPricesUseCases(
-  gateway: HistoricalPricesGateway,
-  delay: Delay,
-  documents: DocumentsUseCases,
-  evaluations: EvaluationsUseCases,
-) {
+export interface HistoricalPricesDependencies {
+  gateway: HistoricalPricesGateway;
+  delay: Delay;
+  documents: Pick<DocumentsUseCases, "upload" | "confirmDocument">;
+  evaluations: Pick<EvaluationsUseCases, "exportSnapshot">;
+}
+export function createHistoricalPricesUseCases({
+  gateway,
+  delay,
+  documents,
+  evaluations,
+}: HistoricalPricesDependencies): HistoricalPricesUseCases {
   return {
     exportReferences: async (ids: string[]) => {
       const snapshot = await gateway.createBankSnapshot(ids);
@@ -35,4 +42,3 @@ export function createHistoricalPricesUseCases(
       gateway.createBankSnapshot(...args),
   };
 }
-export type HistoricalPricesUseCases = ReturnType<typeof createHistoricalPricesUseCases>;

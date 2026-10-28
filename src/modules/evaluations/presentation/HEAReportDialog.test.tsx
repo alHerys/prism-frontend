@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { createLocalRuntime } from "../../../infrastructure/local/runtime";
-import { createApplication } from "../../../app/bootstrap/application";
+import { createTestApplication as createApplication } from "../../../testing/application";
 import { ApplicationProviders } from "../../../app/providers/ApplicationProviders";
 import { HEAReportDialog } from "./HEAReportDialog";
 

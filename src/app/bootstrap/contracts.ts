@@ -1,0 +1,75 @@
+import type { ProcurementUseCases } from "../../modules/procurement/application/commands";
+import type { ProcurementGateway } from "../../modules/procurement/application/ports";
+import type {
+  ProcurementData,
+  ProcurementQueries,
+} from "../../modules/procurement/application/queries";
+import type { DocumentsUseCases } from "../../modules/documents/application/commands";
+import type { DocumentsGateway } from "../../modules/documents/application/ports";
+import type { DocumentsData, DocumentsQueries } from "../../modules/documents/application/queries";
+import type { HEAUseCases } from "../../modules/hea/application/commands";
+import type { HEAGateway } from "../../modules/hea/application/ports";
+import type { HEAData, HEAQueries } from "../../modules/hea/application/queries";
+import type { PriceDeviationUseCases } from "../../modules/price-deviation/application/commands";
+import type { PriceDeviationGateway } from "../../modules/price-deviation/application/ports";
+import type {
+  PriceDeviationData,
+  PriceDeviationQueries,
+} from "../../modules/price-deviation/application/queries";
+import type { HistoricalPricesUseCases } from "../../modules/historical-prices/application/commands";
+import type { HistoricalPricesGateway } from "../../modules/historical-prices/application/ports";
+import type {
+  HistoricalPricesData,
+  HistoricalPricesQueries,
+} from "../../modules/historical-prices/application/queries";
+import type { EvaluationsUseCases } from "../../modules/evaluations/application/commands";
+import type { EvaluationsGateway } from "../../modules/evaluations/application/ports";
+import type {
+  EvaluationsData,
+  EvaluationsQueries,
+} from "../../modules/evaluations/application/queries";
+import type { ReadStore } from "../../shared/kernel/read-store";
+import type { Delay } from "../../shared/kernel/binary-source";
+import type { IntakeData } from "../../modules/documents/domain/intake";
+import type { A5IntakeUseCases } from "../../modules/documents/application/intake-commands";
+import type {
+  A5ExtractionPort,
+  A5PublicationPort,
+  IntakeAssets,
+  IntakeStore,
+} from "../../modules/documents/application/intake-ports";
+import type { DocumentProcessing, ReviewWorkflow } from "../../modules/documents/application/ports";
+import type { OwnerEstimatePort } from "../../modules/documents/application/owner-estimate-ports";
+import type { OfferSpreadsheetPort } from "../../modules/documents/application/offer-spreadsheet-ports";
+interface ModuleAccess<Commands, Data> {
+  readonly commands: Commands;
+  readonly queries: ReadStore<Data>;
+}
+export interface ApplicationDependencies {
+  procurement: { gateway: ProcurementGateway; queries: ProcurementQueries };
+  documents: { gateway: DocumentsGateway; queries: DocumentsQueries };
+  hea: { gateway: HEAGateway; queries: HEAQueries };
+  priceDeviation: { gateway: PriceDeviationGateway; queries: PriceDeviationQueries };
+  historicalPrices: { gateway: HistoricalPricesGateway; queries: HistoricalPricesQueries };
+  evaluations: { gateway: EvaluationsGateway; queries: EvaluationsQueries };
+  intake: {
+    store: IntakeStore;
+    assets: IntakeAssets;
+    extraction: A5ExtractionPort;
+    publication: A5PublicationPort;
+  };
+  processing: DocumentProcessing;
+  ownerEstimate: OwnerEstimatePort;
+  offerSpreadsheet: OfferSpreadsheetPort;
+  reviewWorkflow: ReviewWorkflow;
+  delay: Delay;
+}
+export interface Application {
+  procurement: ModuleAccess<ProcurementUseCases, ProcurementData>;
+  documents: ModuleAccess<DocumentsUseCases, DocumentsData>;
+  hea: ModuleAccess<HEAUseCases, HEAData>;
+  priceDeviation: ModuleAccess<PriceDeviationUseCases, PriceDeviationData>;
+  historicalPrices: ModuleAccess<HistoricalPricesUseCases, HistoricalPricesData>;
+  evaluations: ModuleAccess<EvaluationsUseCases, EvaluationsData>;
+  intake: ModuleAccess<A5IntakeUseCases, IntakeData>;
+}

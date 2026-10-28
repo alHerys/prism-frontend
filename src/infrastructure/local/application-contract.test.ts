@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { expect, it, vi } from "vitest";
-import { createApplication } from "../../app/bootstrap/application";
+import { createTestApplication as createApplication } from "../../testing/application";
 import { createLocalRuntime } from "./runtime";
 import { createHEAUseCases } from "../../modules/hea/application/use-cases";
 import { createPriceDeviationUseCases } from "../../modules/price-deviation/application/use-cases";

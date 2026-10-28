@@ -1,6 +1,6 @@
 import type { IntakeItem } from "../domain/intake";
 import type { A5Values } from "../domain/models";
-import type { A5IntakeUseCases } from "../application/intake-use-cases";
+import type { A5IntakeUseCases } from "../application/intake-commands";
 import { toPercent, toRatio } from "../../../shared/formatting/review-input";
 import { CheckCircle } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import { A5ValueFields } from "./A5ValueFields";

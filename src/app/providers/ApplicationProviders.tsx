@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { Application } from "../bootstrap/application";
+import type { Application } from "../bootstrap/contracts";
 import { ProcurementProvider } from "../../modules/procurement/presentation/binding";
 import { DocumentsProvider, A5IntakeProvider } from "../../modules/documents/presentation/binding";
 import { HEAProvider } from "../../modules/hea/presentation/binding";

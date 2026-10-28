@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { transferableAbortController } from "node:util";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { createApplication } from "../../app/bootstrap/application";
+import { createTestApplication as createApplication } from "../../testing/application";
 import { ApplicationProviders } from "../../app/providers/ApplicationProviders";
 import { createLocalRuntime } from "../../infrastructure/local/runtime";
 import { ToastProvider } from "../../shared/ui/toast-provider";

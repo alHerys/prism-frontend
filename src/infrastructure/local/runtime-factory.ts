@@ -12,7 +12,6 @@ import type { HEAData } from "../../modules/hea/application/queries";
 import type { PriceDeviationData } from "../../modules/price-deviation/application/queries";
 import type { HistoricalPricesData } from "../../modules/historical-prices/application/queries";
 import type { EvaluationsData } from "../../modules/evaluations/application/queries";
-export { createBrowserPreferencesStorage } from "../browser/workspace-preferences";
 
 function projection<T>(
   source: { getState(): LocalState; subscribe(listener: () => void): () => void },

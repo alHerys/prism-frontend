@@ -3,7 +3,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { transferableAbortController } from "node:util";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createLocalRuntime } from "../../../../infrastructure/local/runtime";
-import { createApplication } from "../../../../app/bootstrap/application";
+import { createTestApplication as createApplication } from "../../../../testing/application";
 import { ApplicationProviders } from "../../../../app/providers/ApplicationProviders";
 import { ToastProvider } from "../../../../shared/ui/toast-provider";
 import { Review } from "../Review";

@@ -2,7 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it } from "vitest";
 import { createLocalRuntime } from "../../infrastructure/local/runtime";
-import { createApplication } from "../../app/bootstrap/application";
+import { createTestApplication as createApplication } from "../../testing/application";
 import { ApplicationProviders } from "../../app/providers/ApplicationProviders";
 import HistoryPage from "./HistoryPage";
 afterEach(cleanup);

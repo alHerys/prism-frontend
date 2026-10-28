@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { expect, it, vi } from "vitest";
 import { createLocalRuntime } from "./runtime";
-import { createApplication } from "../../app/bootstrap/application";
+import { createTestApplication as createApplication } from "../../testing/application";
 import { currentOwnerEstimate } from "../../modules/documents/application/queries";
 
 function setup() {

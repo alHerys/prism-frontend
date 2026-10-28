@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 import { createLocalRuntime } from "../../../infrastructure/local/runtime";
-import { createApplication } from "../../../app/bootstrap/application";
+import { createTestApplication as createApplication } from "../../../testing/application";
 import { ApplicationProviders } from "../../../app/providers/ApplicationProviders";
 import { ToastProvider } from "../../../shared/ui/toast-provider";
 import { UploadPanel } from "./UploadPanel";
