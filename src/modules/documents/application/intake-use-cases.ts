@@ -1,3 +1,4 @@
+import { createIntakeQueue } from "./intake/queue";
 import type { A5IntakeUseCases } from "./intake-commands";
 import type { BinarySource } from "../../../shared/kernel/binary-source";
 import { copy } from "../../../shared/kernel/validation";
@@ -33,8 +34,6 @@ export function createA5IntakeUseCases({
   reviewWorkflow = "SEPARATE_CONFIRMATION",
 }: A5IntakeDependencies): A5IntakeUseCases {
   let sequence = 0;
-  let active = 0;
-  const running = new Set<string>();
   const find = (id: string) => store.getSnapshot().batches.find((b) => b.id === id);
   function update(id: string, change: (batch: IntakeBatch) => void) {
     const data = copy(store.getSnapshot());
@@ -56,48 +55,7 @@ export function createA5IntakeUseCases({
       ),
     );
   }
-  function pump() {
-    for (const batch of store.getSnapshot().batches) {
-      for (const entry of batch.items) {
-        if (active >= 2) return;
-        if (
-          entry.phase !== "queued" ||
-          running.has(entry.id) ||
-          intakeHashConflicts(batch).some((c) => c.items.some((i) => i.id === entry.id))
-        )
-          continue;
-        running.add(entry.id);
-        active++;
-        change(batch.id, entry.id, { phase: "reading", error: undefined });
-        void extraction
-          .extract(assets.file(entry.source.id), entry.id)
-          .then((candidate) => {
-            if (find(batch.id)?.items.find((i) => i.id === entry.id)?.phase !== "reading") return;
-            if (candidate.sha256 !== entry.source.sha256)
-              throw new Error("Berkas dan hasil ekstraksi tidak cocok. Coba lagi.");
-            change(batch.id, entry.id, {
-              candidate,
-              vendorName: candidate.vendorName,
-              values: copy(candidate.values),
-              phase: "ready",
-              acknowledged: false,
-            });
-          })
-          .catch((error) => {
-            if (find(batch.id)?.items.find((i) => i.id === entry.id)?.phase === "reading")
-              change(batch.id, entry.id, {
-                phase: "failed",
-                error: error instanceof Error ? error.message : "Ekstraksi gagal. Coba lagi.",
-              });
-          })
-          .finally(() => {
-            active--;
-            running.delete(entry.id);
-            pump();
-          });
-      }
-    }
-  }
+  const queue = createIntakeQueue({ store, assets, extraction, find, change });
   return {
     reviewWorkflow,
     start: async (procurementId: string, files: readonly BinarySource[]) => {
@@ -148,7 +106,7 @@ export function createA5IntakeUseCases({
         }
       }
       store.replace({ batches: [...store.getSnapshot().batches, batch] });
-      pump();
+      queue.pump();
       return batch.id;
     },
     hashConflicts: (id: string) => {
@@ -178,16 +136,16 @@ export function createA5IntakeUseCases({
       });
     },
     retry: (id: string, itemId: string) => {
-      if (item(id, itemId).phase !== "failed" || running.has(itemId)) return;
+      if (item(id, itemId).phase !== "failed" || queue.isRunning(itemId)) return;
       change(id, itemId, { phase: "queued", error: undefined });
-      pump();
+      queue.pump();
     },
     skip: (id: string, itemId: string) => {
       const current = item(id, itemId);
       if (!unfinished(current) || current.publishing) return;
       change(id, itemId, { phase: "skipped" });
       extraction.cancel(itemId);
-      pump();
+      queue.pump();
     },
     resolve: (id: string, key: string, selected: string) => {
       const batch = find(id);
@@ -201,7 +159,7 @@ export function createA5IntakeUseCases({
             if (hashConflict.items.some((i) => i.id === entry.id) && entry.id !== selected)
               entry.phase = "skipped";
         });
-        pump();
+        queue.pump();
         return;
       }
       const conflict = intakeConflicts(batch, publication.existing(batch.procurementId)).find(

@@ -3,7 +3,7 @@ import "../../../../shared/styles/fernly-evaluation.css";
 import { ErrorState } from "../../../../shared/ui/error-state";
 import { LoadingState } from "../../../../shared/ui/loading-state";
 import { UploadZone } from "../../../../shared/ui/upload-zone";
-import type { UploadPanelModel } from "../view-models";
+import type { UploadPanelModel } from "./models";
 import { OwnerEstimateDocument } from "../OwnerEstimateDocument";
 import { PencilSimple } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { X } from "@phosphor-icons/react/dist/csr/X";

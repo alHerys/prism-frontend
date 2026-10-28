@@ -1,6 +1,6 @@
 import { Trash } from "@phosphor-icons/react/dist/csr/Trash";
 import { Modal } from "../../../../shared/ui/modal";
-import type { ReviewModel } from "../view-models";
+import type { ReviewFields } from "../review/models";
 
 export function ReviewRemoval({
   removalTarget,
@@ -9,7 +9,7 @@ export function ReviewRemoval({
   cancelRemoval,
   removeDocument,
 }: Pick<
-  ReviewModel,
+  ReviewFields,
   "removalTarget" | "removalFailure" | "busy" | "cancelRemoval" | "removeDocument"
 >) {
   const label = removalTarget?.kind === "FORM_A5" ? "Form A5" : "Penawaran Harga";

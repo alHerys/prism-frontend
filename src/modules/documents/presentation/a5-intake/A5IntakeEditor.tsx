@@ -7,8 +7,10 @@ import { A5ValueFields } from "../common/A5ValueFields";
 
 export function A5IntakeEditor({
   item,
-  batchId,
-  commands,
+  onEdit,
+  onRetry,
+  onSkip,
+  saveConfirms,
   pending,
   conflict,
   onConflict,
@@ -16,8 +18,10 @@ export function A5IntakeEditor({
   error,
 }: {
   item: IntakeItem;
-  batchId: string;
-  commands: A5IntakeUseCases;
+  onEdit: (patch: Parameters<A5IntakeUseCases["edit"]>[2]) => void;
+  onRetry: () => void;
+  onSkip: () => void;
+  saveConfirms: boolean;
   pending: boolean;
   conflict: boolean;
   onConflict: () => void;
@@ -37,14 +41,13 @@ export function A5IntakeEditor({
       } catch {
         ratio = "invalid";
       }
-      commands.edit(batchId, item.id, {
+      onEdit({
         values: { ...item.values, [key]: ratio },
         percentInputs: { ...percent, [key]: value },
       });
-    } else commands.edit(batchId, item.id, { values: { ...item.values, [key]: value } });
+    } else onEdit({ values: { ...item.values, [key]: value } });
   }
   const fixed = item.phase === "confirmed" || item.phase === "skipped";
-  const saveConfirms = commands.reviewWorkflow === "SAVE_CONFIRMS";
   return (
     <section className="panel review-editor a5-intake-editor">
       <div className="panel-header">
@@ -69,12 +72,12 @@ export function A5IntakeEditor({
             </button>
           )}
           {item.phase === "failed" && (
-            <button className="btn" onClick={() => commands.retry(batchId, item.id)}>
+            <button className="btn" onClick={onRetry}>
               Coba lagi
             </button>
           )}
           {!fixed && (
-            <button className="btn quiet" onClick={() => commands.skip(batchId, item.id)}>
+            <button className="btn quiet" onClick={onSkip}>
               Lewati dokumen
             </button>
           )}
@@ -88,7 +91,7 @@ export function A5IntakeEditor({
                 id="intake-vendor-name"
                 value={item.vendorName}
                 maxLength={200}
-                onChange={(e) => commands.edit(batchId, item.id, { vendorName: e.target.value })}
+                onChange={(e) => onEdit({ vendorName: e.target.value })}
               />
               {item.candidate.sources.find((s) => s.field === "vendor_name")?.quote && (
                 <small className="a5-identity-evidence">
@@ -113,9 +116,7 @@ export function A5IntakeEditor({
                     <input
                       type="checkbox"
                       checked={item.acknowledged}
-                      onChange={(e) =>
-                        commands.edit(batchId, item.id, { acknowledged: e.target.checked })
-                      }
+                      onChange={(e) => onEdit({ acknowledged: e.target.checked })}
                     />
                     Saya telah memeriksa peringatan dan memastikan data sesuai sumber.
                   </label>
@@ -168,11 +169,7 @@ export function A5IntakeEditor({
                 </button>
               )}
               {pending && <small>Menunggu pembacaan batch selesai.</small>}
-              <button
-                className="btn quiet"
-                disabled={item.publishing}
-                onClick={() => commands.skip(batchId, item.id)}
-              >
+              <button className="btn quiet" disabled={item.publishing} onClick={onSkip}>
                 Lewati dokumen
               </button>
             </div>

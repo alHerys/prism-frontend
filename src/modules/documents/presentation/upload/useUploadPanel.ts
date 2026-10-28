@@ -1,4 +1,4 @@
-import type { UploadPanelModel } from "../view-models";
+import type { UploadPanelModel } from "./models";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 

@@ -1,7 +1,7 @@
 import { Trash } from "@phosphor-icons/react/dist/csr/Trash";
 import { Modal } from "../../../shared/ui/modal";
 import { ErrorState } from "../../../shared/ui/error-state";
-import type { UploadPanelModel } from "./view-models";
+import type { UploadPanelModel } from "./upload/models";
 
 export function OwnerEstimateRemoval({
   removalTarget,

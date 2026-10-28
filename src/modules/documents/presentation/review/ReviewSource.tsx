@@ -5,14 +5,14 @@ import type { A5Values, DocumentRecord } from "../../domain/models";
 import "../../../../shared/styles/focus.css";
 import { SourcePanel } from "../../../../shared/ui/source-panel";
 import { fields } from "../common/review-fields";
-import type { ReviewModel } from "../view-models";
+import type { ReviewFields } from "./models";
 export function ReviewSource({
   d,
   focused,
   p,
   vendor,
   source,
-}: Pick<ReviewModel, "d" | "focused" | "p" | "vendor" | "source"> & { d: DocumentRecord }) {
+}: Pick<ReviewFields, "d" | "focused" | "p" | "vendor" | "source"> & { d: DocumentRecord }) {
   if (d.kind === "FORM_A5" && source) {
     return (
       <section id="review-source" className="review-source" aria-label="Dokumen sumber">

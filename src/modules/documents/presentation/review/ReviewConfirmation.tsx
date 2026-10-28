@@ -1,6 +1,6 @@
 import "../../../../shared/styles/focus.css";
 import { Modal } from "../../../../shared/ui/modal";
-import type { ReviewModel } from "../view-models";
+import type { ReviewFields } from "./models";
 export function ReviewConfirmation({
   d,
   ack,
@@ -10,7 +10,7 @@ export function ReviewConfirmation({
   setConfirm,
   confirmDocument,
 }: Pick<
-  ReviewModel,
+  ReviewFields,
   "d" | "ack" | "setAck" | "busy" | "confirm" | "setConfirm" | "confirmDocument"
 >) {
   const warnings = d?.kind === "FORM_A5" ? d.warnings : [];

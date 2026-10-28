@@ -3,7 +3,7 @@ import { CheckCircle as CheckCircle2 } from "@phosphor-icons/react/dist/csr/Chec
 import { A5ValueFields } from "../common/A5ValueFields";
 import type { DocumentRecord } from "../../domain/models";
 import "../../../../shared/styles/focus.css";
-import type { ReviewModel } from "../view-models";
+import type { ReviewFields } from "./models";
 
 export function ReviewEditor({
   d,
@@ -24,7 +24,7 @@ export function ReviewEditor({
   reviewWorkflow,
   save,
 }: Pick<
-  ReviewModel,
+  ReviewFields,
   | "d"
   | "ack"
   | "setAck"

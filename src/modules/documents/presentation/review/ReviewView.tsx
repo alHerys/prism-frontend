@@ -16,44 +16,35 @@ import { ReviewSource } from "./ReviewSource";
 import { OwnerEstimateArchiveNotice } from "../OwnerEstimateArchiveNotice";
 import { ReviewRemoval } from "../common/ReviewRemoval";
 
-import type { ReviewModel } from "../view-models";
+import type { ReviewModel } from "./models";
 export function ReviewView({
   reviewWorkflow,
-  removalTarget,
-  removalFailure,
-  requestRemoval,
-  cancelRemoval,
-  removeDocument,
-  d,
-  showSource,
-  setShowSource,
-  ack,
-  setAck,
   busy,
-  confirm,
-  setConfirm,
-  leave,
-  setLeave,
-  focused,
-  setFocused,
-  values,
-  pairs,
-  group,
-  setGroup,
-  dirty,
-  setDirty,
-  failure,
-  blocker,
-  leavePage,
-  p,
-  vendor,
-  source,
-  back,
-  changeValue,
-  save,
-  confirmDocument,
-  editPair,
+  documentContext,
+  draft,
+  confirmation,
+  removal: removalModel,
+  navigation,
 }: ReviewModel) {
+  const { d, p, vendor, source, showSource, setShowSource } = documentContext;
+  const {
+    focused,
+    setFocused,
+    values,
+    pairs,
+    group,
+    setGroup,
+    dirty,
+    setDirty,
+    failure,
+    changeValue,
+    save,
+    editPair,
+  } = draft;
+  const { ack, setAck, confirm, setConfirm, confirmDocument } = confirmation;
+  const { removalTarget, removalFailure, requestRemoval, cancelRemoval, removeDocument } =
+    removalModel;
+  const { leave, setLeave, blocker, leavePage, back } = navigation;
   if (!d)
     return (
       <main className="page focus-recovery">
