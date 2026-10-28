@@ -1,6 +1,6 @@
 import { tintColor } from "./colors";
 import type { CellStyle } from "./style-types";
-import { child, elements } from "../owner-estimate/ooxml";
+import { child, elements } from "./ooxml";
 
 const builtins: Record<number, string> = {
   2: "0.00",

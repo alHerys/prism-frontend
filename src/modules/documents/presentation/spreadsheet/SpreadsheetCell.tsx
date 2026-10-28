@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { SpreadsheetField, SpreadsheetRow } from "../../domain/spreadsheet";
 import { parseSpreadsheetMoney } from "../../domain/spreadsheet";
-import { spreadsheetCellInput, spreadsheetCellKey } from "../../application/spreadsheet-draft";
+import { spreadsheetCellInput, spreadsheetCellKey } from "../../application/spreadsheet/spreadsheet-draft";
 import type { SpreadsheetProfile } from "./profiles";
 import type { SpreadsheetReviewModel } from "./useSpreadsheetReview";
 import type { SpreadsheetRowLayout } from "./row-layout";

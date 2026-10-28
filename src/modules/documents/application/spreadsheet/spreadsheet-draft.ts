@@ -5,14 +5,14 @@ import {
   spreadsheetIssues,
   parseSpreadsheetMoney,
   validateSpreadsheetCell,
-} from "../domain/spreadsheet";
+} from "../../domain/spreadsheet";
 import type {
   SpreadsheetEdit,
   SpreadsheetField,
   SpreadsheetRow,
   SpreadsheetSheet,
-} from "../domain/spreadsheet";
-import { normalize } from "../../../shared/kernel/validation";
+} from "../../domain/spreadsheet";
+import { normalize } from "../../../../shared/kernel/validation";
 
 export const spreadsheetCellKey = (rowId: string, field: SpreadsheetField) => `${rowId}/${field}`;
 export const spreadsheetCellInput = (row: SpreadsheetRow, field: SpreadsheetField) =>

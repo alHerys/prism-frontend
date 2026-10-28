@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { editableSpreadsheetFields } from "../../domain/spreadsheet";
 import type { SpreadsheetField, SpreadsheetRow } from "../../domain/spreadsheet";
-import { spreadsheetCellKey } from "../../application/spreadsheet-draft";
+import { spreadsheetCellKey } from "../../application/spreadsheet/spreadsheet-draft";
 import type { SpreadsheetReviewModel } from "./useSpreadsheetReview";
 import { SpreadsheetCell } from "./SpreadsheetCell";
 import { spreadsheetRowLayout } from "./row-layout";

@@ -7,8 +7,8 @@ import {
   spreadsheetCellKey,
   reviewSpreadsheetDraft,
   visibleSpreadsheetRows,
-} from "../../application/spreadsheet-draft";
-import type { SpreadsheetDraft } from "../../application/spreadsheet-draft";
+} from "../../application/spreadsheet/spreadsheet-draft";
+import type { SpreadsheetDraft } from "../../application/spreadsheet/spreadsheet-draft";
 import { useToast } from "../../../../shared/ui/toast-provider";
 
 interface SpreadsheetReviewOptions {

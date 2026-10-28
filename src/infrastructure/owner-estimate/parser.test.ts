@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { expect, it } from "vitest";
 import JSZip from "jszip";
 import { parseOwnerEstimate } from "./parser";
-import { decimalLexeme } from "./ooxml";
+import { decimalLexeme } from "../spreadsheet/ooxml";
 import fixture from "../local/fixtures/oe-review.json";
 
 const file = () => new Uint8Array(readFileSync("public/files/OE-Terminal.xlsx")).buffer;

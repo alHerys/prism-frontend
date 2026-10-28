@@ -1,5 +1,5 @@
 import JSZip from "jszip";
-import type { CellStyle } from "../spreadsheet/style-types";
+import type { CellStyle } from "./style-types";
 
 const MAX_XML_BYTES = 50 * 1024 * 1024;
 export const elements = (node: Document | Element, name: string) => [

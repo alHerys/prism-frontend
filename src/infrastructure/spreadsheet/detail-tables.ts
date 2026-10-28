@@ -3,15 +3,8 @@ import type {
   SpreadsheetRow,
   SpreadsheetSheet,
 } from "../../modules/documents/domain/spreadsheet";
-import {
-  columnName,
-  columnNumber,
-  decimalLexeme,
-  elements,
-  openOOXML,
-  readCells,
-} from "../owner-estimate/ooxml";
-import type { XMLCell } from "../owner-estimate/ooxml";
+import { columnName, columnNumber, decimalLexeme, elements, openOOXML, readCells } from "./ooxml";
+import type { XMLCell } from "./ooxml";
 
 import { readCellStyles } from "./styles";
 

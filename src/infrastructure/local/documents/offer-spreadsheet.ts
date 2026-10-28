@@ -1,6 +1,6 @@
+import { createPendingSpreadsheetSources } from "./pending-spreadsheet-sources";
 import type { OfferSpreadsheetPort } from "../../../modules/documents/application/offer-spreadsheet-ports";
 import type { DocumentSource } from "../../../modules/documents/application/ports";
-import type { SpreadsheetSheet } from "../../../modules/documents/domain/spreadsheet";
 import {
   applySpreadsheetEdits,
   identifySpreadsheet,
@@ -18,40 +18,21 @@ export function createOfferSpreadsheetAdapter(
   store: LocalStore,
   lifecycle: SpreadsheetLifecycle = {},
 ): OfferSpreadsheetPort & { sources(): DocumentSource[] } {
-  let sequence = 0;
-  const pending = new Map<
-    string,
-    { name: string; bytes: ArrayBuffer; sha256: string; sheets: SpreadsheetSheet[] }
-  >();
+  const pending = createPendingSpreadsheetSources({
+    prefix: "offer-source-",
+    invalidFile: "Pilih XLSX penawaran dengan ukuran maksimal 10 MiB.",
+    sizeMismatch: "Ukuran berkas penawaran tidak sesuai.",
+    progress: "Membaca tabel penawaran",
+    parse: async (bytes) => {
+      const { parseOfferSpreadsheet } = await import("../../spreadsheet/offer-parser");
+      return parseOfferSpreadsheet(bytes);
+    },
+  });
   const sources = new Map<string, DocumentSource>();
   return {
     sources: () => [...sources.values()].map(copy),
-    prepare: async (file, progress) => {
-      if (
-        !file.name.toLowerCase().endsWith(".xlsx") ||
-        file.size <= 0 ||
-        file.size > 10 * 1024 * 1024
-      )
-        throw new Error("Pilih XLSX penawaran dengan ukuran maksimal 10 MiB.");
-      progress("Membaca tabel penawaran");
-      const bytes = await file.arrayBuffer();
-      if (bytes.byteLength !== file.size) throw new Error("Ukuran berkas penawaran tidak sesuai.");
-      const { parseOfferSpreadsheet } = await import("../../spreadsheet/offer-parser");
-      const sheets = await parseOfferSpreadsheet(bytes);
-      const sha256 = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))]
-        .map((b) => b.toString(16).padStart(2, "0"))
-        .join("");
-      const id = `offer-source-${++sequence}`;
-      pending.set(id, { name: file.name, bytes, sha256, sheets });
-      return {
-        id,
-        name: file.name,
-        sheets: sheets.map((s) => ({ id: s.id, name: s.name, rows: s.rows.length })),
-      };
-    },
-    release: (id) => {
-      pending.delete(id);
-    },
+    prepare: pending.prepare,
+    release: pending.release,
     publish: async (input) =>
       store.transaction(() => {
         store.proc(input.procurementId);
@@ -110,7 +91,7 @@ export function createOfferSpreadsheetAdapter(
           type: "UPLOADED",
           summary: `${d.name} selesai dibaca; menunggu pemeriksaan dokumen`,
         });
-        pending.delete(input.pendingId);
+        pending.release(input.pendingId);
         store.emit();
         return toDocument(copy(d));
       }),

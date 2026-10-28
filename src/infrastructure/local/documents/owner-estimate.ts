@@ -1,5 +1,5 @@
+import { createPendingSpreadsheetSources } from "./pending-spreadsheet-sources";
 import type { OwnerEstimatePort } from "../../../modules/documents/application/owner-estimate-ports";
-import type { OESheet } from "../../../modules/documents/domain/owner-estimate";
 import {
   applyOEEdits,
   identifyOESheet,
@@ -21,40 +21,21 @@ export function createOwnerEstimateAdapter(
   store: LocalStore,
   lifecycle: SpreadsheetLifecycle = {},
 ): OwnerEstimatePort & { sources(): DocumentSource[] } {
-  let sequence = 0;
-  const pending = new Map<
-    string,
-    { name: string; bytes: ArrayBuffer; sha256: string; sheets: OESheet[] }
-  >();
+  const pending = createPendingSpreadsheetSources({
+    prefix: "oe-source-",
+    invalidFile: "Pilih XLSX OE dengan ukuran maksimal 10 MiB.",
+    sizeMismatch: "Ukuran berkas OE tidak sesuai.",
+    progress: "Membaca tabel OE",
+    parse: async (bytes) => {
+      const { parseOwnerEstimate } = await import("../../owner-estimate/parser");
+      return parseOwnerEstimate(bytes);
+    },
+  });
   const sources = new Map<string, DocumentSource>();
   return {
     sources: () => [...sources.values()].map(copy),
-    prepare: async (file, progress) => {
-      if (
-        !file.name.toLowerCase().endsWith(".xlsx") ||
-        file.size <= 0 ||
-        file.size > 10 * 1024 * 1024
-      )
-        throw new Error("Pilih XLSX OE dengan ukuran maksimal 10 MiB.");
-      progress("Membaca tabel OE");
-      const bytes = await file.arrayBuffer();
-      if (bytes.byteLength !== file.size) throw new Error("Ukuran berkas OE tidak sesuai.");
-      const { parseOwnerEstimate } = await import("../../owner-estimate/parser");
-      const sheets = await parseOwnerEstimate(bytes);
-      const sha256 = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))]
-        .map((b) => b.toString(16).padStart(2, "0"))
-        .join("");
-      const id = `oe-source-${++sequence}`;
-      pending.set(id, { name: file.name, bytes, sha256, sheets });
-      return {
-        id,
-        name: file.name,
-        sheets: sheets.map((s) => ({ id: s.id, name: s.name, rows: s.rows.length })),
-      };
-    },
-    release: (id) => {
-      pending.delete(id);
-    },
+    prepare: pending.prepare,
+    release: pending.release,
     publish: async (input) =>
       store.transaction(() => {
         store.proc(input.procurementId);
@@ -108,7 +89,7 @@ export function createOwnerEstimateAdapter(
           type: "UPLOADED",
           summary: `${d.name} selesai dibaca; menunggu pemeriksaan`,
         });
-        pending.delete(input.pendingId);
+        pending.release(input.pendingId);
         store.emit();
         return toDocument(copy(d));
       }),
