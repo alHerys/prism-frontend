@@ -1,42 +1,214 @@
-.procurement-detail-page .procurement-stage-content { grid-template-columns: minmax(0, 1fr); }
-.procurement-detail-page .procurement-stage-content > * { min-width: 0; }
-.procurement-detail-page .procurement-path { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0 0 24px; padding: 8px; border: 0; background: var(--surface); border-radius: 20px; }
-.procurement-detail-page .procurement-path button { padding: 15px 12px; gap: 10px; border-radius: 14px; font-size: 13px; font-weight: 500; color: var(--ink); min-width: 0; }
-.procurement-detail-page .procurement-path button > span { width: 30px; height: 30px; font-size: 12px; border-color: #d4dbd4; color: var(--muted); }
-.procurement-detail-page .procurement-path button.current { background: var(--accent, #155a37); color: #fff; box-shadow: none; }
-.procurement-detail-page .procurement-path button.current > span { background: #ffffff1f; color: #fff; border-color: #ffffff45; }
-.procurement-detail-page .procurement-path button.current small { color: var(--accent-fg-soft); }
-.procurement-detail-page .procurement-path button:not(.current):hover { background: var(--accent-wash); }
-.procurement-detail-page .procurement-path small { font-size: 10px; line-height: 1.45; margin-top: 4px; }
-.procurement-summary-layout { display: grid; grid-template-columns: minmax(240px, .72fr) minmax(0, 1.8fr); gap: 20px; align-items: start; }
-.procurement-summary-layout > .panel { min-width: 0; margin: 0; padding: 25px; }
-.procurement-detail-page .panel-header { align-items: flex-start; gap: 16px; }
-.procurement-detail-page .panel-header p { max-width: 60ch; font-size: 13px; color: var(--muted); margin-top: 6px; }
-.procurement-detail-page .stage-navigation { display: flex; align-items: center; justify-content: flex-end; gap: 12px; border: 0; padding: 24px 0 0; margin: 0; }
-.procurement-detail-page .stage-navigation .btn { min-height: 44px; font-size: 13px; }
-.procurement-detail-page .stage-navigation .btn:first-child:not(.primary) { margin-right: auto; }
-.procurement-detail-page .procurement-evaluation-heading { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin: 0; }
-.procurement-detail-page .evaluation-switch { display: flex; margin: 0; background: var(--surface); border-radius: 50px; border: 1px solid var(--border); padding: 4px; flex-shrink: 0; }
-.procurement-detail-page .evaluation-switch button { min-height: 40px; padding: 9px 21px; border-radius: 50px; font-size: 13px; color: var(--muted); border: 0; background: transparent; }
-.procurement-detail-page .evaluation-switch button.selected { color: #fff; background: var(--accent, #155a37); }
-@media (max-width: 1199px) {
-  .procurement-summary-layout { grid-template-columns: minmax(230px, .7fr) minmax(0, 1.5fr); }
-}
-@media (max-width: 1023px) {
-  .procurement-summary-layout { grid-template-columns: minmax(0, 1fr); }
-}
-@media (max-width: 639px) {
-  .procurement-detail-page .procurement-path { gap: 4px; padding: 5px; margin-bottom: 18px; border-radius: 17px; }
-  .procurement-detail-page .procurement-path button { padding: 12px 8px; gap: 8px; font-size: 11px; align-items: flex-start; }
-  .procurement-detail-page .procurement-path button > span { width: 23px; height: 23px; font-size: 10px; }
-  .procurement-detail-page .procurement-path small { font-size: 9px; }
-  .procurement-summary-layout > .panel { padding: 20px; }
-  .procurement-detail-page .stage-navigation { flex-direction: column-reverse; align-items: stretch; gap: 10px; }
-  .procurement-detail-page .stage-navigation .btn:first-child:not(.primary) { margin-right: 0; }
-  .procurement-detail-page .stage-navigation .btn { justify-content: center; }
-  .procurement-detail-page .procurement-evaluation-heading { flex-direction: column; align-items: stretch; gap: 12px; }
-  .procurement-detail-page .evaluation-switch { align-self: flex-start; }
-  .procurement-detail-page .evaluation-switch button { min-height: 38px; padding-inline: 22px; }
+.procurement-detail-page .procurement-stage-content {
+  grid-template-columns: minmax(0, 1fr);
 }
 
-.procurement-detail-page .procurement-stage-content { gap: 12px; }
+.procurement-detail-page .procurement-stage-content>* {
+  min-width: 0;
+}
+
+.procurement-detail-page .procurement-path {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 24px;
+  padding: 8px;
+  border: 0;
+  background: var(--surface);
+  border-radius: 20px;
+}
+
+.procurement-detail-page .procurement-path button {
+  padding: 15px 12px;
+  gap: 10px;
+  border-radius: 14px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+  min-width: 0;
+}
+
+.procurement-detail-page .procurement-path button>span {
+  width: 30px;
+  height: 30px;
+  font-size: 12px;
+  border-color: #d4dbd4;
+  color: var(--muted);
+}
+
+.procurement-detail-page .procurement-path button.current {
+  background: var(--accent, #155a37);
+  color: #fff;
+  box-shadow: none;
+}
+
+.procurement-detail-page .procurement-path button.current>span {
+  background: #ffffff1f;
+  color: #fff;
+  border-color: #ffffff45;
+}
+
+.procurement-detail-page .procurement-path button.current small {
+  color: var(--accent-fg-soft);
+}
+
+.procurement-detail-page .procurement-path button:not(.current):hover {
+  background: var(--accent-wash);
+}
+
+.procurement-detail-page .procurement-path small {
+  font-size: 10px;
+  line-height: 1.45;
+  margin-top: 4px;
+}
+
+.procurement-summary-layout {
+  display: grid;
+  grid-template-columns: minmax(240px, .72fr) minmax(0, 1.8fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.procurement-summary-layout>.panel {
+  min-width: 0;
+  margin: 0;
+  padding: 25px;
+}
+
+.procurement-detail-page .panel-header {
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.procurement-detail-page .panel-header p {
+  max-width: 60ch;
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 6px;
+}
+
+.procurement-detail-page .stage-navigation {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  border: 0;
+  padding: 24px 0 0;
+  margin: 0;
+}
+
+.procurement-detail-page .stage-navigation .btn {
+  min-height: 44px;
+  font-size: 13px;
+}
+
+.procurement-detail-page .stage-navigation .btn:first-child:not(.primary) {
+  margin-right: auto;
+}
+
+.procurement-detail-page .procurement-evaluation-heading {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin: 0;
+}
+
+.procurement-detail-page .evaluation-switch {
+  display: flex;
+  margin: 0;
+  background: var(--surface);
+  border-radius: 50px;
+  border: 1px solid var(--border);
+  padding: 4px;
+  flex-shrink: 0;
+}
+
+.procurement-detail-page .evaluation-switch button {
+  min-height: 40px;
+  padding: 9px 21px;
+  border-radius: 50px;
+  font-size: 13px;
+  color: var(--muted);
+  border: 0;
+  background: transparent;
+}
+
+.procurement-detail-page .evaluation-switch button.selected {
+  color: #fff;
+  background: var(--accent, #155a37);
+}
+
+@media (max-width: 1199px) {
+  .procurement-summary-layout {
+    grid-template-columns: minmax(230px, .7fr) minmax(0, 1.5fr);
+  }
+}
+
+@media (max-width: 1023px) {
+  .procurement-summary-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 639px) {
+  .procurement-detail-page .procurement-path {
+    gap: 4px;
+    padding: 5px;
+    margin-bottom: 18px;
+    border-radius: 17px;
+  }
+
+  .procurement-detail-page .procurement-path button {
+    padding: 12px 8px;
+    gap: 8px;
+    font-size: 11px;
+    align-items: flex-start;
+  }
+
+  .procurement-detail-page .procurement-path button>span {
+    width: 23px;
+    height: 23px;
+    font-size: 10px;
+  }
+
+  .procurement-detail-page .procurement-path small {
+    font-size: 9px;
+  }
+
+  .procurement-summary-layout>.panel {
+    padding: 20px;
+  }
+
+  .procurement-detail-page .stage-navigation {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .procurement-detail-page .stage-navigation .btn:first-child:not(.primary) {
+    margin-right: 0;
+  }
+
+  .procurement-detail-page .stage-navigation .btn {
+    justify-content: center;
+  }
+
+  .procurement-detail-page .procurement-evaluation-heading {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .procurement-detail-page .evaluation-switch {
+    align-self: flex-start;
+  }
+
+  .procurement-detail-page .evaluation-switch button {
+    min-height: 38px;
+    padding-inline: 22px;
+  }
+}
+
+.procurement-detail-page .procurement-stage-content {
+  gap: 12px;
+}

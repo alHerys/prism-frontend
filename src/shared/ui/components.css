@@ -1,13 +1,16 @@
 .page-tabs {
   flex-wrap: nowrap;
 }
+
 .page-tabs button[data-state="active"] {
   color: var(--blue);
   border-bottom-color: var(--blue);
 }
+
 .page-tab-content:focus-visible {
   outline-offset: 6px;
 }
+
 .select-trigger {
   display: inline-flex;
   justify-content: space-between;
@@ -23,14 +26,17 @@
   border-radius: 8px;
   text-align: left;
 }
-.select-trigger > span:first-child {
+
+.select-trigger>span:first-child {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
 .select-trigger[data-placeholder] {
   color: var(--muted);
 }
+
 .select-content {
   z-index: 80;
   min-width: var(--radix-select-trigger-width);
@@ -42,6 +48,7 @@
   background: var(--surface);
   box-shadow: 0 8px 24px #172b461c;
 }
+
 .select-item {
   position: relative;
   display: flex;
@@ -55,19 +62,23 @@
   cursor: pointer;
   outline: none;
 }
+
 .select-item[data-highlighted] {
   background: var(--blue-soft);
   color: var(--blue-deep);
 }
+
 .select-item[data-state="checked"] {
   font-weight: 600;
 }
+
 .select-scroll {
   display: flex;
   justify-content: center;
   padding: 6px;
   color: var(--muted);
 }
+
 .hint-content {
   z-index: 100;
   max-width: 280px;
@@ -79,22 +90,28 @@
   line-height: 1.5;
   box-shadow: 0 4px 14px #172b4624;
 }
+
 .hint-content svg {
   fill: var(--ink);
 }
+
 .field-error {
   color: #b42318;
   font-size: 12px;
 }
+
 .has-error input {
   border-color: #d92d20;
 }
+
 .upload-zone {
   cursor: default;
 }
+
 .upload-zone .btn {
   margin-top: 14px;
 }
+
 .upload-description {
   max-width: 55ch;
   margin: auto;
@@ -102,21 +119,26 @@
   color: var(--muted);
   line-height: 1.6;
 }
+
 .upload-zone.is-disabled {
   opacity: 0.65;
 }
+
 .component-source-panel {
   min-height: 0;
 }
+
 .component-source-panel h2 {
   margin-bottom: 18px;
 }
+
 .empty-copy {
   font-size: 13px;
   line-height: 1.6;
   max-width: 55ch;
   margin: 0 auto;
 }
+
 .loading-state {
   display: flex;
   align-items: center;
@@ -125,74 +147,91 @@
   padding: 24px;
   color: var(--muted);
 }
+
 .loading-indicator {
   animation: indicator-spin 1s linear infinite;
   color: var(--blue);
 }
+
 .error-state {
   border: 1px solid #f5c3c3;
   background: #fff5f5;
   border-radius: 12px;
   padding: 18px;
 }
-.error-state > div {
+
+.error-state>div {
   display: flex;
   align-items: flex-start;
   gap: 10px;
   color: #a22b20;
 }
+
 .error-state .btn {
   margin: 14px 0 0 30px;
 }
+
 @keyframes indicator-spin {
   to {
     transform: rotate(360deg);
   }
 }
+
 @media (prefers-reduced-motion: reduce) {
   .loading-indicator {
     animation: none;
   }
 }
+
 .page-tab-content {
   animation: tab-enter var(--motion-medium) var(--ease-out);
 }
+
 @keyframes tab-enter {
   from {
     transform: translateY(3px);
   }
+
   to {
     transform: translateY(0);
   }
 }
+
 .select-content[data-state="open"],
 .hint-content[data-state="delayed-open"] {
   animation: popover-enter 150ms var(--ease-out);
 }
+
 @keyframes popover-enter {
   from {
     transform: translateY(-3px);
   }
+
   to {
     transform: translateY(0);
   }
 }
+
 .bank-page .page-tab-content {
   display: flex;
   flex-direction: column;
   gap: 22px;
 }
-.bank-page .page-tab-content > .panel {
+
+.bank-page .page-tab-content>.panel {
   padding: 0;
   margin-bottom: 0;
   overflow: hidden;
 }
-.bank-page .page-tab-content > .grid > .panel {
+
+.bank-page .page-tab-content>.grid>.panel {
   padding: 0;
   margin-bottom: 0;
   overflow: hidden;
 }
+
 @media (prefers-reduced-motion: reduce) {
+
   .page-tab-content,
   .select-content,
   .hint-content {
@@ -200,7 +239,22 @@
   }
 }
 
-.upload-zone { position: relative; }
-.upload-zone .upload-picker-trigger::after { content: ""; position: absolute; inset: 0; cursor: pointer; }
-.upload-zone:focus-within { outline: 2px solid var(--accent); outline-offset: 3px; }
-.upload-zone.is-disabled .upload-picker-trigger::after { cursor: default; }
+.upload-zone {
+  position: relative;
+}
+
+.upload-zone .upload-picker-trigger::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+}
+
+.upload-zone:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.upload-zone.is-disabled .upload-picker-trigger::after {
+  cursor: default;
+}
