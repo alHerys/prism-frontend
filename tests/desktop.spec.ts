@@ -49,8 +49,15 @@ async function capture(page: Page, name: string) {
     await expect(page).toHaveScreenshot(`prism-${name}.png`, { fullPage: true, mask: name === 'review' ? [page.locator('embed.review-pdf-preview')] : [] });
   }
 }
+async function openA5Review(page: Page) {
+  await page.getByRole('navigation', { name: 'Tahap pengadaan' }).getByRole('button', { name: /Identitas & vendor/ }).click();
+  await page.getByRole('link', { name: 'PT Nusa Teknik Mandiri · Buka dokumen', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Pilih Dokumen', exact: true }).getByRole('link', { name: 'Buka Form A5', exact: true }).click();
+}
 async function returnToEvaluation(page: Page, module = 'HEA') {
   await expect(page).not.toHaveURL(/\/review\//);
+  const picker = page.getByRole('dialog', { name: 'Pilih Dokumen', exact: true });
+  if (await picker.count()) await picker.getByRole('button', { name: 'Tutup dokumen vendor', exact: true }).click();
   await expect(page.locator('.vendor-focus-shell, .procurement-path')).toBeVisible();
   if (await page.locator('.vendor-focus-shell').count()) await page.locator('.review-back').click();
   await page.getByRole('navigation', { name: 'Tahap pengadaan' }).getByRole('button', { name: /Evaluasi/ }).click();
@@ -84,7 +91,7 @@ test('desktop shell, sidebar, keyboard dialog and unsaved correction protection'
   await page.getByRole('link', { name: 'Lanjutkan Penggantian Jalur Pipa Terminal', exact: true }).click();
   await capture(page, 'procurement-detail');
   await tab(page, 'HEA');
-  await page.getByRole('link', { name: 'Periksa dokumen' }).first().click();
+  await openA5Review(page);
   await expect(page.getByRole('navigation', { name: 'Navigasi utama' })).toHaveCount(0);
   await capture(page, 'review');
   const confirmationRect = await page.getByRole('button', { name: 'Konfirmasi data', exact: true }).boundingBox();
@@ -105,13 +112,13 @@ test('desktop shell, sidebar, keyboard dialog and unsaved correction protection'
   await click(page, 'Kembali ke pengadaan');
   await dialog.getByRole('button', { name: 'Buang perubahan' }).click();
   await returnToEvaluation(page);
-  await page.getByRole('link', { name: 'Periksa dokumen' }).first().click();
+  await openA5Review(page);
   await expect(page.getByLabel('TKDN jasa (%)')).toHaveValue('30');
   await page.getByLabel('TKDN jasa (%)').fill('31');
   await click(page, 'Kembali ke pengadaan');
   await dialog.getByRole('button', { name: 'Simpan' }).click();
   await returnToEvaluation(page);
-  await page.getByRole('link', { name: 'Periksa dokumen' }).first().click();
+  await openA5Review(page);
   await expect(page.getByLabel('TKDN jasa (%)')).toHaveValue('31');
   await expect(page.getByText('Dikoreksi', { exact: true })).toBeVisible();
   await page.getByLabel('TKDN jasa (%)').fill('32');
@@ -122,7 +129,7 @@ test('desktop shell, sidebar, keyboard dialog and unsaved correction protection'
   await page.goBack();
   await dialog.getByRole('button', { name: 'Buang perubahan' }).click();
   await returnToEvaluation(page);
-  await page.getByRole('link', { name: 'Periksa dokumen' }).first().click();
+  await openA5Review(page);
   await expect(page.getByLabel('TKDN jasa (%)')).toHaveValue('31');
 });
 
@@ -286,7 +293,7 @@ test('direct routes and navigation load the same styles and preserve tab drafts'
   await page.getByRole('link', { name: 'Dashboard', exact: true }).click();
   await page.getByRole('link', { name: 'Lanjutkan Penggantian Jalur Pipa Terminal', exact: true }).click();
   await tab(page, 'HEA');
-  await page.getByRole('link', { name: 'Periksa dokumen' }).first().click();
+  await openA5Review(page);
   await compareStyles('/pengadaan/proc-terminal/review/doc-21', 'Form_A5_Nusa.pdf', ['.focus-head', '.review-editor', '.review-source']);
   await direct.close();
 });
