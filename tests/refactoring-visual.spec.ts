@@ -47,5 +47,11 @@ test("workspace dashboard and document picker", async ({ page }) => {
     .getByRole("link", { name: "PT Nusa Teknik Mandiri · Buka dokumen", exact: true })
     .click();
   await expect(page.getByRole("dialog", { name: "Pilih Dokumen", exact: true })).toBeVisible();
+  // The frozen phone baseline includes hover on the first document card.
+  // Make pointer state explicit after the modal settles instead of depending on
+  // where the opening click lands during its animation.
+  if (page.viewportSize()!.width < 640) {
+    await page.getByRole("link", { name: "Buka Form A5", exact: true }).hover();
+  }
   await expect(page).toHaveScreenshot("vendor-documents.png");
 });
