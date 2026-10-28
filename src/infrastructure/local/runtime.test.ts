@@ -10,12 +10,19 @@ it("keeps unrelated projections stable and exposes a complete view before notify
     expect(runtime.evaluations.queries.getSnapshot().events).toHaveLength(1);
   });
   const stop = runtime.procurement.queries.subscribe(listener);
-  await runtime.procurement.gateway.createProcurement({ name: "Test", number: "T-1", functionName: "Maintenance" });
+  await runtime.procurement.gateway.createProcurement({
+    name: "Test",
+    number: "T-1",
+    functionName: "Maintenance",
+  });
   expect(listener).toHaveBeenCalledTimes(1);
   expect(runtime.priceDeviation.queries.getSnapshot()).toBe(prices);
   expect(other.procurement.queries.getSnapshot().procurements).toEqual([]);
   expect(Object.isFrozen(runtime.procurement.queries.getSnapshot().procurements)).toBe(true);
   stop();
-  await runtime.procurement.gateway.addVendor(runtime.procurement.queries.getSnapshot().procurements[0].id, "Vendor");
+  await runtime.procurement.gateway.addVendor(
+    runtime.procurement.queries.getSnapshot().procurements[0].id,
+    "Vendor",
+  );
   expect(listener).toHaveBeenCalledTimes(1);
 });

@@ -1,20 +1,25 @@
 import type { ProcurementDetailModel } from "./view-models";
 import { useEffect, useState } from "react";
 import { useParams, useSearchParams } from "react-router";
-import { useProcurementCommands, useProcurementData } from "../../modules/procurement/presentation/binding";
+import {
+  useProcurementCommands,
+  useProcurementData,
+} from "../../modules/procurement/presentation/binding";
 import { errorMessage } from "../../shared/kernel/error-message";
 import { useToast } from "../../shared/ui/toast-provider";
 
 const retiredTabs: Record<string, string> = { dokumen: "ringkasan", riwayat: "hea" };
 
-export function useProcurementDetail() : ProcurementDetailModel {
+export function useProcurementDetail(): ProcurementDetailModel {
   const { id } = useParams();
   const service = useProcurementCommands();
   const state = useProcurementData();
   const [params, setParams] = useSearchParams();
   const requestedTab = params.get("tab");
   const replacementTab = requestedTab ? retiredTabs[requestedTab] : undefined;
-  const defaultTab = state.snapshots.some(s => s.procurementId === id && s.module === "HEA") ? "hea" : "ringkasan";
+  const defaultTab = state.snapshots.some((s) => s.procurementId === id && s.module === "HEA")
+    ? "hea"
+    : "ringkasan";
   const tab = replacementTab || requestedTab || defaultTab;
   useEffect(() => {
     if (!replacementTab) return;

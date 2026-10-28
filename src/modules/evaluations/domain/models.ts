@@ -1,4 +1,3 @@
-
 export type Module = "HEA" | "PRICE_DEVIATION" | "BANK" | "PROCUREMENT";
 
 export interface ResultRow {

@@ -2,8 +2,9 @@ import { useEffect } from "react";
 import { useBlocker } from "react-router";
 
 export function useUnsavedProfile(dirty: boolean) {
-  const blocker = useBlocker(({ currentLocation, nextLocation }) =>
-    dirty && currentLocation.pathname !== nextLocation.pathname,
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      dirty && currentLocation.pathname !== nextLocation.pathname,
   );
 
   useEffect(() => {

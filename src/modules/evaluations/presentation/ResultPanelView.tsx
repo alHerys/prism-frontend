@@ -20,16 +20,24 @@ export function ResultPanelView({ s, busy, detail, setDetail, exportResult }: Re
   return (
     <section className="panel evaluation-result">
       <div className="panel-header">
-        <div><h2>Leaderboard HEA</h2></div>
+        <div>
+          <h2>Leaderboard HEA</h2>
+        </div>
         <div className="evaluation-result-header">
           {exportButton}
-          <button className="btn" aria-expanded={detail} aria-haspopup="dialog" onClick={() => setDetail(!detail)}><Eye aria-hidden="true" />{detail ? "Tutup Detail" : "Lihat Detail"}</button>
+          <button
+            className="btn"
+            aria-expanded={detail}
+            aria-haspopup="dialog"
+            onClick={() => setDetail(!detail)}
+          >
+            <Eye aria-hidden="true" />
+            {detail ? "Tutup Detail" : "Lihat Detail"}
+          </button>
         </div>
       </div>
       {s.excluded.length > 0 && (
-        <div className="alert">
-          Hasil parsial · Belum dievaluasi: {s.excluded.join(", ")}.
-        </div>
+        <div className="alert">Hasil parsial · Belum dievaluasi: {s.excluded.join(", ")}.</div>
       )}
       <HEALeaderboard snapshot={s} />
       {detail && <HEAReportDialog key={s.id} snapshot={s} onClose={() => setDetail(false)} />}

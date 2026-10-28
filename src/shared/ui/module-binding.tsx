@@ -3,7 +3,13 @@ import type { ReactNode } from "react";
 import type { ReadStore } from "../kernel/read-store";
 export function createModuleBinding<Commands, Data>(name: string) {
   const Context = createContext<{ commands: Commands; queries: ReadStore<Data> } | null>(null);
-  function Provider({ value, children }: { value: { commands: Commands; queries: ReadStore<Data> }; children: ReactNode }) {
+  function Provider({
+    value,
+    children,
+  }: {
+    value: { commands: Commands; queries: ReadStore<Data> };
+    children: ReactNode;
+  }) {
     return <Context value={value}>{children}</Context>;
   }
   function useCommands() {

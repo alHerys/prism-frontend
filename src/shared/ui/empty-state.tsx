@@ -11,7 +11,7 @@ export function EmptyState({
   children?: ReactNode;
   headingLevel?: 1 | 2 | 3;
 }) {
-  const Heading = `h${headingLevel}` as 'h1' | 'h2' | 'h3';
+  const Heading = `h${headingLevel}` as "h1" | "h2" | "h3";
   return (
     <div className="empty">
       <FolderOpenIcon aria-hidden="true" />

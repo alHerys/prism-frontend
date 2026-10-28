@@ -35,12 +35,8 @@ describe("snapshot workbook", () => {
       "Rincian",
       "Jejak Sumber",
     ]);
-    expect(workbook.getWorksheet("Rincian")!.getCell("C2").value).toBe(
-      snapshot.rows[0].hea,
-    );
-    expect(workbook.getWorksheet("Ringkasan")!.getCell("B4").value).toBe(
-      snapshot.excluded[0],
-    );
+    expect(workbook.getWorksheet("Rincian")!.getCell("C2").value).toBe(snapshot.rows[0].hea);
+    expect(workbook.getWorksheet("Ringkasan")!.getCell("B4").value).toBe(snapshot.excluded[0]);
     const text = JSON.stringify(workbook.model);
     expect(text).toContain("Form-A5-Nusa.pdf");
     expect(text).toContain("1000000000");
@@ -60,8 +56,18 @@ describe("snapshot workbook", () => {
     const result: Snapshot = {
       ...snapshot,
       module: "PRICE_DEVIATION",
-      vendorId: "vendor-a", vendorName: "Synthetic Supplier",
-      inputs: { oe: { id: "oe", name: "oe.xlsx", kind: "OE", procurementId: "p1" }, offer: { id: "offer", name: "offer.xlsx", kind: "OFFER", procurementId: "p1", vendorId: "vendor-a" } },
+      vendorId: "vendor-a",
+      vendorName: "Synthetic Supplier",
+      inputs: {
+        oe: { id: "oe", name: "oe.xlsx", kind: "OE", procurementId: "p1" },
+        offer: {
+          id: "offer",
+          name: "offer.xlsx",
+          kind: "OFFER",
+          procurementId: "p1",
+          vendorId: "vendor-a",
+        },
+      },
       rows: [
         {
           description: "Pipa baja 4 inci",
@@ -87,9 +93,7 @@ describe("snapshot workbook", () => {
     expect(percentageText("1.10")).toBe("110%");
     expect(percentageText("0.80")).toBe("80%");
     expect(percentageText(".075")).toBe("7,5%");
-    expect(percentageText("0.1234567890123456789")).toBe(
-      "12,34567890123456789%",
-    );
+    expect(percentageText("0.1234567890123456789")).toBe("12,34567890123456789%");
     const { default: ExcelJS } = await import("exceljs");
     const reopened = new ExcelJS.Workbook();
     await reopened.xlsx.load(await workbook.xlsx.writeBuffer());
@@ -108,14 +112,8 @@ describe("snapshot workbook", () => {
       name: "Referensi pengecatan",
       number: "OE-2026",
     });
-    expect(workbook.getWorksheet("Ringkasan")!.getCell("B4").value).toBe(
-      "85000",
-    );
-    expect(workbook.getWorksheet("Ringkasan")!.getCell("B5").value).toBe(
-      "90000",
-    );
-    expect(workbook.getWorksheet("Ringkasan")!.getCell("B6").value).toBe(
-      "95000",
-    );
+    expect(workbook.getWorksheet("Ringkasan")!.getCell("B4").value).toBe("85000");
+    expect(workbook.getWorksheet("Ringkasan")!.getCell("B5").value).toBe("90000");
+    expect(workbook.getWorksheet("Ringkasan")!.getCell("B6").value).toBe("95000");
   });
 });

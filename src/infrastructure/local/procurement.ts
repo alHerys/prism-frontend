@@ -2,12 +2,18 @@ import type { Procurement } from "../../modules/procurement/domain/models";
 import type { LocalStore } from "./store";
 import { copy } from "../../shared/kernel/validation";
 import { validateProcurement, validateVendor } from "../../modules/procurement/domain/validation";
-export async function createProcurement(store: LocalStore, input: {
-  name: string;
-  number: string;
-  functionName: string;
-}) {
-  validateProcurement(input, store.state.procurements.map((p) => p.number));
+export async function createProcurement(
+  store: LocalStore,
+  input: {
+    name: string;
+    number: string;
+    functionName: string;
+  },
+) {
+  validateProcurement(
+    input,
+    store.state.procurements.map((p) => p.number),
+  );
   const p: Procurement = {
     ...input,
     id: store.id("proc"),
@@ -25,11 +31,24 @@ export async function createProcurement(store: LocalStore, input: {
   store.emit();
   return copy(p);
 }
-export async function addVendor(store: LocalStore, procurementId: string, name: string, afterSave?: (procurementId: string) => void) {
+export async function addVendor(
+  store: LocalStore,
+  procurementId: string,
+  name: string,
+  afterSave?: (procurementId: string) => void,
+) {
   return store.transaction(() => {
     store.proc(procurementId);
-    validateVendor(name, store.state.vendors.filter((v) => v.procurementId === procurementId).map((v) => v.name));
-    const v = { id: store.id("vendor"), procurementId, name: name.trim(), createdAt: new Date().toISOString() };
+    validateVendor(
+      name,
+      store.state.vendors.filter((v) => v.procurementId === procurementId).map((v) => v.name),
+    );
+    const v = {
+      id: store.id("vendor"),
+      procurementId,
+      name: name.trim(),
+      createdAt: new Date().toISOString(),
+    };
     store.state.vendors.push(v);
     store.event({
       procurementId,

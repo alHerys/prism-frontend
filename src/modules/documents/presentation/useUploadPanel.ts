@@ -22,21 +22,30 @@ export function useUploadPanel({
   scope?: "vendor" | "procurement";
   embedded?: boolean;
   initialKind?: "FORM_A5" | "OFFER";
-}) : UploadPanelModel {
+}): UploadPanelModel {
   const service = useDocumentsCommands();
   const state = useDocumentsData();
-  const currentDocument = scope === "procurement" ? currentOwnerEstimate(state.documents, procurementId) : undefined;
+  const currentDocument =
+    scope === "procurement" ? currentOwnerEstimate(state.documents, procurementId) : undefined;
   const toast = useToast();
   const navigate = useNavigate();
-  const [kind, setKind] = useState<DocumentKind>(scope === "procurement" ? "OE" : initialKind ?? "FORM_A5");
+  const [kind, setKind] = useState<DocumentKind>(
+    scope === "procurement" ? "OE" : (initialKind ?? "FORM_A5"),
+  );
   const vendor = vendorId || "";
   const [localBusy, setBusy] = useState(false);
   const [localProcessing, setProcessing] = useState("");
   const [localFailure, setFailure] = useState("");
   const oe = useOwnerEstimateImport(procurementId, currentDocument);
-  const offer = useSpreadsheetImport({ prepare: service.prepareOfferSpreadsheet, release: service.releaseOfferSpreadsheet,
-    publish: (pendingId, sheetId) => service.publishOfferSpreadsheet({ pendingId, sheetId, procurementId, vendorId: vendor }),
-    successMessage: service.reviewWorkflow === "SAVE_CONFIRMS" ? "Tabel penawaran selesai dibaca. Periksa lalu simpan data." : "Tabel penawaran selesai dibaca. Periksa data sebelum konfirmasi.",
+  const offer = useSpreadsheetImport({
+    prepare: service.prepareOfferSpreadsheet,
+    release: service.releaseOfferSpreadsheet,
+    publish: (pendingId, sheetId) =>
+      service.publishOfferSpreadsheet({ pendingId, sheetId, procurementId, vendorId: vendor }),
+    successMessage:
+      service.reviewWorkflow === "SAVE_CONFIRMS"
+        ? "Tabel penawaran selesai dibaca. Periksa lalu simpan data."
+        : "Tabel penawaran selesai dibaca. Periksa data sebelum konfirmasi.",
   });
   const busy = localBusy || oe.busy || offer.busy;
   const processing = oe.progress || offer.progress || localProcessing;
@@ -44,8 +53,16 @@ export function useUploadPanel({
   const [replacing, setReplacing] = useState(false);
   const [removalTarget, setRemovalTarget] = useState<DocumentRecord>();
   const [removalFailure, setRemovalFailure] = useState("");
-  const requestRemoval = () => { setRemovalFailure(""); setRemovalTarget(currentDocument); };
-  const cancelRemoval = () => { if (!busy) { setRemovalFailure(""); setRemovalTarget(undefined); } };
+  const requestRemoval = () => {
+    setRemovalFailure("");
+    setRemovalTarget(currentDocument);
+  };
+  const cancelRemoval = () => {
+    if (!busy) {
+      setRemovalFailure("");
+      setRemovalTarget(undefined);
+    }
+  };
   async function removeOwnerEstimate() {
     if (!removalTarget || busy) return;
     setBusy(true);
@@ -63,23 +80,46 @@ export function useUploadPanel({
       setBusy(false);
     }
   }
-  const beginReplacement = () => { setFailure(""); setReplacing(true); };
-  const cancelReplacement = () => { if (!busy) { oe.cancel(); setFailure(""); setReplacing(false); } };
+  const beginReplacement = () => {
+    setFailure("");
+    setReplacing(true);
+  };
+  const cancelReplacement = () => {
+    if (!busy) {
+      oe.cancel();
+      setFailure("");
+      setReplacing(false);
+    }
+  };
   async function upload(file: File) {
     setFailure("");
     if (busy) return;
-    if (kind === "OE") { await oe.upload(file); return; }
+    if (kind === "OE") {
+      await oe.upload(file);
+      return;
+    }
     if (!vendor) {
       setFailure("Pilih vendor sebelum mengunggah dokumen.");
       return;
     }
-    if (kind === "OFFER") { await offer.upload(file); return; }
+    if (kind === "OFFER") {
+      await offer.upload(file);
+      return;
+    }
     setBusy(true);
     try {
-      const document = await service.upload({ file, procurementId, kind,
-        vendorId: vendor,
-        ...(currentDocument ? { replacement: { id: currentDocument.id, revision: currentDocument.revision } } : {}),
-      }, setProcessing);
+      const document = await service.upload(
+        {
+          file,
+          procurementId,
+          kind,
+          vendorId: vendor,
+          ...(currentDocument
+            ? { replacement: { id: currentDocument.id, revision: currentDocument.revision } }
+            : {}),
+        },
+        setProcessing,
+      );
       toast("Dokumen selesai dibaca. Periksa data sebelum konfirmasi.");
       navigate(`/pengadaan/${procurementId}/review/${document.id}`);
     } catch (e) {
@@ -89,5 +129,29 @@ export function useUploadPanel({
       setProcessing("");
     }
   }
-  return { scope, embedded, kind, setKind, busy, processing, failure, upload, currentDocument, replacing, beginReplacement, cancelReplacement, removalTarget, removalFailure, requestRemoval, cancelRemoval, removeOwnerEstimate, offerChoice: offer.choice, chooseOfferSheet: offer.choose, cancelOfferImport: offer.cancel, oeChoice: oe.choice, chooseOESheet: oe.choose, cancelOEImport: oe.cancel };
+  return {
+    scope,
+    embedded,
+    kind,
+    setKind,
+    busy,
+    processing,
+    failure,
+    upload,
+    currentDocument,
+    replacing,
+    beginReplacement,
+    cancelReplacement,
+    removalTarget,
+    removalFailure,
+    requestRemoval,
+    cancelRemoval,
+    removeOwnerEstimate,
+    offerChoice: offer.choice,
+    chooseOfferSheet: offer.choose,
+    cancelOfferImport: offer.cancel,
+    oeChoice: oe.choice,
+    chooseOESheet: oe.choose,
+    cancelOEImport: oe.cancel,
+  };
 }

@@ -6,11 +6,22 @@ import "../../../shared/styles/focus.css";
 import { SourcePanel } from "../../../shared/ui/source-panel";
 import { fields } from "./review-fields";
 import type { ReviewModel } from "./view-models";
-export function ReviewSource({ d, focused, p, vendor, source }: Pick<ReviewModel, "d" | "focused" | "p" | "vendor" | "source"> & { d: DocumentRecord }) {
+export function ReviewSource({
+  d,
+  focused,
+  p,
+  vendor,
+  source,
+}: Pick<ReviewModel, "d" | "focused" | "p" | "vendor" | "source"> & { d: DocumentRecord }) {
   if (d.kind === "FORM_A5" && source) {
     return (
       <section id="review-source" className="review-source" aria-label="Dokumen sumber">
-        <embed className="review-pdf-preview" src={source.path} type="application/pdf" title={`Preview PDF ${d.name}`} />
+        <embed
+          className="review-pdf-preview"
+          src={source.path}
+          type="application/pdf"
+          title={`Preview PDF ${d.name}`}
+        />
       </section>
     );
   }
@@ -35,50 +46,58 @@ export function ReviewSource({ d, focused, p, vendor, source }: Pick<ReviewModel
     >
       <div className="paper">
         <div className="paper-header">
-          <h3>
-            {d.kind === "FORM_A5"
-              ? "FORM A5 · KOMITMEN TKDN"
-              : "RINCIAN HARGA SATUAN"}
-          </h3>
+          <h3>{d.kind === "FORM_A5" ? "FORM A5 · KOMITMEN TKDN" : "RINCIAN HARGA SATUAN"}</h3>
           <small>{vendor?.name || p.name}</small>
         </div>
         {d.candidate ? (
           <dl>
             {Object.entries(d.candidate).map(([key, value]) => (
-              <div
-                key={key}
-                className={`review-source-value${focused === key ? " selected" : ""}`}
-              >
+              <div key={key} className={`review-source-value${focused === key ? " selected" : ""}`}>
                 <dt>{fields[key as keyof A5Values]}</dt>
                 <dd>
                   {key.startsWith("tkdn")
-                    ? d.sources.find((s) => s.field === key)?.quote ||
-                    pct(value)
+                    ? d.sources.find((s) => s.field === key)?.quote || pct(value)
                     : money(value)}
                 </dd>
               </div>
             ))}
           </dl>
         ) : (
-          <div className="table-wrap" role="region" aria-label="Harga dari dokumen sumber" tabIndex={0}><DataTable rows={d.priceItems || []} label="Harga dari dokumen sumber" columns={[
-{ label: "Komponen", value: pair => pair.description, filter: pair => pair.category === "MATERIAL" ? "Material" : "Jasa" },
-{ label: "Harga", value: pair => d.kind === "OE" ? pair.oe : pair.offer, type: "decimal" },
-]}>{(pair) => (
+          <div
+            className="table-wrap"
+            role="region"
+            aria-label="Harga dari dokumen sumber"
+            tabIndex={0}
+          >
+            <DataTable
+              rows={d.priceItems || []}
+              label="Harga dari dokumen sumber"
+              columns={[
+                {
+                  label: "Komponen",
+                  value: (pair) => pair.description,
+                  filter: (pair) => (pair.category === "MATERIAL" ? "Material" : "Jasa"),
+                },
+                {
+                  label: "Harga",
+                  value: (pair) => (d.kind === "OE" ? pair.oe : pair.offer),
+                  type: "decimal",
+                },
+              ]}
+            >
+              {(pair) => (
                 <tr key={pair.id}>
                   <td>
                     {pair.description}
                     <small>
-                      {pair.category === "MATERIAL"
-                        ? "Material"
-                        : "Jasa"}{" "}
-                      · {pair.unit}
+                      {pair.category === "MATERIAL" ? "Material" : "Jasa"} · {pair.unit}
                     </small>
                   </td>
-                  <td>
-                    {money(d.kind === "OE" ? pair.oe : pair.offer)}
-                  </td>
+                  <td>{money(d.kind === "OE" ? pair.oe : pair.offer)}</td>
                 </tr>
-              )}</DataTable></div>
+              )}
+            </DataTable>
+          </div>
         )}
       </div>
     </SourcePanel>

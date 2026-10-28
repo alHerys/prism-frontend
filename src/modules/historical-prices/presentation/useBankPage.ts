@@ -3,8 +3,7 @@ import { useState } from "react";
 import { useHistoricalPricesCommands, useHistoricalPricesData } from "./binding";
 import { useWorkspacePreferences } from "../../../shared/ui/workspace-preferences";
 
-
-export function useBankPage() : BankPageModel {
+export function useBankPage(): BankPageModel {
   const { shouldNotify } = useWorkspacePreferences();
   const service = useHistoricalPricesCommands();
   const state = useHistoricalPricesData();
@@ -13,9 +12,7 @@ export function useBankPage() : BankPageModel {
   const [draftId, setDraftId] = useState("");
   const [functionName, setFunctionName] = useState("");
   const [period, setPeriod] = useState("");
-  const [procurementId, setProcurementId] = useState(
-    state.procurements[0]?.id ?? "",
-  );
+  const [procurementId, setProcurementId] = useState(state.procurements[0]?.id ?? "");
   const [busy, setBusy] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -25,9 +22,11 @@ export function useBankPage() : BankPageModel {
   const [estimateId, setEstimateId] = useState(preparedEstimate?.id ?? "");
   const draft = state.documents.find((d) => d.id === draftId);
   const estimate = state.estimates.find((e) => e.id === estimateId);
-  const selected = state.historicalItems.filter(item => item.unit === unit);
-  const selectedIds = selected.map(item => item.id);
-  const units = [...new Set(["m²", "m", "unit", ...state.historicalItems.map(item => item.unit)])];
+  const selected = state.historicalItems.filter((item) => item.unit === unit);
+  const selectedIds = selected.map((item) => item.id);
+  const units = [
+    ...new Set(["m²", "m", "unit", ...state.historicalItems.map((item) => item.unit)]),
+  ];
   const run = async (label: string, fn: () => Promise<unknown>) => {
     setBusy(label);
     setError("");
@@ -35,11 +34,7 @@ export function useBankPage() : BankPageModel {
     try {
       await fn();
     } catch (e) {
-      setError(
-        e instanceof Error
-          ? e.message
-          : "Proses belum berhasil. Silakan coba kembali.",
-      );
+      setError(e instanceof Error ? e.message : "Proses belum berhasil. Silakan coba kembali.");
     } finally {
       setBusy("");
     }
@@ -52,19 +47,13 @@ export function useBankPage() : BankPageModel {
       setPeriod(record.period ?? "");
       setFunctionName("");
       setShowUpload(false);
-      setNotice(
-        "Dokumen selesai dibaca. Periksa metadata dan sumber sebelum publikasi.",
-      );
+      setNotice("Dokumen selesai dibaca. Periksa metadata dan sumber sebelum publikasi.");
     });
   };
   const saveDraft = async () => {
     if (!draft) return;
     await run("Menyimpan perubahan", async () => {
-      await service.setHistoricalMetadata(
-        draft.id,
-        { functionName, period },
-        draft.revision,
-      );
+      await service.setHistoricalMetadata(draft.id, { functionName, period }, draft.revision);
       setNotice("Metadata tersimpan. Konfirmasi dokumen sebelum publikasi.");
     });
   };
@@ -83,18 +72,17 @@ export function useBankPage() : BankPageModel {
       setDraftId("");
     });
   };
-  const createEstimate = () => run("Menelaah referensi dan kebutuhan", async () => {
-    const result = await service.estimate({
-      description: need,
-      unit,
-      quantity,
-      referenceIds: selectedIds,
+  const createEstimate = () =>
+    run("Menelaah referensi dan kebutuhan", async () => {
+      const result = await service.estimate({
+        description: need,
+        unit,
+        quantity,
+        referenceIds: selectedIds,
+      });
+      setEstimateId(result.id);
+      setNotice("Estimasi selesai. Tinjau sumber dan batas penggunaannya.");
     });
-    setEstimateId(result.id);
-    setNotice(
-      "Estimasi selesai. Tinjau sumber dan batas penggunaannya.",
-    );
-  });
   return {
     state,
     showUpload,

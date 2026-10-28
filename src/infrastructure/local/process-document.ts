@@ -12,7 +12,11 @@ export async function processLocalDocument(
 ) {
   onProgress("Memeriksa berkas");
   const fixture = await recognizeFile(file, kind);
-  for (const label of ["Membaca isi dokumen", "Menyiapkan kandidat data", "Menyiapkan pemeriksaan"]) {
+  for (const label of [
+    "Membaca isi dokumen",
+    "Menyiapkan kandidat data",
+    "Menyiapkan pemeriksaan",
+  ]) {
     onProgress(label);
     await new Promise<void>((resolve) => setTimeout(resolve, 450));
   }

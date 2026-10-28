@@ -18,7 +18,6 @@ import { UploadZone } from "./shared/ui/upload-zone";
 import { Modal } from "./shared/ui/modal";
 import { Stepper } from "./shared/ui/stepper";
 
-
 const meta = {
   title: "PRISM/Komponen",
   parameters: { layout: "padded" },
@@ -64,11 +63,7 @@ function FormExample() {
   const [functionValue, setFunctionValue] = useState("");
   return (
     <div className="panel" style={{ maxWidth: 560 }}>
-      <Field
-        label="Judul pengadaan"
-        htmlFor="story-name"
-        help="Gunakan nama yang mudah dikenali."
-      >
+      <Field label="Judul pengadaan" htmlFor="story-name" help="Gunakan nama yang mudah dikenali.">
         <input
           id="story-name"
           aria-describedby="story-name-help"
@@ -103,11 +98,7 @@ function FormExample() {
           placeholder="Contoh: 2026"
         />
       </Field>
-      <Field
-        label="Nama vendor"
-        htmlFor="story-vendor"
-        help="Data vendor sudah dikonfirmasi."
-      >
+      <Field label="Nama vendor" htmlFor="story-vendor" help="Data vendor sudah dikonfirmasi.">
         <input id="story-vendor" disabled value="PT Nusa Teknik" readOnly />
       </Field>
     </div>
@@ -138,10 +129,7 @@ function TabsExample() {
                 ? "Pasangan item"
                 : "Riwayat"}
         </h2>
-        <p>
-          Pilih bagian pengadaan. Gunakan panah untuk berpindah fokus dan Enter
-          untuk membuka.
-        </p>
+        <p>Pilih bagian pengadaan. Gunakan panah untuk berpindah fokus dan Enter untuk membuka.</p>
       </div>
     </PageTabs>
   );
@@ -185,31 +173,38 @@ function TableExample() {
         </div>
       </TableToolbar>
       <div className="table-wrap">
-        <DataTable rows={rows.filter(row => (status === "all" || row.status === status) && row.name.toLocaleLowerCase("id").includes(search.toLocaleLowerCase("id")))} label="Contoh pengadaan" columns={[
-  { label: "Pengadaan", value: row => row.name },
-  { label: "Dokumen", value: row => row.count },
-  { label: "Kesiapan", value: row => row.status, filter: row => row.status === "review" ? "Perlu ditinjau" : "Terkonfirmasi" },
-]}>{(row) => (
-                <tr key={row.name}>
-                  <td>
-                    {row.name}
-                    <small>
-                      PGD-2026-{row.number} · Operasi
-                      Terminal
-                    </small>
-                  </td>
-                  <td>{row.count} dokumen</td>
-                  <td>
-                    <Badge
-                      tone={row.status === "review" ? "warning" : "success"}
-                    >
-                      {row.status === "review"
-                        ? "Perlu ditinjau"
-                        : "Terkonfirmasi"}
-                    </Badge>
-                  </td>
-                </tr>
-              )}</DataTable>
+        <DataTable
+          rows={rows.filter(
+            (row) =>
+              (status === "all" || row.status === status) &&
+              row.name.toLocaleLowerCase("id").includes(search.toLocaleLowerCase("id")),
+          )}
+          label="Contoh pengadaan"
+          columns={[
+            { label: "Pengadaan", value: (row) => row.name },
+            { label: "Dokumen", value: (row) => row.count },
+            {
+              label: "Kesiapan",
+              value: (row) => row.status,
+              filter: (row) => (row.status === "review" ? "Perlu ditinjau" : "Terkonfirmasi"),
+            },
+          ]}
+        >
+          {(row) => (
+            <tr key={row.name}>
+              <td>
+                {row.name}
+                <small>PGD-2026-{row.number} · Operasi Terminal</small>
+              </td>
+              <td>{row.count} dokumen</td>
+              <td>
+                <Badge tone={row.status === "review" ? "warning" : "success"}>
+                  {row.status === "review" ? "Perlu ditinjau" : "Terkonfirmasi"}
+                </Badge>
+              </td>
+            </tr>
+          )}
+        </DataTable>
       </div>
     </section>
   );
@@ -224,11 +219,11 @@ function UploadExample() {
         ariaLabel="Pilih berkas"
         onFiles={(files) => setName(files.map((file) => file.name).join(", "))}
       >
-        Tarik dokumen ke sini, atau pilih berkas dari komputer. PDF Form A5 atau
-        XLSX OE/penawaran, maksimum 10 MiB.
+        Tarik dokumen ke sini, atau pilih berkas dari komputer. PDF Form A5 atau XLSX OE/penawaran,
+        maksimum 10 MiB.
       </UploadZone>
       {name ? <p role="status">Berkas dipilih: {name}</p> : null}
-      <UploadZone disabled onFiles={() => { }} ariaLabel="Pilih berkas">
+      <UploadZone disabled onFiles={() => {}} ariaLabel="Pilih berkas">
         Membaca dokumen yang dipilih.
       </UploadZone>
       <LoadingState label="Membaca dokumen…" />
@@ -286,8 +281,7 @@ export const BuktiSumber: Story = {
           </div>
         </dl>
         <p className="evidence">
-          Nilai yang ditinjau berasal dari tabel komponen biaya dalam dokumen
-          yang dipilih.
+          Nilai yang ditinjau berasal dari tabel komponen biaya dalam dokumen yang dipilih.
         </p>
       </div>
     </SourcePanel>
@@ -299,8 +293,7 @@ function StateExample() {
     <div className="grid">
       <div className="panel">
         <EmptyState title="Belum ada snapshot hasil">
-          Konfirmasikan dokumen dan preferensi pengadaan untuk menjalankan
-          evaluasi.
+          Konfirmasikan dokumen dan preferensi pengadaan untuk menjalankan evaluasi.
         </EmptyState>
       </div>
       <div className="panel">

@@ -23,17 +23,32 @@ export function ReviewEditor({
   editPair,
   reviewWorkflow,
   save,
-}: Pick<ReviewModel, "d" | "ack" | "setAck" | "busy" | "setConfirm" | "setFocused" | "values" | "pairs" | "group" | "setGroup" | "dirty" | "setDirty" | "failure" | "changeValue" | "editPair" | "reviewWorkflow" | "save"> & { d: DocumentRecord }) {
+}: Pick<
+  ReviewModel,
+  | "d"
+  | "ack"
+  | "setAck"
+  | "busy"
+  | "setConfirm"
+  | "setFocused"
+  | "values"
+  | "pairs"
+  | "group"
+  | "setGroup"
+  | "dirty"
+  | "setDirty"
+  | "failure"
+  | "changeValue"
+  | "editPair"
+  | "reviewWorkflow"
+  | "save"
+> & { d: DocumentRecord }) {
   const saveConfirms = reviewWorkflow === "SAVE_CONFIRMS";
   return (
     <section className="panel review-editor">
       <div className="panel-header">
         <div>
-          <h2>
-            {values
-              ? "Nilai hasil pembacaan"
-              : "Kelompok harga dan pasangan"}
-          </h2>
+          <h2>{values ? "Nilai hasil pembacaan" : "Kelompok harga dan pasangan"}</h2>
           <p>
             {d.kind === "FORM_A5"
               ? "Sesuaikan dengan data terlampir sebenarnya pada Form A5"
@@ -42,7 +57,12 @@ export function ReviewEditor({
         </div>
       </div>
       {values ? (
-        <A5ValueFields values={values} candidate={d.candidate!} onChange={changeValue} onFocus={setFocused} />
+        <A5ValueFields
+          values={values}
+          candidate={d.candidate!}
+          onChange={changeValue}
+          onFocus={setFocused}
+        />
       ) : (
         <>
           <div className="field">
@@ -63,54 +83,60 @@ export function ReviewEditor({
             </select>
           </div>
           {d.kind === "OFFER" && (
-            <div className="table-wrap review-pairs" role="region" aria-label="Pasangan komponen harga" tabIndex={0}>
-              <DataTable rows={pairs} label="Pasangan komponen harga" columns={[
-  { label: "Pasangan", value: pair => pair.description, filter: pair => pair.matched ? "Terpasang" : "Belum dipasangkan" },
-  { label: "OE (Rp)", value: pair => pair.oe, type: "decimal" },
-  { label: "Penawaran (Rp)", value: pair => pair.offer, type: "decimal" },
-]}>{(pair, i) => (
-                    <tr key={pair.id}>
-                      <td>
-                        <label>
-                          <input
-                            type="checkbox"
-                            checked={pair.matched}
-                            onChange={(e) =>
-                              editPair(i, "matched", e.target.checked)
-                            }
-                          />{" "}
-                          {pair.description}
-                        </label>
-                        <small>
-                          {pair.category === "MATERIAL"
-                            ? "Material"
-                            : "Jasa"}{" "}
-                          · {pair.unit}
-                        </small>
-                        <small>{pair.source}</small>
-                      </td>
-                      <td>
+            <div
+              className="table-wrap review-pairs"
+              role="region"
+              aria-label="Pasangan komponen harga"
+              tabIndex={0}
+            >
+              <DataTable
+                rows={pairs}
+                label="Pasangan komponen harga"
+                columns={[
+                  {
+                    label: "Pasangan",
+                    value: (pair) => pair.description,
+                    filter: (pair) => (pair.matched ? "Terpasang" : "Belum dipasangkan"),
+                  },
+                  { label: "OE (Rp)", value: (pair) => pair.oe, type: "decimal" },
+                  { label: "Penawaran (Rp)", value: (pair) => pair.offer, type: "decimal" },
+                ]}
+              >
+                {(pair, i) => (
+                  <tr key={pair.id}>
+                    <td>
+                      <label>
                         <input
-                          aria-label={`OE ${pair.description}`}
-                          className="review-pair-price"
-                          value={pair.oe}
-                          onChange={(e) =>
-                            editPair(i, "oe", e.target.value)
-                          }
-                        />
-                      </td>
-                      <td>
-                        <input
-                          aria-label={`Penawaran ${pair.description}`}
-                          className="review-pair-price"
-                          value={pair.offer}
-                          onChange={(e) =>
-                            editPair(i, "offer", e.target.value)
-                          }
-                        />
-                      </td>
-                    </tr>
-                  )}</DataTable>
+                          type="checkbox"
+                          checked={pair.matched}
+                          onChange={(e) => editPair(i, "matched", e.target.checked)}
+                        />{" "}
+                        {pair.description}
+                      </label>
+                      <small>
+                        {pair.category === "MATERIAL" ? "Material" : "Jasa"} · {pair.unit}
+                      </small>
+                      <small>{pair.source}</small>
+                    </td>
+                    <td>
+                      <input
+                        aria-label={`OE ${pair.description}`}
+                        className="review-pair-price"
+                        value={pair.oe}
+                        onChange={(e) => editPair(i, "oe", e.target.value)}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        aria-label={`Penawaran ${pair.description}`}
+                        className="review-pair-price"
+                        value={pair.offer}
+                        onChange={(e) => editPair(i, "offer", e.target.value)}
+                      />
+                    </td>
+                  </tr>
+                )}
+              </DataTable>
             </div>
           )}
         </>
@@ -122,13 +148,8 @@ export function ReviewEditor({
             <p key={w}>{w}</p>
           ))}
           <label className="notice">
-            <input
-              type="checkbox"
-              checked={ack}
-              onChange={(e) => setAck(e.target.checked)}
-            />
-            Saya telah memeriksa peringatan dan memastikan nilai serta
-            pasangan sesuai sumber.
+            <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />
+            Saya telah memeriksa peringatan dan memastikan nilai serta pasangan sesuai sumber.
           </label>
         </div>
       )}
@@ -137,7 +158,13 @@ export function ReviewEditor({
           {failure}
         </div>
       )}
-      {saveConfirms && d.kind === "FORM_A5" && d.warnings.map(warning => <p className="alert review-warning" key={warning}>{warning}</p>)}
+      {saveConfirms &&
+        d.kind === "FORM_A5" &&
+        d.warnings.map((warning) => (
+          <p className="alert review-warning" key={warning}>
+            {warning}
+          </p>
+        ))}
       <div className="review-action">
         <button
           className="btn primary"
@@ -147,7 +174,10 @@ export function ReviewEditor({
             (d.kind !== "FORM_A5" && d.warnings.length > 0 && !ack) ||
             (!values && !group)
           }
-          onClick={() => { if (saveConfirms) void save(); else setConfirm(true); }}
+          onClick={() => {
+            if (saveConfirms) void save();
+            else setConfirm(true);
+          }}
         >
           <CheckCircle2 />
           {busy ? "Menyimpan…" : saveConfirms ? "Simpan" : "Konfirmasi data"}

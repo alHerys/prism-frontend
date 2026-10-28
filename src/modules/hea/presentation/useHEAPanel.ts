@@ -8,14 +8,21 @@ import { percentInput, ratioInput } from "../../../shared/formatting/percentage-
 import type { Procurement } from "../../procurement/domain/models";
 import { useToast } from "../../../shared/ui/toast-provider";
 
-export function useHEAPanel({ procurement: p }: { procurement: Procurement }) : HEAPanelModel {
+export function useHEAPanel({ procurement: p }: { procurement: Procurement }): HEAPanelModel {
   const service = useHEACommands();
   const state = useHEAData();
   const toast = useToast();
   const [params, setParams] = useSearchParams();
-  const eligibleDocumentIds = state.documents.filter(
-    d => d.procurementId === p.id && d.kind === "FORM_A5" && d.status === "CONFIRMED" && !d.removedAt && !d.supersededBy,
-  ).map(document => document.id);
+  const eligibleDocumentIds = state.documents
+    .filter(
+      (d) =>
+        d.procurementId === p.id &&
+        d.kind === "FORM_A5" &&
+        d.status === "CONFIRMED" &&
+        !d.removedAt &&
+        !d.supersededBy,
+    )
+    .map((document) => document.id);
   const [prefs, setPrefs] = useState({
     barang: p.preferences ? percentInput(p.preferences.preferensi_barang) : "",
     jasa: p.preferences ? percentInput(p.preferences.preferensi_jasa) : "",
@@ -24,19 +31,20 @@ export function useHEAPanel({ procurement: p }: { procurement: Procurement }) : 
   const running = useRef(false);
   const prefsComplete = !!prefs.barang.trim() && !!prefs.jasa.trim();
   const prefDirty =
-    prefs.barang !==
-    (p.preferences ? percentInput(p.preferences.preferensi_barang) : "") ||
-    prefs.jasa !==
-    (p.preferences ? percentInput(p.preferences.preferensi_jasa) : "");
+    prefs.barang !== (p.preferences ? percentInput(p.preferences.preferensi_barang) : "") ||
+    prefs.jasa !== (p.preferences ? percentInput(p.preferences.preferensi_jasa) : "");
   const snapshot =
     state.snapshots.find(
-      (s) =>
-        s.id === params.get("hasil") &&
-        s.procurementId === p.id &&
-        s.module === "HEA",
-    ) ||
-    state.snapshots.find((s) => s.procurementId === p.id && s.module === "HEA");
-  const chosen = snapshot && prefsComplete && !prefDirty && p.preferenceConfirmed && usesCurrentPreferences(snapshot, p) ? snapshot : undefined;
+      (s) => s.id === params.get("hasil") && s.procurementId === p.id && s.module === "HEA",
+    ) || state.snapshots.find((s) => s.procurementId === p.id && s.module === "HEA");
+  const chosen =
+    snapshot &&
+    prefsComplete &&
+    !prefDirty &&
+    p.preferenceConfirmed &&
+    usesCurrentPreferences(snapshot, p)
+      ? snapshot
+      : undefined;
   async function evaluate() {
     if (running.current || !prefsComplete) return;
     running.current = true;
@@ -46,8 +54,16 @@ export function useHEAPanel({ procurement: p }: { procurement: Procurement }) : 
         preferensi_barang: ratioInput(prefs.barang),
         preferensi_jasa: ratioInput(prefs.jasa),
       };
-      const result = await service.evaluateWithPreferences({ procurementId: p.id, preferences, expectedRevision: p.preferenceRevision, documentIds: eligibleDocumentIds });
-      setPrefs({ barang: percentInput(preferences.preferensi_barang), jasa: percentInput(preferences.preferensi_jasa) });
+      const result = await service.evaluateWithPreferences({
+        procurementId: p.id,
+        preferences,
+        expectedRevision: p.preferenceRevision,
+        documentIds: eligibleDocumentIds,
+      });
+      setPrefs({
+        barang: percentInput(preferences.preferensi_barang),
+        jasa: percentInput(preferences.preferensi_jasa),
+      });
       setParams({ tab: "hea", hasil: result.id });
       toast("Evaluasi HEA selesai. Hasil tersimpan.", false, "evaluation");
     } catch (error) {

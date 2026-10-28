@@ -1,19 +1,18 @@
 import { lazy, Suspense } from "react";
-import {
-  Link,
-  Route,
-  Routes,
-  useLocation
-} from "react-router";
+import { Link, Route, Routes, useLocation } from "react-router";
 import { Dashboard } from "../../pages/dashboard/Dashboard";
 import { LoadingState } from "../../shared/ui/loading-state";
 import { EmptyState as Empty } from "../../shared/ui/empty-state";
 
 const ProcurementList = lazy(() =>
-  import("../../modules/procurement/presentation/ProcurementList").then((m) => ({ default: m.ProcurementList })),
+  import("../../modules/procurement/presentation/ProcurementList").then((m) => ({
+    default: m.ProcurementList,
+  })),
 );
 const ProcurementDetail = lazy(() =>
-  import("../../pages/procurement/ProcurementDetail").then((m) => ({ default: m.ProcurementDetail })),
+  import("../../pages/procurement/ProcurementDetail").then((m) => ({
+    default: m.ProcurementDetail,
+  })),
 );
 const VendorDocuments = lazy(() =>
   import("../../pages/procurement/VendorDocuments").then((m) => ({ default: m.VendorDocuments })),
@@ -21,7 +20,11 @@ const VendorDocuments = lazy(() =>
 const Review = lazy(() =>
   import("../../modules/documents/presentation/Review").then((m) => ({ default: m.Review })),
 );
-const A5IntakeReview = lazy(() => import("../../modules/documents/presentation/A5IntakeReview").then(m => ({ default: m.A5IntakeReview })));
+const A5IntakeReview = lazy(() =>
+  import("../../modules/documents/presentation/A5IntakeReview").then((m) => ({
+    default: m.A5IntakeReview,
+  })),
+);
 const Bank = lazy(() => import("../../modules/historical-prices/presentation/BankPage"));
 const HistoryPage = lazy(() => import("../../pages/history/HistoryPage"));
 const SettingsPage = lazy(() => import("../../pages/settings/SettingsPage"));
@@ -40,10 +43,7 @@ export function AppRoutes() {
       <Routes>
         <Route path="/" element={<Dashboard />} />
         <Route path="/pengadaan" element={<ProcurementList />} />
-        <Route
-          path="/pengadaan/:id"
-          element={<ProcurementDetail key={location.pathname} />}
-        />
+        <Route path="/pengadaan/:id" element={<ProcurementDetail key={location.pathname} />} />
         <Route
           path="/pengadaan/:id/vendor/:vendorId"
           element={<VendorDocuments key={location.pathname} />}
@@ -52,14 +52,14 @@ export function AppRoutes() {
           path="/pengadaan/:id/review/:documentId"
           element={<Review key={location.pathname} />}
         />
-        <Route path="/pengadaan/:id/impor-a5/:batchId" element={<A5IntakeReview key={location.pathname} />} />
+        <Route
+          path="/pengadaan/:id/impor-a5/:batchId"
+          element={<A5IntakeReview key={location.pathname} />}
+        />
         <Route path="/bank" element={<Bank />} />
         <Route path="/pengaturan" element={<SettingsPage />} />
         <Route path="/bantuan" element={<HelpPage />} />
-        <Route
-          path="/riwayat"
-          element={<HistoryPage />}
-        />
+        <Route path="/riwayat" element={<HistoryPage />} />
         <Route
           path="*"
           element={
@@ -73,5 +73,4 @@ export function AppRoutes() {
       </Routes>
     </Suspense>
   );
-
 }

@@ -10,4 +10,8 @@ export interface PriceDeviationData {
 }
 export type PriceDeviationQueries = ReadStore<PriceDeviationData>;
 
-export { resolvePriceSnapshotScope, requirePriceSnapshot, currentPriceSources } from "../domain/snapshot-scope";
+export {
+  resolvePriceSnapshotScope,
+  requirePriceSnapshot,
+  currentPriceSources,
+} from "../domain/snapshot-scope";

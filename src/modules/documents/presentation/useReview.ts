@@ -10,21 +10,22 @@ import type { PricePair } from "../../price-deviation/domain/models";
 import { useToast } from "../../../shared/ui/toast-provider";
 import { useUnsavedReview } from "./useUnsavedReview";
 
-export function useReview() : ReviewModel {
+export function useReview(): ReviewModel {
   const { id, documentId } = useParams();
   const service = useDocumentsCommands();
   const state = useDocumentsData();
-  const d = state.documents.find(
-    (d) => d.id === documentId && d.procurementId === id,
-  );
+  const d = state.documents.find((d) => d.id === documentId && d.procurementId === id);
   const navigate = useNavigate();
   const location = useLocation();
   const origin: unknown = location.state?.reviewReturnTo;
   // Accept only the evaluation page for this procurement, never an arbitrary URL.
   const evaluationPath = `/pengadaan/${id}`;
-  const returnTo = typeof origin === "string" && origin.split("?")[0] === evaluationPath
-    && ["hea", "harga"].includes(new URLSearchParams(origin.split("?")[1]).get("tab") ?? "")
-    ? origin : undefined;
+  const returnTo =
+    typeof origin === "string" &&
+    origin.split("?")[0] === evaluationPath &&
+    ["hea", "harga"].includes(new URLSearchParams(origin.split("?")[1]).get("tab") ?? "")
+      ? origin
+      : undefined;
   const toast = useToast();
   const [showSource, setShowSource] = useState(true);
   const [ack, setAck] = useState(false);
@@ -35,15 +36,13 @@ export function useReview() : ReviewModel {
   const [values, setValues] = useState<A5Values | undefined>(
     d?.reviewed
       ? {
-        ...d.reviewed,
-        tkdn_barang: toPercent(d.reviewed.tkdn_barang),
-        tkdn_jasa: toPercent(d.reviewed.tkdn_jasa),
-      }
+          ...d.reviewed,
+          tkdn_barang: toPercent(d.reviewed.tkdn_barang),
+          tkdn_jasa: toPercent(d.reviewed.tkdn_jasa),
+        }
       : undefined,
   );
-  const [pairs, setPairs] = useState<PricePair[]>(() =>
-    structuredClone(d?.pairs || []),
-  );
+  const [pairs, setPairs] = useState<PricePair[]>(() => structuredClone(d?.pairs || []));
   const [group, setGroup] = useState(d?.selectedGroup || "");
   const [dirty, setDirty] = useState(false);
   const [failure, setFailure] = useState("");
@@ -58,18 +57,30 @@ export function useReview() : ReviewModel {
   const vendor = state.vendors.find((v) => v.id === d?.vendorId);
   const source = service.availableSources().find((f) => f.id === d?.sourceId);
   const back = () => {
-    return navigate(returnTo ?? (d?.vendorId
-      ? `/pengadaan/${id}?tab=ringkasan&vendor=${encodeURIComponent(d.vendorId)}`
-      : `/pengadaan/${id}?tab=ringkasan`));
+    return navigate(
+      returnTo ??
+        (d?.vendorId
+          ? `/pengadaan/${id}?tab=ringkasan&vendor=${encodeURIComponent(d.vendorId)}`
+          : `/pengadaan/${id}?tab=ringkasan`),
+    );
   };
   function changeValue(key: keyof A5Values, value: string) {
     setValues((v) => (v ? { ...v, [key]: value } : v));
     setDirty(true);
     setAck(false);
   }
-  const saveInput = () => ({ document: d!, values: values ? {
-    ...values, tkdn_barang: toRatio(values.tkdn_barang), tkdn_jasa: toRatio(values.tkdn_jasa),
-  } : undefined, group, pairs });
+  const saveInput = () => ({
+    document: d!,
+    values: values
+      ? {
+          ...values,
+          tkdn_barang: toRatio(values.tkdn_barang),
+          tkdn_jasa: toRatio(values.tkdn_jasa),
+        }
+      : undefined,
+    group,
+    pairs,
+  });
   async function save() {
     setFailure("");
     setBusy(true);
@@ -77,13 +88,13 @@ export function useReview() : ReviewModel {
       await service.saveReview(saveInput());
       setDirty(false);
       toast(
-        service.reviewWorkflow === "SAVE_CONFIRMS" ? "Perubahan disimpan." : "Perubahan disimpan. Konfirmasi diperlukan untuk data yang berubah.",
+        service.reviewWorkflow === "SAVE_CONFIRMS"
+          ? "Perubahan disimpan."
+          : "Perubahan disimpan. Konfirmasi diperlukan untuk data yang berubah.",
       );
       return true;
     } catch (e) {
-      setFailure(
-        e instanceof Error ? e.message : "Perubahan belum dapat disimpan.",
-      );
+      setFailure(e instanceof Error ? e.message : "Perubahan belum dapat disimpan.");
       return false;
     } finally {
       setBusy(false);
@@ -120,7 +131,11 @@ export function useReview() : ReviewModel {
     setBusy(true);
     setRemovalFailure("");
     try {
-      await service.removeVendorDocument(removalTarget.procurementId, removalTarget.id, removalTarget.revision);
+      await service.removeVendorDocument(
+        removalTarget.procurementId,
+        removalTarget.id,
+        removalTarget.revision,
+      );
       setDirty(false);
       setRemovalTarget(undefined);
       toast("Dokumen dihapus dari vendor.");
@@ -131,20 +146,18 @@ export function useReview() : ReviewModel {
       setBusy(false);
     }
   }
-  function editPair(
-    index: number,
-    key: "oe" | "offer" | "matched",
-    value: string | boolean,
-  ) {
-    setPairs((old) =>
-      old.map((pair, i) => (i === index ? { ...pair, [key]: value } : pair)),
-    );
+  function editPair(index: number, key: "oe" | "offer" | "matched", value: string | boolean) {
+    setPairs((old) => old.map((pair, i) => (i === index ? { ...pair, [key]: value } : pair)));
     setDirty(true);
     setAck(false);
   }
   return {
     reviewWorkflow: service.reviewWorkflow,
-    removalTarget, removalFailure, requestRemoval, cancelRemoval, removeDocument,
+    removalTarget,
+    removalFailure,
+    requestRemoval,
+    cancelRemoval,
+    removeDocument,
     id,
     state,
     d,

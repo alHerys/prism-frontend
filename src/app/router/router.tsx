@@ -7,13 +7,16 @@ import { AppShell } from "../layout/AppShell";
 import { preferencesStorage } from "../bootstrap/runtime";
 import type { Application } from "../bootstrap/application";
 
-export const createAppRouter = (application: Application) => createBrowserRouter([
-  {
-    path: "*",
-    element: (
-      <ApplicationProviders application={application} preferencesStorage={preferencesStorage}><ToastProvider>
-        <AppShell />
-      </ToastProvider></ApplicationProviders>
-    ),
-  },
-]);
+export const createAppRouter = (application: Application) =>
+  createBrowserRouter([
+    {
+      path: "*",
+      element: (
+        <ApplicationProviders application={application} preferencesStorage={preferencesStorage}>
+          <ToastProvider>
+            <AppShell />
+          </ToastProvider>
+        </ApplicationProviders>
+      ),
+    },
+  ]);

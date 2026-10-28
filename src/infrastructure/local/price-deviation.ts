@@ -1,15 +1,22 @@
 import { toDocument, toLocalDocument } from "./document-mapping";
 import { ensureCurrentDocument } from "../../modules/documents/domain/replacement";
-import { selectedGroup, reviewedPairs, confirmedPairs } from "../../modules/price-deviation/domain/review";
+import {
+  selectedGroup,
+  reviewedPairs,
+  confirmedPairs,
+} from "../../modules/price-deviation/domain/review";
 import registry from "./fixtures/file-registry.json";
 import type { PricePair } from "../../modules/price-deviation/domain/models";
-import {
-  PAIR_FIXTURES
-} from "./fixtures";
+import { PAIR_FIXTURES } from "./fixtures";
 import { snapshot } from "./snapshots";
 import type { LocalStore } from "./store";
 import { DomainError, copy, equalValues } from "../../shared/kernel/validation";
-export async function selectGroup(store: LocalStore, id: string, group: string, expectedRevision: number) {
+export async function selectGroup(
+  store: LocalStore,
+  id: string,
+  group: string,
+  expectedRevision: number,
+) {
   const d = store.doc(id);
   ensureCurrentDocument(d);
   store.check(d.revision, expectedRevision);
@@ -19,11 +26,20 @@ export async function selectGroup(store: LocalStore, id: string, group: string, 
   store.emit();
   return copy(d);
 }
-export async function reviewPairs(store: LocalStore, id: string, pairs: PricePair[], expectedRevision: number) {
+export async function reviewPairs(
+  store: LocalStore,
+  id: string,
+  pairs: PricePair[],
+  expectedRevision: number,
+) {
   const d = store.doc(id);
   ensureCurrentDocument(d);
   store.check(d.revision, expectedRevision);
-  const reviewed = reviewedPairs(toDocument(d), pairs, PAIR_FIXTURES.map((pair) => pair.id));
+  const reviewed = reviewedPairs(
+    toDocument(d),
+    pairs,
+    PAIR_FIXTURES.map((pair) => pair.id),
+  );
   if (!reviewed) return copy(d);
   Object.assign(d, toLocalDocument(reviewed));
   store.event({
@@ -35,7 +51,12 @@ export async function reviewPairs(store: LocalStore, id: string, pairs: PricePai
   store.emit();
   return copy(d);
 }
-export async function confirmPairs(store: LocalStore, id: string, expectedRevision: number, acknowledged = false) {
+export async function confirmPairs(
+  store: LocalStore,
+  id: string,
+  expectedRevision: number,
+  acknowledged = false,
+) {
   const d = store.doc(id);
   ensureCurrentDocument(d);
   store.check(d.revision, expectedRevision);
@@ -51,10 +72,20 @@ export async function confirmPairs(store: LocalStore, id: string, expectedRevisi
   store.emit();
   return copy(d);
 }
-export async function evaluateDeviation(store: LocalStore, procurementId: string, oeId: string, offerId: string) {
+export async function evaluateDeviation(
+  store: LocalStore,
+  procurementId: string,
+  oeId: string,
+  offerId: string,
+) {
   return buildDeviation(store, procurementId, oeId, offerId);
 }
-export function buildDeviation(store: LocalStore, procurementId: string, oeId: string, offerId: string) {
+export function buildDeviation(
+  store: LocalStore,
+  procurementId: string,
+  oeId: string,
+  offerId: string,
+) {
   store.proc(procurementId);
   const oe = store.doc(oeId),
     offer = store.doc(offerId);
@@ -66,36 +97,25 @@ export function buildDeviation(store: LocalStore, procurementId: string, oeId: s
     oe.kind !== "OE" ||
     offer.kind !== "OFFER"
   )
-    throw new DomainError(
-      "WRONG_SCOPE",
-      "Pilih OE dan penawaran dalam pengadaan ini.",
-    );
+    throw new DomainError("WRONG_SCOPE", "Pilih OE dan penawaran dalam pengadaan ini.");
   if (
     oe.status !== "CONFIRMED" ||
     offer.status !== "CONFIRMED" ||
     oe.selectedGroup !== "Harga satuan material dan jasa" ||
     offer.selectedGroup !== "Harga satuan material dan jasa"
   )
-    throw new DomainError(
-      "CONFIRMATION_REQUIRED",
-      "Pilih kelompok dan konfirmasi kedua sumber.",
-    );
-  const vendor = store.state.vendors.find(v => v.id === offer.vendorId && v.procurementId === procurementId);
-  if (!vendor) throw new DomainError("WRONG_SCOPE", "Penawaran harus dimiliki vendor dalam pengadaan ini.");
-  const oeSource = registry.find(
-    (file) => file.id === oe.fixtureId && file.kind === "OE",
+    throw new DomainError("CONFIRMATION_REQUIRED", "Pilih kelompok dan konfirmasi kedua sumber.");
+  const vendor = store.state.vendors.find(
+    (v) => v.id === offer.vendorId && v.procurementId === procurementId,
   );
-  const offerSource = registry.find(
-    (file) => file.id === offer.fixtureId && file.kind === "OFFER",
-  );
+  if (!vendor)
+    throw new DomainError("WRONG_SCOPE", "Penawaran harus dimiliki vendor dalam pengadaan ini.");
+  const oeSource = registry.find((file) => file.id === oe.fixtureId && file.kind === "OE");
+  const offerSource = registry.find((file) => file.id === offer.fixtureId && file.kind === "OFFER");
   if (!oeSource || !offerSource)
     throw new DomainError("UNAVAILABLE", "Sumber evaluasi belum tersedia.");
   const selected = offer.pairs.filter((p) => p.confirmed && p.matched);
-  if (!selected.length)
-    throw new DomainError(
-      "PAIR_REQUIRED",
-      "Tidak ada pasangan terkonfirmasi.",
-    );
+  if (!selected.length) throw new DomainError("PAIR_REQUIRED", "Tidak ada pasangan terkonfirmasi.");
   if (
     selected.some((p) => {
       const oeRow = oeSource.rows?.find((row) => row.id === p.id),
@@ -109,10 +129,7 @@ export function buildDeviation(store: LocalStore, procurementId: string, oeId: s
         p.category !== offerRow.category ||
         p.unit !== oeRow.unit ||
         p.unit !== offerRow.unit ||
-        !equalValues(
-          { oe: p.oe, offer: p.offer },
-          { oe: oeRow.oe, offer: offerRow.offer },
-        )
+        !equalValues({ oe: p.oe, offer: p.offer }, { oe: oeRow.oe, offer: offerRow.offer })
       );
     })
   )
@@ -127,15 +144,11 @@ export function buildDeviation(store: LocalStore, procurementId: string, oeId: s
     oe: p.oe,
     offer: p.offer,
     source: `${oe.name} · ${oeSource.rows?.find((row) => row.id === p.id)?.source} / ${offer.name} · ${offerSource.rows?.find((row) => row.id === p.id)?.source}`,
-    percentageAgainstOE:
-      p.id === "pipe" ? "1.25" : p.id === "install" ? "1.10" : "0.80",
-    deviation:
-      p.id === "pipe" ? "0.25" : p.id === "install" ? "0.10" : "-0.20",
+    percentageAgainstOE: p.id === "pipe" ? "1.25" : p.id === "install" ? "1.10" : "0.80",
+    deviation: p.id === "pipe" ? "0.25" : p.id === "install" ? "0.10" : "-0.20",
     classification: p.id === "pipe" ? "TIMPANG" : "TIDAK_TIMPANG",
   }));
-  const excluded = offer.pairs
-    .filter((p) => !p.confirmed)
-    .map((p) => p.description);
+  const excluded = offer.pairs.filter((p) => !p.confirmed).map((p) => p.description);
   return snapshot(store, {
     procurementId,
     module: "PRICE_DEVIATION",

@@ -7,8 +7,7 @@ export function percentInput(value: string) {
 }
 export function ratioInput(value: string) {
   const v = value.replace(",", ".");
-  if (!/^\d+(\.\d+)?$/.test(v))
-    throw new Error("Isi persentase dengan angka 0 hingga 100.");
+  if (!/^\d+(\.\d+)?$/.test(v)) throw new Error("Isi persentase dengan angka 0 hingga 100.");
   const [w, f = ""] = v.split(".");
   const digits = w.padStart(3, "0");
   return `${digits.slice(0, -2)}.${digits.slice(-2)}${f}`;

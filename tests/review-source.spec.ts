@@ -8,8 +8,10 @@ test("confirmed OE opens the read-only spreadsheet across the page", async ({ pa
   await expect(page.getByRole("treegrid").locator("input,textarea")).toHaveCount(0);
   const evidence = page.getByRole("region", { name: "Spreadsheet Owner Estimate" });
   await expect(evidence).toContainText("pipa baja 4 inci");
-  expect((await evidence.boundingBox())!.width).toBeGreaterThan(page.viewportSize()!.width * .85);
-  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect((await evidence.boundingBox())!.width).toBeGreaterThan(page.viewportSize()!.width * 0.85);
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    .toBe(true);
   await page.screenshot({ path: info.outputPath("oe-spreadsheet.png"), fullPage: false });
   await page.getByRole("button", { name: "Kembali ke pengadaan", exact: true }).click();
   await expect(page).not.toHaveURL(/review/);
@@ -19,13 +21,19 @@ async function openDrawer(page: import("@playwright/test").Page) {
   await expect(page.locator(".a5-review-header")).toBeVisible();
   const opener = page.getByRole("button", { name: "Periksa nilai", exact: true });
   if (await opener.count()) await opener.click();
-  await expect(page.getByRole("complementary", { name: "Panel koreksi", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("complementary", { name: "Panel koreksi", exact: true }),
+  ).toBeVisible();
 }
 
-test("native PDF and compact header retain correction, confirmation and vendor return", async ({ page }, info) => {
+test("native PDF and compact header retain correction, confirmation and vendor return", async ({
+  page,
+}, info) => {
   const errors: string[] = [];
-  page.on("pageerror", error => errors.push(error.message));
-  const response = page.waitForResponse(response => response.url().endsWith("/files/Form-A5-Nusa.pdf"));
+  page.on("pageerror", (error) => errors.push(error.message));
+  const response = page.waitForResponse((response) =>
+    response.url().endsWith("/files/Form-A5-Nusa.pdf"),
+  );
   await page.goto("/pengadaan/proc-terminal/review/doc-21");
   const file = await response;
   expect(file.status()).toBe(200);
@@ -36,15 +44,27 @@ test("native PDF and compact header retain correction, confirmation and vendor r
   const pdf = page.locator("embed.review-pdf-preview");
   await expect(pdf).toHaveAttribute("type", "application/pdf");
   await expect(pdf).toHaveAttribute("src", "/files/Form-A5-Nusa.pdf");
-  await expect(page.locator("header").getByRole("heading", { name: "Form_A5_Nusa.pdf", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^(Tutup|Tampilkan) bukti sumber$/ })).toHaveCount(0);
+  await expect(
+    page.locator("header").getByRole("heading", { name: "Form_A5_Nusa.pdf", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: /^(Tutup|Tampilkan) bukti sumber$/ })).toHaveCount(
+    0,
+  );
   await expect(page.locator("#review-source > .panel-header")).toHaveCount(0);
-  await expect(page.locator(".review-document-bar, .review-document-identity, .pdf-preview-toolbar")).toHaveCount(0);
-  await expect(page.getByText("PRC-2026-001 · PT Nusa Teknik Mandiri", { exact: true })).toHaveCount(0);
+  await expect(
+    page.locator(".review-document-bar, .review-document-identity, .pdf-preview-toolbar"),
+  ).toHaveCount(0);
+  await expect(
+    page.getByText("PRC-2026-001 · PT Nusa Teknik Mandiri", { exact: true }),
+  ).toHaveCount(0);
   await expect(page.getByText("Terkonfirmasi", { exact: true })).toHaveCount(0);
   await openDrawer(page);
-  await expect(page.getByText("Sesuaikan dengan data terlampir sebenarnya pada Form A5", { exact: true })).toBeVisible();
-  await expect(page.getByLabel("Harga Penawaran Barang", { exact: true })).toHaveValue("1.000.000.000");
+  await expect(
+    page.getByText("Sesuaikan dengan data terlampir sebenarnya pada Form A5", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Harga Penawaran Barang", { exact: true })).toHaveValue(
+    "1.000.000.000",
+  );
   await expect(page.getByLabel("Harga Penawaran Jasa", { exact: true })).toHaveValue("300.000.000");
   await expect(page.getByLabel("Komponen Bukan Biaya", { exact: true })).toHaveValue("25.000.000");
   const sourceBounds = await pdf.boundingBox();
@@ -53,8 +73,14 @@ test("native PDF and compact header retain correction, confirmation and vendor r
     expect(sourceBounds!.width).toBeGreaterThan(editorBounds!.width * 1.8);
     expect(editorBounds!.x).toBeGreaterThan(sourceBounds!.x);
   }
-  expect(sourceBounds!.height).toBeGreaterThan(page.viewportSize()!.height * .65);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight)).toBe(true);
+  expect(sourceBounds!.height).toBeGreaterThan(page.viewportSize()!.height * 0.65);
+  expect(
+    await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth <= innerWidth &&
+        document.documentElement.scrollHeight <= innerHeight,
+    ),
+  ).toBe(true);
   await page.evaluate(() => document.fonts.ready);
   // Browser plugin contents cannot be captured reliably; the source response is checked above.
   await page.screenshot({ path: info.outputPath("a5-drawer-open.png"), fullPage: false });
@@ -65,7 +91,7 @@ test("native PDF and compact header retain correction, confirmation and vendor r
   await expect(page.getByRole("button", { name: "Periksa nilai", exact: true })).toBeFocused();
   await expect(page.locator(".review-drawer")).toHaveAttribute("inert", "");
   await expect(page.getByLabel("TKDN jasa (%)", { exact: true })).toBeHidden();
-  expect(await originalFrame!.evaluate(element => element.isConnected)).toBe(true);
+  expect(await originalFrame!.evaluate((element) => element.isConnected)).toBe(true);
   await page.screenshot({ path: info.outputPath("a5-drawer-closed.png"), fullPage: false });
   await openDrawer(page);
   await expect(page.getByLabel("TKDN jasa (%)", { exact: true })).toHaveValue("31");
@@ -76,8 +102,12 @@ test("native PDF and compact header retain correction, confirmation and vendor r
   await expect(page.getByLabel("TKDN jasa (%)", { exact: true })).toHaveValue("31");
   await page.getByRole("button", { name: "Kembali ke pengadaan", exact: true }).click();
   const leave = page.getByRole("dialog", { name: "Perubahan belum disimpan", exact: true });
-  await expect(leave.getByText("Simpan atau buang koreksi sebelum keluar.", { exact: true })).toBeVisible();
-  await expect(leave.getByRole("button", { name: "Buang perubahan", exact: true })).toHaveClass(/danger/);
+  await expect(
+    leave.getByText("Simpan atau buang koreksi sebelum keluar.", { exact: true }),
+  ).toBeVisible();
+  await expect(leave.getByRole("button", { name: "Buang perubahan", exact: true })).toHaveClass(
+    /danger/,
+  );
   await expect(leave.getByRole("button", { name: "Simpan", exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath("review-leave-dialog.png"), fullPage: false });
   await leave.getByRole("button", { name: "Tutup dialog", exact: true }).click();
@@ -87,7 +117,10 @@ test("native PDF and compact header retain correction, confirmation and vendor r
   const confirmation = page.getByRole("dialog", { name: "Konfirmasi data dokumen", exact: true });
   await confirmation.getByRole("button", { name: "Konfirmasi data", exact: true }).click();
   await expect(page).toHaveURL(/tab=ringkasan&vendor=vendor-nusa/);
-  await page.getByRole("dialog", { name: "Pilih Dokumen", exact: true }).getByRole("link", { name: "Buka Form A5", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Pilih Dokumen", exact: true })
+    .getByRole("link", { name: "Buka Form A5", exact: true })
+    .click();
   await openDrawer(page);
   await expect(page.getByLabel("TKDN jasa (%)", { exact: true })).toHaveValue("31");
   await expect(page.getByRole("button", { name: "Konfirmasi data", exact: true })).toBeDisabled();
@@ -98,13 +131,27 @@ test("drawer motion supports interruption, keyboard and reduced motion", async (
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/pengadaan/proc-terminal/review/doc-21");
   await openDrawer(page);
-  expect(await page.locator(".review-drawer-content").evaluate(element => getComputedStyle(element).transitionDuration.split(",").some(value => parseFloat(value) >= .2))).toBe(true);
+  expect(
+    await page.locator(".review-drawer-content").evaluate((element) =>
+      getComputedStyle(element)
+        .transitionDuration.split(",")
+        .some((value) => parseFloat(value) >= 0.2),
+    ),
+  ).toBe(true);
   await page.getByRole("button", { name: "Tutup nilai", exact: true }).click();
   await page.getByRole("button", { name: "Periksa nilai", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Tutup panel koreksi", exact: true })).toBeFocused();
+  await expect(
+    page.getByRole("button", { name: "Tutup panel koreksi", exact: true }),
+  ).toBeFocused();
   await page.getByLabel("TKDN jasa (%)", { exact: true }).fill("32");
   await page.emulateMedia({ reducedMotion: "reduce" });
-  expect(await page.locator(".review-drawer-content").evaluate(element => getComputedStyle(element).transitionDuration.split(",").every(value => parseFloat(value) <= .001))).toBe(true);
+  expect(
+    await page.locator(".review-drawer-content").evaluate((element) =>
+      getComputedStyle(element)
+        .transitionDuration.split(",")
+        .every((value) => parseFloat(value) <= 0.001),
+    ),
+  ).toBe(true);
   await page.getByRole("button", { name: "Tutup panel koreksi", exact: true }).click();
   await openDrawer(page);
   await expect(page.getByLabel("TKDN jasa (%)", { exact: true })).toHaveValue("32");
@@ -123,10 +170,17 @@ test("A5 warnings still require evaluator acknowledgement", async ({ page }) => 
   await expect(dialog.getByRole("button", { name: "Konfirmasi data", exact: true })).toBeEnabled();
 });
 
-test("vendor file removal requires confirmation and leaves the counterpart available", async ({ page }, info) => {
-  for (const [id, label] of [["doc-25", "Form A5"], ["doc-28", "Penawaran Harga"]]) {
+test("vendor file removal requires confirmation and leaves the counterpart available", async ({
+  page,
+}, info) => {
+  for (const [id, label] of [
+    ["doc-25", "Form A5"],
+    ["doc-28", "Penawaran Harga"],
+  ]) {
     await page.goto(`/pengadaan/proc-showcase/review/${id}`);
-    const remove = page.locator("header").getByRole("button", { name: `Hapus ${label}`, exact: true });
+    const remove = page
+      .locator("header")
+      .getByRole("button", { name: `Hapus ${label}`, exact: true });
     await expect(remove).toBeVisible();
     await expect(remove).toHaveCSS("color", "rgb(162, 43, 32)");
     await remove.click();
@@ -138,7 +192,9 @@ test("vendor file removal requires confirmation and leaves the counterpart avail
     await page.screenshot({ path: info.outputPath(`delete-${id}.png`) });
     await dialog.getByRole("button", { name: `Hapus ${label}`, exact: true }).click();
     const documents = page.getByRole("dialog", { name: "Pilih Dokumen", exact: true });
-    await expect(documents.getByRole("link", { name: `Buka ${label}`, exact: true })).toHaveCount(0);
+    await expect(documents.getByRole("link", { name: `Buka ${label}`, exact: true })).toHaveCount(
+      0,
+    );
     const other = label === "Form A5" ? "Penawaran Harga" : "Form A5";
     await expect(documents.getByRole("link", { name: `Buka ${other}`, exact: true })).toBeVisible();
   }
@@ -152,6 +208,8 @@ test("OE upload date and time use stacked icon rows", async ({ page }, info) => 
   const time = metadata.getByLabel(/^Jam unggah/);
   expect((await time.boundingBox())!.y).toBeGreaterThan((await date.boundingBox())!.y);
   await expect(time).toContainText("WIB");
-  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    .toBe(true);
   await page.screenshot({ path: info.outputPath("oe-upload-time.png"), fullPage: true });
 });

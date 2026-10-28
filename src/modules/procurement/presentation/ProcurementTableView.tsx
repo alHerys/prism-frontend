@@ -21,7 +21,18 @@ const sortColumns: { key: ProcurementSortKey; label: string; choice: string }[] 
   { key: "vendors", label: "Vendor", choice: "Jumlah vendor" },
 ];
 
-function ProcurementTableMenu({ sortKey, setSortKey, ascending, setAscending, status, setStatus, setPage }: Pick<ProcurementTableModel, "sortKey" | "setSortKey" | "ascending" | "setAscending" | "status" | "setStatus" | "setPage">) {
+function ProcurementTableMenu({
+  sortKey,
+  setSortKey,
+  ascending,
+  setAscending,
+  status,
+  setStatus,
+  setPage,
+}: Pick<
+  ProcurementTableModel,
+  "sortKey" | "setSortKey" | "ascending" | "setAscending" | "status" | "setStatus" | "setPage"
+>) {
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState({ top: 0, left: 0, width: 280, maxHeight: 400 });
   const trigger = useRef<HTMLButtonElement>(null);
@@ -33,10 +44,16 @@ function ProcurementTableMenu({ sortKey, setSortKey, ascending, setAscending, st
       if (!rectangle) return;
       const width = Math.min(280, window.innerWidth - 32);
       const below = window.innerHeight - rectangle.bottom - 16;
-      const top = below < 400 && rectangle.top > below
-        ? Math.max(16, rectangle.top - 408)
-        : rectangle.bottom + 8;
-      setPosition({ top, left: Math.max(16, Math.min(rectangle.right - width, window.innerWidth - width - 16)), width, maxHeight: Math.max(64, window.innerHeight - top - 16) });
+      const top =
+        below < 400 && rectangle.top > below
+          ? Math.max(16, rectangle.top - 408)
+          : rectangle.bottom + 8;
+      setPosition({
+        top,
+        left: Math.max(16, Math.min(rectangle.right - width, window.innerWidth - width - 16)),
+        width,
+        maxHeight: Math.max(64, window.innerHeight - top - 16),
+      });
     };
     place();
     window.addEventListener("resize", place);
@@ -49,29 +66,95 @@ function ProcurementTableMenu({ sortKey, setSortKey, ascending, setAscending, st
   return (
     <Dialog.Root open={open} onOpenChange={setOpen} modal={false}>
       <Dialog.Trigger asChild>
-        <button ref={trigger} className="procurement-filter-trigger" aria-label="Filter dan urutkan pengadaan" data-filtered={status !== "all"}>
-          <FunnelSimple size={17} aria-hidden="true" /><span className="procurement-filter-label">Filter</span>
+        <button
+          ref={trigger}
+          className="procurement-filter-trigger"
+          aria-label="Filter dan urutkan pengadaan"
+          data-filtered={status !== "all"}
+        >
+          <FunnelSimple size={17} aria-hidden="true" />
+          <span className="procurement-filter-label">Filter</span>
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Content className="procurement-filter-menu" style={position}>
           <div className="procurement-filter-heading">
             <Dialog.Title>Filter dan urutkan pengadaan</Dialog.Title>
-            <Dialog.Close asChild><button aria-label="Tutup filter pengadaan"><X size={17} aria-hidden="true" /></button></Dialog.Close>
+            <Dialog.Close asChild>
+              <button aria-label="Tutup filter pengadaan">
+                <X size={17} aria-hidden="true" />
+              </button>
+            </Dialog.Close>
           </div>
-          <Dialog.Description className="sr-only">Pilihan langsung diterapkan pada tabel.</Dialog.Description>
+          <Dialog.Description className="sr-only">
+            Pilihan langsung diterapkan pada tabel.
+          </Dialog.Description>
           <fieldset>
             <legend>Urutkan berdasarkan</legend>
-            {sortColumns.map((column) => <label key={column.key}><input type="radio" name={`${id}-sort`} value={column.key} checked={sortKey === column.key} onChange={() => { setSortKey(column.key); setPage(1); }} />{column.choice}</label>)}
+            {sortColumns.map((column) => (
+              <label key={column.key}>
+                <input
+                  type="radio"
+                  name={`${id}-sort`}
+                  value={column.key}
+                  checked={sortKey === column.key}
+                  onChange={() => {
+                    setSortKey(column.key);
+                    setPage(1);
+                  }}
+                />
+                {column.choice}
+              </label>
+            ))}
           </fieldset>
           <fieldset>
             <legend>Arah urutan</legend>
-            <label><input type="radio" name={`${id}-direction`} checked={ascending} onChange={() => { setAscending(true); setPage(1); }} />Menaik</label>
-            <label><input type="radio" name={`${id}-direction`} checked={!ascending} onChange={() => { setAscending(false); setPage(1); }} />Menurun</label>
+            <label>
+              <input
+                type="radio"
+                name={`${id}-direction`}
+                checked={ascending}
+                onChange={() => {
+                  setAscending(true);
+                  setPage(1);
+                }}
+              />
+              Menaik
+            </label>
+            <label>
+              <input
+                type="radio"
+                name={`${id}-direction`}
+                checked={!ascending}
+                onChange={() => {
+                  setAscending(false);
+                  setPage(1);
+                }}
+              />
+              Menurun
+            </label>
           </fieldset>
           <fieldset>
             <legend>Kesiapan dokumen</legend>
-            {[{ value: "all", label: "Semua kesiapan" }, { value: "review", label: "Perlu ditinjau" }, { value: "ready", label: "Terkonfirmasi" }].map((option) => <label key={option.value}><input type="radio" name={`${id}-status`} value={option.value} checked={status === option.value} onChange={() => { setStatus(option.value); setPage(1); }} />{option.label}</label>)}
+            {[
+              { value: "all", label: "Semua kesiapan" },
+              { value: "review", label: "Perlu ditinjau" },
+              { value: "ready", label: "Terkonfirmasi" },
+            ].map((option) => (
+              <label key={option.value}>
+                <input
+                  type="radio"
+                  name={`${id}-status`}
+                  value={option.value}
+                  checked={status === option.value}
+                  onChange={() => {
+                    setStatus(option.value);
+                    setPage(1);
+                  }}
+                />
+                {option.label}
+              </label>
+            ))}
           </fieldset>
         </Dialog.Content>
       </Dialog.Portal>
@@ -102,7 +185,10 @@ export function ProcurementTableView({
 }: ProcurementTableModel & { children?: ReactNode }) {
   const sort = (key: ProcurementSortKey) => {
     if (key === sortKey) setAscending((value) => !value);
-    else { setSortKey(key); setAscending(true); }
+    else {
+      setSortKey(key);
+      setAscending(true);
+    }
     setPage(1);
   };
   return (
@@ -127,16 +213,39 @@ export function ProcurementTableView({
           <thead>
             <tr>
               {sortColumns.map((column) => (
-                <th key={column.key} scope="col" aria-sort={sortKey === column.key ? ascending ? "ascending" : "descending" : undefined}>
-                  <button className="table-sort" data-active={sortKey === column.key} onClick={() => sort(column.key)}>
+                <th
+                  key={column.key}
+                  scope="col"
+                  aria-sort={
+                    sortKey === column.key ? (ascending ? "ascending" : "descending") : undefined
+                  }
+                >
+                  <button
+                    className="table-sort"
+                    data-active={sortKey === column.key}
+                    onClick={() => sort(column.key)}
+                  >
                     {column.label}
-                    {sortKey === column.key && (ascending ? <ArrowUp size={15} aria-hidden="true" /> : <ArrowDown size={15} aria-hidden="true" />)}
+                    {sortKey === column.key &&
+                      (ascending ? (
+                        <ArrowUp size={15} aria-hidden="true" />
+                      ) : (
+                        <ArrowDown size={15} aria-hidden="true" />
+                      ))}
                   </button>
                 </th>
               ))}
               <th scope="col" className="procurement-table-actions-heading">
                 <span className="sr-only">Buka pengadaan</span>
-                <ProcurementTableMenu sortKey={sortKey} setSortKey={setSortKey} ascending={ascending} setAscending={setAscending} status={status} setStatus={setStatus} setPage={setPage} />
+                <ProcurementTableMenu
+                  sortKey={sortKey}
+                  setSortKey={setSortKey}
+                  ascending={ascending}
+                  setAscending={setAscending}
+                  status={status}
+                  setStatus={setStatus}
+                  setPage={setPage}
+                />
               </th>
             </tr>
           </thead>
@@ -159,13 +268,7 @@ export function ProcurementTableView({
                       </div>
                     </div>
                   </td>
-                  <td>
-                    {
-                      state.vendors.filter((v) => v.procurementId === p.id)
-                        .length
-                    }{" "}
-                    vendor
-                  </td>
+                  <td>{state.vendors.filter((v) => v.procurementId === p.id).length} vendor</td>
                   <td>
                     <Link
                       className="table-open"
@@ -181,11 +284,7 @@ export function ProcurementTableView({
           </tbody>
         </table>
         {!shown.length && (
-          <Empty
-            title={
-              items.length ? "Pengadaan tidak ditemukan" : "Belum ada pengadaan"
-            }
-          >
+          <Empty title={items.length ? "Pengadaan tidak ditemukan" : "Belum ada pengadaan"}>
             {items.length
               ? "Ubah pencarian atau filter kesiapan untuk melihat pengadaan."
               : "Tambahkan pengadaan untuk mulai bekerja."}
@@ -213,10 +312,7 @@ export function ProcurementTableView({
           >
             <CaretLeft /> Sebelumnya
           </button>
-          <span
-            aria-label={`Halaman ${current} dari ${pages}`}
-            className="page-number"
-          >
+          <span aria-label={`Halaman ${current} dari ${pages}`} className="page-number">
             {current}
           </span>
           <button

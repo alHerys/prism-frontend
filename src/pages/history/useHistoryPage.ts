@@ -5,7 +5,7 @@ import { useDocumentsData } from "../../modules/documents/presentation/binding";
 import { localDay } from "../../shared/formatting/display";
 import { moduleLabel } from "./history-labels";
 
-export function useHistoryPage() : HistoryPageModel {
+export function useHistoryPage(): HistoryPageModel {
   const state = { ...useEvaluationsData(), ...useDocumentsData() };
   const [tab, setTab] = useState("Aktivitas");
   const [query, setQuery] = useState("");
@@ -47,11 +47,8 @@ export function useHistoryPage() : HistoryPageModel {
       (!procurement || d.procurementId === procurement) &&
       matchesDate(d.uploadedAt) &&
       (!module ||
-        (d.kind === "FORM_A5"
-          ? "HEA"
-          : d.kind === "HISTORICAL_OE"
-            ? "BANK"
-            : "PRICE_DEVIATION") === module),
+        (d.kind === "FORM_A5" ? "HEA" : d.kind === "HISTORICAL_OE" ? "BANK" : "PRICE_DEVIATION") ===
+          module),
   );
   const procurementName = (id?: string) =>
     state.procurements.find((p) => p.id === id)?.name ?? "Bank Data OE";

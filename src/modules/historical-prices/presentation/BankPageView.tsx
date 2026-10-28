@@ -12,13 +12,33 @@ export function BankPageView(model: BankPageModel) {
   return (
     <div className="page bank-page">
       <HeaderAction>
-        <button className="btn primary" onClick={() => { setShowUpload(!showUpload); setDraftId(""); setError(""); }}>
-          <Plus size={17} />Tambah dokumen historis
+        <button
+          className="btn primary"
+          onClick={() => {
+            setShowUpload(!showUpload);
+            setDraftId("");
+            setError("");
+          }}
+        >
+          <Plus size={17} />
+          Tambah dokumen historis
         </button>
       </HeaderAction>
-      {error && <p role="alert" className="bank-notice bank-error">{error}</p>}
-      {notice && <p role="status" className="bank-notice">{notice}</p>}
-      {busy && <p role="status" className="bank-notice"><CircleNotch size={16} className="spin" /> {busy}…</p>}
+      {error && (
+        <p role="alert" className="bank-notice bank-error">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="bank-notice">
+          {notice}
+        </p>
+      )}
+      {busy && (
+        <p role="status" className="bank-notice">
+          <CircleNotch size={16} className="spin" /> {busy}…
+        </p>
+      )}
       <HistoricalUpload {...model} />
       <HistoricalDraft {...model} />
       <HistoricalEstimate {...model} />

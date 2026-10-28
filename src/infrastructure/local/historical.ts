@@ -1,16 +1,22 @@
 import { estimateMedian } from "../../modules/historical-prices/infrastructure/median-estimator";
-import { reviewedMetadata, assertPublishable } from "../../modules/historical-prices/domain/publication";
-import type { Estimate, HistoricalStatistics } from "../../modules/historical-prices/domain/models";
 import {
-  HISTORICAL_FIXTURES
-} from "./fixtures";
+  reviewedMetadata,
+  assertPublishable,
+} from "../../modules/historical-prices/domain/publication";
+import type { Estimate, HistoricalStatistics } from "../../modules/historical-prices/domain/models";
+import { HISTORICAL_FIXTURES } from "./fixtures";
 import { snapshot } from "./snapshots";
 import type { LocalStore } from "./store";
 import { DomainError, copy, requireText } from "../../shared/kernel/validation";
-export async function setHistoricalMetadata(store: LocalStore, id: string, input: {
-  functionName: string;
-  period: string;
-}, expectedRevision: number) {
+export async function setHistoricalMetadata(
+  store: LocalStore,
+  id: string,
+  input: {
+    functionName: string;
+    period: string;
+  },
+  expectedRevision: number,
+) {
   const d = store.doc(id);
   store.check(d.revision, expectedRevision);
   const patch = reviewedMetadata(d, input);
@@ -23,9 +29,7 @@ export async function publishHistory(store: LocalStore, id: string, expectedRevi
   const d = store.doc(id);
   store.check(d.revision, expectedRevision);
   assertPublishable(d);
-  const base = HISTORICAL_FIXTURES.find(
-    (i) => d.fixtureId === `history-${i.period}`,
-  );
+  const base = HISTORICAL_FIXTURES.find((i) => d.fixtureId === `history-${i.period}`);
   if (!base || d.period !== base.period)
     throw new DomainError("UNAVAILABLE", "Periode tidak sesuai sumber.");
   d.published = true;
@@ -50,22 +54,31 @@ export async function setComparable(store: LocalStore, id: string, value: boolea
   item.comparable = value;
   store.emit();
 }
-export async function estimate(store: LocalStore, input: { description: string; unit: string; quantity: string; referenceIds: string[] }) {
+export async function estimate(
+  store: LocalStore,
+  input: { description: string; unit: string; quantity: string; referenceIds: string[] },
+) {
   return buildEstimate(store, input);
 }
-export function buildEstimate(store: LocalStore, input: {
-  description: string;
-  unit: string;
-  quantity: string;
-  referenceIds: string[];
-}) {
+export function buildEstimate(
+  store: LocalStore,
+  input: {
+    description: string;
+    unit: string;
+    quantity: string;
+    referenceIds: string[];
+  },
+) {
   requireText(input.description, "Uraian kebutuhan");
   // Selection belongs to the application: callers cannot silently omit an available reference.
-  const refs = store.state.historicalItems.filter(item => item.unit === input.unit);
-  const values = estimateMedian(refs.map(item => item.price), input.quantity);
+  const refs = store.state.historicalItems.filter((item) => item.unit === input.unit);
+  const values = estimateMedian(
+    refs.map((item) => item.price),
+    input.quantity,
+  );
   const e: Estimate = {
     ...input,
-    referenceIds: refs.map(item => item.id),
+    referenceIds: refs.map((item) => item.id),
     id: store.id("estimate"),
     unitPrice: values.unitPrice,
     total: values.total,
@@ -83,7 +96,10 @@ export function buildEstimate(store: LocalStore, input: {
   store.emit();
   return copy(e);
 }
-export function getPreparedStatistics(store: LocalStore, referenceIds: string[]): HistoricalStatistics | undefined {
+export function getPreparedStatistics(
+  store: LocalStore,
+  referenceIds: string[],
+): HistoricalStatistics | undefined {
   const refs = [...new Set(referenceIds)].map((id) =>
     store.state.historicalItems.find((item) => item.id === id),
   );

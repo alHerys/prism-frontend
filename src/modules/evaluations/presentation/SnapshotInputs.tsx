@@ -75,8 +75,7 @@ export function SnapshotInputs({ value }: { value: unknown }) {
           ))}
       </dl>
     );
-  if (typeof value === "string" && categoryLabel[value])
-    return <span>{categoryLabel[value]}</span>;
+  if (typeof value === "string" && categoryLabel[value]) return <span>{categoryLabel[value]}</span>;
   if (typeof value === "string" && classificationLabel[value])
     return <span>{classificationLabel[value]}</span>;
   if (value === "CONFIRMED") return <span>Terkonfirmasi</span>;

@@ -9,8 +9,18 @@ import { ProcurementTable } from "./ProcurementTable";
 import type { ProcurementListModel } from "./view-models";
 import "./procurement.css";
 
-export function ProcurementListView({ state, setParams, open, setOpen, search, setSearch, form, setForm, busy, create }: ProcurementListModel) {
-
+export function ProcurementListView({
+  state,
+  setParams,
+  open,
+  setOpen,
+  search,
+  setSearch,
+  form,
+  setForm,
+  busy,
+  create,
+}: ProcurementListModel) {
   return (
     <div className="page procurement-list-page">
       <HeaderAction>
@@ -20,12 +30,10 @@ export function ProcurementListView({ state, setParams, open, setOpen, search, s
         </Button>
       </HeaderAction>
       <section className="panel procurement-list-panel" aria-label="Daftar pengadaan">
-        <ProcurementTable
-          items={state.procurements}
-          search={search}
-          onSearchChange={setSearch}
-        >
-          <span className="procurement-list-count"><Folder size={18} aria-hidden="true" /> {state.procurements.length} pengadaan</span>
+        <ProcurementTable items={state.procurements} search={search} onSearchChange={setSearch}>
+          <span className="procurement-list-count">
+            <Folder size={18} aria-hidden="true" /> {state.procurements.length} pengadaan
+          </span>
         </ProcurementTable>
       </section>
       <Modal
@@ -54,11 +62,7 @@ export function ProcurementListView({ state, setParams, open, setOpen, search, s
             </Field>
           ))}
           <div className="modal-actions">
-            <button
-              type="button"
-              className="btn"
-              onClick={() => setOpen(false)}
-            >
+            <button type="button" className="btn" onClick={() => setOpen(false)}>
               Batal
             </button>
             <button className="btn primary" disabled={busy}>

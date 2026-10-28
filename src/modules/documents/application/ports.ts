@@ -7,15 +7,36 @@ import type { BinarySource } from "../../../shared/kernel/binary-source";
 export type ReviewWorkflow = "SEPARATE_CONFIRMATION" | "SAVE_CONFIRMS";
 
 export interface DocumentsGateway {
-  removeVendorDocument(procurementId: string, documentId: string, expectedRevision: number): Promise<void>;
-  removeOwnerEstimate(procurementId: string, documentId: string, expectedRevision: number): Promise<void>;
+  removeVendorDocument(
+    procurementId: string,
+    documentId: string,
+    expectedRevision: number,
+  ): Promise<void>;
+  removeOwnerEstimate(
+    procurementId: string,
+    documentId: string,
+    expectedRevision: number,
+  ): Promise<void>;
   uploadDocument(input: UploadInput): Promise<DocumentRecord>;
   reviewDocument(id: string, values: A5Values, expectedRevision: number): Promise<DocumentRecord>;
-  confirmDocument(id: string, expectedRevision: number, acknowledged?: boolean): Promise<DocumentRecord>;
+  confirmDocument(
+    id: string,
+    expectedRevision: number,
+    acknowledged?: boolean,
+  ): Promise<DocumentRecord>;
 }
 
-export interface DocumentSource { id: string; name: string; path: string; kind: DocumentKind; }
+export interface DocumentSource {
+  id: string;
+  name: string;
+  path: string;
+  kind: DocumentKind;
+}
 export interface DocumentProcessing {
-  process(file: BinarySource, kind: DocumentKind, onProgress: (label: string) => void): Promise<DocumentSource>;
+  process(
+    file: BinarySource,
+    kind: DocumentKind,
+    onProgress: (label: string) => void,
+  ): Promise<DocumentSource>;
   availableSources(): DocumentSource[];
 }

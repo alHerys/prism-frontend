@@ -32,8 +32,10 @@ export interface ProcurementListModel {
   setOpen: React.Dispatch<React.SetStateAction<boolean>>;
   search: string;
   setSearch: (value: string) => void;
-  form: { name: string; number: string; functionName: string; };
-  setForm: React.Dispatch<React.SetStateAction<{ name: string; number: string; functionName: string; }>>;
+  form: { name: string; number: string; functionName: string };
+  setForm: React.Dispatch<
+    React.SetStateAction<{ name: string; number: string; functionName: string }>
+  >;
   busy: boolean;
   create: (e: React.FormEvent<Element>) => Promise<void>;
 }

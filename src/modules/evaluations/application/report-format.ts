@@ -9,7 +9,7 @@ function fixed(value: string, places: number, shift = 0): string {
   const difference = fraction.length - places - shift;
   if (difference > 0) {
     const divisor = 10n ** BigInt(difference);
-    digits = digits / divisor + (digits % divisor * 2n >= divisor ? 1n : 0n);
+    digits = digits / divisor + ((digits % divisor) * 2n >= divisor ? 1n : 0n);
   } else digits *= 10n ** BigInt(-difference);
   const text = digits.toString().padStart(places + 1, "0");
   return `${match[1] && digits !== 0n ? "-" : ""}${places ? `${text.slice(0, -places)}.${text.slice(-places)}` : text}`;
@@ -26,6 +26,11 @@ export function reportValue(value: string | undefined, format?: ReportFormat) {
   const numeric = fixed(value, places + (percent ? 2 : 0));
   // Excel's display cells are rounded representations. Exact strings remain in audit sheets.
   const significantDigits = numeric.replace(/[-.]/g, "").replace(/^0+/, "").length;
-  return { text, numeric: significantDigits <= 15 ? Number(numeric) : undefined,
-    numFmt: percent ? `0${places ? `.${"0".repeat(places)}` : ""}%` : `#,##0${places ? `.${"0".repeat(places)}` : ""}` };
+  return {
+    text,
+    numeric: significantDigits <= 15 ? Number(numeric) : undefined,
+    numFmt: percent
+      ? `0${places ? `.${"0".repeat(places)}` : ""}%`
+      : `#,##0${places ? `.${"0".repeat(places)}` : ""}`,
+  };
 }

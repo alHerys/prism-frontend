@@ -9,26 +9,34 @@ import { EvaluationsProvider } from "../../modules/evaluations/presentation/bind
 import { WorkspacePreferencesProvider } from "../../shared/ui/workspace-preferences";
 import { HelpSearchProvider } from "../../shared/ui/help-search";
 import type { WorkspacePreferencesStorage } from "../../shared/kernel/workspace-preferences";
-export function ApplicationProviders({ application, preferencesStorage, children }: { application: Application; preferencesStorage?: WorkspacePreferencesStorage; children: ReactNode }) {
+export function ApplicationProviders({
+  application,
+  preferencesStorage,
+  children,
+}: {
+  application: Application;
+  preferencesStorage?: WorkspacePreferencesStorage;
+  children: ReactNode;
+}) {
   return (
     <WorkspacePreferencesProvider storage={preferencesStorage}>
-    <HelpSearchProvider>
-    <ProcurementProvider value={application.procurement}>
-    <DocumentsProvider value={application.documents}>
-    <A5IntakeProvider value={application.intake}>
-    <HEAProvider value={application.hea}>
-    <PriceDeviationProvider value={application.priceDeviation}>
-    <HistoricalPricesProvider value={application.historicalPrices}>
-    <EvaluationsProvider value={application.evaluations}>
-      {children}
-    </EvaluationsProvider>
-    </HistoricalPricesProvider>
-    </PriceDeviationProvider>
-    </HEAProvider>
-    </A5IntakeProvider>
-    </DocumentsProvider>
-    </ProcurementProvider>
-    </HelpSearchProvider>
+      <HelpSearchProvider>
+        <ProcurementProvider value={application.procurement}>
+          <DocumentsProvider value={application.documents}>
+            <A5IntakeProvider value={application.intake}>
+              <HEAProvider value={application.hea}>
+                <PriceDeviationProvider value={application.priceDeviation}>
+                  <HistoricalPricesProvider value={application.historicalPrices}>
+                    <EvaluationsProvider value={application.evaluations}>
+                      {children}
+                    </EvaluationsProvider>
+                  </HistoricalPricesProvider>
+                </PriceDeviationProvider>
+              </HEAProvider>
+            </A5IntakeProvider>
+          </DocumentsProvider>
+        </ProcurementProvider>
+      </HelpSearchProvider>
     </WorkspacePreferencesProvider>
   );
 }

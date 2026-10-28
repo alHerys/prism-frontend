@@ -26,10 +26,23 @@ const actionIcons = {
   METADATA_UPDATED: PencilSimpleLine,
   GROUP_SELECTED: Folders,
 };
-const moduleIcons = { HEA: Scales, PRICE_DEVIATION: ChartBar, BANK: ChartLine, PROCUREMENT: FolderPlus };
+const moduleIcons = {
+  HEA: Scales,
+  PRICE_DEVIATION: ChartBar,
+  BANK: ChartLine,
+  PROCUREMENT: FolderPlus,
+};
 
-export function ActivityIcon({ event, size = 21 }: { event: { type: string; module: string }; size?: number }) {
-  const Icon = actionIcons[event.type as keyof typeof actionIcons] ?? moduleIcons[event.module as keyof typeof moduleIcons] ?? FolderPlus;
+export function ActivityIcon({
+  event,
+  size = 21,
+}: {
+  event: { type: string; module: string };
+  size?: number;
+}) {
+  const Icon =
+    actionIcons[event.type as keyof typeof actionIcons] ??
+    moduleIcons[event.module as keyof typeof moduleIcons] ??
+    FolderPlus;
   return <Icon size={size} aria-hidden="true" />;
 }
-

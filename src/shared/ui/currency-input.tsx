@@ -26,7 +26,9 @@ export function CurrencyInput({
         onChange={(event) => {
           const input = event.currentTarget;
           const text = input.value;
-          const offset = text.slice(0, input.selectionStart ?? text.length).replaceAll(".", "").length;
+          const offset = text
+            .slice(0, input.selectionStart ?? text.length)
+            .replaceAll(".", "").length;
           const raw = text.replaceAll(".", "").replace(",", ".");
           onValueChange(raw);
           requestAnimationFrame(() => {

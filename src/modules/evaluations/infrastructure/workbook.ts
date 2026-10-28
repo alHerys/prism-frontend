@@ -97,10 +97,7 @@ export function percentageText(value: string): string {
   const match = /^([+-]?)(\d*)(?:\.(\d*))?$/.exec(value);
   if (!match || (!match[2] && !match[3])) return value;
   const fraction = (match[3] || "").padEnd(2, "0");
-  const integer = ((match[2] || "0") + fraction.slice(0, 2)).replace(
-    /^0+(?=\d)/,
-    "",
-  );
+  const integer = ((match[2] || "0") + fraction.slice(0, 2)).replace(/^0+(?=\d)/, "");
   const tail = fraction.slice(2).replace(/0+$/, "");
   return `${match[1]}${integer}${tail ? "," + tail : ""}%`;
 }
@@ -115,12 +112,9 @@ function scalar(value: unknown, field = ""): string {
   return displayValues[text] || text;
 }
 function flatten(value: unknown, prefix = ""): [string, string][] {
-  if (value === null || typeof value !== "object")
-    return [[prefix, scalar(value)]];
+  if (value === null || typeof value !== "object") return [[prefix, scalar(value)]];
   return Object.entries(value).flatMap(([key, child]) => {
-    const label = Array.isArray(value)
-      ? String(Number(key) + 1)
-      : labels[key] || key;
+    const label = Array.isArray(value) ? String(Number(key) + 1) : labels[key] || key;
     const path = prefix ? `${prefix} / ${label}` : label;
     return child !== null && typeof child === "object"
       ? flatten(child, path)
@@ -141,10 +135,7 @@ export async function buildSnapshotWorkbook(
     return workbook;
   }
   if (snapshot.module === "HEA") addHEAWorksheet(workbook, buildHEAReport(snapshot, procurement));
-  const module =
-    snapshot.module === "HEA"
-      ? "Harga Evaluasi Akhir"
-      : "Bank Data OE";
+  const module = snapshot.module === "HEA" ? "Harga Evaluasi Akhir" : "Bank Data OE";
   function sheet(name: string, headers: string[], rows: string[][]) {
     const ws = workbook.addWorksheet(name);
     ws.columns = headers.map((header, i) => ({
@@ -184,10 +175,7 @@ export async function buildSnapshotWorkbook(
       if (index === 1) return;
       let height = 30;
       row.eachCell((cell) => {
-        height = Math.max(
-          height,
-          Math.ceil(String(cell.value || "").length / 55) * 16 + 8,
-        );
+        height = Math.max(height, Math.ceil(String(cell.value || "").length / 55) * 16 + 8);
       });
       row.height = height;
       row.eachCell((cell) => {
@@ -231,24 +219,20 @@ export async function buildSnapshotWorkbook(
       ],
       ["Kebijakan", snapshot.policy],
       ["Status", snapshot.status === "COMPLETE" ? "Lengkap" : "Parsial"],
-      [
-        "Catatan",
-        "Hasil mendukung pemeriksaan evaluator; tidak menetapkan pemenang pengadaan.",
-      ],
+      ["Catatan", "Hasil mendukung pemeriksaan evaluator; tidak menetapkan pemenang pengadaan."],
     ],
   );
   const inputs = snapshot.inputs as
     | {
-      statistics?: {
-        min?: string;
-        median?: string;
-        max?: string;
-        unit?: string;
-      };
-    }
+        statistics?: {
+          min?: string;
+          median?: string;
+          max?: string;
+          unit?: string;
+        };
+      }
     | undefined;
-  const statistics =
-    snapshot.module === "BANK" ? inputs?.statistics : undefined;
+  const statistics = snapshot.module === "BANK" ? inputs?.statistics : undefined;
   sheet(
     "Ringkasan",
     ["Informasi", "Nilai"],
@@ -257,31 +241,22 @@ export async function buildSnapshotWorkbook(
       ["Belum dievaluasi", String(snapshot.excluded.length)],
       ...(statistics
         ? [
-          ["Minimum (Rp)", statistics.min || ""],
-          ["Median (Rp)", statistics.median || ""],
-          ["Maksimum (Rp)", statistics.max || ""],
-          ["Satuan", statistics.unit || ""],
-        ]
+            ["Minimum (Rp)", statistics.min || ""],
+            ["Median (Rp)", statistics.median || ""],
+            ["Maksimum (Rp)", statistics.max || ""],
+            ["Satuan", statistics.unit || ""],
+          ]
         : []),
-      ...snapshot.excluded.map((reason, index) => [
-        `Pengecualian ${index + 1}`,
-        reason,
-      ]),
+      ...snapshot.excluded.map((reason, index) => [`Pengecualian ${index + 1}`, reason]),
     ],
   );
   const columns = Array.from(
-    new Set(
-      snapshot.rows.flatMap((row) =>
-        Object.keys(row).filter((key) => key !== "deviation"),
-      ),
-    ),
+    new Set(snapshot.rows.flatMap((row) => Object.keys(row).filter((key) => key !== "deviation"))),
   );
   sheet(
     "Rincian",
     columns.length ? columns.map((k) => labels[k] || k) : ["Hasil"],
-    snapshot.rows.map((row) =>
-      columns.map((k) => scalar(row[k as keyof typeof row], k)),
-    ),
+    snapshot.rows.map((row) => columns.map((k) => scalar(row[k as keyof typeof row], k))),
   );
   sheet(
     "Jejak Sumber",
@@ -295,7 +270,10 @@ export async function buildSnapshotWorkbook(
   );
   return workbook;
 }
-export async function previewHEAReport(snapshot: Snapshot, procurement: Pick<Procurement, "name" | "number">) {
+export async function previewHEAReport(
+  snapshot: Snapshot,
+  procurement: Pick<Procurement, "name" | "number">,
+) {
   const { renderHEAPdf } = await import("./hea-pdf");
   return renderHEAPdf(buildHEAReport(snapshot, procurement));
 }
@@ -308,7 +286,15 @@ export async function downloadSnapshot(
   downloadBytes(new Uint8Array(bytes), snapshotWorkbookFilename(snapshot, procurement));
 }
 
-export function snapshotWorkbookFilename(snapshot: Snapshot, procurement: Pick<Procurement, "number">) {
-  const vendor = snapshot.module === "PRICE_DEVIATION" ? `-${requirePriceSnapshot(snapshot).vendorName.replace(/[^\w-]/g, "-").slice(0, 80)}` : "";
+export function snapshotWorkbookFilename(
+  snapshot: Snapshot,
+  procurement: Pick<Procurement, "number">,
+) {
+  const vendor =
+    snapshot.module === "PRICE_DEVIATION"
+      ? `-${requirePriceSnapshot(snapshot)
+          .vendorName.replace(/[^\w-]/g, "-")
+          .slice(0, 80)}`
+      : "";
   return `PRISM-${snapshot.module}-${procurement.number.replace(/[^\w-]/g, "-")}-${snapshot.id.replace(/[^\w-]/g, "-")}${vendor}.xlsx`;
 }

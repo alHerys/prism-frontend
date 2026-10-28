@@ -5,7 +5,17 @@ import type { PreparedSpreadsheet } from "./spreadsheet-ports";
 
 export interface OfferSpreadsheetPort {
   prepare(file: BinarySource, progress: (label: string) => void): Promise<PreparedSpreadsheet>;
-  publish(input: { pendingId: string; sheetId: string; procurementId: string; vendorId: string }): Promise<DocumentRecord>;
+  publish(input: {
+    pendingId: string;
+    sheetId: string;
+    procurementId: string;
+    vendorId: string;
+  }): Promise<DocumentRecord>;
   release(id: string): void;
-  saveAndConfirm(input: { documentId: string; expectedRevision: number; edits: SpreadsheetEdit[]; acknowledged: boolean }): Promise<DocumentRecord>;
+  saveAndConfirm(input: {
+    documentId: string;
+    expectedRevision: number;
+    edits: SpreadsheetEdit[];
+    acknowledged: boolean;
+  }): Promise<DocumentRecord>;
 }

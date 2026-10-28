@@ -29,7 +29,9 @@
     "test:evaluation": "playwright test --config playwright.evaluation.config.ts",
     "demo:pertamina": "node scripts/pertamina-demo.mjs",
     "dev:standard": "vite --host 127.0.0.1",
-    "package:pertamina": "node scripts/pertamina-export.mjs"
+    "package:pertamina": "node scripts/pertamina-export.mjs",
+    "format": "prettier --write \"src/**/*.{ts,tsx}\" \"tests/**/*.{ts,tsx}\" \"*.ts\" \"eslint*.js\"",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx}\" \"tests/**/*.{ts,tsx}\" \"*.ts\" \"eslint*.js\""
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
@@ -37,13 +39,13 @@
     "@radix-ui/react-select": "^2.3.7",
     "@radix-ui/react-tabs": "^1.1.21",
     "@radix-ui/react-tooltip": "^1.2.16",
+    "decimal.js": "10.6.0",
     "exceljs": "^4.4.0",
     "jszip": "^3.10.2",
     "pdf-lib": "^1.17.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "react-router": "^7.9.3",
-    "decimal.js": "10.6.0"
+    "react-router": "^7.9.3"
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",
@@ -58,6 +60,7 @@
     "eslint": "^9.36.0",
     "eslint-plugin-react-hooks": "^5.2.0",
     "jsdom": "^26.1.0",
+    "prettier": "3.9.10",
     "storybook": "^10.6.1",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.44.1",

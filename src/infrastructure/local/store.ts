@@ -1,8 +1,6 @@
 import type { Activity } from "../../modules/evaluations/domain/models";
 import type { LocalState } from "./state";
-import {
-  HISTORICAL_FIXTURES
-} from "./fixtures";
+import { HISTORICAL_FIXTURES } from "./fixtures";
 import { copy, DomainError } from "../../shared/kernel/validation";
 // Only the facade owns this mutable store; React receives frozen copies.
 export class LocalStore {
@@ -22,7 +20,6 @@ export class LocalStore {
       events: [],
       estimates: [],
     };
-
   }
   getState = () => this.view;
   subscribe = (listener: () => void) => {
@@ -44,10 +41,7 @@ export class LocalStore {
   };
   check = (current: number, expected: number) => {
     if (current !== expected)
-      throw new DomainError(
-        "STALE_REVISION",
-        "Data telah berubah. Buka kembali versi terbaru.",
-      );
+      throw new DomainError("STALE_REVISION", "Data telah berubah. Buka kembali versi terbaru.");
   };
   updateView = () => {
     const freeze = (value: unknown): void => {
@@ -60,25 +54,35 @@ export class LocalStore {
     freeze(this.view);
   };
   emit = () => {
-    if (this.transactionDepth) { this.pendingPublication = true; return; }
+    if (this.transactionDepth) {
+      this.pendingPublication = true;
+      return;
+    }
     this.updateView();
     this.listeners.forEach((fn) => fn());
   };
   transaction<T>(change: () => T): T {
-    const previous = this.state, sequence = this.sequence, pending = this.pendingPublication;
+    const previous = this.state,
+      sequence = this.sequence,
+      pending = this.pendingPublication;
     this.state = copy(previous);
     this.transactionDepth++;
     let result: T;
     try {
       result = change();
     } catch (error) {
-      this.state = previous; this.sequence = sequence; this.pendingPublication = pending; this.transactionDepth--;
+      this.state = previous;
+      this.sequence = sequence;
+      this.pendingPublication = pending;
+      this.transactionDepth--;
       throw error;
     }
     this.transactionDepth--;
     if (!this.transactionDepth) {
-      if (this.pendingPublication) { this.pendingPublication = false; this.emit(); }
-      else this.state = previous;
+      if (this.pendingPublication) {
+        this.pendingPublication = false;
+        this.emit();
+      } else this.state = previous;
     }
     return result;
   }

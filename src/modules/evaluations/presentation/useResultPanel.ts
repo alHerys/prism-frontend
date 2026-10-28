@@ -13,7 +13,7 @@ export function useResultPanel({
 }: {
   snapshot: Snapshot;
   procurement: Procurement;
-}) : ResultPanelModel {
+}): ResultPanelModel {
   const service = useEvaluationsCommands();
   const toast = useToast();
   const [busy, setBusy] = useState(false);

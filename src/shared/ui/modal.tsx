@@ -27,9 +27,8 @@ export function Modal({
           className={`modal${className ? ` ${className}` : ""}`}
           aria-describedby={description ? descriptionId : undefined}
           onOpenAutoFocus={() => {
-            opener.current = document.activeElement instanceof HTMLElement
-              ? document.activeElement
-              : null;
+            opener.current =
+              document.activeElement instanceof HTMLElement ? document.activeElement : null;
           }}
           onCloseAutoFocus={(event) => {
             if (opener.current?.isConnected) {
@@ -41,9 +40,11 @@ export function Modal({
           <Dialog.Title asChild>
             <h2>{title}</h2>
           </Dialog.Title>
-          {description && <Dialog.Description id={descriptionId} asChild>
-            <p>{description}</p>
-          </Dialog.Description>}
+          {description && (
+            <Dialog.Description id={descriptionId} asChild>
+              <p>{description}</p>
+            </Dialog.Description>
+          )}
           {children}
         </Dialog.Content>
       </Dialog.Portal>

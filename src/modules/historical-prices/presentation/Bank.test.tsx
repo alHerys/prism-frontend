@@ -8,9 +8,14 @@ import { ApplicationProviders } from "../../../app/providers/ApplicationProvider
 import BankPage from "./BankPage";
 afterEach(cleanup);
 it("uses every reference in the requested unit without manual selection or comparability edits", async () => {
-  const runtime = createLocalRuntime(), service = createTestSession(true, false, runtime);
+  const runtime = createLocalRuntime(),
+    service = createTestSession(true, false, runtime);
   const before = structuredClone(service.getState().historicalItems);
-  render(<ApplicationProviders application={createApplication(runtime)}><BankPage /></ApplicationProviders>);
+  render(
+    <ApplicationProviders application={createApplication(runtime)}>
+      <BankPage />
+    </ApplicationProviders>,
+  );
   expect(screen.queryByRole("tab")).not.toBeInTheDocument();
   expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   expect(screen.getByText("3 referensi dengan satuan m² digunakan otomatis.")).toBeInTheDocument();
@@ -18,15 +23,25 @@ it("uses every reference in the requested unit without manual selection or compa
   await userEvent.type(screen.getByLabelText("Kuantitas"), "17");
   await userEvent.click(screen.getByRole("button", { name: "Buat estimasi" }));
   await screen.findByRole("heading", { name: "Hasil estimasi · Pengecatan dinding" });
-  expect(service.getState().estimates[0]).toMatchObject({ total: "1530000", referenceIds: before.map(item => item.id) });
+  expect(service.getState().estimates[0]).toMatchObject({
+    total: "1530000",
+    referenceIds: before.map((item) => item.id),
+  });
   expect(service.getState().historicalItems).toEqual(before);
 });
 it("handles missing units and retains an earlier result after invalid quantity", async () => {
-  const runtime = createLocalRuntime(true, true), service = createTestSession(true, false, runtime);
+  const runtime = createLocalRuntime(true, true),
+    service = createTestSession(true, false, runtime);
   const before = structuredClone(service.getState().estimates);
-  render(<ApplicationProviders application={createApplication(runtime)}><BankPage /></ApplicationProviders>);
+  render(
+    <ApplicationProviders application={createApplication(runtime)}>
+      <BankPage />
+    </ApplicationProviders>,
+  );
   fireEvent.change(screen.getByLabelText("Satuan"), { target: { value: "unit" } });
-  expect(screen.getByText("0 referensi dengan satuan unit digunakan otomatis.")).toBeInTheDocument();
+  expect(
+    screen.getByText("0 referensi dengan satuan unit digunakan otomatis."),
+  ).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Buat estimasi" })).toBeDisabled();
   fireEvent.change(screen.getByLabelText("Satuan"), { target: { value: "m²" } });
   fireEvent.change(screen.getByLabelText("Kuantitas"), { target: { value: "invalid" } });

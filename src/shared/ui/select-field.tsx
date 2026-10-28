@@ -22,11 +22,7 @@ export function SelectField({
   id?: string;
 }) {
   return (
-    <Select.Root
-      value={value}
-      onValueChange={onValueChange}
-      disabled={disabled}
-    >
+    <Select.Root value={value} onValueChange={onValueChange} disabled={disabled}>
       <Select.Trigger id={id} className="select-trigger" aria-label={ariaLabel}>
         <Select.Value placeholder={placeholder} />
         <Select.Icon>
@@ -34,11 +30,7 @@ export function SelectField({
         </Select.Icon>
       </Select.Trigger>
       <Select.Portal>
-        <Select.Content
-          className="select-content"
-          position="popper"
-          sideOffset={5}
-        >
+        <Select.Content className="select-content" position="popper" sideOffset={5}>
           <Select.ScrollUpButton className="select-scroll">
             <CaretUpIcon size={16} />
           </Select.ScrollUpButton>
@@ -46,11 +38,7 @@ export function SelectField({
             {items
               .filter((item) => item.value !== "")
               .map((item) => (
-                <Select.Item
-                  className="select-item"
-                  value={item.value}
-                  key={item.value}
-                >
+                <Select.Item className="select-item" value={item.value} key={item.value}>
                   <Select.ItemText>{item.label}</Select.ItemText>
                   <Select.ItemIndicator>
                     <CheckIcon size={16} />

@@ -1,17 +1,20 @@
 import { toDocument, toLocalDocument } from "./document-mapping";
 import { reviewedDocument, confirmedDocument } from "../../modules/documents/domain/review";
-import { ensureCurrentDocument, validateOwnerEstimateReplacement } from "../../modules/documents/domain/replacement";
+import {
+  ensureCurrentDocument,
+  validateOwnerEstimateReplacement,
+} from "../../modules/documents/domain/replacement";
 import registry from "./fixtures/file-registry.json";
 import offerReview from "./fixtures/offer-review.json";
 import oeReview from "./fixtures/oe-review.json";
 import type { OESheet } from "../../modules/documents/domain/owner-estimate";
 import { identifyOESheet } from "../../modules/documents/domain/owner-estimate";
 import type { A5Values } from "../../modules/documents/domain/models";
-import type { LocalDocumentRecord as DocumentRecord, LocalUploadInput as UploadInput } from "./state";
-import {
-  A5_FIXTURES,
-  PAIR_FIXTURES
-} from "./fixtures";
+import type {
+  LocalDocumentRecord as DocumentRecord,
+  LocalUploadInput as UploadInput,
+} from "./state";
+import { A5_FIXTURES, PAIR_FIXTURES } from "./fixtures";
 import type { LocalStore } from "./store";
 import { DomainError, copy } from "../../shared/kernel/validation";
 export function makeDocument(store: LocalStore, input: UploadInput): DocumentRecord {
@@ -25,66 +28,70 @@ export function makeDocument(store: LocalStore, input: UploadInput): DocumentRec
     id,
     priceItems: ["OE", "OFFER"].includes(input.kind)
       ? file?.rows?.map((row) => ({
-        id: row.id,
-        description: row.description,
-        category:
-          row.category === "MATERIAL"
-            ? ("MATERIAL" as const)
-            : ("SERVICE" as const),
-        unit: row.unit,
-        oe: row.oe,
-        offer: row.offer,
-        source: row.source,
-      }))
+          id: row.id,
+          description: row.description,
+          category: row.category === "MATERIAL" ? ("MATERIAL" as const) : ("SERVICE" as const),
+          unit: row.unit,
+          oe: row.oe,
+          offer: row.offer,
+          source: row.source,
+        }))
       : undefined,
-    ...(input.kind === "OE" && input.fixtureId === "oe-terminal" ? { ownerEstimate: { candidate: identifyOESheet(oeReview as OESheet, id) } } : {}),
-    ...(input.kind === "OFFER" && Object.hasOwn(offerReview, input.fixtureId) ? {
-      offerSpreadsheet: { candidate: identifyOESheet((offerReview as Record<string, OESheet>)[input.fixtureId], id), status: "REVIEW_REQUIRED" as const, acknowledged: false },
-    } : {}),
+    ...(input.kind === "OE" && input.fixtureId === "oe-terminal"
+      ? { ownerEstimate: { candidate: identifyOESheet(oeReview as OESheet, id) } }
+      : {}),
+    ...(input.kind === "OFFER" && Object.hasOwn(offerReview, input.fixtureId)
+      ? {
+          offerSpreadsheet: {
+            candidate: identifyOESheet(
+              (offerReview as Record<string, OESheet>)[input.fixtureId],
+              id,
+            ),
+            status: "REVIEW_REQUIRED" as const,
+            acknowledged: false,
+          },
+        }
+      : {}),
     period: input.period ?? file?.period,
     historicalItems:
       input.kind === "HISTORICAL_OE"
         ? file?.rows?.map((row, index) => ({
-          id: `${id}-item-${index}`,
-          documentName: input.name,
-          description: row.description,
-          functionName: input.functionName ?? "",
-          period: file.period ?? "",
-          unit: row.unit,
-          price: row.oe,
-          source: row.source,
-          comparable: false,
-        }))
+            id: `${id}-item-${index}`,
+            documentName: input.name,
+            description: row.description,
+            functionName: input.functionName ?? "",
+            period: file.period ?? "",
+            unit: row.unit,
+            price: row.oe,
+            source: row.source,
+            comparable: false,
+          }))
         : undefined,
     uploadedAt: new Date().toISOString(),
     revision: 1,
     status: "REVIEW_REQUIRED",
     candidate: candidate
       ? {
-        ...copy(candidate),
-        ...(input.fixtureId === "a5-borneo" ? { tkdn_jasa: "0.3" } : {}),
-      }
+          ...copy(candidate),
+          ...(input.fixtureId === "a5-borneo" ? { tkdn_jasa: "0.3" } : {}),
+        }
       : undefined,
     reviewed: candidate
       ? {
-        ...copy(candidate),
-        ...(input.fixtureId === "a5-borneo" ? { tkdn_jasa: "0.3" } : {}),
-      }
+          ...copy(candidate),
+          ...(input.fixtureId === "a5-borneo" ? { tkdn_jasa: "0.3" } : {}),
+        }
       : undefined,
     warnings: file?.warnings ?? [],
     acknowledged: false,
     sources: copy(file?.sources ?? []),
-    groups: candidate
-      ? []
-      : ["Harga satuan material dan jasa", "Ringkasan total"],
+    groups: candidate ? [] : ["Harga satuan material dan jasa", "Ringkasan total"],
     pairs:
       input.kind === "OFFER"
         ? copy(PAIR_FIXTURES).map((pair) => ({
-          ...pair,
-          source:
-            file?.rows?.find((row) => row.id === pair.id)?.source ??
-            pair.source,
-        }))
+            ...pair,
+            source: file?.rows?.find((row) => row.id === pair.id)?.source ?? pair.source,
+          }))
         : [],
     published: false,
   };
@@ -102,27 +109,29 @@ export async function uploadRegisteredDocument(store: LocalStore, input: UploadI
           : undefined;
   if (
     expected !== input.kind ||
-    !registry.some(
-      (file) => file.id === input.fixtureId && file.kind === input.kind,
-    )
+    !registry.some((file) => file.id === input.fixtureId && file.kind === input.kind)
   )
-    throw new DomainError(
-      "UNSUPPORTED",
-      "Format dokumen ini belum didukung.",
-    );
+    throw new DomainError("UNSUPPORTED", "Format dokumen ini belum didukung.");
   if (
     ["FORM_A5", "OFFER"].includes(input.kind) &&
     !store.state.vendors.some(
-      (v) =>
-        v.id === input.vendorId && v.procurementId === input.procurementId,
+      (v) => v.id === input.vendorId && v.procurementId === input.procurementId,
     )
   )
     throw new DomainError("VENDOR_REQUIRED", "Pilih vendor pemilik dokumen.");
-  const currentOE = input.kind === "OE"
-    ? store.state.documents.find(document => document.procurementId === input.procurementId && document.kind === "OE" && !document.supersededBy && !document.removedAt)
-    : undefined;
+  const currentOE =
+    input.kind === "OE"
+      ? store.state.documents.find(
+          (document) =>
+            document.procurementId === input.procurementId &&
+            document.kind === "OE" &&
+            !document.supersededBy &&
+            !document.removedAt,
+        )
+      : undefined;
   if (input.kind === "OE") validateOwnerEstimateReplacement(currentOE, input.replacement);
-  else if (input.replacement) throw new DomainError("WRONG_KIND", "Penggantian ini hanya berlaku untuk OE pengadaan.");
+  else if (input.replacement)
+    throw new DomainError("WRONG_KIND", "Penggantian ini hanya berlaku untuk OE pengadaan.");
   const d = makeDocument(store, input);
   if (currentOE) currentOE.supersededBy = d.id;
   store.state.documents.unshift(d);
@@ -135,12 +144,19 @@ export async function uploadRegisteredDocument(store: LocalStore, input: UploadI
           ? "BANK"
           : "PRICE_DEVIATION",
     type: "UPLOADED",
-    summary: currentOE ? `${input.name} menggantikan ${currentOE.name}; menunggu pemeriksaan` : `${input.name} selesai dibaca`,
+    summary: currentOE
+      ? `${input.name} menggantikan ${currentOE.name}; menunggu pemeriksaan`
+      : `${input.name} selesai dibaca`,
   });
   store.emit();
   return copy(d);
 }
-export async function reviewDocument(store: LocalStore, id: string, values: A5Values, expectedRevision: number) {
+export async function reviewDocument(
+  store: LocalStore,
+  id: string,
+  values: A5Values,
+  expectedRevision: number,
+) {
   const d = store.doc(id);
   ensureCurrentDocument(d);
   store.check(d.revision, expectedRevision);
@@ -157,7 +173,13 @@ export async function reviewDocument(store: LocalStore, id: string, values: A5Va
   return copy(d);
 }
 
-export async function removeOwnerEstimate(store: LocalStore, procurementId: string, documentId: string, expectedRevision: number, afterRemove?: () => void) {
+export async function removeOwnerEstimate(
+  store: LocalStore,
+  procurementId: string,
+  documentId: string,
+  expectedRevision: number,
+  afterRemove?: () => void,
+) {
   return store.transaction(() => {
     store.proc(procurementId);
     const document = store.doc(documentId);
@@ -167,29 +189,58 @@ export async function removeOwnerEstimate(store: LocalStore, procurementId: stri
     ensureCurrentDocument(document);
     store.check(document.revision, expectedRevision);
     document.removedAt = new Date().toISOString();
-    store.event({ procurementId, module: "PRICE_DEVIATION", type: "REMOVED", summary: `${document.name} dihapus dari pengadaan` });
+    store.event({
+      procurementId,
+      module: "PRICE_DEVIATION",
+      type: "REMOVED",
+      summary: `${document.name} dihapus dari pengadaan`,
+    });
     afterRemove?.();
     store.emit();
   });
 }
-export async function removeVendorDocument(store: LocalStore, procurementId: string, documentId: string, expectedRevision: number, afterRemove?: () => void) {
+export async function removeVendorDocument(
+  store: LocalStore,
+  procurementId: string,
+  documentId: string,
+  expectedRevision: number,
+  afterRemove?: () => void,
+) {
   return store.transaction(() => {
     store.proc(procurementId);
     const document = store.doc(documentId);
-    if (document.procurementId !== procurementId || !["FORM_A5", "OFFER"].includes(document.kind) ||
-      !store.state.vendors.some(vendor => vendor.id === document.vendorId && vendor.procurementId === procurementId)) {
-      throw new DomainError("WRONG_SCOPE", "Pilih Form A5 atau Penawaran Harga milik vendor pengadaan ini.");
+    if (
+      document.procurementId !== procurementId ||
+      !["FORM_A5", "OFFER"].includes(document.kind) ||
+      !store.state.vendors.some(
+        (vendor) => vendor.id === document.vendorId && vendor.procurementId === procurementId,
+      )
+    ) {
+      throw new DomainError(
+        "WRONG_SCOPE",
+        "Pilih Form A5 atau Penawaran Harga milik vendor pengadaan ini.",
+      );
     }
     ensureCurrentDocument(document);
     store.check(document.revision, expectedRevision);
     document.removedAt = new Date().toISOString();
-    store.event({ procurementId, module: document.kind === "FORM_A5" ? "HEA" : "PRICE_DEVIATION", type: "REMOVED", summary: `${document.name} dihapus dari vendor` });
+    store.event({
+      procurementId,
+      module: document.kind === "FORM_A5" ? "HEA" : "PRICE_DEVIATION",
+      type: "REMOVED",
+      summary: `${document.name} dihapus dari vendor`,
+    });
     afterRemove?.();
     store.emit();
   });
 }
 
-export async function confirmDocument(store: LocalStore, id: string, expectedRevision: number, acknowledged = false) {
+export async function confirmDocument(
+  store: LocalStore,
+  id: string,
+  expectedRevision: number,
+  acknowledged = false,
+) {
   const d = store.doc(id);
   ensureCurrentDocument(d);
   store.check(d.revision, expectedRevision);
@@ -198,12 +249,7 @@ export async function confirmDocument(store: LocalStore, id: string, expectedRev
   Object.assign(d, toLocalDocument(confirmed));
   store.event({
     procurementId: d.procurementId,
-    module:
-      d.kind === "FORM_A5"
-        ? "HEA"
-        : d.kind === "HISTORICAL_OE"
-          ? "BANK"
-          : "PRICE_DEVIATION",
+    module: d.kind === "FORM_A5" ? "HEA" : d.kind === "HISTORICAL_OE" ? "BANK" : "PRICE_DEVIATION",
     type: "CONFIRMED",
     summary: `${d.name} dikonfirmasi`,
   });

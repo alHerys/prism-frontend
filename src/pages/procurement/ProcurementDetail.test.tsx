@@ -10,15 +10,27 @@ import { ProcurementDetail } from "./ProcurementDetail";
 import { VendorDocuments } from "./VendorDocuments";
 
 beforeEach(() => vi.stubGlobal("AbortController", transferableAbortController().constructor));
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 function setup(url: string) {
   const runtime = createLocalRuntime(true, true);
-  const router = createMemoryRouter([
-    { path: "/pengadaan/:id", element: <ProcurementDetail /> },
-    { path: "/pengadaan/:id/vendor/:vendorId", element: <VendorDocuments /> },
-  ], { initialEntries: [url] });
-  render(<ApplicationProviders application={createApplication(runtime)}><ToastProvider><RouterProvider router={router} /></ToastProvider></ApplicationProviders>);
+  const router = createMemoryRouter(
+    [
+      { path: "/pengadaan/:id", element: <ProcurementDetail /> },
+      { path: "/pengadaan/:id/vendor/:vendorId", element: <VendorDocuments /> },
+    ],
+    { initialEntries: [url] },
+  );
+  render(
+    <ApplicationProviders application={createApplication(runtime)}>
+      <ToastProvider>
+        <RouterProvider router={router} />
+      </ToastProvider>
+    </ApplicationProviders>,
+  );
   return { runtime, router };
 }
 
@@ -29,19 +41,36 @@ it("redirects the retired document stage while preserving parameters and all wor
   expect(screen.getByRole("heading", { name: "Owner Estimate (OE)" })).toBeInTheDocument();
   const stages = screen.getByRole("navigation", { name: "Tahap pengadaan" });
   expect(within(stages).getAllByRole("button")).toHaveLength(2);
-  expect(within(stages).getByRole("button", { name: /Identitas & vendor/ })).toHaveAttribute("aria-current", "step");
+  expect(within(stages).getByRole("button", { name: /Identitas & vendor/ })).toHaveAttribute(
+    "aria-current",
+    "step",
+  );
   fireEvent.click(screen.getByRole("button", { name: "Tabel" }));
   fireEvent.click(screen.getByRole("button", { name: "Tambah vendor" }));
   const upload = within(screen.getByRole("dialog", { name: "Tambah vendor" }));
-  expect(upload.getByText("Unggah satu atau beberapa PDF Form A5. Setiap file mewakili satu vendor.")).toBeInTheDocument();
+  expect(
+    upload.getByText("Unggah satu atau beberapa PDF Form A5. Setiap file mewakili satu vendor."),
+  ).toBeInTheDocument();
   expect(upload.getByLabelText("Pilih Form A5 vendor")).toHaveAttribute("multiple");
   fireEvent.click(upload.getByRole("button", { name: "Isi nama vendor secara manual" }));
-  fireEvent.change(screen.getByLabelText("Nama badan usaha"), { target: { value: "Vendor Gabungan" } });
-  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Tambah vendor" }));
+  fireEvent.change(screen.getByLabelText("Nama badan usaha"), {
+    target: { value: "Vendor Gabungan" },
+  });
+  fireEvent.click(
+    within(screen.getByRole("dialog")).getByRole("button", { name: "Tambah vendor" }),
+  );
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-  expect(within(screen.getByRole("table", { name: "vendor" })).getByRole("link", { name: "Vendor Gabungan · Buka dokumen" })).toBeInTheDocument();
+  expect(
+    within(screen.getByRole("table", { name: "vendor" })).getByRole("link", {
+      name: "Vendor Gabungan · Buka dokumen",
+    }),
+  ).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Tabel" })).toHaveAttribute("aria-pressed", "true");
-  expect(runtime.procurement.queries.getSnapshot().vendors.some(vendor => vendor.name === "Vendor Gabungan")).toBe(true);
+  expect(
+    runtime.procurement.queries
+      .getSnapshot()
+      .vendors.some((vendor) => vendor.name === "Vendor Gabungan"),
+  ).toBe(true);
 });
 
 it("returns from the vendor workspace and evaluation to the combined identity and OE workspace", async () => {
@@ -62,7 +91,9 @@ it("redirects the retired results stage to evaluation without losing the selecte
   const { router, runtime } = setup("/pengadaan/proc-showcase?tab=riwayat&hasil=result-33");
   const before = runtime.evaluations.queries.getSnapshot().snapshots;
   await waitFor(() => expect(router.state.location.search).toBe("?tab=hea&hasil=result-33"));
-  expect(within(screen.getByRole("navigation", { name: "Tahap pengadaan" })).getAllByRole("button")).toHaveLength(2);
+  expect(
+    within(screen.getByRole("navigation", { name: "Tahap pengadaan" })).getAllByRole("button"),
+  ).toHaveLength(2);
   expect(screen.queryByText("Hasil & jejak sumber")).not.toBeInTheDocument();
   expect(screen.queryByText("Hasil evaluasi tersimpan")).not.toBeInTheDocument();
   expect(runtime.evaluations.queries.getSnapshot().snapshots).toEqual(before);

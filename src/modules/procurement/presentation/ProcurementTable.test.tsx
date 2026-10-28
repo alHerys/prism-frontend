@@ -15,12 +15,21 @@ function LiveTable() {
 
 function renderTable() {
   const application = createApplication(createLocalRuntime(true, true));
-  render(<MemoryRouter><ApplicationProviders application={application}><LiveTable /></ApplicationProviders></MemoryRouter>);
+  render(
+    <MemoryRouter>
+      <ApplicationProviders application={application}>
+        <LiveTable />
+      </ApplicationProviders>
+    </MemoryRouter>,
+  );
   return application;
 }
 
 function names() {
-  return within(screen.getByRole("table")).getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("link")[0].textContent);
+  return within(screen.getByRole("table"))
+    .getAllByRole("row")
+    .slice(1)
+    .map((row) => within(row).getAllByRole("link")[0].textContent);
 }
 
 const tank = "Pengecatan Tangki Penyimpanan";
@@ -35,13 +44,19 @@ describe("Kontrol tabel pengadaan", () => {
     const application = renderTable();
     await act(() => application.procurement.commands.addVendor("proc-terminal", "Vendor tambahan"));
     expect(names()).toEqual([tank, showcase, terminal]);
-    expect(screen.getByRole("columnheader", { name: "Pengadaan" })).toHaveAttribute("aria-sort", "ascending");
+    expect(screen.getByRole("columnheader", { name: "Pengadaan" })).toHaveAttribute(
+      "aria-sort",
+      "ascending",
+    );
 
     await user.click(screen.getByRole("button", { name: "Vendor" }));
     expect(names()).toEqual([tank, showcase, terminal]);
     await user.click(screen.getByRole("button", { name: "Vendor" }));
     expect(names()).toEqual([terminal, showcase, tank]);
-    expect(screen.getByRole("columnheader", { name: "Vendor" })).toHaveAttribute("aria-sort", "descending");
+    expect(screen.getByRole("columnheader", { name: "Vendor" })).toHaveAttribute(
+      "aria-sort",
+      "descending",
+    );
 
     expect(screen.queryByRole("columnheader", { name: "Dokumen" })).not.toBeInTheDocument();
     expect(screen.queryByRole("columnheader", { name: "Kesiapan" })).not.toBeInTheDocument();
@@ -83,14 +98,22 @@ describe("Kontrol tabel pengadaan", () => {
     expect(trigger).toHaveFocus();
     expect(search).toHaveValue("Nusa");
     expect(names()).toEqual([showcase, terminal]);
-    expect(screen.queryByRole("combobox", { name: "Filter kesiapan pengadaan" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("combobox", { name: "Filter kesiapan pengadaan" }),
+    ).not.toBeInTheDocument();
   });
 
   it("mempertahankan paging dan data baru serta kembali ke halaman awal saat sort berubah", async () => {
     const user = userEvent.setup();
     const application = renderTable();
     for (let index = 0; index < 8; index++) {
-      await act(() => application.procurement.commands.createProcurement({ name: `Pengadaan tambahan ${index}`, number: `TABLE-${index}`, functionName: "Maintenance" }));
+      await act(() =>
+        application.procurement.commands.createProcurement({
+          name: `Pengadaan tambahan ${index}`,
+          number: `TABLE-${index}`,
+          functionName: "Maintenance",
+        }),
+      );
     }
     expect(screen.queryByText(/^Menampilkan/)).not.toBeInTheDocument();
     expect(names()).toHaveLength(10);
@@ -99,9 +122,14 @@ describe("Kontrol tabel pengadaan", () => {
     expect(names()).toHaveLength(1);
     await user.click(screen.getByRole("button", { name: "Vendor" }));
     expect(screen.getByLabelText("Halaman 1 dari 2")).toBeInTheDocument();
-    await user.type(screen.getByRole("textbox", { name: "Cari pengadaan" }), "Pengadaan tambahan 7");
+    await user.type(
+      screen.getByRole("textbox", { name: "Cari pengadaan" }),
+      "Pengadaan tambahan 7",
+    );
     expect(names()).toEqual(["Pengadaan tambahan 7"]);
     expect(screen.getByRole("button", { name: "Selanjutnya" })).toBeDisabled();
-    expect(screen.getByRole("combobox", { name: "Jumlah pengadaan per halaman" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("combobox", { name: "Jumlah pengadaan per halaman" }),
+    ).toBeInTheDocument();
   });
 });

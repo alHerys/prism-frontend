@@ -6,27 +6,48 @@ it("preserves all seeded values, IDs, event order and prepared snapshots from th
   vi.useFakeTimers();
   try {
     vi.setSystemTime(new Date("2026-10-02T02:00:00Z"));
-    const states = [createTestSession(false).getState(), createTestSession().getState(), createTestSession(true, true).getState()];
+    const states = [
+      createTestSession(false).getState(),
+      createTestSession().getState(),
+      createTestSession(true, true).getState(),
+    ];
     // Updated for the approved showcase name without the "Siap Evaluasi" suffix.
-    expect(states[2].procurements.find(procurement => procurement.id === "proc-showcase")?.name).toBe("Penggantian Jalur Pipa");
+    expect(
+      states[2].procurements.find((procurement) => procurement.id === "proc-showcase")?.name,
+    ).toBe("Penggantian Jalur Pipa");
     // The report adds optional intermediate values; protect every original field
     // with the original fingerprint rather than replacing its baseline.
     const withoutOE = (value: unknown): unknown => {
       if (Array.isArray(value)) return value.map(withoutOE);
-      if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).filter(([key]) => key !== "ownerEstimate" && key !== "offerSpreadsheet").map(([key, child]) => [key, withoutOE(child)]));
+      if (value && typeof value === "object")
+        return Object.fromEntries(
+          Object.entries(value)
+            .filter(([key]) => key !== "ownerEstimate" && key !== "offerSpreadsheet")
+            .map(([key, child]) => [key, withoutOE(child)]),
+        );
       return value;
     };
-    const originalShape = states.map(state => ({ ...state, snapshots: state.snapshots.map(snapshot => {
-      const originalSnapshot = { ...snapshot };
-      delete originalSnapshot.vendorId;
-      delete originalSnapshot.vendorName;
-      return { ...originalSnapshot, rows: snapshot.rows.map(row => {
-        const original = { ...row };
-        delete original.calculation;
-        return original;
+    const originalShape = states.map((state) => ({
+      ...state,
+      snapshots: state.snapshots.map((snapshot) => {
+        const originalSnapshot = { ...snapshot };
+        delete originalSnapshot.vendorId;
+        delete originalSnapshot.vendorName;
+        return {
+          ...originalSnapshot,
+          rows: snapshot.rows.map((row) => {
+            const original = { ...row };
+            delete original.calculation;
+            return original;
+          }),
+        };
       }),
-    }; }) }));
-    expect(createHash("sha256").update(JSON.stringify(withoutOE(originalShape))).digest("hex")).toBe("14203add233410aea0a99d29ad4f6b61f80c13ca7447f2909021ca8ae3f5622d");
+    }));
+    expect(
+      createHash("sha256")
+        .update(JSON.stringify(withoutOE(originalShape)))
+        .digest("hex"),
+    ).toBe("14203add233410aea0a99d29ad4f6b61f80c13ca7447f2909021ca8ae3f5622d");
   } finally {
     vi.useRealTimers();
   }
@@ -40,7 +61,11 @@ it("notifies only its subscribers, keeps stable views between mutations and stop
   other.subscribe(isolatedListener);
   const before = service.getState();
   expect(service.getState()).toBe(before);
-  await service.createProcurement({ name: "Synthetic", number: "TEST-1", functionName: "Maintenance" });
+  await service.createProcurement({
+    name: "Synthetic",
+    number: "TEST-1",
+    functionName: "Maintenance",
+  });
   expect(service.getState()).not.toBe(before);
   expect(before.procurements).toEqual([]);
   expect(listener).toHaveBeenCalledTimes(1);
@@ -59,5 +84,7 @@ it("rejects an invalid command without changing views, events or the next alloca
   expect(service.getState()).toBe(before);
   expect(listener).not.toHaveBeenCalled();
   const input = { name: "Regression", number: "TEST-2", functionName: "Maintenance" };
-  expect((await service.createProcurement(input)).id).toBe((await control.createProcurement(input)).id);
+  expect((await service.createProcurement(input)).id).toBe(
+    (await control.createProcurement(input)).id,
+  );
 });

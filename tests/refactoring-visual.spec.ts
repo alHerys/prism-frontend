@@ -8,14 +8,19 @@ test("spreadsheet profiles preserve view, edit and unsaved dialog", async ({ pag
   for (const profile of ["oe", "offer"] as const) {
     if (profile === "oe") {
       await page.goto("/pengadaan/proc-showcase?tab=ringkasan");
-      await page.locator(".owner-estimate-document").getByRole("link", { name: "Lihat", exact: true }).click();
+      await page
+        .locator(".owner-estimate-document")
+        .getByRole("link", { name: "Lihat", exact: true })
+        .click();
     } else {
       await page.goto("/pengadaan/proc-showcase/review/doc-28");
     }
     await expect(page.getByRole("treegrid")).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     await expect(page).toHaveScreenshot(`${profile}-view.png`);
-    await page.getByRole("button", { name: profile === "oe" ? "Edit OE" : "Edit Penawaran", exact: true }).click();
+    await page
+      .getByRole("button", { name: profile === "oe" ? "Edit OE" : "Edit Penawaran", exact: true })
+      .click();
     const row = profile === "oe" ? 14 : 13;
     await page.locator(`[data-source-row="${row}"] [data-field="material"]`).dblclick();
     const input = page.getByLabel("Jumlah Harga Material 1.2", { exact: true });
@@ -32,11 +37,15 @@ test("spreadsheet profiles preserve view, edit and unsaved dialog", async ({ pag
 
 test("workspace dashboard and document picker", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("region", { name: "Lanjutkan pengadaan", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Lanjutkan pengadaan", exact: true }),
+  ).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   await expect(page).toHaveScreenshot("dashboard.png", { fullPage: true });
   await page.goto("/pengadaan/proc-showcase?tab=ringkasan");
-  await page.getByRole("link", { name: "PT Nusa Teknik Mandiri · Buka dokumen", exact: true }).click();
+  await page
+    .getByRole("link", { name: "PT Nusa Teknik Mandiri · Buka dokumen", exact: true })
+    .click();
   await expect(page.getByRole("dialog", { name: "Pilih Dokumen", exact: true })).toBeVisible();
   await expect(page).toHaveScreenshot("vendor-documents.png");
 });

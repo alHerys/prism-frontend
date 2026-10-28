@@ -1,7 +1,24 @@
 import { CloudArrowUp } from "@phosphor-icons/react/dist/csr/CloudArrowUp";
 import "../../../shared/styles/bank.css";
 import type { BankPageModel } from "./view-models";
-export function HistoricalUpload({ state, showUpload, setShowUpload, procurementId, setProcurementId, busy, upload }: Pick<BankPageModel, "state" | "showUpload" | "setShowUpload" | "procurementId" | "setProcurementId" | "busy" | "upload">) {
+export function HistoricalUpload({
+  state,
+  showUpload,
+  setShowUpload,
+  procurementId,
+  setProcurementId,
+  busy,
+  upload,
+}: Pick<
+  BankPageModel,
+  | "state"
+  | "showUpload"
+  | "setShowUpload"
+  | "procurementId"
+  | "setProcurementId"
+  | "busy"
+  | "upload"
+>) {
   return (
     <>
       {showUpload && (
@@ -9,9 +26,7 @@ export function HistoricalUpload({ state, showUpload, setShowUpload, procurement
           <div className="bank-section-heading">
             <div>
               <h2>Unggah OE historis</h2>
-              <p className="muted">
-                Periksa dokumen dan metadata sebelum menjadi referensi.
-              </p>
+              <p className="muted">Periksa dokumen dan metadata sebelum menjadi referensi.</p>
             </div>
             <button className="btn" onClick={() => setShowUpload(false)}>
               Tutup
@@ -20,10 +35,7 @@ export function HistoricalUpload({ state, showUpload, setShowUpload, procurement
           <div className="bank-draft-form">
             <label className="field">
               Pengadaan sumber
-              <select
-                value={procurementId}
-                onChange={(e) => setProcurementId(e.target.value)}
-              >
+              <select value={procurementId} onChange={(e) => setProcurementId(e.target.value)}>
                 {state.procurements.map((p) => (
                   <option value={p.id} key={p.id}>
                     {p.name}
@@ -41,9 +53,7 @@ export function HistoricalUpload({ state, showUpload, setShowUpload, procurement
             >
               <CloudArrowUp size={28} />
               <strong>Pilih file atau tarik dokumen ke sini</strong>
-              <span className="muted">
-                OE dalam format XLSX · maksimal 10 MiB
-              </span>
+              <span className="muted">OE dalam format XLSX · maksimal 10 MiB</span>
               <input
                 aria-label="Pilih OE historis"
                 type="file"

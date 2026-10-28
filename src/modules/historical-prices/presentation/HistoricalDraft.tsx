@@ -14,7 +14,18 @@ export function HistoricalDraft({
   saveDraft,
   confirmDraft,
   publishDraft,
-}: Pick<BankPageModel, "functionName" | "setFunctionName" | "period" | "setPeriod" | "busy" | "draft" | "saveDraft" | "confirmDraft" | "publishDraft">) {
+}: Pick<
+  BankPageModel,
+  | "functionName"
+  | "setFunctionName"
+  | "period"
+  | "setPeriod"
+  | "busy"
+  | "draft"
+  | "saveDraft"
+  | "confirmDraft"
+  | "publishDraft"
+>) {
   return (
     <>
       {draft && (
@@ -26,24 +37,13 @@ export function HistoricalDraft({
                 {draft.name} · revisi {draft.revision}
               </p>
             </div>
-            <span
-              className={`badge ${draft.status === "CONFIRMED" ? "success" : "warning"}`}
-            >
-              {draft.status === "CONFIRMED"
-                ? "Terkonfirmasi"
-                : "Perlu ditinjau"}
+            <span className={`badge ${draft.status === "CONFIRMED" ? "success" : "warning"}`}>
+              {draft.status === "CONFIRMED" ? "Terkonfirmasi" : "Perlu ditinjau"}
             </span>
           </div>
-          <ol
-            className="bank-publication-stages"
-            aria-label="Tahap publikasi historis"
-          >
-            <li data-complete={!!draft.functionName && !!draft.period}>
-              Lengkapi metadata
-            </li>
-            <li data-complete={draft.status === "CONFIRMED"}>
-              Konfirmasi dokumen
-            </li>
+          <ol className="bank-publication-stages" aria-label="Tahap publikasi historis">
+            <li data-complete={!!draft.functionName && !!draft.period}>Lengkapi metadata</li>
+            <li data-complete={draft.status === "CONFIRMED"}>Konfirmasi dokumen</li>
             <li>Publikasikan referensi</li>
           </ol>
           <div className="bank-two-col bank-details">
@@ -52,22 +52,32 @@ export function HistoricalDraft({
                 <FileXls size={20} /> Bukti sumber
               </h3>
               <p className="muted">
-                {[
-                  ...new Set(draft.sources.map((source) => source.location)),
-                ].join(" · ") || "Periksa berkas sumber"}
+                {[...new Set(draft.sources.map((source) => source.location))].join(" · ") ||
+                  "Periksa berkas sumber"}
               </p>
               <div className="table-scroll">
-              <DataTable rows={draft.historicalItems ?? []} label="Harga dokumen historis" columns={[
-  { label: "Pekerjaan", value: item => item.description },
-  { label: "Satuan", value: item => item.unit, filter: item => item.unit },
-  { label: "Harga satuan", value: item => item.price, type: "decimal", className: "numeric" },
-]}>{(item) => (
+                <DataTable
+                  rows={draft.historicalItems ?? []}
+                  label="Harga dokumen historis"
+                  columns={[
+                    { label: "Pekerjaan", value: (item) => item.description },
+                    { label: "Satuan", value: (item) => item.unit, filter: (item) => item.unit },
+                    {
+                      label: "Harga satuan",
+                      value: (item) => item.price,
+                      type: "decimal",
+                      className: "numeric",
+                    },
+                  ]}
+                >
+                  {(item) => (
                     <tr key={item.id}>
                       <td>{item.description}</td>
                       <td>{item.unit}</td>
                       <td className="numeric">{money(item.price)}</td>
                     </tr>
-                  )}</DataTable>
+                  )}
+                </DataTable>
               </div>
             </div>
             <div className="bank-draft-form">

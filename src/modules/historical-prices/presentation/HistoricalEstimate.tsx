@@ -15,7 +15,20 @@ export function HistoricalEstimate({
   estimate,
   selected,
   createEstimate,
-}: Pick<BankPageModel, "busy" | "need" | "setNeed" | "unit" | "units" | "setUnit" | "quantity" | "setQuantity" | "estimate" | "selected" | "createEstimate">) {
+}: Pick<
+  BankPageModel,
+  | "busy"
+  | "need"
+  | "setNeed"
+  | "unit"
+  | "units"
+  | "setUnit"
+  | "quantity"
+  | "setQuantity"
+  | "estimate"
+  | "selected"
+  | "createEstimate"
+>) {
   const bankDateTime = useWorkspaceTime();
   return (
     <div className="bank-estimate-layout">
@@ -24,8 +37,7 @@ export function HistoricalEstimate({
           <div>
             <h2>Susun kebutuhan estimasi</h2>
             <p className="muted">
-              Gunakan referensi yang telah diperiksa untuk membantu
-              penyusunan OE.
+              Gunakan referensi yang telah diperiksa untuk membantu penyusunan OE.
             </p>
           </div>
         </div>
@@ -48,11 +60,10 @@ export function HistoricalEstimate({
             </label>
             <label className="field">
               Satuan
-              <select
-                value={unit}
-                onChange={(e) => setUnit(e.target.value)}
-              >
-                {units.map(value => <option key={value}>{value}</option>)}
+              <select value={unit} onChange={(e) => setUnit(e.target.value)}>
+                {units.map((value) => (
+                  <option key={value}>{value}</option>
+                ))}
               </select>
             </label>
             <label className="field">
@@ -70,10 +81,7 @@ export function HistoricalEstimate({
             {selected.length} referensi dengan satuan {unit} digunakan otomatis.
           </p>
           <div className="toolbar">
-            <button
-              className="btn primary"
-              disabled={!!busy || !selected.length}
-            >
+            <button className="btn primary" disabled={!!busy || !selected.length}>
               <Sparkle size={16} />
               Buat estimasi
             </button>
@@ -86,13 +94,15 @@ export function HistoricalEstimate({
             <div>
               <h2>Hasil estimasi · {estimate.description}</h2>
               <p className="muted">
-                {estimate.referenceIds.length} referensi · dibuat{" "}
-                {bankDateTime(estimate.createdAt)}
+                {estimate.referenceIds.length} referensi · dibuat {bankDateTime(estimate.createdAt)}
               </p>
             </div>
           </div>
           <div className="bank-details">
-            <div className="bank-estimate-total"><span className="muted">Estimasi total</span><strong title={exactMoney(estimate.total)}>{money(estimate.total)}</strong></div>
+            <div className="bank-estimate-total">
+              <span className="muted">Estimasi total</span>
+              <strong title={exactMoney(estimate.total)}>{money(estimate.total)}</strong>
+            </div>
             <dl>
               <dt>Harga satuan</dt>
               <dd>
@@ -106,15 +116,13 @@ export function HistoricalEstimate({
               </dd>
               <dt>Rentang referensi</dt>
               <dd>
-                {money(estimate.min)} – {money(estimate.max)} /{" "}
-                {estimate.unit}
+                {money(estimate.min)} – {money(estimate.max)} / {estimate.unit}
               </dd>
             </dl>
             <p className="bank-notice">
-              Estimasi menggunakan median seluruh referensi dengan satuan yang sama. Tinjau
-              kondisi lokasi, spesifikasi, dan periode sebelum digunakan
-              dalam penyusunan OE. Hasil ini memerlukan keputusan
-              evaluator.
+              Estimasi menggunakan median seluruh referensi dengan satuan yang sama. Tinjau kondisi
+              lokasi, spesifikasi, dan periode sebelum digunakan dalam penyusunan OE. Hasil ini
+              memerlukan keputusan evaluator.
             </p>
           </div>
         </section>
@@ -125,18 +133,25 @@ export function HistoricalEstimate({
             <span className="bank-count">{selected.length} referensi</span>
           </div>
           <div className="bank-estimate-summary">
-            <p className="muted">Periksa kesebandingan lingkup, spesifikasi, dan satuan sebelum membuat estimasi.</p>
+            <p className="muted">
+              Periksa kesebandingan lingkup, spesifikasi, dan satuan sebelum membuat estimasi.
+            </p>
             {selected.length ? (
               <ul>
                 {selected.map((item) => (
                   <li key={item.id}>
                     <strong>{item.documentName}</strong>
-                    <span>{item.period} · {item.unit}</span>
+                    <span>
+                      {item.period} · {item.unit}
+                    </span>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="muted">Belum ada referensi dengan satuan {unit}. Unggah dan publikasikan dokumen historis untuk menambah referensi.</p>
+              <p className="muted">
+                Belum ada referensi dengan satuan {unit}. Unggah dan publikasikan dokumen historis
+                untuk menambah referensi.
+              </p>
             )}
           </div>
         </aside>

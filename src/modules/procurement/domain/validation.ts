@@ -1,7 +1,10 @@
 import { vendorNameKey } from "../../../shared/kernel/vendor-name";
 import { DomainError, requireText } from "../../../shared/kernel/validation";
 
-export function validateProcurement(input: { name: string; number: string; functionName: string }, existingNumbers: readonly string[]) {
+export function validateProcurement(
+  input: { name: string; number: string; functionName: string },
+  existingNumbers: readonly string[],
+) {
   requireText(input.name, "Nama pengadaan");
   requireText(input.number, "Nomor pengadaan");
   requireText(input.functionName, "Fungsi");

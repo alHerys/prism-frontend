@@ -2,11 +2,7 @@ export const money = (s: string | undefined) => {
   if (!s) return "—";
   const [whole, fraction] = s.split(".");
   try {
-    return (
-      "Rp" +
-      BigInt(whole).toLocaleString("id-ID") +
-      (fraction ? "," + fraction : "")
-    );
+    return "Rp" + BigInt(whole).toLocaleString("id-ID") + (fraction ? "," + fraction : "");
   } catch {
     return s;
   }
@@ -14,9 +10,7 @@ export const money = (s: string | undefined) => {
 export const roundedMoney = (s: string | undefined) => {
   if (!s) return "—";
   const [whole, fraction = ""] = s.split(".");
-  return money(
-    (BigInt(whole) + (fraction[0] && fraction[0] >= "5" ? 1n : 0n)).toString(),
-  );
+  return money((BigInt(whole) + (fraction[0] && fraction[0] >= "5" ? 1n : 0n)).toString());
 };
 export const pct = (s: string) => {
   const [w, f = ""] = s.split(".");
@@ -50,8 +44,18 @@ export const kindLabel: Record<string, string> = {
 export function dateTimeParts(value: string, timeZone: string) {
   const timestamp = new Date(value);
   return {
-    date: timestamp.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone }),
-    time: timestamp.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", timeZone, timeZoneName: "short" }),
+    date: timestamp.toLocaleDateString("id-ID", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      timeZone,
+    }),
+    time: timestamp.toLocaleTimeString("id-ID", {
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone,
+      timeZoneName: "short",
+    }),
   };
 }
 
@@ -77,4 +81,5 @@ export const localDay = (date: string) =>
   }).format(new Date(date));
 
 export const bankDateTime = (value: string) => new Date(value).toLocaleString("id-ID");
-export const historyChartDay = (day: string) => new Intl.DateTimeFormat("id-ID", { dateStyle: "medium" }).format(new Date(`${day}T12:00:00`));
+export const historyChartDay = (day: string) =>
+  new Intl.DateTimeFormat("id-ID", { dateStyle: "medium" }).format(new Date(`${day}T12:00:00`));

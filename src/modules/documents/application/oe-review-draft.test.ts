@@ -21,20 +21,30 @@ it("keeps the candidate immutable and treats returning to the baseline as clean"
   expect(changed.dirty).toBe(true);
   expect(changed.edits[0].value).toBe("300000");
   expect(reviewOEDraft(sheet, { [key]: "200.000,00" }).dirty).toBe(false);
-  expect(applyOEEdits(sheet, changed.edits).rows.find(row => row.sourceRow === 24)?.combined?.value).toBe("1275000");
+  expect(
+    applyOEEdits(sheet, changed.edits).rows.find((row) => row.sourceRow === 24)?.combined?.value,
+  ).toBe("1275000");
   expect(JSON.stringify(sheet)).toBe(before);
-  expect(() => applyOEEdits(sheet, [{ rowId: "unowned", field: "material", value: "1" }])).toThrow("struktur");
+  expect(() => applyOEEdits(sheet, [{ rowId: "unowned", field: "material", value: "1" }])).toThrow(
+    "struktur",
+  );
 });
 it("shows all hierarchy rows by default and retains ancestor/subtotal context during search", () => {
   const visible = visibleOERows(sheet.rows, "");
   expect(visible).toEqual(sheet.rows);
-  expect(visible.some(row => row.sourceRow === 19)).toBe(true);
+  expect(visible.some((row) => row.sourceRow === 19)).toBe(true);
   const search = visibleOERows(sheet.rows, "perlindungan");
-  expect(search.map(row => row.sourceRow)).toEqual(expect.arrayContaining([12, 14, 15, 19, 23, 24]));
+  expect(search.map((row) => row.sourceRow)).toEqual(
+    expect.arrayContaining([12, 14, 15, 19, 23, 24]),
+  );
 });
 it("requires explicit resolution of unavailable prices without making an untouched sheet dirty", () => {
   const unresolved = structuredClone(sheet);
-  unresolved.rows[2].material = { ...unresolved.rows[2].material, state: "UNAVAILABLE", value: null };
+  unresolved.rows[2].material = {
+    ...unresolved.rows[2].material,
+    state: "UNAVAILABLE",
+    value: null,
+  };
   expect(reviewOEDraft(unresolved, {}).dirty).toBe(false);
   expect(reviewOEDraft(unresolved, {}).issues).toHaveLength(1);
   const clear = reviewOEDraft(unresolved, { [oeCellKey(unresolved.rows[2].id, "material")]: "" });

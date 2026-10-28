@@ -27,16 +27,16 @@ export function HistoryPageView({
   visibleDocuments,
   procurementName,
 }: HistoryPageModel) {
-
   return (
     <div className="page bank-page bank-history">
-      <p className="history-date-basis muted">Rentang tanggal dan pengelompokan aktivitas menggunakan WIB. Waktu setiap aktivitas mengikuti zona waktu profil.</p>
+      <p className="history-date-basis muted">
+        Rentang tanggal dan pengelompokan aktivitas menggunakan WIB. Waktu setiap aktivitas
+        mengikuti zona waktu profil.
+      </p>
       <PageTabs
         ariaLabel="Bagian riwayat"
         value={tab}
-        items={["Aktivitas", "Statistik Aktivitas"].map(
-          (label) => ({ label, value: label }),
-        )}
+        items={["Aktivitas", "Statistik Aktivitas"].map((label) => ({ label, value: label }))}
         onValueChange={setTab}
       >
         <section className="bank-filters" aria-label="Filter riwayat">
@@ -53,10 +53,7 @@ export function HistoryPageView({
           </label>
           <label className="field">
             Pengadaan
-            <select
-              value={procurement}
-              onChange={(e) => setProcurement(e.target.value)}
-            >
+            <select value={procurement} onChange={(e) => setProcurement(e.target.value)}>
               <option value="">Semua pengadaan</option>
               {state.procurements.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -67,11 +64,7 @@ export function HistoryPageView({
           </label>
           <label className="field">
             Dari tanggal
-            <input
-              type="date"
-              value={start}
-              onChange={(e) => setStart(e.target.value)}
-            />
+            <input type="date" value={start} onChange={(e) => setStart(e.target.value)} />
           </label>
           <label className="field">
             Sampai tanggal
@@ -93,7 +86,16 @@ export function HistoryPageView({
           </label>
         </section>
         {<HistoryActivity tab={tab} events={events} procurementName={procurementName} />}
-        {<HistoryStatistics tab={tab} events={events} results={results} activityChart={activityChart} maxCount={maxCount} visibleDocuments={visibleDocuments} />}
+        {
+          <HistoryStatistics
+            tab={tab}
+            events={events}
+            results={results}
+            activityChart={activityChart}
+            maxCount={maxCount}
+            visibleDocuments={visibleDocuments}
+          />
+        }
       </PageTabs>
     </div>
   );
