@@ -1,5 +1,13 @@
 # Desktop acceptance
 
+## Verification command
+
+Run `npm run verify` from the frontend repository for formatting, TypeScript,
+architecture lint, the complete unit suite with two workers, and a production
+build. Browser suites require a separate preview and are not included in this
+command. `playwright.refactoring.config.ts` compares the frozen refactor baseline;
+use `--update-snapshots=none` after structural changes.
+
 ## Private Pertamina workflow
 
 Run `npm run demo:pertamina`, then select the private catalog explicitly:
