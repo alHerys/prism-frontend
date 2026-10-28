@@ -1,16 +1,16 @@
-import "../../../shared/styles/focus.css";
-import "../../../shared/styles/fernly-evaluation.css";
-import { ErrorState } from "../../../shared/ui/error-state";
-import { LoadingState } from "../../../shared/ui/loading-state";
-import { UploadZone } from "../../../shared/ui/upload-zone";
-import type { UploadPanelModel } from "./view-models";
-import { OwnerEstimateDocument } from "./OwnerEstimateDocument";
+import "../../../../shared/styles/focus.css";
+import "../../../../shared/styles/fernly-evaluation.css";
+import { ErrorState } from "../../../../shared/ui/error-state";
+import { LoadingState } from "../../../../shared/ui/loading-state";
+import { UploadZone } from "../../../../shared/ui/upload-zone";
+import type { UploadPanelModel } from "../view-models";
+import { OwnerEstimateDocument } from "../OwnerEstimateDocument";
 import { PencilSimple } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { X } from "@phosphor-icons/react/dist/csr/X";
 import { Trash } from "@phosphor-icons/react/dist/csr/Trash";
-import { Modal } from "../../../shared/ui/modal";
-import { OwnerEstimateRemoval } from "./OwnerEstimateRemoval";
-import { OESheetChoice } from "./OESheetChoice";
+import { Modal } from "../../../../shared/ui/modal";
+import { OwnerEstimateRemoval } from "../OwnerEstimateRemoval";
+import { OESheetChoice } from "../OESheetChoice";
 
 export function UploadPanelView({
   scope,

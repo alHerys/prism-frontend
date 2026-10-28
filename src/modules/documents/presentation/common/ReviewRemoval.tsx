@@ -1,6 +1,6 @@
 import { Trash } from "@phosphor-icons/react/dist/csr/Trash";
-import { Modal } from "../../../shared/ui/modal";
-import type { ReviewModel } from "./view-models";
+import { Modal } from "../../../../shared/ui/modal";
+import type { ReviewModel } from "../view-models";
 
 export function ReviewRemoval({
   removalTarget,

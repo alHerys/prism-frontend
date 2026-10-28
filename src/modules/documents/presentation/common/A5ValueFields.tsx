@@ -1,6 +1,6 @@
-import type { A5Values } from "../domain/models";
-import { CurrencyInput } from "../../../shared/ui/currency-input";
-import { toPercent } from "../../../shared/formatting/review-input";
+import type { A5Values } from "../../domain/models";
+import { CurrencyInput } from "../../../../shared/ui/currency-input";
+import { toPercent } from "../../../../shared/formatting/review-input";
 import { fields } from "./review-fields";
 
 export function A5ValueFields({

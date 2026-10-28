@@ -1,14 +1,14 @@
-import type { ReviewModel } from "./view-models";
+import type { ReviewModel } from "../view-models";
 import { useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router";
 
-import { useDocumentsCommands, useDocumentsData } from "./binding";
+import { useDocumentsCommands, useDocumentsData } from "../binding";
 
-import { toPercent, toRatio } from "../../../shared/formatting/review-input";
-import type { A5Values, DocumentRecord } from "../domain/models";
-import type { PricePair } from "../../price-deviation/domain/models";
-import { useToast } from "../../../shared/ui/toast-provider";
-import { useUnsavedReview } from "./useUnsavedReview";
+import { toPercent, toRatio } from "../../../../shared/formatting/review-input";
+import type { A5Values, DocumentRecord } from "../../domain/models";
+import type { PricePair } from "../../../price-deviation/domain/models";
+import { useToast } from "../../../../shared/ui/toast-provider";
+import { useUnsavedReview } from "../common/useUnsavedReview";
 
 export function useReview(): ReviewModel {
   const { id, documentId } = useParams();

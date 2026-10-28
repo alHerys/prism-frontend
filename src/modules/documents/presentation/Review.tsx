@@ -1,5 +1,5 @@
-import { ReviewView } from "./ReviewView";
-import { useReview } from "./useReview";
+import { ReviewView } from "./review/ReviewView";
+import { useReview } from "./review/useReview";
 import { useParams } from "react-router";
 import { useDocumentsData } from "./binding";
 import { OwnerEstimateReview } from "./owner-estimate/OwnerEstimateReview";

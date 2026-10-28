@@ -1,12 +1,12 @@
-import type { UploadPanelModel } from "./view-models";
+import type { UploadPanelModel } from "../view-models";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 
-import { useDocumentsCommands, useDocumentsData } from "./binding";
-import { currentOwnerEstimate } from "../application/queries";
-import { errorMessage } from "../../../shared/kernel/error-message";
-import type { DocumentKind, DocumentRecord } from "../domain/models";
-import { useToast } from "../../../shared/ui/toast-provider";
+import { useDocumentsCommands, useDocumentsData } from "../binding";
+import { currentOwnerEstimate } from "../../application/queries";
+import { errorMessage } from "../../../../shared/kernel/error-message";
+import type { DocumentKind, DocumentRecord } from "../../domain/models";
+import { useToast } from "../../../../shared/ui/toast-provider";
 import { useSpreadsheetImport } from "./useSpreadsheetImport";
 import { useOwnerEstimateImport } from "./useOwnerEstimateImport";
 

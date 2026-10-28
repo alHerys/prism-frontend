@@ -1,6 +1,6 @@
-import "../../../shared/styles/focus.css";
-import { Modal } from "../../../shared/ui/modal";
-import type { ReviewModel } from "./view-models";
+import "../../../../shared/styles/focus.css";
+import { Modal } from "../../../../shared/ui/modal";
+import type { ReviewModel } from "../view-models";
 export function ReviewConfirmation({
   d,
   ack,

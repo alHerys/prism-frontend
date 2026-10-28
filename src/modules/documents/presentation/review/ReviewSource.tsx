@@ -1,11 +1,11 @@
-import { DataTable } from "../../../shared/ui/data-table";
+import { DataTable } from "../../../../shared/ui/data-table";
 import { FileText } from "@phosphor-icons/react/dist/csr/FileText";
-import { money, pct } from "../../../shared/formatting/display";
-import type { A5Values, DocumentRecord } from "../domain/models";
-import "../../../shared/styles/focus.css";
-import { SourcePanel } from "../../../shared/ui/source-panel";
-import { fields } from "./review-fields";
-import type { ReviewModel } from "./view-models";
+import { money, pct } from "../../../../shared/formatting/display";
+import type { A5Values, DocumentRecord } from "../../domain/models";
+import "../../../../shared/styles/focus.css";
+import { SourcePanel } from "../../../../shared/ui/source-panel";
+import { fields } from "../common/review-fields";
+import type { ReviewModel } from "../view-models";
 export function ReviewSource({
   d,
   focused,

@@ -6,10 +6,10 @@ import { Modal } from "../../../shared/ui/modal";
 import { EmptyState } from "../../../shared/ui/empty-state";
 import { unfinished, validateIntakeDraft } from "../domain/intake";
 import { useA5IntakeCommands, useA5IntakeData } from "./binding";
-import { A5ReviewLayout } from "./A5ReviewLayout";
-import { A5IntakeEditor } from "./A5IntakeEditor";
-import { A5ConflictDialog } from "./A5ConflictDialog";
-import { useUnsavedReview } from "./useUnsavedReview";
+import { A5ReviewLayout } from "./common/A5ReviewLayout";
+import { A5IntakeEditor } from "./a5-intake/A5IntakeEditor";
+import { A5ConflictDialog } from "./a5-intake/A5ConflictDialog";
+import { useUnsavedReview } from "./common/useUnsavedReview";
 import "./a5-intake.css";
 
 const phaseLabels = {

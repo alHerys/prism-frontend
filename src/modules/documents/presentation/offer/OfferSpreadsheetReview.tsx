@@ -7,7 +7,7 @@ import { spreadsheetReturnTo } from "../spreadsheet/navigation";
 import { useSpreadsheetReview } from "../spreadsheet/useSpreadsheetReview";
 import { SpreadsheetReviewPage } from "../spreadsheet/SpreadsheetReviewPage";
 import { offerProfile } from "../spreadsheet/profiles";
-import { ReviewRemoval } from "../ReviewRemoval";
+import { ReviewRemoval } from "../common/ReviewRemoval";
 import "./offer-review.css";
 
 export function OfferSpreadsheetReview({ document }: { document: DocumentRecord }) {

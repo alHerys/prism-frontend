@@ -1,9 +1,9 @@
 import { X } from "@phosphor-icons/react/dist/csr/X";
 import { Trash } from "@phosphor-icons/react/dist/csr/Trash";
-import "./review-leave-dialog.css";
-import "../../../shared/styles/focus.css";
-import { Modal } from "../../../shared/ui/modal";
-import type { ReviewModel } from "./view-models";
+import "../review-leave-dialog.css";
+import "../../../../shared/styles/focus.css";
+import { Modal } from "../../../../shared/ui/modal";
+import type { ReviewModel } from "../view-models";
 export function ReviewLeaveDialog({
   busy,
   leave,

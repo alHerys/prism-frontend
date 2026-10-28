@@ -4,19 +4,19 @@ import { EyeSlash as EyeOff } from "@phosphor-icons/react/dist/csr/EyeSlash";
 import { FileText } from "@phosphor-icons/react/dist/csr/FileText";
 import { Trash } from "@phosphor-icons/react/dist/csr/Trash";
 import { Link } from "react-router";
-import { kindLabel } from "../../../shared/formatting/display";
-import "../../../shared/styles/focus.css";
-import { A5ReviewLayout } from "./A5ReviewLayout";
-import { EmptyState as Empty } from "../../../shared/ui/empty-state";
-import { Status } from "../../../shared/ui/status";
+import { kindLabel } from "../../../../shared/formatting/display";
+import "../../../../shared/styles/focus.css";
+import { A5ReviewLayout } from "../common/A5ReviewLayout";
+import { EmptyState as Empty } from "../../../../shared/ui/empty-state";
+import { Status } from "../../../../shared/ui/status";
 import { ReviewConfirmation } from "./ReviewConfirmation";
 import { ReviewEditor } from "./ReviewEditor";
-import { ReviewLeaveDialog } from "./ReviewLeaveDialog";
+import { ReviewLeaveDialog } from "../common/ReviewLeaveDialog";
 import { ReviewSource } from "./ReviewSource";
-import { OwnerEstimateArchiveNotice } from "./OwnerEstimateArchiveNotice";
-import { ReviewRemoval } from "./ReviewRemoval";
+import { OwnerEstimateArchiveNotice } from "../OwnerEstimateArchiveNotice";
+import { ReviewRemoval } from "../common/ReviewRemoval";
 
-import type { ReviewModel } from "./view-models";
+import type { ReviewModel } from "../view-models";
 export function ReviewView({
   reviewWorkflow,
   removalTarget,

@@ -4,7 +4,7 @@ import { ArrowLeft } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import { FilePdf } from "@phosphor-icons/react/dist/csr/FilePdf";
 import { SidebarSimple } from "@phosphor-icons/react/dist/csr/SidebarSimple";
 import { X } from "@phosphor-icons/react/dist/csr/X";
-import "./a5-review.css";
+import "../a5-review.css";
 
 /** Presentation state only: both panes stay mounted to preserve their draft/view. */
 export function A5ReviewLayout({

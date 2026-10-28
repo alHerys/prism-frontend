@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { X } from "@phosphor-icons/react/dist/csr/X";
-import { Modal } from "../../../shared/ui/modal";
-import type { IntakeConflict } from "../domain/intake";
+import { Modal } from "../../../../shared/ui/modal";
+import type { IntakeConflict } from "../../domain/intake";
 
 export function A5ConflictDialog({
   open,

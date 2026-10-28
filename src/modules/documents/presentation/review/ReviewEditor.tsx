@@ -1,9 +1,9 @@
-import { DataTable } from "../../../shared/ui/data-table";
+import { DataTable } from "../../../../shared/ui/data-table";
 import { CheckCircle as CheckCircle2 } from "@phosphor-icons/react/dist/csr/CheckCircle";
-import { A5ValueFields } from "./A5ValueFields";
-import type { DocumentRecord } from "../domain/models";
-import "../../../shared/styles/focus.css";
-import type { ReviewModel } from "./view-models";
+import { A5ValueFields } from "../common/A5ValueFields";
+import type { DocumentRecord } from "../../domain/models";
+import "../../../../shared/styles/focus.css";
+import type { ReviewModel } from "../view-models";
 
 export function ReviewEditor({
   d,
