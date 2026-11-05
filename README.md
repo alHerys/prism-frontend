@@ -157,10 +157,11 @@ kesiapan produksi. Data internal dan artefak build tidak masuk repository.
 ## Preview dan review Owner Estimate
 
 **Lihat** membuka spreadsheet read-only dengan No., Uraian Pekerjaan, serta
-Jumlah Harga Material/Jasa. Pencarian mempertahankan induk, kategori dapat
-dibuka/ditutup, dan header/dua kolom awal sticky di dalam area scroll.
-Di bawah 900px, lebar minimum tabel 576px mempertahankan Arial 14px dan memakai
-horizontal scrolling; desktop menggunakan lebar minimum 900px.
+Jumlah Harga Material/Jasa. Hierarki selalu terbuka tanpa kontrol buka/tutup, dan
+pencarian mempertahankan baris induk. Hanya header yang sticky di dalam area
+scroll; kolom No. dan Uraian ikut bergulir horizontal. Di bawah 900px, lebar
+minimum tabel 672px mempertahankan Arial 14px dan memakai horizontal scrolling;
+desktop menggunakan lebar minimum 900px.
 
 Ikon pensil memasuki Mode Edit dengan pemilihan sel, double-click/Enter/ketik
 untuk mengedit, Tab/Shift+Tab antar-sel, Enter/Shift+Enter antar-baris, dan Escape
