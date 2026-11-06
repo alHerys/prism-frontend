@@ -68,21 +68,87 @@ def a5_candidates(sources):
     return results, evidence["preferences"]
 
 
+def volume_of(value):
+    """Volume is a plain quantity; anything else (formula text, labels) is left out."""
+    return {"volume": value} if value and re.fullmatch(r"\d+(?:\.\d+)?", value) else {}
+
+
+def amounts_of(cells, line, category):
+    """Jumlah Harga as the reference computed it (P/Q = OE, X/Y = offer, Material/Jasa)."""
+    oe_col, offer_col = ("P", "X") if category == "MATERIAL" else ("Q", "Y")
+    out = {}
+    for key, col in (("oeTotal", oe_col), ("offerTotal", offer_col)):
+        value = cells.get(f"{col}{line}")
+        if value and re.fullmatch(r"\d+(?:\.\d+)?", value):
+            out[key] = value
+    return out
+
+
+def amount(value):
+    return value if value and re.fullmatch(r"\d+(?:\.\d+)?", value) else "0"
+
+
+def price_summary(source):
+    """Bab subtotals and totals read from the reference rows, so reports only display them."""
+    cells = workbook_cells(DATA / source["relativePath"], "Rekap File Harga Timpang")
+    sections, bab, totals, combined = {}, None, None, None
+    for line in range(10, 260):
+        a = (cells.get(f"A{line}") or "").strip()
+        b = (cells.get(f"B{line}") or "").strip()
+        if re.fullmatch(r"[IVX]+", a):
+            bab = a
+        columns = lambda: {"oe": {"MATERIAL": amount(cells.get(f"P{line}")), "SERVICE": amount(cells.get(f"Q{line}"))}, "offer": {"MATERIAL": amount(cells.get(f"X{line}")), "SERVICE": amount(cells.get(f"Y{line}"))}}
+        if b == "SUBTOTAL" and bab:
+            sections[bab] = columns()
+        elif b.startswith("TOTAL SUB JUMLAH I"):
+            totals = columns()
+        elif b == "TOTAL SUB JUMLAH":
+            combined = {"oe": amount(cells.get(f"Q{line}")), "offer": amount(cells.get(f"Y{line}"))}
+    if not sections or not totals or not combined:
+        raise ValueError("Total Harga Timpang sumber tidak lengkap.")
+    return {"sections": sections, "totals": totals, "combined": combined}
+
+
 def price_results(source):
     cells = workbook_cells(DATA / source["relativePath"], "Rekap File Harga Timpang")
     rows = []
     classes = {"Harga Timpang": "TIMPANG", "Harga Tidak Timpang": "TIDAK_TIMPANG"}
-    for number in range(10, 232):
-        description = " ".join((cells.get(f"{col}{number}") or "").strip() for col in "BCDEFGHIJK").strip()
+    last_level = 0
+    for line in range(10, 232):
+        a = (cells.get(f"A{line}") or "").strip()
+        b = (cells.get(f"B{line}") or "").strip()
+        numbered_in_b = re.fullmatch(r"\d+(?:\.\d+)+", b)
+        text_columns = "CDEFGHIJK" if (b == "-" or numbered_in_b) else "BCDEFGHIJK"
+        description = " ".join((cells.get(f"{col}{line}") or "").strip() for col in text_columns).strip()
+        # Numbering gives the nesting (I, 1.1, 2.1.3, 2.1.3.1); the workbook has no indentation.
+        # "-" and unnumbered lines hang one level under the numbered line above. Numbers can repeat.
+        if re.fullmatch(r"[IVX]+", a):
+            number, level = a, 0
+        elif re.fullmatch(r"\d+(?:\.\d+)+", a):
+            number, level = a, a.count(".")
+        elif numbered_in_b:
+            number, level = b, b.count(".")
+        elif b == "SUBTOTAL" or not description:
+            continue
+        else:
+            number, level = None, last_level + 1
+        if number:
+            last_level = level
+        placed = {**({"number": number} if number else {}), "level": level}
+        classified = []
         for category, oe_col, offer_col, ratio_col, class_col in [("MATERIAL", "N", "V", "Z", "AB"), ("SERVICE", "O", "W", "AA", "AC")]:
-            classification = classes.get((cells.get(f"{class_col}{number}") or "").strip())
+            classification = classes.get((cells.get(f"{class_col}{line}") or "").strip())
             if not classification:
                 continue
-            values = [cells.get(f"{col}{number}") for col in [oe_col, offer_col, ratio_col]]
+            values = [cells.get(f"{col}{line}") for col in [oe_col, offer_col, ratio_col]]
             if not description or any(v is None or not re.fullmatch(r"\d+(?:\.\d+)?", v) for v in values):
                 raise ValueError("Hasil Harga Timpang sumber tidak lengkap.")
-            rows.append({"description": description, "category": category, "unit": cells.get(f"M{number}") or "", "oe": values[0], "offer": values[1], "percentageAgainstOE": values[2], "classification": classification, "source": f"Rekap File Harga Timpang · {oe_col}{number}/{offer_col}{number}/{class_col}{number}"})
-    if not rows:
+            classified.append({"description": description, "category": category, "unit": cells.get(f"M{line}") or "", **volume_of(cells.get(f"L{line}")), **amounts_of(cells, line, category), "oe": values[0], "offer": values[1], "percentageAgainstOE": values[2], "classification": classification, "source": f"Rekap File Harga Timpang · {oe_col}{line}/{offer_col}{line}/{class_col}{line}", **placed})
+        if classified:
+            rows.extend(classified)
+        else:
+            rows.append({"description": description, "group": True, **placed})
+    if not any(not row.get("group") for row in rows):
         raise ValueError("Hasil Harga Timpang belum tersedia.")
     return rows
 
@@ -92,7 +158,7 @@ def prepare():
     a5, preferences = a5_candidates(sources)
     oe = workbook_cells(DATA / sources["PD-001"]["relativePath"], "Sheet4")
     assets = [{**source, "kind": {"PD-001": "OE", "PD-002": "OFFER", "HEA-001": "FORM_A5", "HEA-002": "FORM_A5"}[ident], "path": f"/_pertamina/source/{ident}"} for ident, source in sources.items() if ident != "PD-003"]
-    catalog = {"version": 1, "procurementName": oe["E4"], "functionName": oe["E3"], "preferences": preferences, "sources": assets, "a5": a5, "priceRows": price_results(sources["PD-003"]), "referenceHash": sources["PD-003"]["sha256"]}
+    catalog = {"version": 1, "procurementName": oe["E4"], "functionName": oe["E3"], "preferences": preferences, "sources": assets, "a5": a5, "priceRows": price_results(sources["PD-003"]), "priceSummary": price_summary(sources["PD-003"]), "referenceHash": sources["PD-003"]["sha256"]}
     folder = DATA / "demo/pertamina-v1"
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "catalog.json").write_text(json.dumps(catalog, ensure_ascii=False, indent=2) + "\n")

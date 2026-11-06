@@ -33,11 +33,15 @@ it("preserves all seeded values, IDs, event order and prepared snapshots from th
         const originalSnapshot = { ...snapshot };
         delete originalSnapshot.vendorId;
         delete originalSnapshot.vendorName;
+        delete originalSnapshot.summary;
         return {
           ...originalSnapshot,
           rows: snapshot.rows.map((row) => {
             const original = { ...row };
             delete original.calculation;
+            delete original.volume;
+            delete original.oeTotal;
+            delete original.offerTotal;
             return original;
           }),
         };

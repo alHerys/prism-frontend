@@ -60,6 +60,14 @@ export function syntheticCatalog(): PertaminaCatalog {
         classification: "TIMPANG",
       },
     ],
+    priceSummary: {
+      sections: {},
+      totals: {
+        oe: { MATERIAL: "0", SERVICE: "0" },
+        offer: { MATERIAL: "0", SERVICE: "0" },
+      },
+      combined: { oe: "0", offer: "0" },
+    },
   };
 }
 export const syntheticSheets = () => ({

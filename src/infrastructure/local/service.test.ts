@@ -147,6 +147,21 @@ describe("price deviation", () => {
     expect(result.rows.map((row) => row.percentageAgainstOE)).toEqual(["1.25", "1.10", "0.80"]);
     expect(result.rows[0].source).toContain(oe.name);
     expect(result.rows[0].source).toContain(offer.name);
+    // Volume belongs to the OE line; it is only needed by the Excel report.
+    expect(result.rows.map((row) => row.volume)).toEqual(["120", "120", "4"]);
+    expect(result.rows.map((row) => [row.oeTotal, row.offerTotal])).toEqual([
+      ["12000000", "15000000"],
+      ["6000000", "6600000"],
+      ["3400000", "2720000"],
+    ]);
+    expect(result.summary).toEqual({
+      sections: {},
+      totals: {
+        oe: { MATERIAL: "15400000", SERVICE: "6000000" },
+        offer: { MATERIAL: "17720000", SERVICE: "6600000" },
+      },
+      combined: { oe: "21400000", offer: "24320000" },
+    });
     offer = s.getState().documents.find((d) => d.id === offer.id)!;
     offer = await s.reviewPairs(
       offer.id,

@@ -18,3 +18,13 @@ it("derives pie ratios only from stored known classifications", () => {
     equalPercent: 0,
   });
 });
+
+it("does not count title lines as unclassified Komponen Item", () => {
+  expect(
+    priceComposition([
+      { group: true, description: "PEKERJAAN SIPIL", level: 0 },
+      { classification: "TIMPANG" },
+      { classification: "TIDAK_TIMPANG" },
+    ]),
+  ).toMatchObject({ classified: 2, unclassified: 0 });
+});

@@ -15,6 +15,9 @@ pengembang, bukan label pada UI atau laporan.
 - `a5-borneo`: HPB 1.040.000.000; HPJ 320.000.000; KNB 18.000.000; TKDN 50%/35%.
 - `oe-terminal`, `bid-nusa`, `bid-borneo`: pipa baja, pemasangan pipa dan katup gate;
   harga satuan serta lokasi sheet/sel dicatat dalam registri.
+- Volume (`volume` pada baris OE di `file-registry.json`): `pipe` 120 m, `install` 120 m, `valve` 4 unit.
+  Hanya dipakai agar ekspor Excel Harga Timpang dapat menampilkan Volume dan Jumlah Harga;
+  nilainya data sintetis dan tidak dibaca dari isi berkas.
 - `history-2024`–`history-2026`: pengecatan tangki, m², harga 85.000/90.000/95.000.
 
 Fixture peringatan Borneo meminta pemeriksaan TKDN jasa; penawaran Borneo mempunyai
@@ -36,8 +39,11 @@ berkas atau hasil finansial untuk nilai bebas di luar skenario.
 ## Ekspor
 
 `src/modules/evaluations/infrastructure/workbook.ts` memakai ExcelJS yang dimuat saat dibutuhkan. Nilai hasil
-ditulis sebagai string agar seluruh digit desimal snapshot dipertahankan. Workbook
-tidak memuat formula atau menjalankan evaluasi ulang. Ekspor selalu memakai snapshot
+ditulis sebagai angka agar format ribuan dan persen pada lembar berlaku. Workbook
+tidak memuat formula atau menjalankan evaluasi ulang. Pada hasil Harga Timpang,
+Jumlah Harga adalah volume × harga satuan, subtotal per Bab dan total adalah jumlahnya
+(Material dan Jasa terpisah); Keuntungan & Risiko, Pembulatan, dan Terbilang dibiarkan
+kosong karena tarifnya tidak ikut tersimpan. Ekspor selalu memakai snapshot
 yang dibuka, bukan kondisi draft terbaru. Unduhan dipicu lokal; tidak ada upload jaringan.
 
 Persentase terhadap OE memakai rasio tersimpan `percentageAgainstOE` (1,25 menjadi

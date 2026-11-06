@@ -109,6 +109,7 @@ export function createEvaluationCoordinator(store: LocalStore, catalog: Pertamin
         vendorId: vendor.id,
         vendorName: vendor.name,
         rows: copy(catalog.priceRows),
+        summary: copy(catalog.priceSummary),
         excluded: [],
         status: "COMPLETE",
         inputs: { oe: copy(oe), offer: copy(offer), referenceHash: catalog.referenceHash },

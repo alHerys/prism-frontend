@@ -9,8 +9,11 @@ import registry from "../fixtures/file-registry.json";
 import type { PricePair } from "../../../modules/price-deviation/domain/models";
 import { PAIR_FIXTURES } from "../fixtures/prepared";
 import { snapshot } from "./snapshots";
+import { withPriceAmounts } from "./price-amounts";
 import type { LocalStore } from "../state/store";
 import { DomainError, copy, equalValues } from "../../../shared/kernel/validation";
+/** The registry JSON carries a volume on OE lines only; other fixture lines omit it. */
+type FixtureRow = { id: string; volume?: string };
 export async function selectGroup(
   store: LocalStore,
   id: string,
@@ -137,24 +140,28 @@ export function buildDeviation(
       "UNAVAILABLE",
       "Evaluasi belum tersedia untuk koreksi ini. Periksa kembali data.",
     );
-  const rows = selected.map((p) => ({
-    description: p.description,
-    category: p.category,
-    unit: p.unit,
-    oe: p.oe,
-    offer: p.offer,
-    source: `${oe.name} · ${oeSource.rows?.find((row) => row.id === p.id)?.source} / ${offer.name} · ${offerSource.rows?.find((row) => row.id === p.id)?.source}`,
-    percentageAgainstOE: p.id === "pipe" ? "1.25" : p.id === "install" ? "1.10" : "0.80",
-    deviation: p.id === "pipe" ? "0.25" : p.id === "install" ? "0.10" : "-0.20",
-    classification: p.id === "pipe" ? "TIMPANG" : "TIDAK_TIMPANG",
-  }));
+  const priced = withPriceAmounts(
+    selected.map((p) => ({
+      description: p.description,
+      category: p.category,
+      unit: p.unit,
+      volume: (oeSource.rows as FixtureRow[] | undefined)?.find((row) => row.id === p.id)?.volume,
+      oe: p.oe,
+      offer: p.offer,
+      source: `${oe.name} · ${oeSource.rows?.find((row) => row.id === p.id)?.source} / ${offer.name} · ${offerSource.rows?.find((row) => row.id === p.id)?.source}`,
+      percentageAgainstOE: p.id === "pipe" ? "1.25" : p.id === "install" ? "1.10" : "0.80",
+      deviation: p.id === "pipe" ? "0.25" : p.id === "install" ? "0.10" : "-0.20",
+      classification: p.id === "pipe" ? "TIMPANG" : "TIDAK_TIMPANG",
+    })),
+  );
   const excluded = offer.pairs.filter((p) => !p.confirmed).map((p) => p.description);
   return snapshot(store, {
     procurementId,
     module: "PRICE_DEVIATION",
     vendorId: vendor.id,
     vendorName: vendor.name,
-    rows,
+    rows: priced.rows,
+    summary: priced.summary,
     excluded,
     status: excluded.length ? "PARTIAL" : "COMPLETE",
     inputs: { oe: copy(oe), offer: copy(offer) },

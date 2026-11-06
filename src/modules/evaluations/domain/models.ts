@@ -8,6 +8,11 @@ export interface ResultRow {
   description?: string;
   category?: string;
   unit?: string;
+  /** Quantity from the workbook's volume column. */
+  volume?: string;
+  /** Jumlah Harga (volume × unit price) as produced by the calculation; reports only display it. */
+  oeTotal?: string;
+  offerTotal?: string;
   offer?: string;
   oe?: string;
   deviation?: string;
@@ -15,6 +20,12 @@ export interface ResultRow {
   classification?: string;
   hea?: string;
   source?: string;
+  /** Workbook numbering of a work line (I, 1.1, 2.1.3.1); shown as written, never a key. */
+  number?: string;
+  /** Nesting depth from the numbering: 0 for a Bab, then the count of dots. */
+  level?: number;
+  /** A title line without Komponen Item of its own (Kelompok Pekerjaan or Keterangan). */
+  group?: boolean;
 }
 
 /** Decimal strings returned by the calculation adapter, never recomputed by reports. */
@@ -28,6 +39,20 @@ export interface HEACalculation {
   heCombined: string;
 }
 
+export interface PriceAmounts {
+  oe: Record<"MATERIAL" | "SERVICE", string>;
+  offer: Record<"MATERIAL" | "SERVICE", string>;
+}
+
+/** Subtotals and totals delivered with a Harga Timpang result; reports never add them up. */
+export interface PriceSummary {
+  /** Keyed by the Bab numbering (I, II, …); empty for a result without Bab. */
+  sections: Record<string, PriceAmounts>;
+  totals: PriceAmounts;
+  /** Material + Jasa for each side. */
+  combined: { oe: string; offer: string };
+}
+
 export interface Snapshot {
   vendorId?: string;
   vendorName?: string;
@@ -37,6 +62,8 @@ export interface Snapshot {
   createdAt: string;
   status: "COMPLETE" | "PARTIAL";
   rows: ResultRow[];
+  /** Present on Harga Timpang results that carry volume-based amounts. */
+  summary?: PriceSummary;
   excluded: string[];
   inputs: unknown;
   policy: string;
