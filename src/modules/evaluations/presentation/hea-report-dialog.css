@@ -30,6 +30,53 @@
   margin: 0 44px 14px 0;
 }
 
+.hea-report-export {
+  position: relative;
+}
+
+.hea-report-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 10;
+  min-width: 140px;
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  background: #fff;
+  border: 1px solid rgba(19, 26, 21, 0.15);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+}
+
+.hea-report-menu>a,
+.hea-report-menu>button {
+  display: block;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.hea-report-menu>a:hover,
+.hea-report-menu>button:hover,
+.hea-report-menu>a:focus-visible,
+.hea-report-menu>button:focus-visible {
+  background: rgba(19, 26, 21, 0.07);
+}
+
+.hea-report-export-error {
+  margin: -6px 44px 12px 0;
+  text-align: right;
+  font-size: 13px;
+  color: #b42318;
+}
+
 .hea-report-pdf {
   width: 100%;
   flex: 1;

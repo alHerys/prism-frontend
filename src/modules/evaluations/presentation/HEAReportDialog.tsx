@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { X } from "@phosphor-icons/react/dist/csr/X";
+import { CaretDown } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { ArrowSquareOut } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { Modal } from "../../../shared/ui/modal";
 import { useEvaluationsCommands } from "./binding";
@@ -18,6 +19,31 @@ export function HEAReportDialog({
   const [url, setUrl] = useState("");
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
+  const menuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const close = (event: PointerEvent) => {
+      if (!menuRef.current?.contains(event.target as Node)) setMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [menuOpen]);
+  const exportExcel = async () => {
+    setMenuOpen(false);
+    setExportError("");
+    setExporting(true);
+    try {
+      await commands.exportSnapshot(snapshot);
+    } catch (failure) {
+      // Keep the PDF preview; the failure belongs to the export, not to the preview.
+      setExportError(failure instanceof Error ? failure.message : "Excel belum dapat dibuat.");
+    } finally {
+      setExporting(false);
+    }
+  };
   useEffect(() => {
     let cancelled = false;
     let resource = "";
@@ -80,10 +106,49 @@ export function HEAReportDialog({
               <ArrowSquareOut size={18} aria-hidden="true" />
               Buka PDF
             </a>
-            <a className="btn small" href={url} download={`Perhitungan-HEA-${snapshot.id}.pdf`}>
-              Unduh PDF
-            </a>
+            <div
+              className="hea-report-export"
+              ref={menuRef}
+              onKeyDown={(event) => {
+                if (event.key === "Escape" && menuOpen) {
+                  event.stopPropagation();
+                  setMenuOpen(false);
+                }
+              }}
+            >
+              <button
+                className="btn small"
+                type="button"
+                aria-haspopup="menu"
+                aria-expanded={menuOpen}
+                disabled={exporting}
+                onClick={() => setMenuOpen((value) => !value)}
+              >
+                {exporting ? "Mengekspor…" : "Ekspor"}
+                <CaretDown size={16} aria-hidden="true" />
+              </button>
+              {menuOpen ? (
+                <div className="hea-report-menu" role="menu">
+                  <a
+                    role="menuitem"
+                    href={url}
+                    download={`Perhitungan-HEA-${snapshot.id}.pdf`}
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    PDF
+                  </a>
+                  <button role="menuitem" type="button" onClick={() => void exportExcel()}>
+                    Excel
+                  </button>
+                </div>
+              ) : null}
+            </div>
           </div>
+          {exportError ? (
+            <p className="hea-report-export-error" role="alert">
+              {exportError}
+            </p>
+          ) : null}
           <embed
             className="hea-report-pdf"
             src={`${url}#view=FitH`}

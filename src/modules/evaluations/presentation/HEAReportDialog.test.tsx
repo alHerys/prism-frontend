@@ -72,3 +72,28 @@ it("offers a retry after generation fails and restores the viewer", async () => 
   );
   expect(preview).toHaveBeenCalledTimes(2);
 });
+
+it("keeps the PDF preview and reports an Excel export failure beside the buttons", async () => {
+  vi.stubGlobal("URL", { createObjectURL: vi.fn(() => "blob:keep"), revokeObjectURL: vi.fn() });
+  const runtime = createLocalRuntime(true, true);
+  const download = vi.fn().mockRejectedValue(new Error("Excel gagal dibuat."));
+  const application = createApplication(runtime, {
+    download,
+    previewHEA: async () => new Uint8Array([1]),
+  });
+  const snapshot = runtime.evaluations.queries
+    .getSnapshot()
+    .snapshots.find((s) => s.module === "HEA")!;
+  render(
+    <ApplicationProviders application={application}>
+      <HEAReportDialog snapshot={snapshot} onClose={vi.fn()} />
+    </ApplicationProviders>,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: /Ekspor/ }));
+  expect(screen.getByRole("menuitem", { name: "PDF" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("menuitem", { name: "Excel" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Excel gagal dibuat.");
+  expect(screen.getByTitle("PDF detail perhitungan HEA")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Coba lagi" })).not.toBeInTheDocument();
+  expect(download).toHaveBeenCalledTimes(1);
+});
