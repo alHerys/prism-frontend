@@ -1,6 +1,7 @@
 import { DownloadSimple as Download } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { Eye } from "@phosphor-icons/react/dist/csr/Eye";
 import { PriceOverview } from "./PriceOverview";
+import { PriceTree } from "./PriceTree";
 import { HEALeaderboard } from "./HEALeaderboard";
 import { HEAReportDialog } from "./HEAReportDialog";
 import "../../../shared/styles/focus.css";
@@ -15,7 +16,12 @@ export function ResultPanelView({ s, busy, detail, setDetail, exportResult }: Re
     </button>
   );
   if (s.module === "PRICE_DEVIATION") {
-    return <PriceOverview rows={s.rows} actions={exportButton} />;
+    return (
+      <>
+        <PriceOverview rows={s.rows} actions={exportButton} />
+        <PriceTree rows={s.rows} />
+      </>
+    );
   }
   return (
     <section className="panel evaluation-result">

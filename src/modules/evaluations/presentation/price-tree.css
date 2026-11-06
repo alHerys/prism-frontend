@@ -1,0 +1,292 @@
+.price-tree-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+/* Same field as the other searches: the global input draws the box, the icon sits inside it. */
+.price-tree-controls .search {
+  flex: 1 1 240px;
+  min-width: 200px;
+}
+
+/* The shared icon is pinned 12px from the top; this field is 48px tall. */
+.price-tree-controls .search svg {
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.price-tree-segmented {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--surface-2, rgba(19, 26, 21, 0.05));
+}
+
+.price-tree-segmented button {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  color: inherit;
+  cursor: pointer;
+}
+
+.price-tree-segmented button[aria-pressed="true"] {
+  background: var(--accent, #142f65);
+  color: #fff;
+}
+
+.price-tree-list,
+.price-tree-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+
+
+.price-tree-row[data-kind="GROUP"] {
+  background: rgba(19, 26, 21, 0.025);
+  font-weight: 600;
+}
+
+.price-tree-toggle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.price-tree-toggle:disabled {
+  cursor: default;
+  color: inherit;
+  opacity: 1;
+}
+
+.price-tree-toggle svg {
+  flex: none;
+  margin-top: 4px;
+  transition: transform 0.15s;
+}
+
+.price-tree-toggle svg[data-open="true"] {
+  transform: rotate(90deg);
+}
+
+.price-tree-number {
+  flex: none;
+  min-width: 3.2em;
+  color: rgba(19, 26, 21, 0.6);
+  font-variant-numeric: tabular-nums;
+}
+
+.price-tree-title {
+  overflow-wrap: anywhere;
+}
+
+
+
+
+
+
+.price-tree-status[data-status="TIMPANG"] {
+  background: rgba(167, 90, 6, 0.14);
+  color: #7a4204;
+}
+
+.price-tree-status[data-status="TIDAK_TIMPANG"] {
+  background: rgba(20, 47, 101, 0.12);
+  color: #142f65;
+}
+
+
+
+
+
+
+.price-tree-list .price-tree-notes {
+  margin: 8px 14px 0 78px;
+  padding: 0 0 0 12px;
+  border-left: 2px solid rgba(19, 26, 21, 0.14);
+  font-size: 13px;
+  font-weight: 400;
+  color: rgba(19, 26, 21, 0.7);
+}
+
+.price-tree-notes li {
+  list-style: "– " outside;
+  margin-left: 14px;
+  padding: 2px 0;
+}
+
+.price-tree-empty {
+  padding: 24px 0;
+  text-align: center;
+  color: rgba(19, 26, 21, 0.6);
+}
+
+
+.price-tree {
+  --price-cols: minmax(0, 1fr) 260px 260px;
+}
+
+.price-tree-scroll {
+  max-height: 560px;
+  overflow: auto;
+  border: 1px solid rgba(19, 26, 21, 0.1);
+  border-radius: 14px;
+}
+
+.price-tree-head,
+.price-tree-row {
+  display: grid;
+  grid-template-columns: var(--price-cols);
+  column-gap: 0;
+}
+
+.price-tree-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #f1f2ef;
+  border-bottom: 1px solid rgba(19, 26, 21, 0.14);
+  font-size: 13px;
+  font-weight: 600;
+  color: rgba(19, 26, 21, 0.7);
+}
+
+.price-tree-head span {
+  padding: 10px 14px;
+}
+
+.price-tree-head span + span {
+  border-left: 1px solid rgba(19, 26, 21, 0.1);
+}
+
+.price-tree-list,
+.price-tree-head {
+  min-width: 900px;
+}
+
+.price-tree-row {
+  align-items: stretch;
+  border-bottom: 1px solid rgba(19, 26, 21, 0.08);
+}
+
+.price-tree-row[data-kind="GROUP"] {
+  background: rgba(19, 26, 21, 0.035);
+  font-weight: 600;
+}
+
+.price-tree-main {
+  min-width: 0;
+  padding: 10px 0;
+}
+
+.price-tree-row .price-tree-toggle {
+  width: 100%;
+  padding: 0;
+}
+
+.price-tree-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px;
+  border-left: 1px solid rgba(19, 26, 21, 0.08);
+}
+
+.price-tree-cell-main {
+  display: grid;
+  grid-template-columns: 112px 1fr;
+  align-items: center;
+  gap: 8px;
+}
+
+.price-tree-status-wrap {
+  position: relative;
+  justify-self: start;
+}
+
+.price-tree-status {
+  border: 0;
+  font-family: inherit;
+  cursor: default;
+  justify-self: start;
+  min-width: 104px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.price-tree-status:hover,
+.price-tree-status[aria-expanded="true"] {
+  box-shadow: 0 0 0 2px rgba(20, 47, 101, 0.25);
+}
+
+.price-tree-percent {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.price-tree-none {
+  color: rgba(19, 26, 21, 0.35);
+}
+
+.price-tree-detail {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 5;
+  width: max-content;
+  min-width: 230px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid rgba(19, 26, 21, 0.14);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+  font-size: 13px;
+}
+
+.price-tree-detail dt {
+  color: rgba(19, 26, 21, 0.6);
+}
+
+.price-tree-detail dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.price-tree-summary {
+  grid-column: 2 / 4;
+  align-self: center;
+  padding: 0 14px;
+  border-left: 1px solid rgba(19, 26, 21, 0.08);
+  font-size: 13px;
+  font-weight: 400;
+  color: rgba(19, 26, 21, 0.65);
+  text-align: right;
+  white-space: nowrap;
+}
