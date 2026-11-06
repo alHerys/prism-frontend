@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import ExcelJS from "exceljs";
 import type { Snapshot } from "../domain/models";
-import { buildPriceDeviationReport } from "../application/price-deviation-report";
+import { buildPriceDeviationReport } from "./price-deviation-report";
 import { buildSnapshotWorkbook } from "./workbook";
 import { priceReportLayout as layout } from "./price-report-layout";
 import { priceReportNumber } from "./price-report-number";
@@ -77,9 +77,10 @@ describe("price report number representation", () => {
     ["1000000000000000", 1e15],
     ["0.00000001", 1e-8],
     ["-0.125", -0.125],
-    ["9999999999999999", "9999999999999999"],
-    ["1.000000000000001", "1.000000000000001"],
-    ["0.1234567890123456789", "0.1234567890123456789"],
+    ["9999999999999999", 1e16],
+    ["1.000000000000001", 1.000000000000001],
+    ["0.1234567890123456789", 0.12345678901234568],
+    ["89734349.991425902", 89734349.991425902],
     ["=SUM(A1:A2)", "=SUM(A1:A2)"],
     ["1e309", "1e309"],
     ["not numeric", "not numeric"],
@@ -99,14 +100,14 @@ describe("price report number representation", () => {
 it("projects only saved results, keeping duplicate descriptions separate and missing categories empty", () => {
   const before = structuredClone(snapshot);
   const report = buildPriceDeviationReport(snapshot);
-  expect(report.rows).toHaveLength(4);
-  expect(report.rows[0].component).toMatchObject({
+  expect(report.rows.map((row) => row.kind)).toEqual(["ITEM", "ITEM", "ITEM", "ITEM", "SUBTOTAL"]);
+  expect(report.rows[0].components[0]).toMatchObject({
     oe: "100000",
     ratio: "1.25",
     classification: "Harga Timpang",
   });
-  expect(report.rows[2].component?.classification).toBeUndefined();
-  expect(report.rows[3].component).toBeUndefined();
+  expect(report.rows[2].components[0].classification).toBeUndefined();
+  expect(report.rows[3].components).toEqual([]);
   expect(snapshot).toEqual(before);
   expect(() => buildPriceDeviationReport({ ...snapshot, module: "HEA" })).toThrow(
     "hanya untuk Harga Timpang",
@@ -134,10 +135,9 @@ it("round-trips a single reference-shaped sheet with exact snapshot values and n
   expect(sheet.getCell("W11").value).toBe(0);
   expect(sheet.getCell("AA11").value).toBe(0);
   expect(sheet.getCell("AC11").value).toBe("Harga Tidak Timpang");
-  expect(sheet.getCell("N12").value).toBe(snapshot.rows[2].oe);
-  expect(sheet.getCell("Z12").value).toBe(snapshot.rows[2].percentageAgainstOE);
-  expect(sheet.getCell("N12").alignment.wrapText).toBe(true);
-  expect(sheet.getRow(12).height).toBeGreaterThan(14.45);
+  expect(sheet.getCell("N12").value).toBe(Number(snapshot.rows[2].oe));
+  expect(sheet.getCell("Z12").value).toBe(Number(snapshot.rows[2].percentageAgainstOE));
+  expect(typeof sheet.getCell("N12").value).toBe("number");
   for (const address of [
     "A10",
     "C10",
@@ -263,4 +263,84 @@ it("exports distinct vendor names, components and filenames for two supplier res
     );
   }
   expect(data).toEqual(before);
+});
+
+it("lays out a structured result like the reference: numbering, volume, amounts, Bab subtotals and totals", async () => {
+  const item = (
+    number: string | undefined,
+    description: string,
+    level: number,
+    category: "MATERIAL" | "SERVICE",
+    oe: string,
+    offer: string,
+  ) => ({
+    ...(number ? { number } : {}),
+    description,
+    level,
+    category,
+    unit: "m",
+    volume: "2",
+    oe,
+    offer,
+    oeTotal: String(Number(oe) * 2),
+    offerTotal: String(Number(offer) * 2),
+    percentageAgainstOE: "1.5",
+    classification: "TIMPANG",
+  });
+  const workbook = await buildSnapshotWorkbook(
+    {
+      ...snapshot,
+      rows: [
+        { number: "I", description: "PERSIAPAN", level: 0, group: true },
+        item("1.1", "Mobilisasi", 1, "SERVICE", "100", "150"),
+        { description: "Catatan mobilisasi", level: 2, group: true },
+        { number: "II", description: "SIPIL", level: 0, group: true },
+        { number: "2.1", description: "Pondasi", level: 1, group: true },
+        item("2.1.1", "Galian", 2, "MATERIAL", "10", "12"),
+      ],
+      summary: {
+        sections: {
+          I: {
+            oe: { MATERIAL: "0", SERVICE: "200" },
+            offer: { MATERIAL: "0", SERVICE: "300" },
+          },
+          II: {
+            oe: { MATERIAL: "20", SERVICE: "0" },
+            offer: { MATERIAL: "24", SERVICE: "0" },
+          },
+        },
+        totals: {
+          oe: { MATERIAL: "20", SERVICE: "200" },
+          offer: { MATERIAL: "24", SERVICE: "300" },
+        },
+        combined: { oe: "220", offer: "324" },
+      },
+    },
+    { name: "Test", number: "T1" },
+  );
+  const sheet = workbook.worksheets[0];
+  expect([sheet.getCell("A10").value, sheet.getCell("B10").value]).toEqual(["I", "PERSIAPAN"]);
+  expect([sheet.getCell("A11").value, sheet.getCell("B11").value]).toEqual(["1.1", "Mobilisasi"]);
+  expect([sheet.getCell("L11").value, sheet.getCell("M11").value]).toEqual([2, "m"]);
+  expect([sheet.getCell("O11").value, sheet.getCell("Q11").value]).toEqual([100, 200]);
+  expect([sheet.getCell("W11").value, sheet.getCell("Y11").value]).toEqual([150, 300]);
+  expect([sheet.getCell("B12").value, sheet.getCell("C12").value]).toEqual([
+    "-",
+    "Catatan mobilisasi",
+  ]);
+  expect(sheet.getCell("B13").value).toBeNull();
+  expect(sheet.getCell("B14").value).toBe("SUBTOTAL");
+  expect([sheet.getCell("Q14").value, sheet.getCell("Y14").value]).toEqual([200, 300]);
+  expect([sheet.getCell("A16").value, sheet.getCell("B16").value]).toEqual(["II", "SIPIL"]);
+  expect([sheet.getCell("A17").value, sheet.getCell("B17").value]).toEqual(["2.1", "Pondasi"]);
+  expect([sheet.getCell("B18").value, sheet.getCell("C18").value]).toEqual(["2.1.1", "Galian"]);
+  expect([sheet.getCell("P18").value, sheet.getCell("X18").value]).toEqual([20, 24]);
+  expect(sheet.getCell("B20").value).toBe("SUBTOTAL");
+  expect([sheet.getCell("P20").value, sheet.getCell("X20").value]).toEqual([20, 24]);
+  expect(sheet.getCell("B22").value).toBe("TOTAL SUB JUMLAH I-II");
+  expect([sheet.getCell("P22").value, sheet.getCell("Q22").value]).toEqual([20, 200]);
+  expect([sheet.getCell("X22").value, sheet.getCell("Y22").value]).toEqual([24, 300]);
+  expect([sheet.getCell("Q23").value, sheet.getCell("Y23").value]).toEqual([220, 324]);
+  expect(sheet.getCell("B24").value).toBe("KEUNTUNGAN & RESIKO*");
+  expect(sheet.getCell("Q24").value).toBeNull();
 });

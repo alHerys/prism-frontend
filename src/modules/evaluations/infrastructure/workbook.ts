@@ -4,7 +4,7 @@ import type { Procurement } from "../../procurement/domain/models";
 import type { Snapshot } from "../domain/models";
 import { buildHEAReport } from "../application/hea-report";
 import { addHEAWorksheet } from "./hea-workbook";
-import { buildPriceDeviationReport } from "../application/price-deviation-report";
+import { buildPriceDeviationReport } from "./price-deviation-report";
 import { addPriceDeviationWorksheet } from "./price-workbook";
 import { buildAuditReport } from "../application/audit-report";
 import { addAuditWorksheet } from "./audit-workbook";
