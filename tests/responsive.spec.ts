@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 
+const vendorDocumentRoute = "/pengadaan/proc-terminal/vendor/vendor-nusa";
 const routes = [
   "/",
   "/pengadaan",
@@ -9,7 +10,7 @@ const routes = [
   "/pengadaan/proc-showcase?tab=hea",
   "/pengadaan/proc-showcase?tab=harga",
   "/pengadaan/proc-terminal?tab=riwayat",
-  "/pengadaan/proc-terminal/vendor/vendor-nusa",
+  vendorDocumentRoute,
   "/pengadaan/proc-terminal/review/doc-21",
   "/pengadaan/proc-terminal/review/doc-23",
   "/pengadaan/proc-terminal/review/doc-24",
@@ -28,7 +29,11 @@ test("every route and tab remains readable without document overflow", async ({ 
   page.on("pageerror", (error) => errors.push(error.message));
   for (const route of routes) {
     await page.goto(route);
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    if (route === vendorDocumentRoute) {
+      await expect(page.getByRole("dialog", { name: "Pilih Dokumen" })).toBeVisible();
+    } else {
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    }
     await expect(page.getByText("Menyiapkan ruang kerja", { exact: true })).toHaveCount(0);
     await page.evaluate(() => document.fonts.ready);
     expect(await page.evaluate(() => innerWidth)).toBe(info.project.use.viewport!.width);
