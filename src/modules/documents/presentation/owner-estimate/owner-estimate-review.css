@@ -13,7 +13,7 @@
 .oe-search:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 .oe-search .icon-button { width: 28px; height: 28px; padding: 0; }
 .oe-table-scroll { flex: 1; min-height: 0; overflow: auto; border: 1px solid #88958d; border-radius: 10px; background: white; scrollbar-color: #9caec2 #edf2f5; scrollbar-width: thin; }
-.oe-spreadsheet { --oe-no-width: 76px; --oe-marker-width: 96px; --oe-description-width: max(320px, calc(100% - 532px)); border-collapse: separate; border-spacing: 0; width: 100%; min-width: 900px; table-layout: fixed; font: 14px/1.45 Arial, sans-serif; color: #17231e; }
+.oe-spreadsheet { --oe-no-width: 76px; --oe-marker-width: 96px; --oe-description-width: max(320px, calc(100% - 532px)); border-collapse: separate; border-spacing: 0; width: 100%; min-width: 900px; table-layout: fixed; font: 14px/1.45 var(--prism-font-sans); color: #17231e; }
 .oe-col-no { width: var(--oe-no-width); }
 .oe-col-marker { width: var(--oe-marker-width); }
 .oe-col-description { width: var(--oe-description-width); }

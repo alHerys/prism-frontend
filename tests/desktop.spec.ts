@@ -448,3 +448,27 @@ test("direct routes and navigation load the same styles and preserve tab drafts"
   ]);
   await direct.close();
 });
+
+test("the whole application renders in the self-hosted Inter font", async ({ page }) => {
+  const fontRequests: string[] = [];
+  page.on("response", (response) => {
+    if (/\/fonts\//.test(response.url()) && response.ok()) fontRequests.push(response.url());
+  });
+  for (const route of ["/", "/pengadaan", "/bank", "/riwayat", "/pengaturan", "/bantuan"]) {
+    await page.goto(route);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const rendered = await page.evaluate(() => ({
+      interLoaded: [...document.fonts].some(
+        (face) => face.family.replaceAll('"', "") === "Inter" && face.status === "loaded",
+      ),
+      families: [document.body, document.querySelector("h1")!, document.querySelector("button")!]
+        .map((element) => getComputedStyle(element).fontFamily.split(",")[0].replaceAll('"', ""))
+        .filter((family) => family !== "Inter"),
+      rootSize: getComputedStyle(document.documentElement).fontSize,
+    }));
+    expect(rendered, route).toEqual({ interLoaded: true, families: [], rootSize: "16px" });
+  }
+  expect(fontRequests.some((url) => url.endsWith("/fonts/InterVariable.woff2"))).toBe(true);
+  expect(fontRequests.filter((url) => /jakarta/i.test(url))).toEqual([]);
+});
