@@ -30,7 +30,7 @@ const descriptions: Record<string, string> = {
   "/pengadaan": "Kelola vendor, dokumen, dan hasil evaluasi dalam satu ruang kerja.",
   "/bank": "Susun estimasi dari seluruh referensi OE historis dengan satuan yang sama.",
   "/riwayat": "Tinjau aktivitas dan jejak perubahan pengadaan.",
-  "/pengaturan": "Atur profil, pemberitahuan, dan tampilan ruang kerja Anda.",
+  "/pengaturan": "Atur profil dan pemberitahuan Anda.",
   "/bantuan": "Temukan panduan penggunaan PRISM dan pintasan untuk ruang kerja Anda.",
 };
 function subscribeViewport(listener: () => void) {
@@ -56,12 +56,6 @@ export function AppShell() {
   const logoutOpener = useRef<HTMLElement | null>(null);
   const logoutCancel = useRef<HTMLButtonElement>(null);
   useWorkspaceShortcuts(searchInput);
-  useEffect(() => {
-    document.documentElement.dataset.workspaceAccent = preferences.accent;
-    return () => {
-      delete document.documentElement.dataset.workspaceAccent;
-    };
-  }, [preferences.accent]);
   const drawer = useRef<HTMLDivElement>(null);
   const narrow = useSyncExternalStore(subscribeViewport, narrowViewport, () => false);
   useEffect(() => {

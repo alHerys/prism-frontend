@@ -6,6 +6,27 @@ async function ready(page: Page, route: string) {
   await expect(page.getByText("Menyiapkan ruang kerja", { exact: true })).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
 }
+async function storeOlderPreferences(page: Page, accent: string) {
+  await page.evaluate((value) => {
+    localStorage.setItem(
+      "prism.ui-preferences.v1",
+      JSON.stringify({
+        version: 1,
+        preferences: {
+          profile: {
+            name: "Rina Evaluator",
+            email: "rina@example.test",
+            role: "Evaluator",
+            bio: "Profil lama",
+            timeZone: "Europe/London",
+          },
+          accent: value,
+          notifications: { procurement: false, evaluation: true, export: false, publication: true },
+        },
+      }),
+    );
+  }, accent);
+}
 async function profile(page: Page) {
   await ready(page, "/pengaturan");
   await page.getByLabel("Nama lengkap").fill("Rina Evaluator");
@@ -34,7 +55,7 @@ test("profile validates, saves, discards, protects drafts and persists UI only",
   await page.getByRole("button", { name: "Simpan perubahan", exact: true }).click();
   await expect(page.locator(".workspace-avatar")).toHaveText("RE");
   await page.getByLabel("Nama lengkap").fill("Draft belum disimpan");
-  await page.getByRole("tab", { name: "Tampilan", exact: true }).click();
+  await page.getByRole("tab", { name: "Notifikasi", exact: true }).click();
   await page.getByRole("tab", { name: "Profil", exact: true }).click();
   await expect(page.getByLabel("Nama lengkap")).toHaveValue("Draft belum disimpan");
   await page.getByLabel("Nama lengkap").focus();
@@ -65,7 +86,7 @@ test("profile validates, saves, discards, protects drafts and persists UI only",
   const stored = await page.evaluate(() =>
     JSON.parse(localStorage.getItem("prism.ui-preferences.v1")!),
   );
-  expect(Object.keys(stored.preferences).sort()).toEqual(["accent", "notifications", "profile"]);
+  expect(Object.keys(stored.preferences).sort()).toEqual(["notifications", "profile"]);
   expect(stored.preferences.profile.timeZone).toBe("Europe/London");
   await page.screenshot({
     path: info.outputPath("profile-timezone.png"),
@@ -126,7 +147,26 @@ test("notification controls affect actual creation while safety errors remain vi
   });
 });
 
-test("all accents recolor controls and preserve semantic status colors", async ({ page }, info) => {
+test("Settings has only Profil and Notifikasi, and both keep working", async ({ page }) => {
+  await profile(page);
+  const tabs = page.getByRole("tablist", { name: "Bagian pengaturan" }).getByRole("tab");
+  await expect(tabs).toHaveText(["Profil", "Notifikasi"]);
+  await expect(page.getByRole("radio")).toHaveCount(0);
+  await expect(page.getByRole("tabpanel", { name: "Profil", exact: true })).toBeVisible();
+  await page.getByRole("tab", { name: "Notifikasi", exact: true }).click();
+  await expect(page.getByRole("tabpanel", { name: "Notifikasi", exact: true })).toBeVisible();
+  const control = page.getByRole("switch", { name: "Pengadaan & vendor", exact: true });
+  await control.click();
+  await expect(control).toHaveAttribute("aria-checked", "false");
+  await page.reload();
+  await expect(page.getByLabel("Nama lengkap")).toHaveValue("Rina Evaluator");
+  await page.getByRole("tab", { name: "Notifikasi", exact: true }).click();
+  await expect(control).toHaveAttribute("aria-checked", "false");
+});
+
+test("older saved colours keep profile and notifications and change no colour", async ({
+  page,
+}, info) => {
   await ready(page, "/pengadaan");
   const original = await page
     .locator(".badge.success,.badge.warning")
@@ -137,22 +177,26 @@ test("all accents recolor controls and preserve semantic status colors", async (
         getComputedStyle(e).backgroundColor,
       ]),
     );
-  for (const [label, color] of [
-    ["Forest", "rgb(21, 90, 55)"],
-    ["Ocean", "rgb(31, 79, 168)"],
-    ["Plum", "rgb(106, 63, 176)"],
-    ["Ember", "rgb(177, 73, 29)"],
-  ]) {
+  for (const accent of ["forest", "ocean", "plum", "ember"]) {
+    await storeOlderPreferences(page, accent);
     await ready(page, "/pengaturan");
-    await page.getByRole("tab", { name: "Tampilan", exact: true }).click();
-    await page.locator(".settings-swatch-option").filter({ hasText: label }).click();
+    await expect(page.getByRole("status")).toHaveText("Pengaturan tersimpan di perangkat ini.");
+    await expect(page.getByLabel("Nama lengkap")).toHaveValue("Rina Evaluator");
+    await expect(page.getByLabel("Bio")).toHaveValue("Profil lama");
+    await expect(page.getByLabel("Zona waktu")).toHaveValue("Europe/London");
+    await expect(page.locator(".workspace-avatar")).toHaveText("RE");
+    const notifications = page.getByRole("tab", { name: "Notifikasi", exact: true });
+    await notifications.click();
+    await expect(
+      page.getByRole("switch", { name: "Pengadaan & vendor", exact: true }),
+    ).toHaveAttribute("aria-checked", "false");
+    await expect(page.getByRole("switch", { name: "Ekspor laporan", exact: true })).toHaveAttribute(
+      "aria-checked",
+      "false",
+    );
     await expect
-      .poll(() =>
-        page
-          .getByRole("tab", { name: "Tampilan", exact: true })
-          .evaluate((e) => getComputedStyle(e).color),
-      )
-      .toBe(color);
+      .poll(() => notifications.evaluate((e) => getComputedStyle(e).color))
+      .toBe("rgb(31, 79, 168)");
     await ready(page, "/pengadaan");
     expect(
       await page
@@ -165,11 +209,12 @@ test("all accents recolor controls and preserve semantic status colors", async (
           ]),
         ),
     ).toEqual(original);
+    await expect(page.locator("html")).not.toHaveAttribute("data-workspace-accent");
   }
   await page.reload();
-  await expect(page.locator("html")).toHaveAttribute("data-workspace-accent", "ember");
+  await expect(page.locator("html")).not.toHaveAttribute("data-workspace-accent");
   await page.screenshot({
-    path: info.outputPath("ember-procurement.png"),
+    path: info.outputPath("older-colour-procurement.png"),
     fullPage: true,
     animations: "disabled",
   });
@@ -262,7 +307,7 @@ test("Help search intersects topics, preserves search on reset and opens multipl
   await page.getByRole("textbox", { name: "Cari artikel bantuan" }).fill("");
   await page.getByRole("button", { name: "Bagaimana membuat pengadaan?", exact: true }).click();
   await page
-    .getByRole("button", { name: "Bagaimana mengatur profil dan tampilan?", exact: true })
+    .getByRole("button", { name: "Bagaimana mengatur profil dan notifikasi?", exact: true })
     .click();
   await expect(page.locator('.help-answer[data-open="true"]')).toHaveCount(2);
   await expect(page.locator('.help-answer[data-open="false"]').first()).toHaveAttribute(
@@ -343,75 +388,68 @@ test("General navigation, keyboard shortcuts and UI-only Logout preserve focus a
   await expect(page).toHaveURL(/\/bantuan$/);
 });
 
-test("Help text stays readable across every accent and topic state", async ({ page }, info) => {
+test("Help text stays readable in every topic state", async ({ page }, info) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const contrasts: Record<string, number[]> = {};
-  for (const accent of ["Forest", "Ocean", "Plum", "Ember"]) {
-    await ready(page, "/pengaturan");
-    await page.getByRole("tab", { name: "Tampilan", exact: true }).click();
-    await page.locator(".settings-swatch-option").filter({ hasText: accent }).click();
-    await ready(page, "/bantuan");
-    const topic = page.locator(".help-topic").last();
-    contrasts[accent] = [];
-    for (const state of ["normal", "hover", "selected"]) {
-      if (state === "normal") await page.mouse.move(0, 0);
-      if (state === "hover") await topic.hover();
-      if (state === "selected") await topic.click();
-      const ratios = await topic.evaluate((element) => {
-        const context = document.createElement("canvas").getContext("2d")!;
-        const decode = (color: string) => {
-          context.clearRect(0, 0, 1, 1);
-          context.fillStyle = color;
-          context.fillRect(0, 0, 1, 1);
-          return Array.from(context.getImageData(0, 0, 1, 1).data).map((v, i) =>
-            i === 3 ? v / 255 : v,
-          );
-        };
-        const over = (foreground: number[], background: number[]) =>
-          foreground
-            .slice(0, 3)
-            .map((v, i) => v * foreground[3] + background[i] * (1 - foreground[3]));
-        const luminance = (color: number[]) =>
-          color
-            .map((v) => v / 255)
-            .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
-            .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
-        const ratio = (a: number[], b: number[]) =>
-          (Math.max(luminance(a), luminance(b)) + 0.05) /
-          (Math.min(luminance(a), luminance(b)) + 0.05);
-        const bounds = (surface: Element) => {
-          const background = getComputedStyle(surface).backgroundImage;
-          const colors = background.match(/(?:rgba?|color)\([^)]*\)/g)!;
-          const decoration = getComputedStyle(surface, "::before");
-          const patternColors = decoration.backgroundImage.match(/rgba?\([^)]*\)/g)!;
-          const stripe = patternColors.map(decode).sort((a, b) => b[3] - a[3])[0];
-          stripe[3] *= Number(decoration.opacity);
-          // Conservative brightest texture over both actual computed gradient endpoints.
-          return colors.map(decode).map((color) => over(stripe, color));
-        };
-        const foreground = decode(getComputedStyle(element.querySelector("small")!).color);
-        const fill = decode(getComputedStyle(element).backgroundColor);
-        const topicRatios = bounds(element.closest(".help-hero")!).map((base) => {
-          const background = over(fill, base);
-          return ratio(over(foreground, background), background);
-        });
-        const contact = document.querySelector(".help-contact")!;
-        const contactText = decode(getComputedStyle(contact.querySelector("p")!).color);
-        return [
-          ...topicRatios,
-          ...bounds(contact).map((background) => ratio(over(contactText, background), background)),
-        ];
+  const contrasts: number[] = [];
+  await ready(page, "/bantuan");
+  const topic = page.locator(".help-topic").last();
+  for (const state of ["normal", "hover", "selected"]) {
+    if (state === "normal") await page.mouse.move(0, 0);
+    if (state === "hover") await topic.hover();
+    if (state === "selected") await topic.click();
+    const ratios = await topic.evaluate((element) => {
+      const context = document.createElement("canvas").getContext("2d")!;
+      const decode = (color: string) => {
+        context.clearRect(0, 0, 1, 1);
+        context.fillStyle = color;
+        context.fillRect(0, 0, 1, 1);
+        return Array.from(context.getImageData(0, 0, 1, 1).data).map((v, i) =>
+          i === 3 ? v / 255 : v,
+        );
+      };
+      const over = (foreground: number[], background: number[]) =>
+        foreground
+          .slice(0, 3)
+          .map((v, i) => v * foreground[3] + background[i] * (1 - foreground[3]));
+      const luminance = (color: number[]) =>
+        color
+          .map((v) => v / 255)
+          .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+          .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+      const ratio = (a: number[], b: number[]) =>
+        (Math.max(luminance(a), luminance(b)) + 0.05) /
+        (Math.min(luminance(a), luminance(b)) + 0.05);
+      const bounds = (surface: Element) => {
+        const background = getComputedStyle(surface).backgroundImage;
+        const colors = background.match(/(?:rgba?|color)\([^)]*\)/g)!;
+        const decoration = getComputedStyle(surface, "::before");
+        const patternColors = decoration.backgroundImage.match(/rgba?\([^)]*\)/g)!;
+        const stripe = patternColors.map(decode).sort((a, b) => b[3] - a[3])[0];
+        stripe[3] *= Number(decoration.opacity);
+        // Conservative brightest texture over both actual computed gradient endpoints.
+        return colors.map(decode).map((color) => over(stripe, color));
+      };
+      const foreground = decode(getComputedStyle(element.querySelector("small")!).color);
+      const fill = decode(getComputedStyle(element).backgroundColor);
+      const topicRatios = bounds(element.closest(".help-hero")!).map((base) => {
+        const background = over(fill, base);
+        return ratio(over(foreground, background), background);
       });
-      contrasts[accent].push(...ratios);
-      expect(Math.min(...ratios)).toBeGreaterThanOrEqual(4.5);
-    }
-    if (accent === "Ember")
-      await page.screenshot({
-        path: info.outputPath("ember-help.png"),
-        fullPage: true,
-        animations: "disabled",
-      });
+      const contact = document.querySelector(".help-contact")!;
+      const contactText = decode(getComputedStyle(contact.querySelector("p")!).color);
+      return [
+        ...topicRatios,
+        ...bounds(contact).map((background) => ratio(over(contactText, background), background)),
+      ];
+    });
+    contrasts.push(...ratios);
+    expect(Math.min(...ratios)).toBeGreaterThanOrEqual(4.5);
   }
+  await page.screenshot({
+    path: info.outputPath("help-topics.png"),
+    fullPage: true,
+    animations: "disabled",
+  });
   await info.attach("computed-contrast-bounds", {
     body: JSON.stringify(contrasts, null, 2),
     contentType: "application/json",
@@ -560,10 +598,7 @@ test("static Settings and Help comparisons use stable same-content screenshots",
     await ready(page, route);
     await expect(page).toHaveScreenshot(`${name}.png`, { fullPage: true, animations: "disabled" });
     if (route === "/pengaturan") {
-      for (const [tab, file] of [
-        ["Notifikasi", "notifications"],
-        ["Tampilan", "appearance"],
-      ]) {
+      for (const [tab, file] of [["Notifikasi", "notifications"]]) {
         await page.getByRole("tab", { name: tab, exact: true }).click();
         await expect(page).toHaveScreenshot(`${file}.png`, {
           fullPage: true,

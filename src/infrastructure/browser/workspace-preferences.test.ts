@@ -44,7 +44,6 @@ describe("browser workspace preference storage", () => {
       bio: "Profil lokal",
       timeZone: "Europe/London",
     };
-    preferences.accent = "ocean";
     preferences.notifications.export = false;
     storage.save(preferences);
     expect(memory.length).toBe(1);
@@ -54,17 +53,47 @@ describe("browser workspace preference storage", () => {
     expect(accesses).toBe(3);
   });
 
+  it.each(["forest", "ocean", "plum", "ember", "unsupported", 7])(
+    "reads older device data still holding the colour value %s with profile and notifications intact",
+    (accent) => {
+      const memory = new MemoryStorage();
+      const profile = {
+        name: "Rina Evaluator",
+        email: "rina@example.test",
+        role: "Evaluator",
+        bio: "Profil lokal",
+        timeZone: "Europe/London",
+      };
+      const notifications = {
+        procurement: false,
+        evaluation: true,
+        export: false,
+        publication: true,
+      };
+      const raw = JSON.stringify({ version: 1, preferences: { profile, accent, notifications } });
+      memory.setItem(key, raw);
+      const storage = createBrowserPreferencesStorage(() => memory);
+
+      const loaded = storage.load();
+
+      expect(loaded).toEqual({ profile, notifications });
+      // Reading alone leaves the stored data as it was.
+      expect(memory.getItem(key)).toBe(raw);
+
+      storage.save(loaded!);
+      expect(JSON.parse(memory.getItem(key)!)).toEqual({
+        version: 1,
+        preferences: { profile, notifications },
+      });
+    },
+  );
+
   it.each([
     "not json",
     "null",
     JSON.stringify({
       profile: { name: "Missing required fields" },
-      accent: "ocean",
       notifications: {},
-    }),
-    JSON.stringify({
-      version: 1,
-      preferences: { ...defaultWorkspacePreferences(), accent: "unsupported" },
     }),
     JSON.stringify({
       version: 1,

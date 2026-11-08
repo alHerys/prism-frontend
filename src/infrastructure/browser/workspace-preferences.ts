@@ -22,7 +22,7 @@ export function createBrowserPreferencesStorage(
       ) {
         throw new Error("Preferensi perangkat tidak dapat dibaca.");
       }
-      const { profile, accent, notifications } = decoded.preferences;
+      const { profile, notifications } = decoded.preferences;
       return {
         profile: {
           name: profile.name,
@@ -31,7 +31,6 @@ export function createBrowserPreferencesStorage(
           bio: profile.bio,
           timeZone: profile.timeZone,
         },
-        accent,
         notifications: {
           procurement: notifications.procurement,
           evaluation: notifications.evaluation,

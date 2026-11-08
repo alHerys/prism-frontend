@@ -17,9 +17,9 @@ export const HELP_FAQS = [
   {
     id: "settings",
     topic: "start",
-    title: "Bagaimana mengatur profil dan tampilan?",
+    title: "Bagaimana mengatur profil dan notifikasi?",
     answer:
-      "Buka Pengaturan. Isi Profil lalu pilih Simpan perubahan; Batalkan perubahan mengembalikan profil terakhir. Pilih warna pada tab Tampilan untuk langsung mengubah aksen. Pengaturan tersimpan di perangkat ini, tanpa mengubah hak akses atau identitas evaluator.",
+      "Buka Pengaturan. Isi Profil lalu pilih Simpan perubahan; Batalkan perubahan mengembalikan profil terakhir. Pilih tab Notifikasi untuk menentukan pemberitahuan yang ingin Anda terima. Pengaturan tersimpan di perangkat ini, tanpa mengubah hak akses atau identitas evaluator.",
     link: "/pengaturan",
     action: "Buka Pengaturan",
   },

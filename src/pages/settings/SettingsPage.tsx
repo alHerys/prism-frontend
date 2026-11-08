@@ -1,6 +1,5 @@
 import * as Tabs from "@radix-ui/react-tabs";
 import { Bell } from "@phosphor-icons/react/dist/csr/Bell";
-import { SquaresFour } from "@phosphor-icons/react/dist/csr/SquaresFour";
 import { Users } from "@phosphor-icons/react/dist/csr/Users";
 import { useState, useSyncExternalStore } from "react";
 import type { FormEvent } from "react";
@@ -8,7 +7,6 @@ import type { WorkspaceProfile } from "../../shared/kernel/workspace-preferences
 import { Modal } from "../../shared/ui/modal";
 import { useWorkspacePreferences } from "../../shared/ui/workspace-preferences";
 import "../../shared/styles/features/settings.css";
-import { AppearanceSettings } from "./AppearanceSettings";
 import { NotificationSettings } from "./NotificationSettings";
 import { ProfileSettings } from "./ProfileSettings";
 import { useUnsavedProfile } from "./useUnsavedProfile";
@@ -16,7 +14,6 @@ import { useUnsavedProfile } from "./useUnsavedProfile";
 const sections = [
   { value: "profile", label: "Profil", Icon: Users },
   { value: "notifications", label: "Notifikasi", Icon: Bell },
-  { value: "appearance", label: "Tampilan", Icon: SquaresFour },
 ];
 function subscribeLayout(listener: () => void) {
   const media = window.matchMedia("(max-width: 1023px)");
@@ -25,7 +22,7 @@ function subscribeLayout(listener: () => void) {
 }
 
 export default function SettingsPage() {
-  const { preferences, persistence, storageIssue, saveProfile, setAccent, setNotification } =
+  const { preferences, persistence, storageIssue, saveProfile, setNotification } =
     useWorkspacePreferences();
   const [tab, setTab] = useState("profile");
   const [draft, setDraft] = useState<WorkspaceProfile>(() => ({ ...preferences.profile }));
@@ -119,9 +116,6 @@ export default function SettingsPage() {
           </Tabs.Content>
           <Tabs.Content value="notifications" className="settings-tab-content">
             <NotificationSettings values={preferences.notifications} change={setNotification} />
-          </Tabs.Content>
-          <Tabs.Content value="appearance" className="settings-tab-content">
-            <AppearanceSettings value={preferences.accent} change={setAccent} />
           </Tabs.Content>
           {tab !== "profile" && dirty && (
             <p className="settings-draft-note" role="status">

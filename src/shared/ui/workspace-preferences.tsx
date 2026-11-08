@@ -3,7 +3,6 @@ import type { ReactNode } from "react";
 import { defaultWorkspacePreferences } from "../kernel/workspace-preferences";
 import type {
   NotificationCategory,
-  WorkspaceAccent,
   WorkspacePreferences,
   WorkspacePreferencesStorage,
   WorkspaceProfile,
@@ -14,7 +13,6 @@ interface WorkspacePreferencesValue {
   persistence: "device" | "session";
   storageIssue: string;
   saveProfile(profile: WorkspaceProfile): void;
-  setAccent(accent: WorkspaceAccent): void;
   setNotification(category: NotificationCategory, enabled: boolean): void;
   shouldNotify(category: NotificationCategory): boolean;
 }
@@ -24,7 +22,6 @@ const Context = createContext<WorkspacePreferencesValue>({
   persistence: "session",
   storageIssue: "",
   saveProfile() {},
-  setAccent() {},
   setNotification() {},
   shouldNotify(category) {
     return defaults.notifications[category];
@@ -87,9 +84,6 @@ export function WorkspacePreferencesProvider({
               bio: profile.bio.trim(),
             },
           });
-        },
-        setAccent(accent) {
-          commit({ ...current.current, accent });
         },
         setNotification(category, enabled) {
           commit({

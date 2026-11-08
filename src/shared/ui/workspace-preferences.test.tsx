@@ -25,12 +25,12 @@ function Probe({ label = "Preferensi" }: { label?: string }) {
         {state.storageIssue}
       </p>
       <button onClick={() => state.saveProfile(profile)}>Simpan profil</button>
-      <button onClick={() => state.setAccent("forest")}>Forest</button>
+      <button onClick={() => state.setNotification("publication", false)}>Matikan publikasi</button>
       <button onClick={() => state.setNotification("export", false)}>Matikan ekspor</button>
       <button
         onClick={() => {
           state.saveProfile(profile);
-          state.setAccent("plum");
+          state.setNotification("publication", false);
           state.setNotification("evaluation", false);
         }}
       >
@@ -61,10 +61,12 @@ describe("workspace preferences provider", () => {
     first.notifications.procurement = false;
     expect(second.profile.name).toBe("");
     expect(second.profile.email).toBe("");
-    expect(second.accent).toBe("ocean");
+    expect(second).not.toHaveProperty("accent");
     expect(Object.values(second.notifications)).toEqual([true, true, true, true]);
     expect(isWorkspacePreferences(second)).toBe(true);
-    expect(isWorkspacePreferences({ ...second, accent: "invalid" })).toBe(false);
+    // A colour value left behind by an older version does not make the data invalid.
+    expect(isWorkspacePreferences({ ...second, accent: "forest" })).toBe(true);
+    expect(isWorkspacePreferences({ ...second, accent: "invalid" })).toBe(true);
     expect(
       isWorkspacePreferences({
         ...second,
@@ -73,9 +75,8 @@ describe("workspace preferences provider", () => {
     ).toBe(false);
   });
 
-  it("loads once and persists trimmed profile without replacing appearance or notification preferences", () => {
+  it("loads once and persists trimmed profile without replacing notification preferences", () => {
     const loaded = defaultWorkspacePreferences();
-    loaded.accent = "ember";
     loaded.notifications.publication = false;
     const port = memoryPort(loaded);
     const rendered = render(
@@ -116,7 +117,7 @@ describe("workspace preferences provider", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Terapkan bersama" }));
     expect(port.value().profile.name).toBe("Rina Evaluator");
-    expect(port.value().accent).toBe("plum");
+    expect(port.value().notifications.publication).toBe(false);
     expect(port.value().notifications.evaluation).toBe(false);
     expect(port.value().notifications.export).toBe(true);
     expect(port.storage.save).toHaveBeenCalledTimes(3);
@@ -137,11 +138,11 @@ describe("workspace preferences provider", () => {
     );
     fireEvent.click(
       within(screen.getByRole("region", { name: "Pertama" })).getByRole("button", {
-        name: "Forest",
+        name: "Matikan publikasi",
       }),
     );
-    expect(first.value().accent).toBe("forest");
-    expect(second.value().accent).toBe("ocean");
+    expect(first.value().notifications.publication).toBe(false);
+    expect(second.value().notifications.publication).toBe(true);
     expect(second.storage.save).not.toHaveBeenCalled();
   });
 
@@ -171,12 +172,12 @@ describe("workspace preferences provider", () => {
         <Probe />
       </WorkspacePreferencesProvider>,
     );
-    expect(screen.getByTestId("preferences")).toHaveTextContent('"accent":"ocean"');
+    expect(screen.getByTestId("preferences")).toHaveTextContent('"publication":true');
     expect(screen.getByRole("status", { name: "Status penyimpanan" })).toHaveTextContent(
       /tidak dapat dimuat/,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Forest" }));
-    expect(screen.getByTestId("preferences")).toHaveTextContent('"accent":"forest"');
+    fireEvent.click(screen.getByRole("button", { name: "Matikan publikasi" }));
+    expect(screen.getByTestId("preferences")).toHaveTextContent('"publication":false');
     expect(screen.getByTestId("persistence")).toHaveTextContent("session");
     expect(screen.getByRole("status", { name: "Status penyimpanan" })).toHaveTextContent(
       /hanya berlaku selama sesi ini/,
@@ -203,7 +204,7 @@ describe("workspace preferences provider", () => {
       /hanya berlaku selama sesi ini/,
     );
     fail = false;
-    fireEvent.click(screen.getByRole("button", { name: "Forest" }));
+    fireEvent.click(screen.getByRole("button", { name: "Matikan publikasi" }));
     expect(screen.getByTestId("persistence")).toHaveTextContent("device");
     expect(screen.getByRole("status", { name: "Status penyimpanan" })).toHaveTextContent("");
   });

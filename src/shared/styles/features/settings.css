@@ -349,78 +349,6 @@
   max-width: 75ch;
 }
 
-.settings-accents {
-  padding: 0;
-  margin: 0 0 26px;
-  border: 0;
-  min-width: 0;
-}
-
-.settings-accents legend {
-  padding: 0;
-  font-size: 14px;
-  font-weight: 500;
-  margin-bottom: 20px;
-}
-
-.settings-swatch-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.settings-swatch-option {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  cursor: pointer;
-  font-size: 14px;
-  color: var(--ink);
-  border: 2px solid transparent;
-  border-radius: 12px;
-  background: var(--shell);
-  padding: 7px;
-  transition: border-color 200ms var(--ease-out);
-}
-
-.settings-swatch-option:has(input:checked) {
-  border-color: var(--accent);
-}
-
-.settings-swatch-option>input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.settings-swatch {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  color: #fff;
-  transition: transform 200ms cubic-bezier(.22, 1, .36, 1);
-}
-
-.settings-swatch-option:hover .settings-swatch {
-  transform: translateY(-2px);
-}
-
-.settings-swatch-option>input:focus-visible+.settings-swatch {
-  outline: 2px solid var(--accent);
-  outline-offset: 5px;
-}
-
-.settings-swatch-option>input:checked~span:last-child {
-  color: var(--ink);
-  font-weight: 600;
-}
-
 @media (max-width: 1023px) {
   .settings-layout {
     grid-template-columns: minmax(0, 1fr);
@@ -511,27 +439,17 @@
   .settings-row-icon {
     display: none;
   }
-
-  .settings-swatch-grid {
-    gap: 12px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
 
   .settings-nav-item,
   .settings-switch,
-  .settings-switch>span,
-  .settings-swatch,
-  .settings-swatch-option {
+  .settings-switch>span {
     transition: none;
   }
 
   .settings-tab-content {
     animation: none;
-  }
-
-  .settings-swatch-option:hover .settings-swatch {
-    transform: none;
   }
 }

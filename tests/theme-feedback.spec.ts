@@ -6,21 +6,63 @@ async function ready(page: Page, route: string) {
   await expect(page.getByText("Menyiapkan ruang kerja", { exact: true })).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
 }
+async function storeOlderPreferences(page: Page, accent: string) {
+  await page.evaluate((value) => {
+    localStorage.setItem(
+      "prism.ui-preferences.v1",
+      JSON.stringify({
+        version: 1,
+        preferences: {
+          profile: {
+            name: "",
+            email: "",
+            role: "",
+            bio: "",
+            timeZone: "Asia/Jakarta",
+          },
+          accent: value,
+          notifications: { procurement: true, evaluation: true, export: true, publication: true },
+        },
+      }),
+    );
+  }, accent);
+}
+function colorTokens(page: Page) {
+  return page.evaluate(() => {
+    const style = getComputedStyle(document.documentElement);
+    const color = (name: string) => {
+      const probe = document.createElement("span");
+      probe.style.color = style.getPropertyValue(name);
+      document.body.append(probe);
+      const value = getComputedStyle(probe).color;
+      probe.remove();
+      return value;
+    };
+    return {
+      bright: color("--accent-bright"),
+      deep: color("--accent-deep"),
+      soft: color("--accent-soft"),
+      wash: color("--accent-wash"),
+      border: color("--accent-border"),
+    };
+  });
+}
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-10-02T02:00:00Z"));
 });
-test("Ocean defaults without replacing an explicitly saved Forest selection", async ({
+test("one fixed palette applies and an older saved Forest colour is ignored", async ({
   page,
 }, info) => {
   await ready(page, "/pengaturan");
-  await expect(page.locator("html")).toHaveAttribute("data-workspace-accent", "ocean");
-  await page.getByRole("tab", { name: "Tampilan", exact: true }).click();
-  await expect(page.getByRole("radio", { name: "Ocean", exact: true })).toBeChecked();
-  await page.locator(".settings-swatch-option").filter({ hasText: "Forest" }).click();
+  const html = page.locator("html");
+  await expect(html).not.toHaveAttribute("data-workspace-accent");
+  await expect(page.getByRole("tab", { name: "Tampilan", exact: true })).toHaveCount(0);
+  const tokens = await colorTokens(page);
+  await storeOlderPreferences(page, "forest");
   await page.reload();
-  await expect(page.locator("html")).toHaveAttribute("data-workspace-accent", "forest");
-  await page.getByRole("tab", { name: "Tampilan", exact: true }).click();
-  await page.locator(".settings-swatch-option").filter({ hasText: "Ocean" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(html).not.toHaveAttribute("data-workspace-accent");
+  expect(await colorTokens(page)).toEqual(tokens);
   await ready(page, "/");
   if (info.project.use.viewport!.width < 1024)
     await page.getByRole("button", { name: "Buka navigasi", exact: true }).click();
@@ -34,34 +76,18 @@ test("Ocean defaults without replacing an explicitly saved Forest selection", as
   await link.click();
   await expect(page).toHaveURL(/\/pengadaan$/);
 });
-test("every route follows all four accents while semantic badges remain fixed", async ({
+test("every route keeps one palette under any older saved colour with fixed semantic badges", async ({
   page,
 }, info) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   let statuses: unknown;
-  for (const accent of ["Ocean", "Forest", "Plum", "Ember"]) {
+  await ready(page, "/pengaturan");
+  const tokens = await colorTokens(page);
+  for (const accent of ["ocean", "forest", "plum", "ember"]) {
+    await storeOlderPreferences(page, accent);
     await ready(page, "/pengaturan");
-    await page.getByRole("tab", { name: "Tampilan", exact: true }).click();
-    await page.locator(".settings-swatch-option").filter({ hasText: accent }).click();
-    const tokens = await page.evaluate(() => {
-      const style = getComputedStyle(document.documentElement);
-      const color = (name: string) => {
-        const probe = document.createElement("span");
-        probe.style.color = style.getPropertyValue(name);
-        document.body.append(probe);
-        const value = getComputedStyle(probe).color;
-        probe.remove();
-        return value;
-      };
-      return {
-        bright: color("--accent-bright"),
-        deep: color("--accent-deep"),
-        soft: color("--accent-soft"),
-        wash: color("--accent-wash"),
-        border: color("--accent-border"),
-      };
-    });
+    expect(await colorTokens(page)).toEqual(tokens);
     await ready(page, "/");
     const gradient = await page
       .locator(".dashboard-metric-featured")
@@ -81,7 +107,7 @@ test("every route follows all four accents while semantic badges remain fixed", 
       tokens.deep,
     );
     await page.screenshot({
-      path: info.outputPath(`${accent.toLowerCase()}-dashboard.png`),
+      path: info.outputPath(`${accent}-dashboard.png`),
       fullPage: true,
       animations: "disabled",
     });
@@ -124,10 +150,7 @@ test("every route follows all four accents while semantic badges remain fixed", 
       "/bantuan",
     ]) {
       await ready(page, route);
-      await expect(page.locator("html")).toHaveAttribute(
-        "data-workspace-accent",
-        accent.toLowerCase(),
-      );
+      await expect(page.locator("html")).not.toHaveAttribute("data-workspace-accent");
       const tableFilter = page.locator(".data-table-filter-trigger").first();
       if (await tableFilter.count()) {
         await tableFilter.click();

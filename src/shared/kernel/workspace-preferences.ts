@@ -1,4 +1,3 @@
-export type WorkspaceAccent = "forest" | "ocean" | "plum" | "ember";
 export type NotificationCategory = "procurement" | "evaluation" | "export" | "publication";
 export type WorkspaceTimeZone =
   "Asia/Jakarta" | "Europe/London" | "Africa/Lagos" | "America/New_York";
@@ -11,7 +10,6 @@ export interface WorkspaceProfile {
 }
 export interface WorkspacePreferences {
   profile: WorkspaceProfile;
-  accent: WorkspaceAccent;
   notifications: Record<NotificationCategory, boolean>;
 }
 export interface WorkspacePreferencesStorage {
@@ -21,13 +19,12 @@ export interface WorkspacePreferencesStorage {
 export function defaultWorkspacePreferences(): WorkspacePreferences {
   return {
     profile: { name: "", email: "", role: "", bio: "", timeZone: "Asia/Jakarta" },
-    accent: "ocean",
     notifications: { procurement: true, evaluation: true, export: true, publication: true },
   };
 }
 export function isWorkspacePreferences(value: unknown): value is WorkspacePreferences {
   if (!value || typeof value !== "object") return false;
-  const { profile, accent, notifications } = value as Partial<WorkspacePreferences>;
+  const { profile, notifications } = value as Partial<WorkspacePreferences>;
   return (
     !!profile &&
     typeof profile === "object" &&
@@ -35,7 +32,6 @@ export function isWorkspacePreferences(value: unknown): value is WorkspacePrefer
     ["Asia/Jakarta", "Europe/London", "Africa/Lagos", "America/New_York"].includes(
       profile.timeZone,
     ) &&
-    ["forest", "ocean", "plum", "ember"].includes(accent ?? "") &&
     !!notifications &&
     typeof notifications === "object" &&
     ["procurement", "evaluation", "export", "publication"].every(
