@@ -1,8 +1,13 @@
 import { test, expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
+const vendorDocumentRoute = "/pengadaan/proc-terminal/vendor/vendor-nusa";
 async function ready(page: Page, route: string) {
   await page.goto(route);
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  if (route === vendorDocumentRoute) {
+    await expect(page.getByRole("dialog", { name: "Pilih Dokumen" })).toBeVisible();
+  } else {
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  }
   await expect(page.getByText("Menyiapkan ruang kerja", { exact: true })).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
 }

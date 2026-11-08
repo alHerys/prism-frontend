@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import path from "node:path";
+const vendorDocumentRoute = "/pengadaan/proc-terminal/vendor/vendor-nusa";
 async function exercise(page: Page, table: Locator) {
   const body = await table.locator("tbody").innerText();
   const buttons = table.locator("th .table-sort");
@@ -42,13 +43,17 @@ test("all production table surfaces expose working sorting and bounded filter me
   page.on("pageerror", (error) => errors.push(error.message));
   for (const route of [
     "/pengadaan/proc-terminal?tab=dokumen",
-    "/pengadaan/proc-terminal/vendor/vendor-nusa",
+    vendorDocumentRoute,
     "/pengadaan/proc-terminal/review/doc-24",
     "/pengadaan/proc-showcase?tab=hea",
     "/pengadaan/proc-showcase?tab=harga",
   ]) {
     await page.goto(route);
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    if (route === vendorDocumentRoute) {
+      await expect(page.getByRole("dialog", { name: "Pilih Dokumen" })).toBeVisible();
+    } else {
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    }
     await expect(page.locator(".data-table table").first()).toBeVisible();
     for (const table of await page.locator(".data-table table").all()) await exercise(page, table);
     await expect
