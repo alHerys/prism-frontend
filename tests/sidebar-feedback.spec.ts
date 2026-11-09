@@ -304,10 +304,7 @@ for (const [device, width, height] of [
     await page
       .getByRole("link", { name: "Lanjutkan Penggantian Jalur Pipa Terminal", exact: true })
       .click();
-    await page
-      .getByRole("navigation", { name: "Tahap pengadaan" })
-      .getByRole("button", { name: /Evaluasi/ })
-      .click();
+    await page.getByRole("button", { name: "HEA", exact: true }).click();
     await expect(page).toHaveURL(/\/pengadaan\/proc-terminal\?tab=hea$/);
     await back.click();
     await expect(page).toHaveURL(/\/pengadaan$/);
@@ -331,12 +328,14 @@ for (const [device, width, height] of [
     await expect(page).toHaveURL(/\/pengadaan$/);
   });
 
-  test(`the procurement work header stays put between stages on ${device}`, async ({ page }) => {
+  test(`the procurement work header stays put between evaluation choices on ${device}`, async ({
+    page,
+  }) => {
     await page.setViewportSize({ width, height });
     await page.goto("/pengadaan/proc-terminal?tab=ringkasan");
     const header = page.locator(".work-header");
     const back = header.getByRole("link", { name: "Semua pengadaan", exact: true });
-    const stages = page.getByRole("navigation", { name: "Tahap pengadaan" });
+    await expect(page.getByRole("navigation", { name: "Tahap pengadaan" })).toHaveCount(0);
     await expect(back).toBeVisible();
     await expect(
       header.getByRole("heading", {
@@ -346,38 +345,28 @@ for (const [device, width, height] of [
       }),
     ).toBeVisible();
     await expect(header.locator(".procurement-heading-meta > div")).toHaveCount(4);
-    await expect(stages.getByRole("button")).toHaveCount(2);
     expect((await back.boundingBox())!.x).toBeLessThanOrEqual(20);
     expect((await back.boundingBox())!.y).toBeLessThanOrEqual(16);
 
     const main = page.getByRole("main");
     await expect(main).toHaveCount(1);
     const layout = async () => {
-      const [headerBox, mainBox, first, second] = await Promise.all([
+      const [headerBox, mainBox, scrolled] = await Promise.all([
         header.boundingBox(),
         main.boundingBox(),
-        stages.getByRole("button").first().boundingBox(),
-        stages.getByRole("button").last().boundingBox(),
+        page.evaluate(() => scrollY),
       ]);
       return {
         headerHeight: headerBox!.height,
         mainX: mainBox!.x,
-        mainY: mainBox!.y,
+        mainY: mainBox!.y + scrolled,
         mainWidth: mainBox!.width,
-        first,
-        second,
       };
     };
     const start = await layout();
-    for (const stage of [/Evaluasi/, /Identitas & vendor/]) {
-      await stages.getByRole("button", { name: stage }).click();
-      await expect(stages.getByRole("button", { name: stage })).toHaveAttribute(
-        "aria-current",
-        "step",
-      );
-      expect(await layout()).toEqual(start);
-    }
-    await stages.getByRole("button", { name: /Evaluasi/ }).click();
+    await page.getByRole("button", { name: "HEA", exact: true }).click();
+    await expect(page).toHaveURL(/tab=hea$/);
+    expect(await layout()).toEqual(start);
     await page.getByRole("button", { name: "Harga Timpang", exact: true }).click();
     await expect(page).toHaveURL(/tab=harga$/);
     expect(await layout()).toEqual(start);

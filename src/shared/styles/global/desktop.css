@@ -48,16 +48,6 @@ body {
   margin: 6px 0 0;
 }
 
-.stage-navigation {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.stage-navigation>.btn:only-child {
-  margin-left: auto;
-}
-
 .vendor-document-row {
   display: flex;
   width: 100%;
@@ -209,11 +199,6 @@ body {
     align-items: flex-start;
     flex-direction: column;
   }
-
-  .stage-navigation {
-    align-items: stretch;
-    flex-direction: column-reverse;
-  }
 }
 
 .btn,
@@ -221,7 +206,6 @@ body {
 .table tbody tr,
 .dashboard-review-row,
 .table-open,
-.procurement-path button,
 .select-trigger {
   transition:
     background-color var(--motion-fast) var(--ease-out),

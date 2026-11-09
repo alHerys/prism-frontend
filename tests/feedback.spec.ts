@@ -78,7 +78,8 @@ test("simplified sidebar and dashboard retain real continuation links", async ({
     .getByRole("link", { name: "Lanjutkan Penggantian Jalur Pipa Terminal", exact: true })
     .click();
   await expect(page).toHaveURL(/\/pengadaan\/proc-terminal$/);
-  await expect(page.getByRole("navigation", { name: "Tahap pengadaan" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Tahap pengadaan" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Evaluasi", exact: true })).toBeVisible();
 });
 
 test("table header sorting and filter menu work with existing procurement data", async ({

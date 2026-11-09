@@ -142,14 +142,12 @@ test("raw uploads save without confirmation and make HEA/price available", async
   await expect(page.getByText("Vendor dan data telah disimpan.")).toBeVisible();
   await expect(page.getByRole("dialog", { name: /Konfirmasi/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Selesai", exact: true }).click();
-  await page.getByRole("button", { name: /2 Evaluasi/ }).click();
   await page.getByLabel("Preferensi barang (%)").fill("25");
   await page.getByLabel("Preferensi jasa (%)").fill("7,5");
   await page.getByRole("button", { name: "Simpan", exact: true }).click();
   await expect(
     page.getByRole("table", { name: "Leaderboard HEA" }).locator("tbody tr"),
   ).toHaveCount(2);
-  await page.getByRole("button", { name: "Kembali ke identitas & vendor", exact: true }).click();
   await page.getByLabel("Pilih berkas dokumen", { exact: true }).setInputFiles(sourcePath("OE"));
   await expect(page.getByRole("treegrid")).toBeVisible();
   await expect(page.getByRole("button", { name: "Simpan Data", exact: true })).toHaveCount(0);
@@ -167,7 +165,6 @@ test("raw uploads save without confirmation and make HEA/price available", async
   const vendorDialog = page.getByRole("dialog", { name: "Pilih Dokumen", exact: true });
   await expect(vendorDialog).toBeVisible();
   await vendorDialog.getByRole("button", { name: "Tutup dokumen vendor", exact: true }).click();
-  await page.getByRole("button", { name: /2 Evaluasi/ }).click();
   await page.getByRole("button", { name: "Harga Timpang", exact: true }).click();
   await selectPriceVendor(page, catalog!.a5[0].candidate.vendorName);
   await expect(
@@ -184,7 +181,6 @@ test("spreadsheet edits leave evaluation unchanged", async ({ page }, info) => {
   await page.goto(`${complete}?tab=harga`);
   await selectPriceVendor(page, catalog!.a5[0].candidate.vendorName);
   const original = await exportExcel(page, info, "price-before.xlsx");
-  await page.getByRole("button", { name: "Kembali ke identitas & vendor", exact: true }).click();
   await page
     .locator(".owner-estimate-document")
     .getByRole("link", { name: "Lihat", exact: true })
@@ -197,7 +193,6 @@ test("spreadsheet edits leave evaluation unchanged", async ({ page }, info) => {
   await page.getByRole("button", { name: "Simpan Perubahan", exact: true }).click();
   await expect(page.getByText("Mode Edit", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Kembali ke pengadaan", exact: true }).click();
-  await page.getByRole("button", { name: /2 Evaluasi/ }).click();
   await page.getByRole("button", { name: "Harga Timpang", exact: true }).click();
   await selectPriceVendor(page, catalog!.a5[0].candidate.vendorName);
   const after = await exportExcel(page, info, "price-after.xlsx");

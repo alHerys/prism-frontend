@@ -7,14 +7,10 @@ import { SelectField } from "../../../shared/ui/select-field";
 import "../../../shared/styles/evaluation.css";
 import "../../../shared/styles/price-deviation.css";
 
-const guidance: Record<
-  PriceEmptyReason,
-  { title: string; text: string; action?: "vendor" | "procurement" }
-> = {
+const guidance: Record<PriceEmptyReason, { title: string; text: string; action?: "vendor" }> = {
   "no-vendors": {
     title: "Belum ada vendor",
     text: "Tambahkan vendor dan dokumennya sebelum melihat Harga Timpang.",
-    action: "procurement",
   },
   "choose-vendor": {
     title: "Pilih vendor untuk melihat hasil Harga Timpang.",
@@ -23,12 +19,10 @@ const guidance: Record<
   "no-oe": {
     title: "OE belum tersedia",
     text: "Unggah dan simpan OE pengadaan sebagai pembanding.",
-    action: "procurement",
   },
   "oe-review": {
     title: "OE belum dibuka",
     text: "Buka OE pengadaan, lalu kembali ke halaman ini.",
-    action: "procurement",
   },
   "no-offer": {
     title: "Belum ada penawaran harga untuk vendor ini",
@@ -57,7 +51,6 @@ export function PDPanelView({
 }: PDPanelModel & Pick<PDPanelProps, "ResultView">) {
   const empty = result.kind === "empty" ? guidance[result.reason] : undefined;
   const locked = result.kind === "empty" && result.documentName ? result : undefined;
-  const workspace = `/pengadaan/${encodeURIComponent(p.id)}?tab=ringkasan`;
   return (
     <div className="evaluation-workflow price-workflow">
       <section className="panel price-vendor-selector" aria-label="Pilihan vendor Harga Timpang">
@@ -93,17 +86,13 @@ export function PDPanelView({
                   ? `Masih ada nilai yang belum tersedia di ${locked.documentName}. Buka dokumen itu dan lengkapi nilainya.`
                   : `Buka ${locked.documentName}, lalu kembali ke halaman ini.`
                 : empty.text}
-              {empty.action && (
+              {empty.action && vendor && (
                 <p>
                   <Link
                     className="btn"
-                    to={
-                      empty.action === "vendor" && vendor
-                        ? `${workspace}&vendor=${encodeURIComponent(vendor.id)}`
-                        : workspace
-                    }
+                    to={`/pengadaan/${encodeURIComponent(p.id)}?tab=ringkasan&vendor=${encodeURIComponent(vendor.id)}`}
                   >
-                    {empty.action === "vendor" ? "Buka dokumen vendor" : "Buka identitas & vendor"}
+                    Buka dokumen vendor
                   </Link>
                 </p>
               )}

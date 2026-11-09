@@ -27,10 +27,6 @@ async function click(page: Page, name: string) {
 }
 async function tab(page: Page, name: string) {
   if (name === "HEA" || name === "Harga Timpang") {
-    await page
-      .getByRole("navigation", { name: "Tahap pengadaan" })
-      .getByRole("button", { name: /Evaluasi/ })
-      .click();
     await click(page, name);
   } else await page.getByRole("tab", { name, exact: true }).click();
 }
@@ -62,10 +58,6 @@ async function capture(page: Page, name: string) {
 }
 async function openA5Review(page: Page) {
   await page
-    .getByRole("navigation", { name: "Tahap pengadaan" })
-    .getByRole("button", { name: /Identitas & vendor/ })
-    .click();
-  await page
     .getByRole("link", { name: "PT Nusa Teknik Mandiri · Buka dokumen", exact: true })
     .click();
   await page
@@ -78,12 +70,8 @@ async function returnToEvaluation(page: Page, module = "HEA") {
   const picker = page.getByRole("dialog", { name: "Pilih Dokumen", exact: true });
   if (await picker.count())
     await picker.getByRole("button", { name: "Tutup dokumen vendor", exact: true }).click();
-  await expect(page.locator(".vendor-focus-shell, .procurement-path")).toBeVisible();
+  await expect(page.locator(".vendor-focus-shell, .work-header")).toBeVisible();
   if (await page.locator(".vendor-focus-shell").count()) await page.locator(".review-back").click();
-  await page
-    .getByRole("navigation", { name: "Tahap pengadaan" })
-    .getByRole("button", { name: /Evaluasi/ })
-    .click();
   await tab(page, module);
 }
 async function exportWorkbook(page: Page, info: TestInfo, name: string) {
@@ -193,7 +181,8 @@ test("confirmed HEA, read-only price results and Bank Data preserve XLSX traceab
   });
   await page.goto("/pengadaan/proc-terminal?tab=hea");
   expect(excelLoaded.has(page)).toBe(false);
-  await expect(page.getByRole("button", { name: "Simpan", exact: true })).toBeDisabled();
+  await expect(page.locator(".hea-result-empty")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Simpan", exact: true })).toHaveCount(0);
   // The showcase contains explicitly confirmed synthetic A5 records. The current
   // evaluation page no longer exposes document review selectors.
   await page.goto("/pengadaan/proc-showcase?tab=hea");
@@ -425,11 +414,7 @@ test("direct routes and navigation load the same styles and preserve tab drafts"
   ]);
   await page.getByRole("link", { name: "Dashboard", exact: true }).click();
   await page.getByRole("link", { name: "Lanjutkan Penggantian Jalur Pipa", exact: true }).click();
-  await compareStyles("/pengadaan/proc-showcase?tab=hea", "Leaderboard HEA", [
-    ".procurement-path",
-    ".panel",
-    ".table",
-  ]);
+  await compareStyles("/pengadaan/proc-showcase?tab=hea", "Leaderboard HEA", [".panel", ".table"]);
   await page.getByRole("link", { name: "Semua pengadaan", exact: true }).click();
   await page.getByRole("link", { name: "Dashboard", exact: true }).click();
   await page

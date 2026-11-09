@@ -18,7 +18,11 @@ export function ProcurementWorkspace({
   onAddVendor: () => void;
 }) {
   const [params, setParams] = useSearchParams();
-  const selectedVendor = vendors.find((vendor) => vendor.id === params.get("vendor"));
+  // On the evaluation the vendor parameter selects a Harga Timpang result instead.
+  const showsEvaluation = ["hea", "harga"].includes(params.get("tab") ?? "");
+  const selectedVendor = showsEvaluation
+    ? undefined
+    : vendors.find((vendor) => vendor.id === params.get("vendor"));
   const closeDocuments = () => {
     const next = new URLSearchParams(params);
     next.delete("vendor");

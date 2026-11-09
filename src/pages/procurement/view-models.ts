@@ -3,7 +3,8 @@ import type * as React from "react";
 export interface ProcurementDetailModel {
   id: string | undefined;
   setParams: import("react-router").SetURLSearchParams;
-  tab: string;
+  evaluation: "hea" | "harga";
+  arrivedAtEvaluation: boolean;
   p: import("../../modules/procurement/domain/models").Procurement | undefined;
   vendorOpen: boolean;
   setVendorOpen: React.Dispatch<React.SetStateAction<boolean>>;

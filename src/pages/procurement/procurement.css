@@ -32,27 +32,26 @@
   line-height: var(--prism-text-body-line);
 }
 
-.procurement-detail-page .stage-navigation {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
-  margin: 0;
-  padding: 8px 0 0;
-  border: 0;
-}
-
-/* "Back" sits at the start of the row, "Continue" at the end. */
-.procurement-detail-page .stage-navigation .btn:first-child:not(.primary) {
-  margin: 0 auto 0 0;
+.procurement-evaluation {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  scroll-margin-top: 16px;
 }
 
 .procurement-detail-page .procurement-evaluation-heading {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
   gap: 12px;
   margin: 0;
+}
+
+.procurement-evaluation-heading h2 {
+  margin: 0;
+  font-size: var(--prism-text-panel-size);
+  line-height: var(--prism-text-panel-line);
+  font-weight: var(--prism-text-panel-weight);
 }
 
 /* HEA / Harga Timpang switch: a quiet segmented control, the selected side in the brand colour. */
@@ -101,20 +100,6 @@
 }
 
 @media (max-width: 639px) {
-  .procurement-detail-page .stage-navigation {
-    flex-direction: column-reverse;
-    align-items: stretch;
-    gap: 8px;
-  }
-
-  .procurement-detail-page .stage-navigation .btn:first-child:not(.primary) {
-    margin-right: 0;
-  }
-
-  .procurement-detail-page .stage-navigation .btn {
-    justify-content: center;
-  }
-
   .procurement-detail-page .procurement-evaluation-heading {
     flex-direction: column;
     align-items: stretch;

@@ -8,9 +8,7 @@ test("compact evaluation preserves confirmed inputs, results and workbook export
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/pengadaan/proc-showcase?tab=hea");
-  await expect(
-    page.getByRole("navigation", { name: "Tahap pengadaan" }).getByRole("button"),
-  ).toHaveCount(2);
+  await expect(page.getByRole("navigation", { name: "Tahap pengadaan" })).toHaveCount(0);
   await expect(
     page.locator(
       ".stepper,.result-metadata,.preference-context,.evaluation-selection,.hea-preferences .badge,.evaluation-result-header .badge",
@@ -125,6 +123,16 @@ test("empty preferences show guidance, and one click saves, confirms and calcula
 }) => {
   await page.goto("/pengadaan/proc-terminal?tab=hea");
   const evaluate = page.getByRole("button", { name: "Simpan", exact: true });
+  await expect(page.getByRole("region", { name: "Evaluasi HEA belum tersedia" })).toBeVisible();
+  await expect(evaluate).toHaveCount(0);
+  await page.getByRole("link", { name: /PT Nusa Teknik Mandiri.*Buka dokumen/ }).click();
+  await page
+    .getByRole("dialog", { name: "Pilih Dokumen", exact: true })
+    .getByRole("link", { name: "Buka Form A5", exact: true })
+    .click();
+  await expect(page.locator(".a5-review-header")).toBeVisible();
+  await page.goBack();
+  await page.getByRole("button", { name: "Tutup dokumen vendor", exact: true }).click();
   await expect(page.getByRole("region", { name: "Leaderboard HEA belum tersedia" })).toBeVisible();
   await expect(page.getByRole("table", { name: "Leaderboard HEA", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Simpan preferensi", exact: true })).toHaveCount(0);
@@ -165,7 +173,6 @@ test("automatic evaluation excludes a removed A5 and reports the remaining parti
     .getByRole("button", { name: "Hapus Form A5", exact: true })
     .click();
   await page.getByRole("button", { name: "Tutup dokumen vendor", exact: true }).click();
-  await page.getByRole("button", { name: "Lanjut ke evaluasi", exact: true }).click();
   await page.getByRole("button", { name: "Simpan", exact: true }).click();
   await expect(
     page.getByRole("table", { name: "Leaderboard HEA", exact: true }).locator("tbody tr"),
@@ -242,4 +249,36 @@ test("history keeps activity statistics without the removed evaluation browser",
   await page.getByRole("tab", { name: "Statistik Aktivitas", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Aktivitas per hari" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Ekspor Excel" })).toHaveCount(0);
+});
+
+test("old links land on the right part of the single page", async ({ page }) => {
+  // A short page stops at its end; a long one brings the section to the top.
+  const arrived = () =>
+    page.locator("#evaluasi").evaluate((section) => {
+      const atEnd = scrollY + innerHeight >= document.documentElement.scrollHeight - 2;
+      return scrollY > 0 && (section.getBoundingClientRect().top < 40 || atEnd);
+    });
+  for (const [link, module] of [
+    ["hea", "HEA"],
+    ["harga&vendor=showcase-nusa", "Harga Timpang"],
+  ]) {
+    await page.goto(`/pengadaan/proc-showcase?tab=${link}`);
+    await expect(page.getByRole("button", { name: module, exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect.poll(arrived).toBe(true);
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      .toBe(true);
+  }
+  await page.goto("/pengadaan/proc-showcase?tab=ringkasan");
+  await expect(page.getByRole("heading", { name: "Owner Estimate (OE)" })).toBeVisible();
+  await page.waitForTimeout(100);
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  await page.goto("/pengadaan/proc-showcase?tab=dokumen");
+  await expect(page).toHaveURL(/tab=ringkasan/);
+  await page.goto("/pengadaan/proc-terminal?tab=hea");
+  await expect(page.locator(".hea-result-empty")).toContainText("Form_A5_Nusa.pdf");
+  await expect(page.getByLabel("Preferensi barang (%)")).toHaveCount(0);
 });

@@ -113,10 +113,6 @@ test("workflow lengkap: unggah PDF/Excel, koreksi, HEA, Harga Timpang, snapshot 
   await page.getByLabel("TKDN jasa (%)").fill("35");
   await confirm(page);
   await button(page, "Tutup dokumen vendor").click();
-  await page
-    .locator(".procurement-path")
-    .getByRole("button", { name: /Evaluasi/ })
-    .click();
   await page.getByLabel("Preferensi barang (%)").fill("15");
   await page.getByLabel("Preferensi jasa (%)").fill("7,5");
   await button(page, "Simpan").click();
@@ -124,17 +120,12 @@ test("workflow lengkap: unggah PDF/Excel, koreksi, HEA, Harga Timpang, snapshot 
   expect(await exportRows(page, info, "hea")).toContain(
     "1261794759.4224293029478248835170918485030216358352",
   );
-  await button(page, "Kembali ke identitas & vendor").click();
   await upload(page, "OE-Terminal.xlsx");
   await button(page, "Kembali ke pengadaan").click();
   await page.getByRole("link", { name: /PT Nusa Teknik Mandiri.*Buka dokumen/ }).click();
   await upload(page, "Penawaran-Nusa.xlsx", "Unggah Penawaran Harga");
   await button(page, "Kembali ke pengadaan").click();
   await button(page, "Tutup dokumen vendor").click();
-  await page
-    .locator(".procurement-path")
-    .getByRole("button", { name: /Evaluasi/ })
-    .click();
   await button(page, "Harga Timpang").click();
   await expect(
     page.getByRole("heading", { name: "Pilih vendor untuk melihat hasil Harga Timpang." }),

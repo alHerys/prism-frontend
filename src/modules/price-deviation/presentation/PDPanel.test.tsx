@@ -109,14 +109,10 @@ it("rejects a vendor from another procurement and never auto-selects from hasil"
   );
   expect(screen.queryByRole("figure")).not.toBeInTheDocument();
 });
-it("shows an unavailable selector and procurement guidance when no vendor exists", () => {
+it("shows an unavailable selector and a short message when no vendor exists", () => {
   setup("/?tab=harga", { vendors: [], documents: [], snapshots: [] });
   expect(screen.getByRole("combobox", { name: "Vendor Harga Timpang" })).toBeDisabled();
   expect(screen.getByText("Belum ada vendor")).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Buka identitas & vendor" })).toHaveAttribute(
-    "href",
-    "/pengadaan/p?tab=ringkasan",
-  );
   expect(screen.queryByRole("figure")).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Ekspor Excel" })).not.toBeInTheDocument();
 });

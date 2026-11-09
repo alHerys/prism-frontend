@@ -1,12 +1,11 @@
 import { ResultPanel } from "../../modules/evaluations/presentation/ResultPanel";
-import { ArrowRight } from "@phosphor-icons/react/dist/csr/ArrowRight";
+import { useEffect, useRef } from "react";
 import { Link } from "react-router";
 import "../../shared/styles/focus.css";
 import { EmptyState as Empty } from "../../shared/ui/empty-state";
 import { Modal } from "../../shared/ui/modal";
 import { SkipToContent } from "../../shared/ui/skip-to-content";
 import { HEAPanel } from "../../modules/hea/presentation/HEAPanel";
-import { procurementStageLabels } from "../../modules/procurement/application/stage";
 import { PDPanel } from "../../modules/price-deviation/presentation/PDPanel";
 import type { ProcurementDetailModel } from "./view-models";
 import { ProcurementWorkHeader } from "./ProcurementWorkHeader";
@@ -15,7 +14,8 @@ import "./procurement.css";
 
 export function ProcurementDetailView({
   setParams,
-  tab,
+  evaluation,
+  arrivedAtEvaluation,
   p,
   vendorOpen,
   setVendorOpen,
@@ -26,6 +26,14 @@ export function ProcurementDetailView({
   addVendor,
   dateTime,
 }: ProcurementDetailModel) {
+  const evaluationSection = useRef<HTMLElement>(null);
+  const arrived = useRef(arrivedAtEvaluation);
+  useEffect(() => {
+    if (!arrived.current) return;
+    // Runs after the shell has reset the scroll position for the new route.
+    const frame = requestAnimationFrame(() => evaluationSection.current?.scrollIntoView());
+    return () => cancelAnimationFrame(frame);
+  }, []);
   if (!p)
     return (
       <div className="work-screen">
@@ -38,79 +46,49 @@ export function ProcurementDetailView({
         </main>
       </div>
     );
-  const stages = [
-    {
-      value: "ringkasan",
-      label: procurementStageLabels.ringkasan,
-      detail: `${vendors.length} vendor`,
-      current: tab === "ringkasan",
-    },
-    {
-      value: "hea",
-      label: procurementStageLabels.hea,
-      detail: "HEA atau Harga Timpang",
-      current: tab === "hea" || tab === "harga",
-    },
-  ];
   return (
     <div className="work-screen">
       <SkipToContent />
-      <ProcurementWorkHeader
-        procurement={p}
-        vendorCount={vendors.length}
-        dateTime={dateTime}
-        stages={stages}
-        onStageChange={(value) => setParams({ tab: value })}
-      />
+      <ProcurementWorkHeader procurement={p} vendorCount={vendors.length} dateTime={dateTime} />
       <main className="page procurement-detail-page" id="main-content" tabIndex={-1}>
         <div className="procurement-stage-content">
-          {tab === "ringkasan" && (
-            <>
-              <ProcurementWorkspace
-                procurement={p}
-                documents={docs}
-                vendors={vendors}
-                onAddVendor={() => setVendorOpen(true)}
-              />
-              <div className="stage-navigation">
-                <button className="btn primary" onClick={() => setParams({ tab: "hea" })}>
-                  Lanjut ke evaluasi <ArrowRight />
+          <ProcurementWorkspace
+            procurement={p}
+            documents={docs}
+            vendors={vendors}
+            onAddVendor={() => setVendorOpen(true)}
+          />
+          <section
+            ref={evaluationSection}
+            className="procurement-evaluation"
+            id="evaluasi"
+            aria-labelledby="evaluasi-heading"
+          >
+            <div className="procurement-evaluation-heading">
+              <h2 id="evaluasi-heading">Evaluasi</h2>
+              <div className="evaluation-switch" role="group" aria-label="Pilih modul evaluasi">
+                <button
+                  className={evaluation === "hea" ? "selected" : ""}
+                  aria-pressed={evaluation === "hea"}
+                  onClick={() => setParams({ tab: "hea" })}
+                >
+                  HEA
+                </button>
+                <button
+                  className={evaluation === "harga" ? "selected" : ""}
+                  aria-pressed={evaluation === "harga"}
+                  onClick={() => setParams({ tab: "harga" })}
+                >
+                  Harga Timpang
                 </button>
               </div>
-            </>
-          )}
-          {(tab === "hea" || tab === "harga") && (
-            <>
-              <div className="procurement-evaluation-heading">
-                <div className="evaluation-switch" role="group" aria-label="Pilih modul evaluasi">
-                  <button
-                    className={tab === "hea" ? "selected" : ""}
-                    aria-pressed={tab === "hea"}
-                    onClick={() => setParams({ tab: "hea" })}
-                  >
-                    HEA
-                  </button>
-                  <button
-                    className={tab === "harga" ? "selected" : ""}
-                    aria-pressed={tab === "harga"}
-                    onClick={() => setParams({ tab: "harga" })}
-                  >
-                    Harga Timpang
-                  </button>
-                </div>
-              </div>
-              {tab === "hea" ? (
-                <HEAPanel procurement={p} ResultView={ResultPanel} />
-              ) : (
-                <PDPanel procurement={p} ResultView={ResultPanel} />
-              )}
-              <div className="stage-navigation">
-                <button className="btn" onClick={() => setParams({ tab: "ringkasan" })}>
-                  Kembali ke identitas & vendor
-                </button>
-              </div>
-            </>
-          )}
+            </div>
+            {evaluation === "hea" ? (
+              <HEAPanel procurement={p} ResultView={ResultPanel} />
+            ) : (
+              <PDPanel procurement={p} ResultView={ResultPanel} />
+            )}
+          </section>
           <Modal
             open={vendorOpen}
             onOpenChange={setVendorOpen}

@@ -171,10 +171,6 @@ test("only leaving the review screen makes a Form A5 count for evaluation", asyn
   const lock = page.locator(".hea-result-empty");
   await expect(lock).toContainText("Buka Form A5 berikut");
   await expect(lock).toContainText("Form_A5_Nusa.pdf");
-  await page
-    .getByRole("navigation", { name: "Tahap pengadaan" })
-    .getByRole("button", { name: /Identitas & vendor/ })
-    .click();
   await page.getByRole("link", { name: /PT Nusa Teknik Mandiri.*Buka dokumen/ }).click();
   await page
     .getByRole("dialog", { name: "Pilih Dokumen", exact: true })
@@ -183,10 +179,6 @@ test("only leaving the review screen makes a Form A5 count for evaluation", asyn
   await expect(page.locator(".a5-review-header")).toBeVisible();
   await page.goBack();
   await page.getByRole("button", { name: "Tutup dokumen vendor", exact: true }).click();
-  await page
-    .getByRole("navigation", { name: "Tahap pengadaan" })
-    .getByRole("button", { name: /Evaluasi/ })
-    .click();
   await expect(lock).toBeVisible();
   await expect(lock).not.toContainText("Form_A5_Nusa.pdf");
 });

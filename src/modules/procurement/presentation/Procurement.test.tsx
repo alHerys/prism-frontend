@@ -55,7 +55,9 @@ describe("Preferensi evaluasi", () => {
   it("requires both percentage fields and keeps edits unsaved until evaluation", async () => {
     const runtime = createLocalRuntime(true, true);
     const service = createTestSession(true, false, runtime);
-    const initial = service.getState().procurements[0];
+    const procurement = () =>
+      service.getState().procurements.find((p) => p.id === "proc-showcase")!;
+    const initial = procurement();
     await act(async () => {
       await service.setPreferences(
         initial.id,
@@ -67,7 +69,7 @@ describe("Preferensi evaluasi", () => {
       <MemoryRouter>
         <ApplicationProviders application={createApplication(runtime)}>
           <ToastProvider>
-            <HEAPanel procurement={service.getState().procurements[0]} ResultView={ResultPanel} />
+            <HEAPanel procurement={procurement()} ResultView={ResultPanel} />
           </ToastProvider>
         </ApplicationProviders>
       </MemoryRouter>,
@@ -77,7 +79,26 @@ describe("Preferensi evaluasi", () => {
     expect(screen.getByRole("button", { name: "Simpan" })).toBeDisabled();
     fireEvent.change(screen.getByLabelText("Preferensi barang (%)"), { target: { value: "20" } });
     expect(screen.getByRole("button", { name: "Simpan" })).toBeEnabled();
-    expect(service.getState().procurements[0].preferences?.preferensi_barang).toBe("0.15");
+    expect(procurement().preferences?.preferensi_barang).toBe("0.15");
+  });
+  it("shows only a short message while no Form A5 can be counted", () => {
+    const runtime = createLocalRuntime(true, true);
+    const application = createApplication(runtime);
+    const procurement = runtime.documents.queries
+      .getSnapshot()
+      .procurements.find((p) => p.id === "proc-terminal")!;
+    render(
+      <MemoryRouter>
+        <ApplicationProviders application={application}>
+          <ToastProvider>
+            <HEAPanel procurement={procurement} ResultView={ResultPanel} />
+          </ToastProvider>
+        </ApplicationProviders>
+      </MemoryRouter>,
+    );
+    expect(screen.getByText(/Buka Form A5 berikut/)).toHaveTextContent("Form_A5_Nusa.pdf");
+    expect(screen.queryByLabelText("Preferensi barang (%)")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Simpan" })).not.toBeInTheDocument();
   });
 });
 

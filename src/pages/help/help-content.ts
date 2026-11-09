@@ -28,7 +28,7 @@ export const HELP_FAQS = [
     topic: "documents",
     title: "Bagaimana menambah vendor dan mengunggah dokumen?",
     answer:
-      "Pada tahap Identitas & vendor, tambahkan vendor dan unggah Owner Estimate (OE) pengadaan. Pilih Buka dokumen pada vendor untuk mengunggah Form A5 atau penawaran harga. Buka setiap dokumen dan periksa hasil pembacaannya di halaman review sebelum evaluasi.",
+      "Pada halaman pengadaan, tambahkan vendor dan unggah Owner Estimate (OE) pengadaan. Pilih Buka dokumen pada vendor untuk mengunggah Form A5 atau penawaran harga. Buka setiap dokumen dan periksa hasil pembacaannya di halaman review sebelum evaluasi.",
     link: "/pengadaan",
     action: "Pilih pengadaan",
   },
@@ -46,7 +46,7 @@ export const HELP_FAQS = [
     topic: "evaluation",
     title: "Apa yang perlu disiapkan sebelum HEA atau Harga Timpang?",
     answer:
-      "Pada ruang kerja pengadaan, pilih HEA atau Harga Timpang. HEA membutuhkan Form A5 yang telah dibuka serta preferensi pengadaan yang telah disimpan. Harga Timpang menggunakan OE dan penawaran, kelompok harga, serta pasangan item yang telah ditelaah. Ikuti pemeriksaan kesiapan dan pesan pada layar; evaluasi mengikuti data serta aturan PRISM yang tersedia.",
+      "Pada bagian Evaluasi di bawah OE dan vendor, pilih HEA atau Harga Timpang. HEA membutuhkan Form A5 yang telah dibuka serta preferensi pengadaan yang telah disimpan. Harga Timpang menggunakan OE dan penawaran, kelompok harga, serta pasangan item yang telah ditelaah. Ikuti pemeriksaan kesiapan dan pesan pada layar; evaluasi mengikuti data serta aturan PRISM yang tersedia.",
     link: "/pengadaan",
     action: "Pilih pengadaan untuk evaluasi",
   },

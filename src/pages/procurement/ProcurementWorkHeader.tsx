@@ -7,25 +7,14 @@ import { Link } from "react-router";
 import type { Procurement } from "../../modules/procurement/domain/models";
 import "./work-header.css";
 
-export interface ProcurementStage {
-  value: string;
-  label: string;
-  detail: string;
-  current: boolean;
-}
-
 export function ProcurementWorkHeader({
   procurement,
   vendorCount = 0,
   dateTime,
-  stages = [],
-  onStageChange,
 }: {
   procurement?: Procurement;
   vendorCount?: number;
   dateTime?: (value: string) => string;
-  stages?: ProcurementStage[];
-  onStageChange?: (value: string) => void;
 }) {
   return (
     <header className="work-header">
@@ -68,22 +57,6 @@ export function ProcurementWorkHeader({
               </dd>
             </div>
           </dl>
-          <nav className="procurement-path" aria-label="Tahap pengadaan">
-            {stages.map((stage, index) => (
-              <button
-                key={stage.value}
-                className={stage.current ? "current" : ""}
-                aria-current={stage.current ? "step" : undefined}
-                onClick={() => onStageChange?.(stage.value)}
-              >
-                <span>{index + 1}</span>
-                <div>
-                  {stage.label}
-                  <small>{stage.detail}</small>
-                </div>
-              </button>
-            ))}
-          </nav>
         </>
       )}
     </header>
