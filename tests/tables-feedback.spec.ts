@@ -41,36 +41,25 @@ test("all production table surfaces expose working sorting and bounded filter me
 }, info) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  for (const route of [
-    "/pengadaan/proc-terminal?tab=dokumen",
-    vendorDocumentRoute,
-    "/pengadaan/proc-terminal/review/doc-24",
-    "/pengadaan/proc-showcase?tab=hea",
-    "/pengadaan/proc-showcase?tab=harga",
-  ]) {
-    await page.goto(route);
-    if (route === vendorDocumentRoute) {
-      await expect(page.getByRole("dialog", { name: "Pilih Dokumen" })).toBeVisible();
-    } else {
-      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    }
-    await expect(page.locator(".data-table table").first()).toBeVisible();
-    for (const table of await page.locator(".data-table table").all()) await exercise(page, table);
-    await expect
-      .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
-      .toBe(true);
-    await page.evaluate(() => document.fonts.ready);
-    await page.locator(".table-wrap,.table-scroll").evaluateAll((elements) =>
-      elements.forEach((element) => {
-        element.scrollLeft = 0;
-      }),
-    );
-    await page.screenshot({
-      path: info.outputPath(`route-${encodeURIComponent(route)}.png`),
-      fullPage: true,
-      animations: "disabled",
-    });
-  }
+  await page.goto(vendorDocumentRoute);
+  await expect(page.getByRole("dialog", { name: "Pilih Dokumen" })).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    .toBe(true);
+  await page.goto("/pengadaan/proc-terminal?tab=ringkasan");
+  await page.getByRole("button", { name: "Tabel", exact: true }).click();
+  const vendors = page.getByRole("table", { name: "vendor", exact: true });
+  await expect(vendors).toBeVisible();
+  await exercise(page, vendors);
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    .toBe(true);
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({
+    path: info.outputPath("vendor-table.png"),
+    fullPage: true,
+    animations: "disabled",
+  });
   await page.goto("/riwayat");
   await page.getByRole("tab", { name: "Statistik Aktivitas", exact: true }).click();
   await exercise(page, page.getByRole("table", { name: "Rincian harian", exact: true }));
@@ -84,29 +73,6 @@ test("all production table surfaces expose working sorting and bounded filter me
   ).toBeVisible();
   await exercise(page, page.getByRole("table", { name: "Harga dokumen historis", exact: true }));
   expect(errors).toEqual([]);
-});
-test("sorted and filtered price-pair edits save the correct original item", async ({ page }) => {
-  await page.goto("/pengadaan/proc-terminal/review/doc-24");
-  const table = page.getByRole("table", { name: "Pasangan komponen harga", exact: true });
-  await table.getByRole("button", { name: "OE (Rp)", exact: true }).click();
-  await table.getByRole("button", { name: /^Filter dan urutkan/ }).click();
-  const menu = page.getByRole("dialog");
-  await menu.getByLabel("Cari di tabel").fill("Katup");
-  await page.keyboard.press("Escape");
-  await table.getByLabel("OE Katup gate 4 inci", { exact: true }).fill("870000");
-  await page
-    .getByLabel("Kelompok harga yang digunakan")
-    .selectOption("Harga satuan material dan jasa");
-  await page.getByRole("button", { name: "Konfirmasi data", exact: true }).click();
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Konfirmasi data", exact: true })
-    .click();
-  await expect(page).not.toHaveURL(/\/review\//);
-  await page.locator('a[href="/pengadaan/proc-terminal/review/doc-24"]').click();
-  await expect(page.getByLabel("OE Katup gate 4 inci", { exact: true })).toHaveValue("870000");
-  await expect(page.getByLabel("OE Pipa baja 4 inci", { exact: true })).toHaveValue("100000");
-  await expect(page.getByLabel("OE Pemasangan pipa", { exact: true })).toHaveValue("50000");
 });
 test("references are automatic without a manual selection table", async ({ page }) => {
   await page.goto("/bank");

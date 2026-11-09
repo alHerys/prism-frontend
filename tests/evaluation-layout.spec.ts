@@ -86,9 +86,12 @@ test("compact evaluation preserves confirmed inputs, results and workbook export
   await page.waitForTimeout(800);
   // Keep the viewport fixed: a full-page capture resizes the native PDF surface.
   await page.screenshot({ path: info.outputPath("hea-report-dialog.png"), fullPage: false });
+  await reportDialog.getByRole("button", { name: "Ekspor", exact: true }).click();
   const pdfDownload = page.waitForEvent("download");
-  await reportDialog.getByRole("link", { name: "Unduh PDF", exact: true }).click();
-  await (await pdfDownload).saveAs(info.outputPath("hea-report.pdf"));
+  await reportDialog.getByRole("menuitem", { name: "PDF", exact: true }).click();
+  const pdf = await pdfDownload;
+  expect(pdf.suggestedFilename()).toMatch(/^Perhitungan-HEA-.+\.pdf$/);
+  await pdf.saveAs(info.outputPath("hea-report.pdf"));
   await reportDialog.getByRole("button", { name: "Tutup detail HEA", exact: true }).click();
   await expect(page.getByRole("button", { name: "Lihat Detail", exact: true })).toBeFocused();
   const pending = page.waitForEvent("download");
@@ -220,7 +223,11 @@ test("price overview owns Excel export without an item detail panel", async ({ p
   expect(report.getCell("Z10").value).toBe(1.25);
   expect(report.getCell("AB10").value).toBe("Harga Timpang");
   expect(report.getColumn("R").hidden).toBe(true);
-  expect(report.getCell("L10").value).toBeNull();
+  // Volume comes from the OE sheet, and Jumlah Harga is that volume times the unit price.
+  expect(report.getCell("L10").value).toBe(120);
+  expect(report.getCell("M10").value).toBe("m");
+  expect(report.getCell("N10").value).toBe(100000);
+  expect(report.getCell("P10").value).toBe(12000000);
   await page.goto("/pengadaan/proc-terminal?tab=harga");
   await selectPriceVendor(page, "PT Nusa Teknik Mandiri");
   await expect(page.getByRole("heading", { name: "OE belum tersimpan" })).toBeVisible();

@@ -114,8 +114,11 @@ test("table header sorting and filter menu work with existing procurement data",
   await expect(table.locator('thead th[aria-sort="descending"]')).toHaveText("Vendor");
   await expect(table.locator("tbody tr").first().locator("td").nth(1)).toHaveText("2 vendor");
   await expect(table.locator(".table-sort svg")).toHaveCount(1);
-  await table.getByRole("button", { name: "Dokumen", exact: true }).click();
-  await expect(table.locator("tbody tr").first().locator("td").nth(2)).toHaveText("3 dokumen");
+  await table.getByRole("button", { name: "Pengadaan", exact: true }).click();
+  await expect(table.locator('thead th[aria-sort="ascending"]')).toHaveText("Pengadaan");
+  const names = await table.locator("tbody .procurement-name a").allInnerTexts();
+  expect(names).toHaveLength(3);
+  expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, "id")));
   const trigger = page.getByRole("button", { name: "Filter dan urutkan pengadaan", exact: true });
   await trigger.click();
   const menu = page.getByRole("dialog", { name: "Filter dan urutkan pengadaan", exact: true });

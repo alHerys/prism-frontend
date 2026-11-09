@@ -26,10 +26,18 @@ test("simplified review and vendor headers fit all layout boundaries with readab
           page.locator(".review-source .evidence,.review-save-state,.review-document-identity p"),
         ).toHaveCount(0);
         await expect(page.getByText("Periksa pasangan", { exact: true })).toHaveCount(0);
-        await expect(page.locator(".review-source")).toBeVisible();
-        await expect(
-          page.getByRole("button", { name: "Konfirmasi data", exact: true }),
-        ).toBeVisible();
+        if (route === "review/doc-21") {
+          await expect(page.locator(".review-source")).toBeVisible();
+          const openValues = page.getByRole("button", { name: "Periksa nilai", exact: true });
+          if (await openValues.count()) await openValues.click();
+          await expect(
+            page.getByRole("button", { name: "Konfirmasi data", exact: true }),
+          ).toBeVisible();
+        } else {
+          await expect(
+            page.getByRole("button", { name: "Konfirmasi Data", exact: true }),
+          ).toBeVisible();
+        }
       }
       await expect
         .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
@@ -43,7 +51,6 @@ test("simplified review and vendor headers fit all layout boundaries with readab
           mask: [page.locator("iframe")],
         });
       if (route === "review/doc-21" && width === 390) {
-        await page.getByRole("button", { name: "Tutup bukti sumber", exact: true }).click();
         await page.screenshot({
           path: info.outputPath("review-editor-390.png"),
           animations: "disabled",
@@ -76,8 +83,9 @@ test("simplified review and vendor headers fit all layout boundaries with readab
       await expect(trigger).toBeFocused();
     }
     await page.goto("/pengadaan/proc-terminal?tab=dokumen");
-    const overview = page.locator(".procurement-document-overview");
-    await expect(overview.locator("> section").first()).toContainText("Unggah Owner Estimate (OE)");
+    await expect(page).toHaveURL(/\?tab=ringkasan$/);
+    const overview = page.locator(".procurement-summary-layout");
+    await expect(overview.locator("> section").first()).toContainText("Owner Estimate (OE)");
     await expect(
       overview
         .locator("> section")
@@ -86,7 +94,7 @@ test("simplified review and vendor headers fit all layout boundaries with readab
     ).toHaveCount(0);
     const owner = await overview.locator("> section").first().boundingBox();
     const vendors = await overview.locator("> section").nth(1).boundingBox();
-    if (width >= 1200) expect(owner!.x).toBeLessThan(vendors!.x);
+    if (width >= 1024) expect(owner!.x).toBeLessThan(vendors!.x);
     else expect(owner!.y).toBeLessThan(vendors!.y);
     if (width === 390 || width === 1521)
       await page.screenshot({
