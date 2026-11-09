@@ -173,6 +173,7 @@
   z-index: 3;
   height: 40px;
   padding: 8px 12px;
+  background: var(--prism-color-canvas);
   font-weight: var(--prism-text-panel-weight);
   text-align: center;
   text-transform: var(--oe-header-text-transform, none);
@@ -196,18 +197,22 @@
   min-height: 40px;
 }
 
-.oe-row-category {
-  --oe-row-background: var(--prism-color-selected);
+.oe-spreadsheet tbody tr {
+  background: var(--prism-color-surface);
+}
+
+.oe-spreadsheet .oe-row-category {
+  background: var(--prism-color-selected);
   font-weight: var(--prism-text-panel-weight);
 }
 
-.oe-row-subtotal {
-  --oe-row-background: var(--prism-color-summary);
+.oe-spreadsheet .oe-row-subtotal {
+  background: var(--prism-color-summary);
   font-weight: var(--prism-text-panel-weight);
 }
 
-.oe-row-total {
-  --oe-row-background: var(--prism-color-canvas);
+.oe-spreadsheet .oe-row-total {
+  background: var(--prism-color-canvas);
   font-weight: var(--prism-text-panel-weight);
 }
 

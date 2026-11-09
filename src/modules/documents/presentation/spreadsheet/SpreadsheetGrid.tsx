@@ -136,6 +136,7 @@ export function SpreadsheetGrid({
       start(row, field, event.key);
     }
   }
+  const header = profile.headerStyle(model.baseline);
   return (
     <div
       className="oe-table-scroll"
@@ -160,19 +161,23 @@ export function SpreadsheetGrid({
         </colgroup>
         <thead>
           <tr>
-            <th rowSpan={2} className="oe-no" scope="col">
+            <th rowSpan={2} className="oe-no" scope="col" style={header}>
               No.
             </th>
-            <th rowSpan={2} colSpan={2} className="oe-description" scope="colgroup">
+            <th rowSpan={2} colSpan={2} className="oe-description" scope="colgroup" style={header}>
               Uraian Pekerjaan
             </th>
-            <th colSpan={2} scope="colgroup">
+            <th colSpan={2} scope="colgroup" style={header}>
               Jumlah Harga
             </th>
           </tr>
           <tr>
-            <th scope="col">Material</th>
-            <th scope="col">Jasa</th>
+            <th scope="col" style={header}>
+              Material
+            </th>
+            <th scope="col" style={header}>
+              Jasa
+            </th>
           </tr>
         </thead>
         <tbody>

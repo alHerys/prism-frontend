@@ -11,7 +11,6 @@ import type { SpreadsheetProfile } from "./profiles";
 import { Modal } from "../../../../shared/ui/modal";
 import "../../../../shared/styles/focus.css";
 import "../owner-estimate/owner-estimate-review.css";
-import "../owner-estimate/spreadsheet-appearance.css";
 
 export function SpreadsheetReviewPage({
   model,

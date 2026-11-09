@@ -75,6 +75,9 @@ export function SpreadsheetCell({
       model.change(row.id, field, event.target.value),
     onBlur: onStop,
   };
+  // A changed cell keeps its own highlight instead of the workbook fill.
+  const appearance = { ...profile.cellStyle(row, field) };
+  if (model.changed.has(key)) delete appearance.backgroundColor;
   return (
     <td
       role="gridcell"
@@ -89,7 +92,7 @@ export function SpreadsheetCell({
         field === "combined" ? 2 : field === "description" ? layout.descriptionSpan : undefined
       }
       style={{
-        ...profile.cellStyle(row, field),
+        ...appearance,
         ...(field === "description" ? { textAlign: layout.descriptionAlignment } : {}),
       }}
       onClick={onSelect}

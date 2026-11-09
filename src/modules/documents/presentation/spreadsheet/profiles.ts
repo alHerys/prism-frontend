@@ -12,6 +12,8 @@ export interface SpreadsheetProfile {
   className?: string;
   formatAmount: (value: string, format?: SpreadsheetAmount["format"]) => string;
   tableStyle: (sheet?: SpreadsheetSheet) => CSSProperties | undefined;
+  /** Fill of the header cells; the stylesheet supplies the default. */
+  headerStyle: (sheet?: SpreadsheetSheet) => CSSProperties | undefined;
   cellStyle: (row: SpreadsheetRow, field: SpreadsheetField | "number") => CSSProperties | undefined;
   rowStyle: (row: SpreadsheetRow) => CSSProperties | undefined;
 }
@@ -37,6 +39,7 @@ export const oeProfile: SpreadsheetProfile = {
   title: "Owner Estimate",
   formatAmount: exactMoney,
   tableStyle: () => undefined,
+  headerStyle: () => undefined,
   rowStyle: () => undefined,
   cellStyle: () => undefined,
 };
@@ -44,11 +47,10 @@ export const offerProfile: SpreadsheetProfile = {
   title: "Penawaran Harga",
   className: "offer-review",
   formatAmount: accountingAmount,
-  tableStyle: (sheet) =>
-    ({
-      "--oe-header-background": sheet?.headerBackground ?? "#99dff3",
-      "--oe-header-text-transform": "uppercase",
-    }) as CSSProperties,
+  tableStyle: () => ({ "--oe-header-text-transform": "uppercase" }) as CSSProperties,
+  // The fills below come from the uploaded workbook, so they are applied directly rather than
+  // through the stylesheet.
+  headerStyle: (sheet) => ({ backgroundColor: sheet?.headerBackground ?? "#99dff3" }),
   cellStyle: (row, field) => {
     const appearance =
       field === "description"
@@ -56,17 +58,19 @@ export const offerProfile: SpreadsheetProfile = {
         : field === "number"
           ? row.numberAppearance
           : row[field]?.appearance;
-    return appearance
-      ? ({
-          "--oe-cell-background": appearance.background,
-          fontWeight: appearance.bold ? 700 : 400,
-          textDecoration: appearance.underline ? "underline" : "none",
-        } as CSSProperties)
-      : undefined;
+    return {
+      backgroundColor: appearance?.background ?? row.appearance?.background ?? "white",
+      ...(appearance
+        ? {
+            fontWeight: appearance.bold ? 700 : 400,
+            textDecoration: appearance.underline ? "underline" : "none",
+          }
+        : {}),
+    } as CSSProperties;
   },
   rowStyle: (row) =>
     ({
-      "--oe-row-background": row.appearance?.background ?? "white",
+      backgroundColor: row.appearance?.background ?? "white",
       "--oe-row-border-style": row.appearance?.borderBottom,
     }) as CSSProperties,
 };
