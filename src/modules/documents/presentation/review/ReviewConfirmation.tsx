@@ -2,18 +2,11 @@ import "../../../../shared/styles/focus.css";
 import { Modal } from "../../../../shared/ui/modal";
 import type { ReviewFields } from "./models";
 export function ReviewConfirmation({
-  d,
-  ack,
-  setAck,
   busy,
   confirm,
   setConfirm,
   confirmDocument,
-}: Pick<
-  ReviewFields,
-  "d" | "ack" | "setAck" | "busy" | "confirm" | "setConfirm" | "confirmDocument"
->) {
-  const warnings = d?.kind === "FORM_A5" ? d.warnings : [];
+}: Pick<ReviewFields, "busy" | "confirm" | "setConfirm" | "confirmDocument">) {
   return (
     <Modal
       open={confirm}
@@ -23,31 +16,11 @@ export function ReviewConfirmation({
       title="Konfirmasi data dokumen"
       description="Anda telah memeriksa nilai, sumber, dan peringatan. Data terkonfirmasi akan menjadi input evaluasi."
     >
-      {!!warnings.length && (
-        <div className="alert review-warning">
-          <strong>Perlu verifikasi evaluator</strong>
-          {warnings.map((warning) => (
-            <p key={warning}>{warning}</p>
-          ))}
-          <label className="notice">
-            <input
-              type="checkbox"
-              checked={ack}
-              onChange={(event) => setAck(event.target.checked)}
-            />
-            Saya telah memeriksa peringatan dan memastikan data sesuai sumber.
-          </label>
-        </div>
-      )}
       <div className="modal-actions">
         <button className="btn" disabled={busy} onClick={() => setConfirm(false)}>
           Kembali memeriksa
         </button>
-        <button
-          className="btn primary"
-          disabled={busy || (!!warnings.length && !ack)}
-          onClick={() => void confirmDocument()}
-        >
+        <button className="btn primary" disabled={busy} onClick={() => void confirmDocument()}>
           {busy ? "Mengonfirmasi…" : "Konfirmasi data"}
         </button>
       </div>

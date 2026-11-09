@@ -234,7 +234,6 @@ test("actual upload chooses between detail sheets before replacement and confirm
   expect(
     await page.evaluate(async (url) => (await (await fetch(url!)).arrayBuffer()).byteLength, url),
   ).toBeGreaterThan(1000);
-  await page.getByRole("button", { name: "Konfirmasi Data", exact: true }).click();
   await expect(page.getByRole("button", { name: "Konfirmasi Data", exact: true })).toHaveCount(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.goBack();

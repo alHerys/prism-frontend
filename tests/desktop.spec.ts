@@ -136,14 +136,14 @@ test("desktop shell, sidebar, keyboard dialog and unsaved correction protection"
   await expect(page.getByRole("navigation", { name: "Navigasi utama" })).toHaveCount(0);
   await capture(page, "review");
   const confirmationRect = await page
-    .getByRole("button", { name: "Konfirmasi data", exact: true })
+    .getByRole("button", { name: "Simpan", exact: true })
     .boundingBox();
   expect(confirmationRect).not.toBeNull();
   expect(confirmationRect!.y + confirmationRect!.height).toBeLessThanOrEqual(
     page.viewportSize()!.height,
   );
   await page.getByLabel("TKDN jasa (%)").fill("31");
-  await expect(page.getByRole("button", { name: "Konfirmasi data", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Simpan", exact: true })).toBeEnabled();
   await click(page, "Kembali ke pengadaan");
   const dialog = page.getByRole("dialog", { name: "Perubahan belum disimpan" });
   await expect(dialog).toBeVisible();
@@ -275,11 +275,7 @@ test("real file upload rejects unsupported bytes and accepts registered PDF thro
     "/files/Form-A5-Nusa.pdf",
   );
   await expect(page.getByRole("heading", { name: "Form-A5-Nusa.pdf", exact: true })).toBeVisible();
-  await click(page, "Konfirmasi data");
-  await page
-    .getByRole("dialog", { name: "Konfirmasi data dokumen", exact: true })
-    .getByRole("button", { name: "Konfirmasi data", exact: true })
-    .click();
+  await click(page, "Kembali ke pengadaan");
   await expect(page).toHaveURL(/tab=ringkasan&vendor=/);
   await expect(
     page

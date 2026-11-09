@@ -119,16 +119,17 @@ test("table header sorting and filter menu work with existing procurement data",
   const names = await table.locator("tbody .procurement-name a").allInnerTexts();
   expect(names).toHaveLength(3);
   expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, "id")));
-  const trigger = page.getByRole("button", { name: "Filter dan urutkan pengadaan", exact: true });
+  const trigger = page.getByRole("button", { name: "Urutkan pengadaan", exact: true });
   await trigger.click();
-  const menu = page.getByRole("dialog", { name: "Filter dan urutkan pengadaan", exact: true });
+  const menu = page.getByRole("dialog", { name: "Urutkan pengadaan", exact: true });
   await expect(menu).toBeVisible();
   const bounds = (await menu.boundingBox())!;
   expect(bounds.x).toBeGreaterThanOrEqual(0);
   expect(bounds.x + bounds.width).toBeLessThanOrEqual(info.project.use.viewport!.width);
   expect(bounds.y + bounds.height).toBeLessThanOrEqual(info.project.use.viewport!.height);
-  await menu.getByRole("radio", { name: "Perlu ditinjau", exact: true }).check();
-  await expect(table.locator("tbody tr")).toHaveCount(1);
+  await expect(menu.getByRole("radio", { name: "Perlu ditinjau", exact: true })).toHaveCount(0);
+  await menu.getByRole("radio", { name: "Jumlah vendor", exact: true }).check();
+  await expect(menu.getByRole("radio", { name: "Jumlah vendor", exact: true })).toBeChecked();
   await expect(
     table.getByRole("link", { name: "Penggantian Jalur Pipa Terminal", exact: true }),
   ).toBeVisible();

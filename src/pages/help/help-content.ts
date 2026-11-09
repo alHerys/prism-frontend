@@ -28,16 +28,16 @@ export const HELP_FAQS = [
     topic: "documents",
     title: "Bagaimana menambah vendor dan mengunggah dokumen?",
     answer:
-      "Pada tahap Identitas & vendor, tambahkan vendor dan unggah Owner Estimate (OE) pengadaan. Pilih Buka dokumen pada vendor untuk mengunggah Form A5 atau penawaran harga. Periksa dan konfirmasikan hasil pembacaan di halaman review sebelum evaluasi.",
+      "Pada tahap Identitas & vendor, tambahkan vendor dan unggah Owner Estimate (OE) pengadaan. Pilih Buka dokumen pada vendor untuk mengunggah Form A5 atau penawaran harga. Buka setiap dokumen dan periksa hasil pembacaannya di halaman review sebelum evaluasi.",
     link: "/pengadaan",
     action: "Pilih pengadaan",
   },
   {
     id: "confirm",
     topic: "documents",
-    title: "Mengapa data harus diperiksa dan dikonfirmasi?",
+    title: "Mengapa setiap dokumen harus dibuka dan diperiksa?",
     answer:
-      "Hasil pembacaan dokumen merupakan kandidat data. Cocokkan nilai dengan sumber, perbaiki bila perlu, lalu pilih Konfirmasi data setelah pemeriksaan. Konfirmasi menyimpan perubahan dan menyetujui data untuk evaluasi. Data yang berubah memerlukan konfirmasi ulang sebelum digunakan dalam evaluasi. Status dokumen menunjukkan kesiapan data.",
+      "Hasil pembacaan dokumen merupakan kandidat data. Cocokkan nilai dengan sumber dan perbaiki bila perlu. Setelah dokumen dibuka lalu ditinggalkan, datanya otomatis dipakai untuk evaluasi, dan koreksi yang disimpan tetap dipakai. Dokumen yang belum dibuka, atau yang masih memiliki nilai belum tersedia, belum dihitung; halaman Evaluasi menyebut dokumen yang perlu dibuka.",
     link: "/pengadaan",
     action: "Buka ruang kerja pengadaan",
   },
@@ -46,7 +46,7 @@ export const HELP_FAQS = [
     topic: "evaluation",
     title: "Apa yang perlu disiapkan sebelum HEA atau Harga Timpang?",
     answer:
-      "Pada ruang kerja pengadaan, pilih HEA atau Harga Timpang. HEA membutuhkan Form A5 serta preferensi pengadaan yang telah dikonfirmasi. Harga Timpang menggunakan OE dan penawaran, kelompok harga, serta pasangan item yang telah ditelaah. Ikuti pemeriksaan kesiapan dan pesan pada layar; evaluasi mengikuti data serta aturan PRISM yang tersedia.",
+      "Pada ruang kerja pengadaan, pilih HEA atau Harga Timpang. HEA membutuhkan Form A5 yang telah dibuka serta preferensi pengadaan yang telah disimpan. Harga Timpang menggunakan OE dan penawaran, kelompok harga, serta pasangan item yang telah ditelaah. Ikuti pemeriksaan kesiapan dan pesan pada layar; evaluasi mengikuti data serta aturan PRISM yang tersedia.",
     link: "/pengadaan",
     action: "Pilih pengadaan untuk evaluasi",
   },

@@ -18,8 +18,15 @@ export function HEAPanelView({
           <WarningCircle size={36} aria-hidden="true" />
           <h2>Leaderboard belum tersedia</h2>
           <p>Isi preferensi barang dan jasa, lalu tekan Simpan untuk menghitung leaderboard.</p>
-          {!model.eligibleDocumentIds.length && (
-            <p>Konfirmasikan Form A5 vendor sebelum melakukan evaluasi.</p>
+          {model.unopenedDocumentNames.length > 0 ? (
+            <p>
+              Buka Form A5 berikut, lalu kembali ke halaman ini:{" "}
+              {model.unopenedDocumentNames.join(", ")}.
+            </p>
+          ) : (
+            !model.eligibleDocumentIds.length && (
+              <p>Unggah Form A5 vendor sebelum melakukan evaluasi.</p>
+            )
           )}
         </section>
       )}

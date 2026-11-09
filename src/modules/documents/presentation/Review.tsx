@@ -13,7 +13,7 @@ export function Review() {
   return document?.kind === "OE" ? (
     <OwnerEstimateReview key={document.id} document={document} />
   ) : (
-    <DocumentReview />
+    <DocumentReview key={documentId} />
   );
 }
 function DocumentReview() {

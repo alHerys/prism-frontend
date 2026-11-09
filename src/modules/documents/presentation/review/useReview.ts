@@ -8,6 +8,7 @@ import { toPercent, toRatio } from "../../../../shared/formatting/review-input";
 import type { A5Values, DocumentRecord } from "../../domain/models";
 import type { PricePair } from "../../../price-deviation/domain/models";
 import { useToast } from "../../../../shared/ui/toast-provider";
+import { useConfirmOnExit } from "../common/useConfirmOnExit";
 import { useUnsavedReview } from "../common/useUnsavedReview";
 
 export function useReview(): ReviewModel {
@@ -49,6 +50,7 @@ export function useReview(): ReviewModel {
   const [removalTarget, setRemovalTarget] = useState<DocumentRecord>();
   const [removalFailure, setRemovalFailure] = useState("");
   const blocker = useUnsavedReview(dirty);
+  useConfirmOnExit(d);
   const leavePage = () => {
     if (blocker.state === "blocked") blocker.proceed();
     else back();
@@ -87,11 +89,7 @@ export function useReview(): ReviewModel {
     try {
       await service.saveReview(saveInput());
       setDirty(false);
-      toast(
-        service.reviewWorkflow === "SAVE_CONFIRMS"
-          ? "Perubahan disimpan."
-          : "Perubahan disimpan. Konfirmasi diperlukan untuk data yang berubah.",
-      );
+      toast("Perubahan disimpan.");
       return true;
     } catch (e) {
       setFailure(e instanceof Error ? e.message : "Perubahan belum dapat disimpan.");
@@ -152,7 +150,6 @@ export function useReview(): ReviewModel {
     setAck(false);
   }
   return {
-    reviewWorkflow: service.reviewWorkflow,
     busy,
     documentContext: { d, p, vendor, source, showSource, setShowSource },
     draft: {

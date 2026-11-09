@@ -30,13 +30,12 @@ test("simplified review and vendor headers fit all layout boundaries with readab
           await expect(page.locator(".review-source")).toBeVisible();
           const openValues = page.getByRole("button", { name: "Periksa nilai", exact: true });
           if (await openValues.count()) await openValues.click();
-          await expect(
-            page.getByRole("button", { name: "Konfirmasi data", exact: true }),
-          ).toBeVisible();
+          await expect(page.getByRole("button", { name: "Simpan", exact: true })).toBeVisible();
         } else {
+          await expect(page.getByRole("button", { name: /^Edit / })).toBeVisible();
           await expect(
             page.getByRole("button", { name: "Konfirmasi Data", exact: true }),
-          ).toBeVisible();
+          ).toHaveCount(0);
         }
       }
       await expect

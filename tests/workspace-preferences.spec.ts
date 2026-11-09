@@ -128,16 +128,10 @@ test("notification controls affect actual creation while safety errors remain vi
   const reviewDrawer = page.getByRole("button", { name: "Periksa nilai", exact: true });
   if (await reviewDrawer.isVisible()) await reviewDrawer.click();
   await page.getByLabel("TKDN jasa (%)").fill("101");
-  await page.getByRole("button", { name: "Konfirmasi data", exact: true }).click();
-  const confirmation = page.getByRole("dialog", { name: "Konfirmasi data dokumen" });
-  for (const acknowledgement of await confirmation.getByRole("checkbox").all()) {
-    await acknowledgement.check();
-  }
-  await confirmation.getByRole("button", { name: "Konfirmasi data", exact: true }).click();
+  await page.getByRole("button", { name: "Simpan", exact: true }).click();
   await expect(page.locator(".review-editor .alert.error")).toHaveText(
     "Persentase harus berupa rasio 0 hingga 1.",
   );
-  await expect(confirmation).not.toBeVisible();
   await expect(page.getByRole("alert")).toContainText("Persentase harus berupa rasio 0 hingga 1.");
   await expect(page.getByLabel("TKDN jasa (%)")).toHaveValue("101");
   await page.screenshot({

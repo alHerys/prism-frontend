@@ -193,14 +193,14 @@ it("confirms an unchanged initial extraction in view mode and keeps replaced OE 
     await router.navigate(`/pengadaan/proc-showcase/review/${newId}`);
   });
   expect(screen.getByRole("treegrid").querySelector("input,textarea")).toBeNull();
-  click("Konfirmasi Data");
-  await waitFor(() => expect(screen.queryByRole("button", { name: "Konfirmasi Data" })).toBeNull());
+  expect(screen.queryByRole("button", { name: "Konfirmasi Data" })).toBeNull();
   expect(screen.getByRole("button", { name: "Edit OE" })).toBeEnabled();
   expect(screen.queryByRole("dialog")).toBeNull();
-  expect(
-    runtime.documents.queries.getSnapshot().documents.find((d) => d.id === newId)?.revision,
-  ).toBe(2);
+  const fresh = () => runtime.documents.queries.getSnapshot().documents.find((d) => d.id === newId);
+  expect(fresh()?.status).toBe("REVIEW_REQUIRED");
   await act(() => router.navigate("/pengadaan/proc-showcase/review/doc-27"));
+  await waitFor(() => expect(fresh()?.status).toBe("CONFIRMED"));
+  expect(fresh()?.revision).toBe(2);
   expect(screen.getByRole("button", { name: "Edit OE" })).toBeDisabled();
   expect(screen.getByText(/Data ditampilkan sebagai arsip/)).toBeInTheDocument();
 });

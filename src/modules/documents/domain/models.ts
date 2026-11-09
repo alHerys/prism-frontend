@@ -1,5 +1,6 @@
 import type { PriceSourceItem, PricePair } from "../../price-deviation/domain/models";
 import type { HistoricalItem } from "../../historical-prices/domain/models";
+import { spreadsheetIssues } from "./spreadsheet";
 import type { SpreadsheetReview } from "./spreadsheet";
 import type { OEReview } from "./owner-estimate";
 
@@ -61,4 +62,14 @@ export interface UploadInput {
   functionName?: string;
   period?: string;
   replacement?: { id: string; revision: number };
+}
+
+/** Whether a document holds data the Evaluator can see and that evaluation can use. */
+export function reviewDataState(
+  document: DocumentRecord,
+): "complete" | "unresolved" | "unavailable" {
+  if (document.kind === "FORM_A5") return document.reviewed ? "complete" : "unavailable";
+  const table = document.kind === "OE" ? document.ownerEstimate : document.offerSpreadsheet;
+  if (!table) return "unavailable";
+  return spreadsheetIssues(table.reviewed ?? table.candidate).length ? "unresolved" : "complete";
 }

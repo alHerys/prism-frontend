@@ -114,7 +114,8 @@ export function createOfferSpreadsheetAdapter(
             "WARNING_REQUIRED",
             "Periksa peringatan sumber sebelum konfirmasi spreadsheet.",
           );
-        if (!input.edits.length && table.status === "CONFIRMED") return toDocument(copy(current));
+        if (!input.edits.length && table.status === "CONFIRMED" && current.status === "CONFIRMED")
+          return toDocument(copy(current));
         // Spreadsheet confirmation never confirms or changes evaluation pairs.
         current.offerSpreadsheet = {
           candidate: table.candidate,
@@ -122,6 +123,8 @@ export function createOfferSpreadsheetAdapter(
           status: "CONFIRMED",
           acknowledged: input.acknowledged,
         };
+        current.status = "CONFIRMED";
+        current.acknowledged = input.acknowledged;
         current.revision++;
         store.event({
           procurementId: current.procurementId,

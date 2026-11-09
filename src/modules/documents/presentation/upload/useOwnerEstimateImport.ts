@@ -13,9 +13,6 @@ export function useOwnerEstimateImport(procurementId: string, current?: Document
         procurementId,
         replacement: current ? { id: current.id, revision: current.revision } : undefined,
       }),
-    successMessage:
-      commands.reviewWorkflow === "SAVE_CONFIRMS"
-        ? "Tabel OE selesai dibaca. Periksa lalu simpan data."
-        : "Tabel OE selesai dibaca. Periksa data sebelum konfirmasi.",
+    successMessage: "Tabel OE selesai dibaca. Periksa datanya sebelum keluar.",
   });
 }

@@ -26,8 +26,8 @@ const guidance: Record<
     action: "procurement",
   },
   "oe-review": {
-    title: "OE belum tersimpan",
-    text: "Periksa lalu simpan OE sebelum melihat hasil vendor ini.",
+    title: "OE belum dibuka",
+    text: "Buka OE pengadaan, lalu kembali ke halaman ini.",
     action: "procurement",
   },
   "no-offer": {
@@ -36,8 +36,8 @@ const guidance: Record<
     action: "vendor",
   },
   "offer-review": {
-    title: "Penawaran harga belum tersimpan",
-    text: "Periksa lalu simpan penawaran vendor ini sebelum melihat hasil.",
+    title: "Penawaran harga belum dibuka",
+    text: "Buka penawaran vendor ini, lalu kembali ke halaman ini.",
     action: "vendor",
   },
   "no-result": {
@@ -56,6 +56,7 @@ export function PDPanelView({
   selectVendor,
 }: PDPanelModel & Pick<PDPanelProps, "ResultView">) {
   const empty = result.kind === "empty" ? guidance[result.reason] : undefined;
+  const locked = result.kind === "empty" && result.documentName ? result : undefined;
   const workspace = `/pengadaan/${encodeURIComponent(p.id)}?tab=ringkasan`;
   return (
     <div className="evaluation-workflow price-workflow">
@@ -84,8 +85,14 @@ export function PDPanelView({
       ) : (
         empty && (
           <section className="panel">
-            <EmptyState title={empty.title}>
-              {empty.text}
+            <EmptyState
+              title={locked?.incomplete ? `${locked.documentName} belum lengkap` : empty.title}
+            >
+              {locked
+                ? locked.incomplete
+                  ? `Masih ada nilai yang belum tersedia di ${locked.documentName}. Buka dokumen itu dan lengkapi nilainya.`
+                  : `Buka ${locked.documentName}, lalu kembali ke halaman ini.`
+                : empty.text}
               {empty.action && (
                 <p>
                   <Link

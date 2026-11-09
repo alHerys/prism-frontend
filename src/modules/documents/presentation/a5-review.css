@@ -20,6 +20,11 @@
   border-bottom: 1px solid var(--prism-color-line);
 }
 
+.a5-review-notice {
+  flex-shrink: 0;
+  margin: 12px 20px;
+}
+
 .a5-review-status {
   flex-shrink: 0;
 }

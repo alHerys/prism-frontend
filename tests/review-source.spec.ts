@@ -113,9 +113,9 @@ test("native PDF and compact header retain correction, confirmation and vendor r
   await leave.getByRole("button", { name: "Tutup dialog", exact: true }).click();
   await expect(leave).toHaveCount(0);
   await expect(page.getByLabel("TKDN jasa (%)", { exact: true })).toHaveValue("31");
-  await page.getByRole("button", { name: "Konfirmasi data", exact: true }).click();
-  const confirmation = page.getByRole("dialog", { name: "Konfirmasi data dokumen", exact: true });
-  await confirmation.getByRole("button", { name: "Konfirmasi data", exact: true }).click();
+  await page.getByRole("button", { name: "Simpan", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Simpan", exact: true })).toBeDisabled();
+  await page.getByRole("button", { name: "Kembali ke pengadaan", exact: true }).click();
   await expect(page).toHaveURL(/tab=ringkasan&vendor=vendor-nusa/);
   await page
     .getByRole("dialog", { name: "Pilih Dokumen", exact: true })
@@ -123,7 +123,7 @@ test("native PDF and compact header retain correction, confirmation and vendor r
     .click();
   await openDrawer(page);
   await expect(page.getByLabel("TKDN jasa (%)", { exact: true })).toHaveValue("31");
-  await expect(page.getByRole("button", { name: "Konfirmasi data", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Simpan", exact: true })).toBeDisabled();
   expect(errors).toEqual([]);
 });
 
@@ -157,17 +157,38 @@ test("drawer motion supports interruption, keyboard and reduced motion", async (
   await expect(page.getByLabel("TKDN jasa (%)", { exact: true })).toHaveValue("32");
 });
 
-test("A5 warnings still require evaluator acknowledgement", async ({ page }) => {
+test("A5 warnings stay visible on the review screen without a checkbox", async ({ page }) => {
   await page.goto("/pengadaan/proc-terminal/review/doc-22");
-  await openDrawer(page);
-  await expect(page.locator(".review-editor .review-warning")).toHaveCount(0);
-  await page.getByLabel("TKDN jasa (%)", { exact: true }).fill("35");
-  await expect(page.getByRole("button", { name: "Konfirmasi data", exact: true })).toBeEnabled();
-  await page.getByRole("button", { name: "Konfirmasi data", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Konfirmasi data dokumen" });
-  await expect(dialog.getByRole("button", { name: "Konfirmasi data", exact: true })).toBeDisabled();
-  await dialog.getByRole("checkbox", { name: /Saya telah memeriksa/ }).check();
-  await expect(dialog.getByRole("button", { name: "Konfirmasi data", exact: true })).toBeEnabled();
+  const warning = page.locator(".a5-review-notice");
+  await expect(warning).toBeVisible();
+  await expect(warning).toContainText("Periksa kembali TKDN jasa pada bukti sumber.");
+  await expect(page.getByRole("checkbox", { name: /Saya telah memeriksa/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Konfirmasi data", exact: true })).toHaveCount(0);
+});
+
+test("only leaving the review screen makes a Form A5 count for evaluation", async ({ page }) => {
+  await page.goto("/pengadaan/proc-terminal?tab=hea");
+  const lock = page.locator(".hea-result-empty");
+  await expect(lock).toContainText("Buka Form A5 berikut");
+  await expect(lock).toContainText("Form_A5_Nusa.pdf");
+  await page
+    .getByRole("navigation", { name: "Tahap pengadaan" })
+    .getByRole("button", { name: /Identitas & vendor/ })
+    .click();
+  await page.getByRole("link", { name: /PT Nusa Teknik Mandiri.*Buka dokumen/ }).click();
+  await page
+    .getByRole("dialog", { name: "Pilih Dokumen", exact: true })
+    .getByRole("link", { name: "Buka Form A5", exact: true })
+    .click();
+  await expect(page.locator(".a5-review-header")).toBeVisible();
+  await page.goBack();
+  await page.getByRole("button", { name: "Tutup dokumen vendor", exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "Tahap pengadaan" })
+    .getByRole("button", { name: /Evaluasi/ })
+    .click();
+  await expect(lock).toBeVisible();
+  await expect(lock).not.toContainText("Form_A5_Nusa.pdf");
 });
 
 test("vendor file removal requires confirmation and leaves the counterpart available", async ({

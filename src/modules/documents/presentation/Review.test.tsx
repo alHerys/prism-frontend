@@ -1,5 +1,6 @@
 import { createTestSession } from "../../../infrastructure/local/testing/test-session";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { StrictMode } from "react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { transferableAbortController } from "node:util";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -54,7 +55,7 @@ it("keeps corrections while toggling the review drawer and protects navigation u
   fireEvent.click(screen.getByRole("button", { name: "Tutup nilai" }));
   fireEvent.click(screen.getByRole("button", { name: "Periksa nilai" }));
   expect(screen.getByLabelText("TKDN jasa (%)")).toHaveValue("31");
-  expect(screen.getByRole("button", { name: "Konfirmasi data" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Simpan" })).toBeEnabled();
   fireEvent.click(screen.getByRole("button", { name: "Kembali ke pengadaan" }));
   expect(screen.getByRole("dialog", { name: "Perubahan belum disimpan" })).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Tutup dialog" }));
@@ -65,36 +66,23 @@ it("keeps corrections while toggling the review drawer and protects navigation u
   expect(service.getState().documents[0].reviewed?.tkdn_jasa).toBe("0.3");
 });
 
-async function confirmDraft() {
-  fireEvent.click(screen.getByRole("button", { name: "Konfirmasi data" }));
-  const dialog = screen.getByRole("dialog", { name: "Konfirmasi data dokumen" });
-  fireEvent.click(dialog.querySelector("button.btn.primary")!);
-}
-it("saves corrected values and confirms the returned revision only after explicit approval", async () => {
+it("saves corrected values and keeps them confirmed", async () => {
   const service = openReview("doc-21");
-  const confirm = vi.spyOn(service.commands, "confirmReview");
   fireEvent.change(screen.getByLabelText("TKDN jasa (%)"), { target: { value: "31" } });
   expect(screen.queryByRole("button", { name: "Simpan perubahan" })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Konfirmasi data" }));
   expect(service.getState().documents[0].revision).toBe(1);
-  fireEvent.click(screen.getByRole("button", { name: "Kembali memeriksa" }));
-  expect(screen.getByLabelText("TKDN jasa (%)")).toHaveValue("31");
-  await confirmDraft();
-  expect(await screen.findByText("Dokumen vendor")).toBeInTheDocument();
-  const document = service.getState().documents[0];
-  expect(document.reviewed?.tkdn_jasa).toBe("0.31");
-  expect(document.status).toBe("CONFIRMED");
-  expect(confirm.mock.calls[0][0].revision).toBe(2);
+  fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
+  await waitFor(() => expect(service.getState().documents[0].reviewed?.tkdn_jasa).toBe("0.31"));
+  expect(service.getState().documents[0].status).toBe("CONFIRMED");
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
 it("keeps invalid corrections on screen and never confirms a rejected save", async () => {
   const service = openReview("doc-21");
-  const confirm = vi.spyOn(service.commands, "confirmReview");
   fireEvent.change(screen.getByLabelText("TKDN jasa (%)"), { target: { value: "101" } });
-  await confirmDraft();
+  fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
   expect(await screen.findByRole("alert")).toBeInTheDocument();
   expect(screen.getByLabelText("TKDN jasa (%)")).toHaveValue("101");
-  expect(confirm).not.toHaveBeenCalled();
+  expect(service.getState().documents[0].status).toBe("REVIEW_REQUIRED");
   expect(service.getState().documents[0].revision).toBe(1);
   fireEvent.click(screen.getByRole("button", { name: "Kembali ke pengadaan" }));
   expect(screen.getByRole("dialog", { name: "Perubahan belum disimpan" })).toBeInTheDocument();
@@ -104,55 +92,84 @@ it("keeps old pairing URLs on the offer spreadsheet", async () => {
   expect(await screen.findByRole("heading", { name: "Penawaran Harga" })).toBeInTheDocument();
   expect(screen.queryByLabelText("Kelompok harga yang digunakan")).not.toBeInTheDocument();
 });
-it("requires fresh warning acknowledgement after a correction", async () => {
+it("shows A5 warnings on the screen and records them when the Evaluator leaves", async () => {
   const service = openReview("doc-22");
-  expect(globalThis.document.querySelector(".review-editor .review-warning")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Konfirmasi data" }));
-  const confirmation = () =>
-    within(screen.getByRole("dialog", { name: "Konfirmasi data dokumen" }));
-  expect(confirmation().getByRole("button", { name: "Konfirmasi data" })).toBeDisabled();
-  fireEvent.click(screen.getByRole("checkbox", { name: /Saya telah memeriksa/ }));
-  fireEvent.click(screen.getByRole("button", { name: "Kembali memeriksa" }));
-  fireEvent.change(screen.getByLabelText("TKDN jasa (%)"), { target: { value: "35" } });
-  fireEvent.click(screen.getByRole("button", { name: "Konfirmasi data" }));
-  expect(confirmation().getByRole("button", { name: "Konfirmasi data" })).toBeDisabled();
-  fireEvent.click(screen.getByRole("checkbox", { name: /Saya telah memeriksa/ }));
-  fireEvent.click(confirmation().getByRole("button", { name: "Konfirmasi data" }));
+  expect(screen.getByRole("note")).toHaveTextContent("Periksa kembali TKDN jasa");
+  expect(screen.queryByRole("checkbox", { name: /Saya telah memeriksa/ })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Kembali ke pengadaan" }));
   expect(await screen.findByText("Dokumen vendor")).toBeInTheDocument();
-  const document = service.getState().documents.find((d) => d.id === "doc-22")!;
-  expect(document.status).toBe("CONFIRMED");
-  expect(document.reviewed?.tkdn_jasa).toBe("0.35");
-  expect(document.acknowledged).toBe(true);
+  await waitFor(() =>
+    expect(service.getState().documents.find((d) => d.id === "doc-22")!.status).toBe("CONFIRMED"),
+  );
+  expect(service.getState().documents.find((d) => d.id === "doc-22")!.acknowledged).toBe(true);
 });
-it("shows loading during save and lets a failed confirmation retry the saved revision", async () => {
+it("confirms only after leaving, and only once", async () => {
+  const service = openReview("doc-21");
+  const events = () => service.getState().events.filter((e) => e.type === "CONFIRMED").length;
+  const before = events();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  expect(service.getState().documents[0].status).toBe("REVIEW_REQUIRED");
+  fireEvent.click(screen.getByRole("button", { name: "Kembali ke pengadaan" }));
+  expect(await screen.findByText("Dokumen vendor")).toBeInTheDocument();
+  await waitFor(() => expect(service.getState().documents[0].status).toBe("CONFIRMED"));
+  expect(events()).toBe(before + 1);
+  await act(() => service.router.navigate("/pengadaan/proc-terminal/review/doc-21"));
+  fireEvent.click(screen.getByRole("button", { name: "Kembali ke pengadaan" }));
+  expect(await screen.findByText("Dokumen vendor")).toBeInTheDocument();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  expect(events()).toBe(before + 1);
+});
+it("tells the Evaluator when a document stays a draft on leaving", async () => {
+  const service = openReview("doc-21");
+  vi.spyOn(service.commands, "confirmOnExit").mockResolvedValue("unresolved");
+  fireEvent.click(screen.getByRole("button", { name: "Kembali ke pengadaan" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("masih ada nilai yang belum tersedia");
+  expect(service.getState().documents[0].status).toBe("REVIEW_REQUIRED");
+});
+it("does not confirm from a development remount", async () => {
+  const runtime = createLocalRuntime();
+  const service = createTestSession(true, false, runtime);
+  const router = createMemoryRouter(
+    [{ path: "/pengadaan/:id/review/:documentId", element: <Review /> }],
+    { initialEntries: ["/pengadaan/proc-terminal/review/doc-21"] },
+  );
+  render(
+    <StrictMode>
+      <ApplicationProviders application={createApplication(runtime)}>
+        <ToastProvider>
+          <RouterProvider router={router} />
+        </ToastProvider>
+      </ApplicationProviders>
+    </StrictMode>,
+  );
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  expect(service.getState().documents.find((d) => d.id === "doc-21")!.status).toBe(
+    "REVIEW_REQUIRED",
+  );
+});
+it("shows loading during save and lets a failed save retry", async () => {
   const service = openReview("doc-21");
   const save = service.commands.saveReview;
   let release!: () => void;
   const pending = new Promise<void>((resolve) => {
     release = resolve;
   });
-  const saveSpy = vi.spyOn(service.commands, "saveReview").mockImplementation(async (input) => {
-    await pending;
-    return save(input);
-  });
-  const confirm = vi
-    .spyOn(service.commands, "confirmReview")
-    .mockRejectedValueOnce(new Error("Konfirmasi gagal; coba lagi."));
+  const saveSpy = vi
+    .spyOn(service.commands, "saveReview")
+    .mockImplementationOnce(async () => {
+      await pending;
+      throw new Error("Penyimpanan gagal; coba lagi.");
+    })
+    .mockImplementation(save);
   fireEvent.change(screen.getByLabelText("TKDN jasa (%)"), { target: { value: "31" } });
-  await confirmDraft();
-  expect(
-    screen
-      .getAllByRole("button", { name: "Mengonfirmasi…" })
-      .every((button) => button.hasAttribute("disabled")),
-  ).toBe(true);
-  expect(confirm).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
+  expect(await screen.findByRole("button", { name: "Menyimpan…" })).toBeDisabled();
   release();
-  expect(await screen.findByRole("alert")).toHaveTextContent("Konfirmasi gagal; coba lagi.");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Penyimpanan gagal; coba lagi.");
   expect(service.getState().documents[0].status).not.toBe("CONFIRMED");
-  await confirmDraft();
-  await waitFor(() => expect(screen.getByText("Dokumen vendor")).toBeInTheDocument());
-  expect(saveSpy).toHaveBeenCalledTimes(1);
-  expect(confirm.mock.calls[1][0].revision).toBe(2);
+  fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
+  await waitFor(() => expect(service.getState().documents[0].status).toBe("CONFIRMED"));
+  expect(saveSpy).toHaveBeenCalledTimes(2);
 });
 
 it.each([

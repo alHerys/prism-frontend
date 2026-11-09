@@ -17,7 +17,6 @@ export function useProcurementTable({
   const state = useProcurementData();
   const [ownSearch, setOwnSearch] = useState("");
   const search = controlledSearch ?? ownSearch;
-  const [status, setStatus] = useState("all");
   const [sortKey, setSortKey] = useState<ProcurementSortKey>("name");
   const [ascending, setAscending] = useState(true);
   const [page, setPage] = useState(1);
@@ -31,23 +30,14 @@ export function useProcurementTable({
       return [
         procurement.id,
         {
-          documents: documents.length,
           vendors: vendors.length,
-          confirmed: documents.filter((document) => document.status === "CONFIRMED").length,
           text: `${procurement.name} ${procurement.number} ${procurement.functionName} ${vendors.map((vendor) => vendor.name).join(" ")} ${documents.map((document) => document.name).join(" ")}`.toLowerCase(),
         },
       ];
     }),
   );
   const filtered = items
-    .filter((p) => {
-      const fact = facts.get(p.id)!;
-      const pending = fact.confirmed < fact.documents;
-      return (
-        fact.text.includes(search.toLowerCase()) &&
-        (status === "all" || (status === "review" ? pending : fact.documents > 0 && !pending))
-      );
-    })
+    .filter((p) => facts.get(p.id)!.text.includes(search.toLowerCase()))
     .sort((a, b) => {
       const aFact = facts.get(a.id)!;
       const bFact = facts.get(b.id)!;
@@ -68,8 +58,6 @@ export function useProcurementTable({
     state,
     setOwnSearch,
     search,
-    status,
-    setStatus,
     sortKey,
     setSortKey,
     ascending,

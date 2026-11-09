@@ -4,7 +4,6 @@ import { PencilSimple } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { MagnifyingGlass } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import { X } from "@phosphor-icons/react/dist/csr/X";
 import type { ReactNode } from "react";
-import type { ReviewWorkflow } from "../../application/ports";
 import { SpreadsheetGrid } from "./SpreadsheetGrid";
 import type { SpreadsheetReviewModel } from "./useSpreadsheetReview";
 import type { SpreadsheetProfile } from "./profiles";
@@ -18,27 +17,21 @@ export function SpreadsheetReviewPage({
   name,
   label,
   editLabel,
-  confirmed,
   warnings,
   source,
   headerActions,
   missing,
-  reviewWorkflow,
 }: {
   model: SpreadsheetReviewModel;
   profile: SpreadsheetProfile;
   name: string;
   label: string;
   editLabel: string;
-  confirmed: boolean;
   warnings: string[];
   source?: string;
   headerActions?: ReactNode;
   missing: ReactNode;
-  reviewWorkflow?: ReviewWorkflow;
 }) {
-  const saveConfirms = reviewWorkflow === "SAVE_CONFIRMS";
-  const canConfirm = !model.edit && !confirmed && !!model.baseline && !model.archived;
   const exitButton = useRef<HTMLButtonElement>(null);
   const saveButton = useRef<HTMLButtonElement>(null);
   return (
@@ -137,17 +130,6 @@ export function SpreadsheetReviewPage({
                 {warnings.map((warning) => (
                   <p key={warning}>{warning}</p>
                 ))}
-                {!model.archived && !saveConfirms && (
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={model.ack}
-                      disabled={model.busy}
-                      onChange={(event) => model.setAck(event.target.checked)}
-                    />{" "}
-                    Saya telah memeriksa peringatan sumber {label}.
-                  </label>
-                )}
               </div>
             )}
             {model.failure && !model.dialogOpen && (
@@ -160,24 +142,11 @@ export function SpreadsheetReviewPage({
               model={model}
               onLeaveGrid={() => (saveButton.current ?? exitButton.current)?.focus()}
             />
-            {(source || canConfirm) && (
+            {source && (
               <footer className="oe-review-footer">
-                {source && (
-                  <a className="btn" href={source} download={name}>
-                    Buka berkas asli
-                  </a>
-                )}
-                {canConfirm && (
-                  <button
-                    ref={saveButton}
-                    type="button"
-                    className="btn primary"
-                    disabled={model.busy}
-                    onClick={() => void model.save()}
-                  >
-                    {model.busy ? "Menyimpan…" : saveConfirms ? "Simpan Data" : "Konfirmasi Data"}
-                  </button>
-                )}
+                <a className="btn" href={source} download={name}>
+                  Buka berkas asli
+                </a>
               </footer>
             )}
           </>
@@ -191,7 +160,7 @@ export function SpreadsheetReviewPage({
           if (!open && !model.busy) model.continueEditing();
         }}
         title="Perubahan belum disimpan"
-        description={`Simpan sekaligus konfirmasi ${label}, buang perubahan, atau lanjut mengedit.`}
+        description={`Simpan perubahan ${label}, buang perubahan, atau lanjut mengedit.`}
       >
         {model.failure && (
           <div className="alert error" role="alert">

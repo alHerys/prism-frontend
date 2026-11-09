@@ -24,12 +24,10 @@ function ProcurementTableMenu({
   setSortKey,
   ascending,
   setAscending,
-  status,
-  setStatus,
   setPage,
 }: Pick<
   ProcurementTableModel,
-  "sortKey" | "setSortKey" | "ascending" | "setAscending" | "status" | "setStatus" | "setPage"
+  "sortKey" | "setSortKey" | "ascending" | "setAscending" | "setPage"
 >) {
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState({ top: 0, left: 0, width: 280, maxHeight: 400 });
@@ -67,19 +65,18 @@ function ProcurementTableMenu({
         <button
           ref={trigger}
           className="btn procurement-filter-trigger"
-          aria-label="Filter dan urutkan pengadaan"
-          data-filtered={status !== "all"}
+          aria-label="Urutkan pengadaan"
         >
           <FunnelSimple size={17} aria-hidden="true" />
-          Filter
+          Urutkan
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Content className="procurement-filter-menu" style={position}>
           <div className="procurement-filter-heading">
-            <Dialog.Title>Filter dan urutkan pengadaan</Dialog.Title>
+            <Dialog.Title>Urutkan pengadaan</Dialog.Title>
             <Dialog.Close asChild>
-              <button aria-label="Tutup filter pengadaan">
+              <button aria-label="Tutup urutan pengadaan">
                 <X size={17} aria-hidden="true" />
               </button>
             </Dialog.Close>
@@ -132,28 +129,6 @@ function ProcurementTableMenu({
               Menurun
             </label>
           </fieldset>
-          <fieldset>
-            <legend>Kesiapan dokumen</legend>
-            {[
-              { value: "all", label: "Semua kesiapan" },
-              { value: "review", label: "Perlu ditinjau" },
-              { value: "ready", label: "Terkonfirmasi" },
-            ].map((option) => (
-              <label key={option.value}>
-                <input
-                  type="radio"
-                  name={`${id}-status`}
-                  value={option.value}
-                  checked={status === option.value}
-                  onChange={() => {
-                    setStatus(option.value);
-                    setPage(1);
-                  }}
-                />
-                {option.label}
-              </label>
-            ))}
-          </fieldset>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
@@ -167,8 +142,6 @@ export function ProcurementTableView({
   state,
   setOwnSearch,
   search,
-  status,
-  setStatus,
   sortKey,
   setSortKey,
   ascending,
@@ -210,8 +183,6 @@ export function ProcurementTableView({
           setSortKey={setSortKey}
           ascending={ascending}
           setAscending={setAscending}
-          status={status}
-          setStatus={setStatus}
           setPage={setPage}
         />
         {filtered.length > 0 && (
@@ -282,7 +253,7 @@ export function ProcurementTableView({
         {!shown.length && (
           <Empty title={items.length ? "Pengadaan tidak ditemukan" : "Belum ada pengadaan"}>
             {items.length
-              ? "Ubah pencarian atau filter kesiapan untuk melihat pengadaan."
+              ? "Ubah pencarian untuk melihat pengadaan."
               : "Tambahkan pengadaan untuk mulai bekerja."}
           </Empty>
         )}

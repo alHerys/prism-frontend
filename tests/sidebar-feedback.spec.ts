@@ -398,13 +398,13 @@ for (const [device, width, height] of [
   });
 }
 
-test("the review work header names the document and its status and returns to the procurement", async ({
+test("the review work header names the document without a status and returns to the procurement", async ({
   page,
 }) => {
   await page.goto("/pengadaan/proc-terminal/review/doc-21");
   const header = page.locator(".a5-review-header");
   await expect(header.getByRole("heading", { level: 1, name: "Form_A5_Nusa.pdf" })).toBeVisible();
-  await expect(header.locator(".badge")).toHaveText(/Terkonfirmasi|Perlu ditinjau|Hasil parsial/);
+  await expect(header.locator(".badge")).toHaveCount(0);
   await expect(page.getByRole("main")).toHaveCount(1);
   await page.reload();
   await expect(header).toBeVisible();

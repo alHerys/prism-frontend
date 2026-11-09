@@ -42,10 +42,7 @@ export function useUploadPanel({
     release: service.releaseOfferSpreadsheet,
     publish: (pendingId, sheetId) =>
       service.publishOfferSpreadsheet({ pendingId, sheetId, procurementId, vendorId: vendor }),
-    successMessage:
-      service.reviewWorkflow === "SAVE_CONFIRMS"
-        ? "Tabel penawaran selesai dibaca. Periksa lalu simpan data."
-        : "Tabel penawaran selesai dibaca. Periksa data sebelum konfirmasi.",
+    successMessage: "Tabel penawaran selesai dibaca. Periksa datanya sebelum keluar.",
   });
   const busy = localBusy || oe.busy || offer.busy;
   const processing = oe.progress || offer.progress || localProcessing;
@@ -120,7 +117,7 @@ export function useUploadPanel({
         },
         setProcessing,
       );
-      toast("Dokumen selesai dibaca. Periksa data sebelum konfirmasi.");
+      toast("Dokumen selesai dibaca. Periksa datanya sebelum keluar.");
       navigate(`/pengadaan/${procurementId}/review/${document.id}`);
     } catch (e) {
       setFailure(errorMessage(e));

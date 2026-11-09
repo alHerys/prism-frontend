@@ -11,13 +11,8 @@ export function useOEReview(document: DocumentRecord) {
   return useSpreadsheetReview({
     document,
     stored: document.ownerEstimate?.reviewed ?? document.ownerEstimate?.candidate,
-    warnings: document.warnings,
-    acknowledged: commands.reviewWorkflow === "SAVE_CONFIRMS" || document.acknowledged,
     save: commands.saveAndConfirmOwnerEstimate,
-    successMessage:
-      commands.reviewWorkflow === "SAVE_CONFIRMS"
-        ? "OE disimpan."
-        : "OE disimpan dan terkonfirmasi.",
+    successMessage: "OE disimpan.",
     onBack: () => {
       void navigate(spreadsheetReturnTo(document, location.state?.reviewReturnTo));
     },

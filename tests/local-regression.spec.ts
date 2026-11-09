@@ -126,12 +126,9 @@ test("workflow lengkap: unggah PDF/Excel, koreksi, HEA, Harga Timpang, snapshot 
   );
   await button(page, "Kembali ke identitas & vendor").click();
   await upload(page, "OE-Terminal.xlsx");
-  await button(page, "Konfirmasi Data").click();
-  await expect(page.getByRole("button", { name: "Konfirmasi Data", exact: true })).toHaveCount(0);
   await button(page, "Kembali ke pengadaan").click();
   await page.getByRole("link", { name: /PT Nusa Teknik Mandiri.*Buka dokumen/ }).click();
   await upload(page, "Penawaran-Nusa.xlsx", "Unggah Penawaran Harga");
-  await button(page, "Konfirmasi Data").click();
   await button(page, "Kembali ke pengadaan").click();
   await button(page, "Tutup dokumen vendor").click();
   await page

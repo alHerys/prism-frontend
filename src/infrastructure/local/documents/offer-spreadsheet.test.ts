@@ -24,7 +24,7 @@ it("saves and confirms only the spreadsheet atomically, retaining source, pairs 
   expect(saved.offerSpreadsheet?.candidate).toEqual(before.offerSpreadsheet?.candidate);
   expect(saved.pairs).toEqual(before.pairs);
   expect(saved.priceItems).toEqual(before.priceItems);
-  expect(saved.status).toBe(before.status);
+  expect(saved.status).toBe("CONFIRMED");
   expect(
     saved.offerSpreadsheet?.reviewed?.rows.find((r) => r.sourceRow === 13)?.material.value,
   ).toBe("300000.123456789");
@@ -71,7 +71,7 @@ it("rejects conflicts, invalid edits, empty-row edits and archived saves without
   });
 });
 
-it("validates ownership before publication and keeps spreadsheet confirmation separate on new uploads", async () => {
+it("validates ownership before publication and keeps price pairs out of spreadsheet confirmation on new uploads", async () => {
   const runtime = createLocalRuntime();
   const pending = await runtime.offerSpreadsheet.prepare(file(), vi.fn());
   await expect(
@@ -94,7 +94,7 @@ it("validates ownership before publication and keeps spreadsheet confirmation se
     acknowledged: false,
     edits: [],
   });
-  expect(confirmed.status).toBe("REVIEW_REQUIRED");
+  expect(confirmed.status).toBe("CONFIRMED");
   expect(confirmed.offerSpreadsheet?.status).toBe("CONFIRMED");
   expect(confirmed.pairs.every((p) => !p.confirmed)).toBe(true);
   await expect(

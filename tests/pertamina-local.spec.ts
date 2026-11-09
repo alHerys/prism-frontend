@@ -43,6 +43,9 @@ async function openFields(page: Page) {
   await expect(page.getByLabel("Harga Penawaran Barang", { exact: true })).toBeVisible();
 }
 async function openHistory(page: Page) {
+  const allProcurements = page.getByRole("link", { name: "Semua pengadaan", exact: true });
+  if (await allProcurements.isVisible()) await allProcurements.click();
+  await expect(page.getByRole("heading", { level: 1, name: "Pengadaan" })).toBeVisible();
   const link = page.getByRole("link", { name: "Riwayat & Statistik", exact: true });
   if (!(await link.isVisible()))
     await page.getByRole("button", { name: "Buka navigasi", exact: true }).click();
@@ -112,7 +115,8 @@ test("local HEA follows saved A5/preferences and reports the saved values", asyn
   await page.getByRole("button", { name: "Lihat Detail", exact: true }).click();
   await expect(page.locator("embed.hea-report-pdf")).toBeVisible();
   const pdf = page.waitForEvent("download");
-  await page.getByRole("link", { name: "Unduh PDF", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Ekspor", exact: true }).click();
+  await page.getByRole("menuitem", { name: "PDF", exact: true }).click();
   await (await pdf).saveAs(info.outputPath("hea-local.pdf"));
   await page.getByRole("button", { name: "Tutup detail HEA", exact: true }).click();
   await openHistory(page);
@@ -148,7 +152,6 @@ test("raw uploads save without confirmation and make HEA/price available", async
   await page.getByRole("button", { name: "Kembali ke identitas & vendor", exact: true }).click();
   await page.getByLabel("Pilih berkas dokumen", { exact: true }).setInputFiles(sourcePath("OE"));
   await expect(page.getByRole("treegrid")).toBeVisible();
-  await page.getByRole("button", { name: "Simpan Data", exact: true }).click();
   await expect(page.getByRole("button", { name: "Simpan Data", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Kembali ke pengadaan", exact: true }).click();
   const card = page.locator(".procurement-vendor-card").filter({
@@ -159,7 +162,6 @@ test("raw uploads save without confirmation and make HEA/price available", async
     .getByLabel("Unggah Penawaran Harga", { exact: true })
     .setInputFiles(sourcePath("OFFER"));
   await expect(page.getByRole("treegrid")).toBeVisible();
-  await page.getByRole("button", { name: "Simpan Data", exact: true }).click();
   await expect(page.getByRole("button", { name: "Simpan Data", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Kembali ke pengadaan", exact: true }).click();
   const vendorDialog = page.getByRole("dialog", { name: "Pilih Dokumen", exact: true });

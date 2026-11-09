@@ -15,10 +15,8 @@ export function OwnerEstimateReview({ document }: { document: DocumentRecord }) 
       name={document.name}
       label="OE"
       editLabel="Edit OE"
-      confirmed={document.status === "CONFIRMED"}
       warnings={document.warnings}
       source={source?.path}
-      reviewWorkflow={commands.reviewWorkflow}
       missing={
         <>
           <h2>Data Jumlah Harga belum tersedia</h2>

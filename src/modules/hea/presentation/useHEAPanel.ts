@@ -23,6 +23,16 @@ export function useHEAPanel({ procurement: p }: { procurement: Procurement }): H
         !d.supersededBy,
     )
     .map((document) => document.id);
+  const unopenedDocumentNames = state.documents
+    .filter(
+      (d) =>
+        d.procurementId === p.id &&
+        d.kind === "FORM_A5" &&
+        d.status !== "CONFIRMED" &&
+        !d.removedAt &&
+        !d.supersededBy,
+    )
+    .map((document) => document.name);
   const [prefs, setPrefs] = useState({
     barang: p.preferences ? percentInput(p.preferences.preferensi_barang) : "",
     jasa: p.preferences ? percentInput(p.preferences.preferensi_jasa) : "",
@@ -76,6 +86,7 @@ export function useHEAPanel({ procurement: p }: { procurement: Procurement }): H
   return {
     p,
     eligibleDocumentIds,
+    unopenedDocumentNames,
     prefs,
     setPrefs,
     busy,

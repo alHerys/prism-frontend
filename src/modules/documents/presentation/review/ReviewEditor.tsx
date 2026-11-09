@@ -21,7 +21,6 @@ export function ReviewEditor({
   failure,
   changeValue,
   editPair,
-  reviewWorkflow,
   save,
 }: Pick<
   ReviewFields,
@@ -40,10 +39,9 @@ export function ReviewEditor({
   | "failure"
   | "changeValue"
   | "editPair"
-  | "reviewWorkflow"
   | "save"
 > & { d: DocumentRecord }) {
-  const saveConfirms = reviewWorkflow === "SAVE_CONFIRMS";
+  const isA5 = d.kind === "FORM_A5";
   return (
     <section className="panel review-editor">
       <div className="panel-header">
@@ -158,29 +156,24 @@ export function ReviewEditor({
           {failure}
         </div>
       )}
-      {saveConfirms &&
-        d.kind === "FORM_A5" &&
-        d.warnings.map((warning) => (
-          <p className="alert review-warning" key={warning}>
-            {warning}
-          </p>
-        ))}
       <div className="review-action">
         <button
           className="btn primary"
           disabled={
             busy ||
-            (d.status === "CONFIRMED" && !dirty) ||
-            (d.kind !== "FORM_A5" && d.warnings.length > 0 && !ack) ||
-            (!values && !group)
+            (isA5
+              ? !dirty
+              : (d.status === "CONFIRMED" && !dirty) ||
+                (d.warnings.length > 0 && !ack) ||
+                (!values && !group))
           }
           onClick={() => {
-            if (saveConfirms) void save();
+            if (isA5) void save();
             else setConfirm(true);
           }}
         >
           <CheckCircle2 />
-          {busy ? "Menyimpan…" : saveConfirms ? "Simpan" : "Konfirmasi data"}
+          {busy ? "Menyimpan…" : isA5 ? "Simpan" : "Konfirmasi data"}
         </button>
       </div>
     </section>

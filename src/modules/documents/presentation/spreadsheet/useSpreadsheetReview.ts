@@ -10,12 +10,11 @@ import {
 } from "../../application/spreadsheet/spreadsheet-draft";
 import type { SpreadsheetDraft } from "../../application/spreadsheet/spreadsheet-draft";
 import { useToast } from "../../../../shared/ui/toast-provider";
+import { useConfirmOnExit } from "../common/useConfirmOnExit";
 
 interface SpreadsheetReviewOptions {
   document: DocumentRecord;
   stored: SpreadsheetSheet | undefined;
-  warnings: string[];
-  acknowledged: boolean;
   save: (input: {
     documentId: string;
     expectedRevision: number;
@@ -28,8 +27,6 @@ interface SpreadsheetReviewOptions {
 export function useSpreadsheetReview({
   document,
   stored,
-  warnings,
-  acknowledged,
   save: persist,
   onBack,
   successMessage,
@@ -46,7 +43,6 @@ export function useSpreadsheetReview({
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState("");
-  const [ack, setAck] = useState(acknowledged);
   const [exit, setExit] = useState<"back" | "mode" | (() => void)>();
   const [attention, setAttention] = useState<{
     rowId: string;
@@ -65,6 +61,7 @@ export function useSpreadsheetReview({
     [baseline, draft],
   );
   const dirty = assessment.dirty;
+  useConfirmOnExit(document);
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
       dirty &&
@@ -162,10 +159,6 @@ export function useSpreadsheetReview({
       setFailure("Dokumen ini sudah dihapus atau diganti.");
       return;
     }
-    if (warnings.length && !ack) {
-      setFailure("Periksa dan tandai peringatan sumber sebelum menyimpan.");
-      return;
-    }
     lock.current = true;
     setBusy(true);
     setFailure("");
@@ -174,7 +167,7 @@ export function useSpreadsheetReview({
         documentId: document.id,
         expectedRevision: editingSource?.revision ?? document.revision,
         edits: assessment.edits,
-        acknowledged: ack,
+        acknowledged: true,
       });
       if (!mounted.current) return;
       if (leave) afterClean.current = finishExit;
@@ -201,8 +194,6 @@ export function useSpreadsheetReview({
     rows,
     busy,
     failure,
-    ack,
-    setAck,
     dirty,
     changed: assessment.changed,
     issues: assessment.issues,

@@ -19,7 +19,6 @@ import { ReviewRemoval } from "../common/ReviewRemoval";
 
 import type { ReviewModel } from "./models";
 export function ReviewView({
-  reviewWorkflow,
   busy,
   documentContext,
   draft,
@@ -78,7 +77,6 @@ export function ReviewView({
         failure={failure}
         changeValue={changeValue}
         editPair={editPair}
-        reviewWorkflow={reviewWorkflow}
         save={save}
       />
     );
@@ -105,7 +103,16 @@ export function ReviewView({
           busy={busy}
           onBack={onBack}
           actions={removal}
-          status={<Status value={dirty ? "REVIEW_REQUIRED" : d.status} />}
+          notice={
+            d.warnings.length > 0 && (
+              <div className="alert review-warning a5-review-notice" role="note">
+                <strong>Perhatikan sebelum keluar</strong>
+                {d.warnings.map((warning) => (
+                  <p key={warning}>{warning}</p>
+                ))}
+              </div>
+            )
+          }
         />
       ) : (
         <>
@@ -159,9 +166,6 @@ export function ReviewView({
         </>
       )}
       <ReviewConfirmation
-        d={d}
-        ack={ack}
-        setAck={setAck}
         busy={busy}
         confirm={confirm}
         setConfirm={setConfirm}

@@ -1,6 +1,5 @@
 import type * as React from "react";
 export interface ReviewFields {
-  reviewWorkflow?: import("../../application/ports").ReviewWorkflow;
   removalTarget: import("../../domain/models").DocumentRecord | undefined;
   removalFailure: string;
   requestRemoval: () => void;
@@ -40,7 +39,6 @@ export interface ReviewFields {
 }
 
 export interface ReviewModel {
-  reviewWorkflow: ReviewFields["reviewWorkflow"];
   busy: boolean;
   documentContext: Pick<
     ReviewFields,

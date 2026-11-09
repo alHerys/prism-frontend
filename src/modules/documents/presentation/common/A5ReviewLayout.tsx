@@ -17,6 +17,7 @@ export function A5ReviewLayout({
   actions,
   status,
   tabs,
+  notice,
 }: {
   name: string;
   source: ReactNode;
@@ -26,6 +27,7 @@ export function A5ReviewLayout({
   actions?: ReactNode;
   status?: ReactNode;
   tabs?: ReactNode;
+  notice?: ReactNode;
 }) {
   const [open, setOpen] = useState(
     () =>
@@ -76,6 +78,7 @@ export function A5ReviewLayout({
         </div>
       </header>
       {tabs}
+      {notice}
       <main
         id="main-content"
         tabIndex={-1}

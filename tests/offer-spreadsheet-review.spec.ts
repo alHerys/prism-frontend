@@ -181,7 +181,6 @@ test("actual upload requires detail choice, confirms only the sheet and preserve
     .getByRole("link", { name: "Buka berkas asli", exact: true })
     .getAttribute("href");
   expect(url).toMatch(/^blob:/);
-  await page.getByRole("button", { name: "Konfirmasi Data", exact: true }).click();
   await expect(page.getByRole("button", { name: "Konfirmasi Data", exact: true })).toHaveCount(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(

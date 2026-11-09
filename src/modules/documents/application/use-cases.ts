@@ -3,6 +3,7 @@ import type { DocumentsGateway, DocumentProcessing, ReviewWorkflow } from "./por
 import type { PriceDeviationGateway } from "../../price-deviation/application/ports";
 import type { BinarySource } from "../../../shared/kernel/binary-source";
 import type { DocumentKind, DocumentRecord, UploadInput } from "../domain/models";
+import { reviewExitState } from "../domain/review";
 import type { OfferSpreadsheetPort } from "./offer-spreadsheet-ports";
 import type { OwnerEstimatePort } from "./owner-estimate-ports";
 export interface DocumentsDependencies {
@@ -71,7 +72,12 @@ export function createDocumentsUseCases({
       });
     },
     saveReview: async ({ document, values, group, pairs }: SaveReviewInput) => {
-      if (values) return gateway.reviewDocument(document.id, values, document.revision);
+      if (values) {
+        const saved = await gateway.reviewDocument(document.id, values, document.revision);
+        return saved.status === "CONFIRMED"
+          ? saved
+          : gateway.confirmDocument(saved.id, saved.revision, true);
+      }
       let current = document;
       if (group && group !== current.selectedGroup)
         current = await prices.selectGroup(current.id, group, current.revision);
@@ -82,6 +88,20 @@ export function createDocumentsUseCases({
       document.kind === "OFFER"
         ? prices.confirmPairs(document.id, document.revision, acknowledged)
         : gateway.confirmDocument(document.id, document.revision, acknowledged),
+    confirmOnExit: async (document: DocumentRecord) => {
+      const state = reviewExitState(document);
+      if (state !== "confirm") return state;
+      const opened = {
+        documentId: document.id,
+        expectedRevision: document.revision,
+        edits: [],
+        acknowledged: true,
+      };
+      if (document.kind === "OE") await oe().saveAndConfirm(opened);
+      else if (document.kind === "OFFER") await offer().saveAndConfirm(opened);
+      else await gateway.confirmDocument(document.id, document.revision, true);
+      return state;
+    },
     confirmDocument: (...args: Parameters<DocumentsGateway["confirmDocument"]>) =>
       gateway.confirmDocument(...args),
   };

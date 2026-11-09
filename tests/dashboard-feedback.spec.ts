@@ -135,8 +135,8 @@ test("the procurement list keeps its filter above the table with compact rows", 
   await page.goto("/pengadaan");
   const panel = page.getByRole("region", { name: "Daftar pengadaan", exact: true });
   const table = panel.getByRole("table");
-  const trigger = panel.getByRole("button", { name: "Filter dan urutkan pengadaan", exact: true });
-  await expect(table.getByRole("button", { name: "Filter dan urutkan pengadaan" })).toHaveCount(0);
+  const trigger = panel.getByRole("button", { name: "Urutkan pengadaan", exact: true });
+  await expect(table.getByRole("button", { name: "Urutkan pengadaan" })).toHaveCount(0);
   const search = panel.getByRole("textbox", { name: "Cari pengadaan", exact: true });
   const [triggerBox, searchBox, tableBox] = await Promise.all(
     [trigger, search, table].map((locator) => locator.boundingBox()),
@@ -155,9 +155,10 @@ test("the procurement list keeps its filter above the table with compact rows", 
   await expect(search).toHaveCSS("border-top-left-radius", "4px");
 
   await trigger.click();
-  const menu = page.getByRole("dialog", { name: "Filter dan urutkan pengadaan", exact: true });
-  await menu.getByRole("radio", { name: "Perlu ditinjau", exact: true }).check();
-  await expect(rows).toHaveCount(1);
+  const menu = page.getByRole("dialog", { name: "Urutkan pengadaan", exact: true });
+  await expect(menu.getByRole("radio", { name: "Perlu ditinjau", exact: true })).toHaveCount(0);
+  await menu.getByRole("radio", { name: "Jumlah vendor", exact: true }).check();
+  await expect(menu.getByRole("radio", { name: "Jumlah vendor", exact: true })).toBeChecked();
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
 

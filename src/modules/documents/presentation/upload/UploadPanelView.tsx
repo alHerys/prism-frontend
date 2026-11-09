@@ -140,7 +140,7 @@ export function UploadPanelView({
             <PencilSimple size={24} aria-hidden="true" /> Ganti Owner Estimate (OE)
           </span>
         }
-        description="Ganti berkas XLSX atau hapus OE. Berkas baru perlu dikonfirmasi."
+        description="Ganti berkas XLSX atau hapus OE. Berkas baru perlu dibuka sebelum dihitung."
       >
         <button
           type="button"

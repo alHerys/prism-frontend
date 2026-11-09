@@ -1,6 +1,8 @@
 import type { PriceDeviationData } from "./queries";
 import type { Procurement } from "../../procurement/domain/models";
 import type { Snapshot } from "../../evaluations/domain/models";
+import { reviewDataState } from "../../documents/domain/models";
+import type { DocumentRecord } from "../../documents/domain/models";
 import {
   requirePriceSnapshot,
   resolvePriceSnapshotScope,
@@ -16,8 +18,15 @@ export type PriceEmptyReason =
   | "offer-review"
   | "no-result";
 export type VendorPriceResult =
-  | { kind: "empty"; reason: PriceEmptyReason }
+  | { kind: "empty"; reason: PriceEmptyReason; documentName?: string; incomplete?: boolean }
   | { kind: "ready"; snapshot: Snapshot; offerName: string };
+
+const lockedBy = (reason: PriceEmptyReason, document: DocumentRecord): VendorPriceResult => ({
+  kind: "empty",
+  reason,
+  documentName: document.name,
+  incomplete: reviewDataState(document) !== "complete",
+});
 
 /** A current result must belong to the selected vendor and its current source documents. */
 export function vendorPriceResult(
@@ -32,8 +41,8 @@ export function vendorPriceResult(
   const { oe, offer } = currentPriceSources(data.documents, procurementId, vendor.id);
   if (!offer) return { kind: "empty", reason: "no-offer" };
   if (!oe) return { kind: "empty", reason: "no-oe" };
-  if (oe.status !== "CONFIRMED") return { kind: "empty", reason: "oe-review" };
-  if (offer.status !== "CONFIRMED") return { kind: "empty", reason: "offer-review" };
+  if (oe.status !== "CONFIRMED") return lockedBy("oe-review", oe);
+  if (offer.status !== "CONFIRMED") return lockedBy("offer-review", offer);
   const snapshot = data.snapshots
     .filter((s) => {
       if (s.procurementId !== procurementId) return false;

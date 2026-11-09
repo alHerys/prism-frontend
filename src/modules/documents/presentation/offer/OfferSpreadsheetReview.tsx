@@ -23,14 +23,9 @@ export function OfferSpreadsheetReview({ document }: { document: DocumentRecord 
   const model = useSpreadsheetReview({
     document,
     stored: table?.reviewed ?? table?.candidate,
-    warnings: table?.candidate.warnings ?? [],
-    acknowledged: commands.reviewWorkflow === "SAVE_CONFIRMS" || (table?.acknowledged ?? false),
     save: commands.saveAndConfirmOfferSpreadsheet,
     onBack: back,
-    successMessage:
-      commands.reviewWorkflow === "SAVE_CONFIRMS"
-        ? "Spreadsheet penawaran disimpan."
-        : "Spreadsheet penawaran disimpan dan terkonfirmasi.",
+    successMessage: "Spreadsheet penawaran disimpan.",
   });
   const latest = useRef(document);
   latest.current = document;
@@ -61,10 +56,8 @@ export function OfferSpreadsheetReview({ document }: { document: DocumentRecord 
         model={{ ...model, busy: model.busy || removing }}
         profile={offerProfile}
         name={document.name}
-        reviewWorkflow={commands.reviewWorkflow}
         label="Penawaran"
         editLabel="Edit Penawaran"
-        confirmed={table?.status === "CONFIRMED"}
         warnings={table?.candidate.warnings ?? []}
         source={source?.path}
         headerActions={

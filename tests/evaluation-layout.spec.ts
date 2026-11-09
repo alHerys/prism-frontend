@@ -230,7 +230,7 @@ test("price overview owns Excel export without an item detail panel", async ({ p
   expect(report.getCell("P10").value).toBe(12000000);
   await page.goto("/pengadaan/proc-terminal?tab=harga");
   await selectPriceVendor(page, "PT Nusa Teknik Mandiri");
-  await expect(page.getByRole("heading", { name: "OE belum tersimpan" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "OE belum dibuka" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Ekspor Excel", exact: true })).toHaveCount(0);
 });
 
