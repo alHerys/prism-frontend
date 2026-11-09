@@ -47,10 +47,10 @@ test("OE card and vendor layouts keep review links, document availability and re
   await expect(page.locator(".owner-estimate-uploaded")).not.toContainText("Revisi");
   await expect(
     page.locator(".procurement-vendor-card").first().getByLabel("Form A5: tersedia"),
-  ).toHaveCSS("color", "rgb(34, 99, 63)");
+  ).toHaveCSS("color", "rgb(27, 122, 67)");
   await expect(
     page.locator(".procurement-vendor-card").last().getByLabel("Penawaran Harga: belum tersedia"),
-  ).toHaveCSS("color", "rgb(162, 43, 32)");
+  ).toHaveCSS("color", "rgb(180, 35, 24)");
   await expect(page.getByRole("heading", { name: "Dokumen OE", exact: true })).toHaveCount(0);
   await expect(
     page.getByRole("heading", { name: "Daftar Dokumen Vendor", exact: true }),
@@ -109,7 +109,7 @@ test("OE deletion requires confirmation, supports cancel and permits a freshly r
   await page.goto("/pengadaan/proc-showcase?tab=dokumen");
   await page.getByRole("button", { name: "Ganti OE", exact: true }).click();
   const remove = page.getByRole("button", { name: "Hapus", exact: true });
-  await expect(remove).toHaveCSS("color", "rgb(162, 43, 32)");
+  await expect(remove).toHaveCSS("color", "rgb(180, 35, 24)");
   await remove.click();
   const dialog = page.getByRole("dialog", { name: "Hapus OE?" });
   await expect(dialog).toContainText("OE-Terminal.xlsx");

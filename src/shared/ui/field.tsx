@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import "./components.css";
 
 export function Field({
   label,

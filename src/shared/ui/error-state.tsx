@@ -1,6 +1,5 @@
 import { Button } from "./button";
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/csr/WarningCircle";
-import "./components.css";
 
 export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (

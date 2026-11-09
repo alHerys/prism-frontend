@@ -1,6 +1,5 @@
 import * as Tabs from "@radix-ui/react-tabs";
 import type { ReactNode } from "react";
-import "./components.css";
 
 export interface TabItem {
   label: string;

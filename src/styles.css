@@ -1,4 +1,4 @@
-/* Keep this order: later desktop and identity rules intentionally win. */
+/* Keep this order: later desktop and identity rules win, and shared components come last. */
 @import "./shared/styles/tokens.css";
 @import "./shared/styles/global/foundation.css";
 @import "./shared/styles/global/layout.css";
@@ -9,3 +9,5 @@
 @import "./shared/styles/global/identity.css";
 
 @import "./shared/styles/global/fernly.css";
+@import "./shared/ui/components.css";
+@import "./shared/ui/data-table.css";

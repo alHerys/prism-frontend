@@ -208,20 +208,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.currency-input {
-  display: flex;
-  align-items: center;
-  position: relative;
-  min-width: 0;
-}
-
-.currency-input>span {
-  position: absolute;
-  left: 14px;
-  color: var(--muted);
-  pointer-events: none;
-}
-
 .review-editor .currency-input input {
   width: 100%;
   min-width: 0;

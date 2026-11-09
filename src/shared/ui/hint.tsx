@@ -1,6 +1,5 @@
 import * as Tooltip from "@radix-ui/react-tooltip";
 import type { ReactNode } from "react";
-import "./components.css";
 
 export function Hint({ label, children }: { label: string; children: ReactNode }) {
   return (

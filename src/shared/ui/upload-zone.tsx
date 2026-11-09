@@ -2,7 +2,6 @@ import { Button } from "./button";
 import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
 import type { ReactNode } from "react";
 import { useId, useRef, useState } from "react";
-import "./components.css";
 
 export function UploadZone({
   children,

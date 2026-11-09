@@ -1,5 +1,4 @@
 import { CircleNotchIcon } from "@phosphor-icons/react/dist/csr/CircleNotch";
-import "./components.css";
 
 export function LoadingState({ label }: { label: string }) {
   return (

@@ -1,6 +1,5 @@
 import { FolderOpenIcon } from "@phosphor-icons/react/dist/csr/FolderOpen";
 import type { ReactNode } from "react";
-import "./components.css";
 
 export function EmptyState({
   title,

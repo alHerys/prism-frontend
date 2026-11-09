@@ -5,6 +5,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { Badge } from "./shared/ui/badge";
 import { Button } from "./shared/ui/button";
+import { CurrencyInput } from "./shared/ui/currency-input";
 import { EmptyState } from "./shared/ui/empty-state";
 import { ErrorState } from "./shared/ui/error-state";
 import { Field } from "./shared/ui/field";
@@ -17,6 +18,7 @@ import { TableToolbar } from "./shared/ui/table-toolbar";
 import { UploadZone } from "./shared/ui/upload-zone";
 import { Modal } from "./shared/ui/modal";
 import { Stepper } from "./shared/ui/stepper";
+import { ToastProvider, useToast } from "./shared/ui/toast-provider";
 
 const meta = {
   title: "PRISM/Komponen",
@@ -61,6 +63,7 @@ export const Status: Story = {
 };
 function FormExample() {
   const [functionValue, setFunctionValue] = useState("");
+  const [amount, setAmount] = useState("1400000000");
   return (
     <div className="panel" style={{ maxWidth: 560 }}>
       <Field label="Judul pengadaan" htmlFor="story-name" help="Gunakan nama yang mudah dikenali.">
@@ -97,6 +100,9 @@ function FormExample() {
           aria-describedby="story-period-error"
           placeholder="Contoh: 2026"
         />
+      </Field>
+      <Field label="Nilai penawaran" htmlFor="story-amount">
+        <CurrencyInput id="story-amount" value={amount} onValueChange={setAmount} />
       </Field>
       <Field label="Nama vendor" htmlFor="story-vendor" help="Data vendor sudah dikonfirmasi.">
         <input id="story-vendor" disabled value="PT Nusa Teknik" readOnly />
@@ -210,6 +216,34 @@ function TableExample() {
   );
 }
 export const TabelDanFilter: Story = { render: () => <TableExample /> };
+const offers = [
+  { vendor: "PT Nusa Teknik Mandiri", total: "Rp1.400.000.000" },
+  { vendor: "PT Borneo Karya Utama", total: "Rp987.650.000" },
+  { vendor: "CV Mahakam Jaya", total: "Rp12.500.000" },
+];
+export const TabelRupiah: Story = {
+  render: () => (
+    <section className="panel">
+      <div className="table-wrap">
+        <DataTable
+          rows={offers}
+          label="Contoh penawaran"
+          columns={[
+            { label: "Vendor", value: (row) => row.vendor },
+            { label: "Nilai penawaran", className: "numeric" },
+          ]}
+        >
+          {(row) => (
+            <tr key={row.vendor}>
+              <td>{row.vendor}</td>
+              <td className="numeric">{row.total}</td>
+            </tr>
+          )}
+        </DataTable>
+      </div>
+    </section>
+  ),
+};
 function UploadExample() {
   const [name, setName] = useState("");
   return (
@@ -313,3 +347,26 @@ function StateExample() {
   );
 }
 export const KosongDanGagal: Story = { render: () => <StateExample /> };
+export const Tooltip: Story = {
+  render: () => (
+    <Hint label="Unduh laporan dalam format Excel">
+      <Button>Ekspor</Button>
+    </Hint>
+  ),
+};
+function ToastExample() {
+  const toast = useToast();
+  return (
+    <div className="toolbar">
+      <Button onClick={() => toast("Perubahan tersimpan.")}>Simpan</Button>
+      <Button onClick={() => toast("Dokumen belum dapat dibaca.", true)}>Gagal</Button>
+    </div>
+  );
+}
+export const Pemberitahuan: Story = {
+  render: () => (
+    <ToastProvider>
+      <ToastExample />
+    </ToastProvider>
+  ),
+};

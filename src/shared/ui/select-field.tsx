@@ -2,7 +2,6 @@ import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { CaretUpIcon } from "@phosphor-icons/react/dist/csr/CaretUp";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import * as Select from "@radix-ui/react-select";
-import "./components.css";
 
 export function SelectField({
   items,

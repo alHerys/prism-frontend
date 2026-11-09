@@ -10,7 +10,7 @@ const read = (file: string) => readFileSync(path.join(root, file), "utf8");
 
 const tokenStylesheet = "src/shared/styles/tokens.css";
 // Add a stylesheet here once its area has moved to the PRISM visual language.
-const migratedStylesheets: string[] = [];
+const migratedStylesheets = ["src/shared/ui/components.css", "src/shared/ui/data-table.css"];
 
 const tokens = () =>
   Object.fromEntries(

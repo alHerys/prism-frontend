@@ -6,7 +6,6 @@ import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { tableRows } from "./table-state";
 import type { TableColumn } from "./table-state";
-import "./data-table.css";
 
 export function DataTable<T>({
   rows,

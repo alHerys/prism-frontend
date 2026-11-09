@@ -7,12 +7,12 @@ test("primary feedback and modal motion retain final states and keyboard dismiss
   const trigger = page.getByRole("button", { name: "Tambah pengadaan", exact: true });
   const before = await trigger.evaluate((element) => {
     const css = getComputedStyle(element);
-    return { background: css.backgroundImage, duration: css.transitionDuration };
+    return { background: css.backgroundColor, duration: css.transitionDuration };
   });
   expect(before.duration.split(",").map((value) => parseFloat(value))).toContain(0.2);
   await trigger.hover();
   await expect
-    .poll(() => trigger.evaluate((element) => getComputedStyle(element).backgroundImage))
+    .poll(() => trigger.evaluate((element) => getComputedStyle(element).backgroundColor))
     .not.toBe(before.background);
   await trigger.click();
   const dialog = page.getByRole("dialog", { name: "Tambah pengadaan", exact: true });

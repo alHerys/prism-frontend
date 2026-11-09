@@ -12,13 +12,16 @@
 
   --prism-color-brand: #1c3a70;
   --prism-color-brand-lifted: #2a4a85;
+  --prism-color-brand-deep: #152c56;
   --prism-color-on-brand: #ffffff;
   --prism-color-summary: #e9eef6;
+  --prism-color-selected: #e9eef6;
   --prism-color-ink: #1a2433;
   --prism-color-muted: #5b6675;
   --prism-color-line: #dde2ea;
   --prism-color-surface: #ffffff;
   --prism-color-canvas: #f4f6f9;
+  --prism-color-scrim: rgb(26 36 51 / 40%);
 
   --prism-color-confirmed: #1b7a43;
   --prism-color-confirmed-soft: #e4f3ea;
