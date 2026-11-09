@@ -16,6 +16,8 @@ const migratedStylesheets = [
   "src/app/layout/shell.css",
   "src/pages/dashboard/dashboard.css",
   "src/pages/procurement/procurement.css",
+  "src/pages/settings/settings.css",
+  "src/pages/help/help.css",
   "src/modules/historical-prices/presentation/bank.css",
   "src/shared/styles/evaluation.css",
   "src/modules/documents/presentation/owner-estimate/owner-estimate-review.css",

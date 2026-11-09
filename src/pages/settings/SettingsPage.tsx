@@ -6,7 +6,7 @@ import type { FormEvent } from "react";
 import type { WorkspaceProfile } from "../../shared/kernel/workspace-preferences";
 import { Modal } from "../../shared/ui/modal";
 import { useWorkspacePreferences } from "../../shared/ui/workspace-preferences";
-import "../../shared/styles/features/settings.css";
+import "./settings.css";
 import { NotificationSettings } from "./NotificationSettings";
 import { ProfileSettings } from "./ProfileSettings";
 import { useUnsavedProfile } from "./useUnsavedProfile";

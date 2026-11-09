@@ -8,7 +8,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { useHelpSearch } from "../../shared/ui/help-search";
 import { HELP_FAQS, HELP_TOPICS } from "./help-content";
-import "../../shared/styles/features/help.css";
+import "./help.css";
 const icons = { start: BookOpen, documents: Files, evaluation: Scales, history: Database };
 const shortcuts = [
   ["Ctrl / ⌘ K", "Fokus ke pencarian"],

@@ -10,7 +10,7 @@ export const HELP_FAQS = [
     topic: "start",
     title: "Bagaimana membuat pengadaan?",
     answer:
-      "Buka Pengadaan, pilih Tambah pengadaan, lalu isi nama, nomor, dan fungsi pengadaan. Setelah disimpan, buka ruang kerjanya untuk menambahkan vendor dan dokumen.",
+      "Buka Pengadaan, pilih Tambah pengadaan, lalu isi nama, nomor, dan fungsi pengadaan. Setelah disimpan, buka ruang kerjanya untuk menambahkan vendor dan dokumen. Di ruang kerja, menu samping disembunyikan agar layar lebih lega; pilih Semua pengadaan di kiri atas untuk kembali ke daftar, dan menu samping akan muncul lagi.",
     link: "/pengadaan",
     action: "Buka Pengadaan",
   },

@@ -196,7 +196,7 @@ test("older saved colours keep profile and notifications and change no colour", 
     );
     await expect
       .poll(() => notifications.evaluate((e) => getComputedStyle(e).color))
-      .toBe("rgb(31, 79, 168)");
+      .toBe("rgb(28, 58, 112)");
     await ready(page, "/pengadaan");
     expect(
       await page
@@ -419,16 +419,10 @@ test("Help text stays readable in every topic state", async ({ page }, info) => 
       const ratio = (a: number[], b: number[]) =>
         (Math.max(luminance(a), luminance(b)) + 0.05) /
         (Math.min(luminance(a), luminance(b)) + 0.05);
-      const bounds = (surface: Element) => {
-        const background = getComputedStyle(surface).backgroundImage;
-        const colors = background.match(/(?:rgba?|color)\([^)]*\)/g)!;
-        const decoration = getComputedStyle(surface, "::before");
-        const patternColors = decoration.backgroundImage.match(/rgba?\([^)]*\)/g)!;
-        const stripe = patternColors.map(decode).sort((a, b) => b[3] - a[3])[0];
-        stripe[3] *= Number(decoration.opacity);
-        // Conservative brightest texture over both actual computed gradient endpoints.
-        return colors.map(decode).map((color) => over(stripe, color));
-      };
+      // Both surfaces are solid now: measure against their actual computed background colour.
+      const bounds = (surface: Element) => [
+        decode(getComputedStyle(surface).backgroundColor).slice(0, 3),
+      ];
       const foreground = decode(getComputedStyle(element.querySelector("small")!).color);
       const fill = decode(getComputedStyle(element).backgroundColor);
       const topicRatios = bounds(element.closest(".help-hero")!).map((base) => {
