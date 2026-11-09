@@ -139,7 +139,11 @@ export function AppShell() {
                   }}
                   onOpenAutoFocus={(event) => {
                     event.preventDefault();
-                    drawer.current?.querySelector<HTMLElement>('[aria-current="page"]')?.focus();
+                    const panel = drawer.current;
+                    (
+                      panel?.querySelector<HTMLElement>('[aria-current="page"]') ??
+                      panel?.querySelector<HTMLElement>("a")
+                    )?.focus();
                   }}
                 >
                   <Dialog.Title className="sr-only">Navigasi ruang kerja</Dialog.Title>
@@ -201,7 +205,7 @@ export function AppShell() {
         }}
         onConfirm={() => {
           setLogoutOpen(false);
-          toast("Logout belum tersedia. Anda tetap berada di PRISM.");
+          toast("Fitur keluar belum tersedia. Anda tetap berada di PRISM.");
         }}
       />
     </div>

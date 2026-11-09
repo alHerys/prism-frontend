@@ -104,8 +104,20 @@ export function Navigation({
 export function Brand({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <Link className="brand" to="/" aria-label="PRISM Dashboard" onClick={onNavigate}>
-      <img className="logo-full" src="/prism_expand.svg" alt="PRISM" />
-      <img className="logo-symbol" src="/prism_shrink.svg" alt="PRISM" />
+      <img
+        className="logo-full"
+        src="/prism-white-expand.svg"
+        alt="PRISM"
+        width={2172}
+        height={724}
+      />
+      <img
+        className="logo-symbol"
+        src="/prism-white-shrink.svg"
+        alt="PRISM"
+        width={344}
+        height={415}
+      />
     </Link>
   );
 }
@@ -116,7 +128,6 @@ export function SidebarFooter() {
         <span>PT Pertamina Patra Niaga</span>
         <span>Regional Kalimantan</span>
       </p>
-      <div className="sidebar-brand-stripe" aria-hidden="true" />
     </div>
   );
 }

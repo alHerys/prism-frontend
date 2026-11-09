@@ -47,11 +47,7 @@ export function ShellSearchHeader({
         />
       </form>
       <div className="shell-context">
-        <Link
-          to="/pengaturan"
-          className="workspace-identity workspace-profile"
-          aria-label="Buka profil ruang kerja"
-        >
+        <Link to="/pengaturan" className="workspace-profile" aria-label="Buka profil ruang kerja">
           <span className="workspace-avatar" aria-hidden="true">
             {initials}
           </span>

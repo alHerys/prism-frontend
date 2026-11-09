@@ -1,9 +1,4 @@
-/* Compact application chrome; content owns the visual hierarchy. */
-.shell-context {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-}
+
 
 .icon-button {
   display: grid;
@@ -19,89 +14,6 @@
 .icon-button:hover {
   background: var(--bg);
   color: var(--ink);
-}
-
-.shell-search {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  width: min(300px, 30vw);
-  padding: 0 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  color: var(--muted);
-  background: var(--bg);
-}
-
-.shell-search input {
-  min-width: 0;
-  width: 100%;
-  min-height: 34px;
-  padding: 7px 0;
-  background: transparent;
-  border: 0;
-  font-size: 12px;
-}
-
-.shell-search:focus-within {
-  outline: 2px solid var(--blue);
-  outline-offset: 2px;
-}
-
-.shell-search input:focus-visible {
-  outline: 0;
-}
-
-.nav-caption {
-  margin: 0 14px 12px;
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.logo-symbol {
-  display: none !important;
-}
-
-.nav-collapsed .sidebar {
-  padding: 28px 12px 20px;
-}
-
-.nav-collapsed .logo-full {
-  display: none;
-}
-
-.nav-collapsed .logo-symbol {
-  display: block !important;
-  width: 32px;
-  margin: 0 auto 28px;
-}
-
-.nav-collapsed .brand-title,
-.nav-collapsed .nav-caption,
-.nav-collapsed .nav span,
-.nav-collapsed .sidebar-foot {
-  display: none;
-}
-
-.nav-collapsed .nav a {
-  justify-content: center;
-  padding: 12px;
-}
-
-.skip-link {
-  position: fixed;
-  z-index: 200;
-  top: 8px;
-  left: 8px;
-  transform: translateY(-150%);
-  background: white;
-  border: 1px solid var(--blue);
-  border-radius: 6px;
-  padding: 10px 16px;
-}
-
-.skip-link:focus {
-  transform: translateY(0);
 }
 
 .procurement-path {

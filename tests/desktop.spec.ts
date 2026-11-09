@@ -327,6 +327,7 @@ test("historical XLSX upload requires metadata and confirmation before publicati
   await expect(page.getByRole("heading", { name: "Review dokumen historis" })).toBeVisible();
   await expect(page.getByText("Harga · E5", { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Publikasikan", exact: true })).toBeDisabled();
+  await expect(page.locator(".btn.primary:visible")).toHaveText(["Publikasikan"]);
   await page.getByLabel("Fungsi", { exact: true }).first().fill("Maintenance");
   await click(page, "Simpan metadata");
   await click(page, "Konfirmasi");

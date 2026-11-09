@@ -13,7 +13,7 @@ export function BankPageView(model: BankPageModel) {
     <div className="page bank-page">
       <HeaderAction>
         <button
-          className="btn primary"
+          className="btn"
           onClick={() => {
             setShowUpload(!showUpload);
             setDraftId("");

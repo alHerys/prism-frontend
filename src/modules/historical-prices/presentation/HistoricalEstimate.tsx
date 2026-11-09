@@ -15,6 +15,7 @@ export function HistoricalEstimate({
   estimate,
   selected,
   createEstimate,
+  draft,
 }: Pick<
   BankPageModel,
   | "busy"
@@ -28,6 +29,7 @@ export function HistoricalEstimate({
   | "estimate"
   | "selected"
   | "createEstimate"
+  | "draft"
 >) {
   const bankDateTime = useWorkspaceTime();
   return (
@@ -81,7 +83,7 @@ export function HistoricalEstimate({
             {selected.length} referensi dengan satuan {unit} digunakan otomatis.
           </p>
           <div className="toolbar">
-            <button className="btn primary" disabled={!!busy || !selected.length}>
+            <button className={draft ? "btn" : "btn primary"} disabled={!!busy || !selected.length}>
               <Sparkle size={16} />
               Buat estimasi
             </button>

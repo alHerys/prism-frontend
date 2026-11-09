@@ -9,79 +9,18 @@
   --bg: #f5f7f9;
 }
 
-.brand .logo-full {
-  width: 168px;
-  height: 50px;
-  object-fit: contain;
-}
-
-.brand-title {
-  color: var(--blue-deep);
-}
-
-.sidebar::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 0;
-  height: 4px;
-  background: linear-gradient(to right, #086db5 0 50%, #aac237 50% 75%, #ea1e30 75% 100%);
-}
-
-.nav a {
-  border-radius: 7px;
-}
-
-.nav a.active,
-.nav a.active:hover {
-  color: var(--blue);
-  background: #f2f7fb;
-  box-shadow: inset 0 -2px var(--blue);
-}
-
-.sidebar-toggle {
-  border-radius: 8px;
-  box-shadow: none;
-}
-
-.topbar {
-  border-bottom-color: #dfe6eb;
-}
-
-.shell-heading h1,
 .panel-header h2,
 .review-header h1 {
   color: var(--blue-deep);
 }
 
-/* Supplied PRISM identity: full and compact SVG marks. */
-.brand .logo-full {
-  width: 168px;
-  height: 56px;
-  margin-bottom: 32px;
-}
-
-.nav-collapsed .brand .logo-symbol {
-  width: 34px;
-  height: 41px;
-  object-fit: contain;
-  margin-bottom: 47px;
-}
-
 /* One focus indicator per compound search field, with stable dropdown gutters. */
-:is(.search, .shell-search, .bank-search):focus-within {
+:is(.search, .bank-search):focus-within {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
 }
 
-:is(.search, .shell-search, .bank-search) input:focus-visible {
+:is(.search, .bank-search) input:focus-visible {
   outline: none;
   box-shadow: none;
-}
-
-#page-header-actions:empty {
-  display: none;
-}
-
-#page-header-actions {
-  flex-shrink: 0;
 }

@@ -383,7 +383,7 @@ test("General navigation, keyboard shortcuts and UI-only Logout preserve focus a
   if (narrow) await page.getByRole("button", { name: "Buka navigasi", exact: true }).click();
   await logout.click();
   await dialog.getByRole("button", { name: "Keluar", exact: true }).click();
-  await expect(page.locator(".toast")).toContainText("Logout belum tersedia");
+  await expect(page.locator(".toast")).toContainText("Fitur keluar belum tersedia");
   await expect(page.locator(".workspace-avatar")).toHaveText("RE");
   await expect(page).toHaveURL(/\/bantuan$/);
 });
