@@ -2,7 +2,7 @@ import type { HEAPanelProps } from "./input-models";
 import type { HEAPanelModel } from "./view-models";
 import { HEAPreferences } from "./HEAPreferences";
 import { WarningCircle } from "@phosphor-icons/react/dist/csr/WarningCircle";
-import "../../../shared/styles/fernly-evaluation.css";
+import "../../../shared/styles/evaluation.css";
 
 export function HEAPanelView({
   ResultView,

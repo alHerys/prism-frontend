@@ -4,6 +4,7 @@ import type { PDPanelModel } from "./view-models";
 import type { PriceEmptyReason } from "../application/vendor-result";
 import { EmptyState } from "../../../shared/ui/empty-state";
 import { SelectField } from "../../../shared/ui/select-field";
+import "../../../shared/styles/evaluation.css";
 import "../../../shared/styles/fernly-evaluation.css";
 
 const guidance: Record<

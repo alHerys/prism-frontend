@@ -1,18 +1,17 @@
 .hea-report-dialog.modal {
+  display: flex;
+  flex-direction: column;
   width: calc(100vw - 64px);
   max-width: 1800px;
   height: calc(100svh - 64px);
   max-height: none;
-  padding: 22px;
-  display: flex;
-  flex-direction: column;
+  padding: 20px;
   overflow: hidden;
 }
 
-.hea-report-dialog>h2 {
-  padding-right: 44px;
-  font-size: 20px;
+.hea-report-dialog > h2 {
   margin: 0 0 12px;
+  padding-right: 44px;
 }
 
 .hea-report-close {
@@ -26,8 +25,8 @@
 .hea-report-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 10px;
-  margin: 0 44px 14px 0;
+  gap: 8px;
+  margin: 0 44px 12px 0;
 }
 
 .hea-report-export {
@@ -36,62 +35,65 @@
 
 .hea-report-menu {
   position: absolute;
-  top: calc(100% + 6px);
+  top: calc(100% + 4px);
   right: 0;
   z-index: 10;
-  min-width: 140px;
   display: flex;
   flex-direction: column;
-  padding: 6px;
-  background: #fff;
-  border: 1px solid rgba(19, 26, 21, 0.15);
-  border-radius: 12px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+  min-width: 140px;
+  padding: 4px;
+  border: 1px solid var(--prism-color-line);
+  border-radius: var(--prism-radius-control);
+  background: var(--prism-color-surface);
+  box-shadow: var(--prism-shadow-floating);
 }
 
-.hea-report-menu>a,
-.hea-report-menu>button {
+.hea-report-menu > a,
+.hea-report-menu > button {
   display: block;
-  padding: 10px 12px;
+  padding: 8px 12px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--prism-radius-control);
   background: none;
-  color: inherit;
+  color: var(--prism-color-ink);
   font: inherit;
   text-align: left;
   text-decoration: none;
   cursor: pointer;
 }
 
-.hea-report-menu>a:hover,
-.hea-report-menu>button:hover,
-.hea-report-menu>a:focus-visible,
-.hea-report-menu>button:focus-visible {
-  background: rgba(19, 26, 21, 0.07);
+.hea-report-menu > a:hover,
+.hea-report-menu > button:hover,
+.hea-report-menu > a:focus-visible,
+.hea-report-menu > button:focus-visible {
+  background: var(--prism-color-selected);
+  color: var(--prism-color-brand);
 }
 
 .hea-report-export-error {
-  margin: -6px 44px 12px 0;
+  margin: -4px 44px 12px 0;
+  color: var(--prism-color-error);
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
   text-align: right;
-  font-size: 13px;
-  color: #b42318;
 }
 
+/* The PDF viewer sits on a dark ground so the white page reads as a sheet. */
 .hea-report-pdf {
-  width: 100%;
   flex: 1;
+  width: 100%;
   min-height: 0;
   border: 0;
-  background: #282828;
-  border-radius: 12px;
+  border-radius: var(--prism-radius-control);
+  background: var(--prism-color-ink);
 }
 
 .hea-report-state {
-  flex: 1;
   display: flex;
+  flex: 1;
   flex-direction: column;
-  justify-content: center;
   align-items: center;
+  justify-content: center;
   gap: 16px;
   text-align: center;
 }
@@ -101,16 +103,11 @@
     width: calc(100vw - 16px);
     height: calc(100svh - 24px);
     padding: 16px;
-    border-radius: 16px;
-  }
-
-  .hea-report-dialog>h2 {
-    font-size: 17px;
   }
 
   .hea-report-actions {
-    margin: 0 0 12px;
-    justify-content: flex-start;
     flex-wrap: wrap;
+    justify-content: flex-start;
+    margin: 0 0 12px;
   }
 }
