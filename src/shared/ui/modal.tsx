@@ -8,6 +8,7 @@ export function Modal({
   onOpenChange,
   title,
   description,
+  fallbackFocus,
   children,
 }: {
   className?: string;
@@ -15,6 +16,8 @@ export function Modal({
   onOpenChange: (v: boolean) => void;
   title: ReactNode;
   description?: string;
+  /** Where focus goes when the element that opened this dialog no longer exists. */
+  fallbackFocus?: string;
   children: ReactNode;
 }) {
   const opener = useRef<HTMLElement | null>(null);
@@ -31,9 +34,15 @@ export function Modal({
               document.activeElement instanceof HTMLElement ? document.activeElement : null;
           }}
           onCloseAutoFocus={(event) => {
-            if (opener.current?.isConnected) {
+            const target =
+              opener.current?.isConnected && opener.current !== document.body
+                ? opener.current
+                : fallbackFocus
+                  ? document.querySelector<HTMLElement>(fallbackFocus)
+                  : null;
+            if (target) {
               event.preventDefault();
-              opener.current.focus();
+              target.focus();
             }
           }}
         >

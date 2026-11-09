@@ -48,6 +48,7 @@ export function A5DropArea({
     <button
       type="button"
       className="btn primary"
+      data-add-vendor
       disabled={busy}
       onClick={() => {
         setFailure("");

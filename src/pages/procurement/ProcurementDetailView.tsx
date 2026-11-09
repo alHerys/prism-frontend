@@ -111,7 +111,12 @@ export function ProcurementDetailView({
               </div>
             </>
           )}
-          <Modal open={vendorOpen} onOpenChange={setVendorOpen} title="Tambah vendor">
+          <Modal
+            open={vendorOpen}
+            onOpenChange={setVendorOpen}
+            title="Tambah vendor"
+            fallbackFocus="[data-add-vendor]"
+          >
             <form onSubmit={addVendor}>
               <div className="field">
                 <label htmlFor="vendorName">Nama badan usaha</label>
