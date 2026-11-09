@@ -1,22 +1,11 @@
-/* Patra Niaga identity: official blue, navy and restrained brand accents. */
-:root {
-  --blue: #086db5;
-  --blue-deep: #102d45;
-  --blue-soft: #edf5fa;
-  --ink: #203246;
-  --muted: #5f7182;
-  --border: #dfe6eb;
-  --bg: #f5f7f9;
-}
-
 .panel-header h2,
 .review-header h1 {
-  color: var(--blue-deep);
+  color: var(--prism-color-brand-deep);
 }
 
 /* One focus indicator per compound search field, with stable dropdown gutters. */
 :is(.search, .bank-search):focus-within {
-  outline: 2px solid var(--blue);
+  outline: 2px solid var(--prism-color-brand);
   outline-offset: 2px;
 }
 

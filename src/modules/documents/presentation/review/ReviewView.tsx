@@ -96,7 +96,7 @@ export function ReviewView({
       </button>
     ) : null;
   return (
-    <div className={`focus-shell fernly-review${d.kind === "FORM_A5" ? " a5-review" : ""}`}>
+    <div className={`focus-shell review-screen${d.kind === "FORM_A5" ? " a5-review" : ""}`}>
       {d.kind === "FORM_A5" ? (
         <A5ReviewLayout
           name={d.name}

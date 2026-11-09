@@ -84,7 +84,7 @@ export function UploadPanelView({
 
   return (
     <section
-      className={`fernly-upload ${embedded ? "upload-panel-embedded" : "panel"}`}
+      className={`upload-card ${embedded ? "upload-panel-embedded" : "panel"}`}
       aria-busy={busy}
     >
       <div className="panel-header">

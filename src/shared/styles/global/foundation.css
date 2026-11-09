@@ -1,26 +1,17 @@
 :root {
   font-family: var(--prism-font-sans);
-  color: #131a15;
-  background: #e9ebe9;
+  color: var(--prism-color-ink);
+  background: var(--prism-color-canvas);
   font-synthesis: none;
-  --blue: #006cb8;
-  --blue-deep: #254c83;
-  --blue-soft: #edf3fc;
-  --ink: #25313e;
-  --muted: #626c77;
-  --border: #e4e8ed;
-  --surface: #fff;
-  --bg: #f7f8fa;
 }
 
 * {
   box-sizing: border-box;
 }
 
-/* Screens not yet moved to the PRISM scale keep their size; rem follows the browser. */
 body {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--prism-text-body-size);
 }
 
 button,
@@ -38,7 +29,7 @@ select {
 }
 
 a {
-  color: var(--blue);
+  color: var(--prism-color-brand);
   text-decoration: none;
 }
 
@@ -56,15 +47,15 @@ button:disabled {
 }
 
 ::selection {
-  background: #d5eaff;
+  background: var(--prism-color-summary);
 }
 
 input {
-  caret-color: var(--blue);
+  caret-color: var(--prism-color-brand);
 }
 
 :focus-visible {
-  outline: 2px solid var(--blue);
+  outline: 2px solid var(--prism-color-brand);
 }
 
 svg {
@@ -79,18 +70,18 @@ p {
 }
 
 h1 {
-  font-size: 28px;
+  font-size: var(--prism-text-title-size);
   letter-spacing: -0.025em;
   line-height: 1.3;
 }
 
 h2 {
-  font-size: 17px;
+  font-size: var(--prism-text-panel-size);
   letter-spacing: -0.015em;
 }
 
 h3 {
-  font-size: 15px;
+  font-size: var(--prism-text-body-size);
 }
 
 p {
@@ -99,9 +90,9 @@ p {
 
 small,
 .muted {
-  color: var(--muted);
+  color: var(--prism-color-muted);
 }
 
 small {
-  font-size: 12px;
+  font-size: var(--prism-text-caption-size);
 }

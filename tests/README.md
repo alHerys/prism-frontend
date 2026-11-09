@@ -5,8 +5,8 @@
 Run `npm run verify` from the frontend repository for formatting, TypeScript,
 architecture lint, the complete unit suite with two workers, and a production
 build. Browser suites require a separate preview and are not included in this
-command. `playwright.refactoring.config.ts` compares the frozen refactor baseline;
-use `--update-snapshots=none` after structural changes.
+command. Use `--update-snapshots=none` after structural
+changes.
 
 ## Private Pertamina workflow
 

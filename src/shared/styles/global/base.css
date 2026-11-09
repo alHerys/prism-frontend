@@ -1,0 +1,96 @@
+/* Base rules every screen starts from; the shared components come after this file. */
+:root {
+  --motion-fast: 200ms;
+  --motion-medium: 240ms;
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+}
+
+body {
+  background: var(--prism-color-canvas);
+}
+
+::selection {
+  background: var(--prism-color-summary);
+  color: var(--prism-color-brand-deep);
+}
+
+:focus-visible {
+  outline: 2px solid var(--prism-color-brand);
+  outline-offset: 3px;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--prism-color-line) transparent;
+}
+
+h1 {
+  font-size: var(--prism-text-title-size);
+  font-weight: var(--prism-text-title-weight);
+  line-height: var(--prism-text-title-line);
+  letter-spacing: var(--prism-text-title-tracking);
+  overflow-wrap: anywhere;
+}
+
+h2,
+.panel-header h2 {
+  font-size: var(--prism-text-panel-size);
+  font-weight: var(--prism-text-panel-weight);
+  line-height: var(--prism-text-panel-line);
+  color: var(--prism-color-ink);
+}
+
+h3 {
+  font-size: var(--prism-text-body-size);
+  font-weight: 600;
+}
+
+.icon-button {
+  height: 46px;
+  width: 46px;
+  border: 0;
+  border-radius: var(--prism-radius-control);
+  background: var(--prism-color-surface);
+  color: var(--prism-color-ink);
+  flex-shrink: 0;
+}
+
+.icon-button:hover {
+  background: var(--prism-color-selected);
+  color: var(--prism-color-brand);
+  text-decoration: none;
+}
+
+.page {
+  padding: 0 20px 24px;
+  min-width: 0;
+}
+
+@media (max-width: 1023px) {
+
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 639px) {
+
+  .page {
+    padding: 0 12px 20px;
+  }
+
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

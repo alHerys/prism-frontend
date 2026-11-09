@@ -2,7 +2,7 @@
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: #c7cfd8 transparent;
+  scrollbar-color: var(--prism-color-line) transparent;
 }
 
 a {
@@ -11,7 +11,7 @@ a {
 
 input::placeholder,
 textarea::placeholder {
-  color: #697481;
+  color: var(--prism-color-muted);
   opacity: 1;
 }
 
@@ -23,7 +23,7 @@ textarea::placeholder {
 }
 
 .readiness-badges .badge {
-  border-radius: 20px;
+  border-radius: var(--prism-radius-control);
   padding: 5px 9px;
   white-space: nowrap;
 }

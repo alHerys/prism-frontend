@@ -145,7 +145,7 @@ test("OE replacement survives failure, requires review, preserves old evidence a
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/pengadaan/proc-showcase?tab=dokumen");
-  const card = page.locator(".fernly-upload");
+  const card = page.locator(".upload-card");
   const oldReview = await card
     .getByRole("link", { name: "Lihat", exact: true })
     .getAttribute("href");

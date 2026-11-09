@@ -20,7 +20,7 @@ export function DocumentTable({
 }) {
   const state = useDocumentsData();
   return (
-    <section className={`fernly-documents ${embedded ? "document-table-embedded" : "panel"}`}>
+    <section className={`document-list-card ${embedded ? "document-table-embedded" : "panel"}`}>
       <div className="panel-header">
         <h2>{title}</h2>
         <span className="muted">{documents.length} dokumen</span>

@@ -168,7 +168,7 @@ test("every route keeps one palette under any older saved colour with fixed sema
       await expect
         .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
         .toBe(true);
-      for (const zone of await page.locator(".fernly-upload .upload-zone,.bank-dropzone").all())
+      for (const zone of await page.locator(".upload-card .upload-zone,.bank-dropzone").all())
         await expect(zone).toHaveCSS("border-color", tokens.border);
       if (route === "/bank" || route === "/riwayat") {
         for (const tab of await page.getByRole("tab").all()) {

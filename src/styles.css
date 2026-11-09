@@ -8,7 +8,7 @@
 @import "./shared/styles/global/desktop.css";
 @import "./shared/styles/global/identity.css";
 
-@import "./shared/styles/global/fernly.css";
+@import "./shared/styles/global/base.css";
 @import "./shared/ui/components.css";
 @import "./shared/ui/data-table.css";
 @import "./app/layout/shell.css";

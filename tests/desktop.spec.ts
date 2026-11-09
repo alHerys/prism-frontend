@@ -52,7 +52,7 @@ async function capture(page: Page, name: string) {
   // Native PDF plugin contents vary; mask them in visual comparisons.
   await page.evaluate(() => document.fonts.ready);
   // Functional acceptance and reconstructed visual regression are separate runs.
-  // Keep the original snapshots intact; the Fernly config selects its own namespace.
+  // Keep the original snapshots intact; the visual config selects its own namespace.
   if (process.env.PRISM_VISUAL_CAPTURE === "1") {
     await expect(page).toHaveScreenshot(`prism-${name}.png`, {
       fullPage: true,

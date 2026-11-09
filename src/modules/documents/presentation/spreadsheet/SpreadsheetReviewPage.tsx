@@ -43,7 +43,7 @@ export function SpreadsheetReviewPage({
   const saveButton = useRef<HTMLButtonElement>(null);
   return (
     <div
-      className={`focus-shell fernly-review oe-review ${profile.className ?? ""}`}
+      className={`focus-shell review-screen oe-review ${profile.className ?? ""}`}
       onKeyDown={(event) => {
         if (model.edit && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
           event.preventDefault();

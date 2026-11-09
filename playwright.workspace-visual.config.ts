@@ -5,5 +5,5 @@ export default defineConfig({
   ...desktop,
   outputDir: "test-results/workspace-visual",
   snapshotPathTemplate:
-    "{testDir}/../test-results/workspace-snapshots/ocean-default/{projectName}/{arg}{ext}",
+    "{testDir}/../test-results/workspace-snapshots/prism/{projectName}/{arg}{ext}",
 });

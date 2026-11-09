@@ -305,11 +305,11 @@
   color: var(--prism-color-pending);
 }
 
-.fernly-review {
+.review-screen {
   background: var(--prism-color-canvas);
 }
 
-.fernly-review>.focus-head {
+.review-screen>.focus-head {
   position: sticky;
   top: 0;
   border: 0;
@@ -318,26 +318,26 @@
   background: var(--prism-color-surface);
 }
 
-.fernly-review .alert {
+.review-screen .alert {
   border-color: var(--prism-color-line);
   background: var(--prism-color-pending-soft);
   border-radius: var(--prism-radius-control);
   font-size: var(--prism-text-body-size);
 }
 
-.fernly-review .alert.error {
+.review-screen .alert.error {
   background: var(--prism-color-error-soft);
   color: var(--prism-color-error);
 }
 
-.fernly-review .paper {
+.review-screen .paper {
   border-color: var(--prism-color-line);
   background: var(--prism-color-surface);
 }
 
-.fernly-review .review-document-bar,
-.fernly-review .review-source,
-.fernly-review .review-editor {
+.review-screen .review-document-bar,
+.review-screen .review-source,
+.review-screen .review-editor {
   border: 1px solid var(--prism-color-line);
 }
 
@@ -345,100 +345,100 @@
   outline: none;
 }
 
-.fernly-review .review-header-context {
+.review-screen .review-header-context {
   flex-direction: row;
   gap: 24px;
 }
 
-.fernly-review .focus-content {
+.review-screen .focus-content {
   padding: 24px 20px 40px;
 }
 
-.fernly-review .review-document-bar {
+.review-screen .review-document-bar {
   padding: 18px 22px;
   background: var(--prism-color-surface);
   border-radius: var(--prism-radius-card);
 }
 
-.fernly-review .review-source,
-.fernly-review .review-editor {
+.review-screen .review-source,
+.review-screen .review-editor {
   border-radius: var(--prism-radius-card);
   padding: 20px;
 }
 
-.fernly-review .review-source {
+.review-screen .review-source {
   position: sticky;
   top: 96px;
   min-height: 0;
 }
 
-.fernly-review .review-editor>.panel-header {
+.review-screen .review-editor>.panel-header {
   margin-bottom: 20px;
 }
 
-.fernly-review .review-editor>.panel-header p {
+.review-screen .review-editor>.panel-header p {
   max-width: 65ch;
   font-size: var(--prism-text-body-size);
 }
 
-.fernly-review .review-source .panel-header h2,
-.fernly-review .review-editor .panel-header h2 {
+.review-screen .review-source .panel-header h2,
+.review-screen .review-editor .panel-header h2 {
   font-size: var(--prism-text-panel-size);
   color: var(--prism-color-ink);
 }
 
-.fernly-review .review-action {
+.review-screen .review-action {
   margin: 20px -8px -8px;
   padding: 14px 8px 8px;
   background: var(--prism-color-surface);
   border-top-color: var(--prism-color-line);
 }
 
-.fernly-review .field input,
-.fernly-review .field select {
+.review-screen .field input,
+.review-screen .field select {
   min-height: 48px;
   border-radius: var(--prism-radius-control);
   background: var(--prism-color-surface);
 }
 
-.fernly-review .paper .table-wrap {
+.review-screen .paper .table-wrap {
   max-width: 100%;
 }
 
-.fernly-review .paper .table {
+.review-screen .paper .table {
   min-width: 340px;
 }
 
-.fernly-review .paper dl {
+.review-screen .paper dl {
   grid-template-columns: minmax(0, 1fr);
 }
 
-.fernly-review .review-grid-editor-only .review-editor {
+.review-screen .review-grid-editor-only .review-editor {
   max-width: 1040px;
   width: 100%;
   margin-inline: auto;
 }
 
 @media (min-width: 1024px) and (max-width: 1439px) {
-  .fernly-review .review-document-bar {
+  .review-screen .review-document-bar {
     padding-block: 14px;
   }
 
-  .fernly-review .review-editor>.panel-header {
+  .review-screen .review-editor>.panel-header {
     margin-bottom: 14px;
   }
 
-  .fernly-review .review-action {
+  .review-screen .review-action {
     gap: 8px;
   }
 
-  .fernly-review .review-action .btn {
+  .review-screen .review-action .btn {
     padding-inline: 14px;
   }
 }
 
 @media (max-width: 1023px) {
-  html:has(.fernly-review) {
+  html:has(.review-screen) {
     scroll-padding-block: 24px 172px;
   }
 
@@ -446,25 +446,25 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .fernly-review .review-source {
+  .review-screen .review-source {
     position: static;
   }
 
-  .fernly-review .review-header-context {
+  .review-screen .review-header-context {
     align-items: flex-start;
     flex-direction: column;
     gap: 12px;
   }
 
-  .fernly-review>.focus-head {
+  .review-screen>.focus-head {
     position: static;
   }
 
-  .fernly-review .focus-content {
+  .review-screen .focus-content {
     padding-bottom: 112px;
   }
 
-  .fernly-review .review-action {
+  .review-screen .review-action {
     position: fixed;
     left: 24px;
     right: 24px;
@@ -477,8 +477,8 @@
     z-index: 30;
   }
 
-  .fernly-review .field input,
-  .fernly-review .field select {
+  .review-screen .field input,
+  .review-screen .field select {
     scroll-margin-block: 160px;
   }
 
@@ -497,11 +497,11 @@
 }
 
 @media (max-width: 639px) {
-  html:has(.fernly-review) {
+  html:has(.review-screen) {
     scroll-padding-bottom: 210px;
   }
 
-  .fernly-review>.focus-head {
+  .review-screen>.focus-head {
     padding-inline: 12px;
   }
 
@@ -515,21 +515,21 @@
     overflow-wrap: anywhere;
   }
 
-  .fernly-review .focus-content {
+  .review-screen .focus-content {
     padding: 16px 12px 112px;
   }
 
-  .fernly-review .review-document-bar {
+  .review-screen .review-document-bar {
     padding: 16px;
     gap: 16px;
   }
 
-  .fernly-review .review-document-bar>.btn {
+  .review-screen .review-document-bar>.btn {
     width: 100%;
     justify-content: center;
   }
 
-  .fernly-review .review-document-identity {
+  .review-screen .review-document-identity {
     display: grid;
     grid-template-columns: 46px minmax(0, 1fr);
     align-items: start;
@@ -537,18 +537,18 @@
     width: 100%;
   }
 
-  .fernly-review .review-file-icon {
+  .review-screen .review-file-icon {
     grid-row: 1 / 3;
   }
 
-  .fernly-review .review-document-identity>.badge {
+  .review-screen .review-document-identity>.badge {
     grid-column: 2;
     margin: 0;
     width: fit-content;
   }
 
-  .fernly-review .review-source,
-  .fernly-review .review-editor {
+  .review-screen .review-source,
+  .review-screen .review-editor {
     padding: 18px;
   }
 
@@ -565,7 +565,7 @@
     min-height: 320px;
   }
 
-  .fernly-review .review-action {
+  .review-screen .review-action {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     left: 12px;

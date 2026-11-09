@@ -4,23 +4,23 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 12px;
-  color: var(--muted);
+  font-size: var(--prism-text-caption-size);
+  color: var(--prism-color-muted);
 }
 
 .user {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 12px;
+  font-size: var(--prism-text-caption-size);
 }
 
 .avatar {
   width: 32px;
   height: 32px;
-  border-radius: 50%;
-  background: #eaf4fc;
-  color: #00568f;
+  border-radius: var(--prism-radius-control);
+  background: var(--prism-color-selected);
+  color: var(--prism-color-brand);
   display: grid;
   place-items: center;
   font-weight: 700;
@@ -41,6 +41,6 @@
 }
 
 .page-title p {
-  color: var(--muted);
+  color: var(--prism-color-muted);
   margin-top: 6px;
 }

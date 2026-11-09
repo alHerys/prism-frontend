@@ -9,35 +9,6 @@ const root = fileURLToPath(new URL("../../../", import.meta.url));
 const read = (file: string) => readFileSync(path.join(root, file), "utf8");
 
 const tokenStylesheet = "src/shared/styles/tokens.css";
-// Add a stylesheet here once its area has moved to the PRISM visual language.
-const migratedStylesheets = [
-  "src/shared/ui/components.css",
-  "src/shared/ui/data-table.css",
-  "src/app/layout/shell.css",
-  "src/pages/dashboard/dashboard.css",
-  "src/pages/procurement/procurement.css",
-  "src/pages/settings/settings.css",
-  "src/pages/help/help.css",
-  "src/modules/historical-prices/presentation/bank.css",
-  "src/shared/styles/evaluation.css",
-  "src/modules/documents/presentation/owner-estimate/owner-estimate-review.css",
-  "src/modules/documents/presentation/offer/offer-review.css",
-  "src/shared/styles/price-deviation.css",
-  "src/modules/evaluations/presentation/price-tree.css",
-  "src/modules/evaluations/presentation/hea-report-dialog.css",
-  "src/modules/procurement/presentation/vendors.css",
-  "src/modules/documents/presentation/owner-estimate.css",
-  "src/modules/documents/presentation/vendor-document-dialog.css",
-  "src/modules/documents/presentation/upload/upload-panel.css",
-  "src/pages/history/history.css",
-  "src/modules/procurement/presentation/procurement.css",
-  "src/pages/procurement/work-header.css",
-  "src/shared/styles/focus.css",
-  "src/modules/documents/presentation/a5-review.css",
-  "src/modules/documents/presentation/a5-intake.css",
-  "src/modules/documents/presentation/review-leave-dialog.css",
-];
-
 const tokens = () =>
   Object.fromEntries(
     readDeclarations(read(tokenStylesheet))
@@ -138,13 +109,25 @@ describe("PRISM design tokens", () => {
   });
 });
 
-describe("migrated stylesheets", () => {
+describe("stylesheets", () => {
   it("define tokens without breaking the design rules", () => {
     expect(findDesignViolations(read(tokenStylesheet), { definesTokens: true })).toEqual([]);
   });
 
-  it.each(migratedStylesheets)("%s follows the design rules", (stylesheet) => {
-    expect(findDesignViolations(read(stylesheet))).toEqual([]);
+  it.each(allStylesheets().filter((file) => file !== tokenStylesheet))(
+    "%s follows the design rules",
+    (stylesheet) => {
+      expect(findDesignViolations(read(stylesheet))).toEqual([]);
+    },
+  );
+
+  it("covers every stylesheet in the app", () => {
+    expect(allStylesheets().length).toBeGreaterThan(30);
+  });
+
+  it("carries no name from the previous visual language", () => {
+    for (const file of ["index.html", "package.json", ...allStylesheets()])
+      expect(read(file), file).not.toMatch(/fernly|ocean-default/i);
   });
 });
 

@@ -49,7 +49,7 @@ export function A5IntakeReviewView({
       </main>
     );
   return (
-    <div className="focus-shell fernly-review a5-review a5-intake-review">
+    <div className="focus-shell review-screen a5-review a5-intake-review">
       <A5ReviewLayout
         name={active?.source.name ?? "Unggah Form A5"}
         busy={publishing}

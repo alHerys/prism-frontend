@@ -1,19 +1,12 @@
 /* Desktop workspace — shared visual and motion tokens. */
 :root {
-  --blue: #10528c;
-  --blue-deep: #104f88;
-  --blue-soft: #eaf3ff;
-  --ink: #243044;
-  --muted: #63758e;
-  --border: #dfe6ef;
-  --bg: #f5f7fb;
   --motion-fast: 120ms;
   --motion-medium: 180ms;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 body {
-  background: var(--bg);
+  background: var(--prism-color-canvas);
 }
 
 .page {
@@ -73,8 +66,8 @@ body {
   gap: 16px;
   padding: 16px 0;
   border: 0;
-  border-top: 1px solid var(--border);
-  color: var(--ink);
+  border-top: 1px solid var(--prism-color-line);
+  color: var(--prism-color-ink);
   background: transparent;
   text-align: left;
 }
@@ -85,14 +78,14 @@ body {
 }
 
 .vendor-document-row small {
-  color: var(--muted);
+  color: var(--prism-color-muted);
 }
 
 .vendor-document-action {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  color: var(--blue);
+  color: var(--prism-color-brand);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -103,14 +96,14 @@ body {
 }
 
 .vendor-document-row:focus-visible {
-  outline: 2px solid var(--blue);
+  outline: 2px solid var(--prism-color-brand);
   outline-offset: 2px;
 }
 
 .vendor-workspace>.upload-panel-embedded {
   margin-top: 20px;
   padding-top: 20px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--prism-color-line);
 }
 
 .vendor-focus-shell .vendor-workspace>.upload-panel-embedded:first-child {
@@ -134,7 +127,7 @@ body {
 .vendor-workspace>.document-table-embedded {
   margin-top: 24px;
   padding-top: 20px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--prism-color-line);
 }
 
 .vendor-workspace>.document-table-embedded .panel-header {
@@ -147,7 +140,7 @@ body {
 
 .field-label,
 .procurement-document-kind>span {
-  font-size: 12px;
+  font-size: var(--prism-text-caption-size);
   font-weight: 550;
 }
 
@@ -158,13 +151,13 @@ body {
 }
 
 .document-kind-actions .btn.selected {
-  color: white;
-  border-color: var(--blue);
-  background: var(--blue);
+  color: var(--prism-color-on-brand);
+  border-color: var(--prism-color-brand);
+  background: var(--prism-color-brand);
 }
 
 .document-kind-actions .btn.selected:hover {
-  background: var(--blue-deep);
+  background: var(--prism-color-brand-deep);
 }
 
 .procurement-document-kind {
@@ -176,10 +169,10 @@ body {
 
 .procurement-document-kind strong {
   padding: 8px 12px;
-  border-radius: 7px;
-  background: var(--blue-soft);
-  color: var(--blue-deep);
-  font-size: 13px;
+  border-radius: var(--prism-radius-control);
+  background: var(--prism-color-selected);
+  color: var(--prism-color-brand-deep);
+  font-size: var(--prism-text-body-size);
 }
 
 .evaluation-switch {
@@ -187,27 +180,27 @@ body {
   width: fit-content;
   padding: 4px;
   gap: 4px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: white;
+  border: 1px solid var(--prism-color-line);
+  border-radius: var(--prism-radius-control);
+  background: var(--prism-color-surface);
 }
 
 .evaluation-switch button {
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--prism-radius-control);
   padding: 9px 14px;
-  color: var(--muted);
+  color: var(--prism-color-muted);
   background: transparent;
   font-weight: 600;
 }
 
 .evaluation-switch button.selected {
-  color: white;
-  background: var(--blue);
+  color: var(--prism-color-on-brand);
+  background: var(--prism-color-brand);
 }
 
 .evaluation-switch button:focus-visible {
-  outline: 2px solid var(--blue);
+  outline: 2px solid var(--prism-color-brand);
   outline-offset: 2px;
 }
 
