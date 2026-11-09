@@ -16,6 +16,7 @@ const migratedStylesheets = [
   "src/app/layout/shell.css",
   "src/pages/dashboard/dashboard.css",
   "src/modules/procurement/presentation/procurement.css",
+  "src/pages/procurement/work-header.css",
 ];
 
 const tokens = () =>

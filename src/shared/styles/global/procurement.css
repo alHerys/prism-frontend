@@ -16,50 +16,6 @@
   color: var(--ink);
 }
 
-.procurement-path {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin: 0 0 24px;
-  border-top: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
-}
-
-.procurement-path button {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  text-align: left;
-  color: var(--ink);
-  background: transparent;
-  padding: 20px 12px;
-  border: 0;
-  border-radius: 6px;
-  font-size: 12px;
-}
-
-.procurement-path button:hover {
-  background: var(--accent-wash);
-}
-
-.procurement-path button>span {
-  display: grid;
-  place-items: center;
-  width: 27px;
-  height: 27px;
-  border: 1px solid #cdd5de;
-  border-radius: 50%;
-  flex-shrink: 0;
-  font-variant-numeric: tabular-nums;
-  color: var(--muted);
-}
-
-.procurement-path small {
-  display: block;
-  font-size: 11px;
-  margin-top: 5px;
-  line-height: 1.5;
-}
-
 * {
   scrollbar-width: thin;
   scrollbar-color: #c7cfd8 transparent;

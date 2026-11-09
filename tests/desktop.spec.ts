@@ -226,6 +226,7 @@ test("confirmed HEA, read-only price results and Bank Data preserve XLSX traceab
   await expect(
     page.getByRole("heading", { name: "Pilih vendor untuk melihat hasil Harga Timpang." }),
   ).toBeVisible();
+  await page.getByRole("link", { name: "Semua pengadaan", exact: true }).click();
   await page.getByRole("link", { name: "Bank Data OE", exact: true }).click();
   await capture(page, "bank-documents");
   await expect(page.getByRole("tab")).toHaveCount(0);
@@ -346,10 +347,7 @@ test("procurement search, sorting and pagination reflect created records", async
     await page.getByLabel("Nomor pengadaan", { exact: true }).fill(`ACCEPTANCE-${index}`);
     await page.getByLabel("Fungsi / unit kerja", { exact: true }).fill("Maintenance");
     await click(page, "Buat pengadaan");
-    await page
-      .getByRole("navigation", { name: "Navigasi utama" })
-      .getByRole("link", { name: "Pengadaan", exact: true })
-      .click();
+    await page.getByRole("link", { name: "Semua pengadaan", exact: true }).click();
   }
   await page.getByRole("combobox", { name: "Jumlah pengadaan per halaman" }).click();
   await page.getByRole("option", { name: "5", exact: true }).click();
@@ -436,6 +434,7 @@ test("direct routes and navigation load the same styles and preserve tab drafts"
     ".panel",
     ".table",
   ]);
+  await page.getByRole("link", { name: "Semua pengadaan", exact: true }).click();
   await page.getByRole("link", { name: "Dashboard", exact: true }).click();
   await page
     .getByRole("link", { name: "Lanjutkan Penggantian Jalur Pipa Terminal", exact: true })

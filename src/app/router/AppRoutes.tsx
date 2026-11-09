@@ -3,6 +3,7 @@ import { Link, Route, Routes, useLocation } from "react-router";
 import { Dashboard } from "../../pages/dashboard/Dashboard";
 import { LoadingState } from "../../shared/ui/loading-state";
 import { EmptyState as Empty } from "../../shared/ui/empty-state";
+import { secondLevelRoutes } from "./navigation-level";
 
 const ProcurementList = lazy(() =>
   import("../../modules/procurement/presentation/ProcurementList").then((m) => ({
@@ -43,17 +44,20 @@ export function AppRoutes() {
       <Routes>
         <Route path="/" element={<Dashboard />} />
         <Route path="/pengadaan" element={<ProcurementList />} />
-        <Route path="/pengadaan/:id" element={<ProcurementDetail key={location.pathname} />} />
         <Route
-          path="/pengadaan/:id/vendor/:vendorId"
+          path={secondLevelRoutes.procurementDetail}
+          element={<ProcurementDetail key={location.pathname} />}
+        />
+        <Route
+          path={secondLevelRoutes.vendorDocuments}
           element={<VendorDocuments key={location.pathname} />}
         />
         <Route
-          path="/pengadaan/:id/review/:documentId"
+          path={secondLevelRoutes.documentReview}
           element={<Review key={location.pathname} />}
         />
         <Route
-          path="/pengadaan/:id/impor-a5/:batchId"
+          path={secondLevelRoutes.a5IntakeReview}
           element={<A5IntakeReview key={location.pathname} />}
         />
         <Route path="/bank" element={<Bank />} />

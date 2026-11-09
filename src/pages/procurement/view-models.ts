@@ -12,4 +12,5 @@ export interface ProcurementDetailModel {
   docs: import("../../modules/documents/domain/models").DocumentRecord[];
   vendors: import("../../modules/procurement/domain/models").Vendor[];
   addVendor: (e: React.FormEvent<Element>) => Promise<void>;
+  dateTime: (value: string) => string;
 }

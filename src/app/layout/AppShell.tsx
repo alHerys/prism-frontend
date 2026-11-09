@@ -15,11 +15,10 @@ import { List } from "@phosphor-icons/react/dist/csr/List";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useLocation, useNavigate } from "react-router";
-import { useProcurementData } from "../../modules/procurement/presentation/binding";
 import { Hint } from "../../shared/ui/hint";
 import { AppRoutes } from "../router/AppRoutes";
+import { isSecondLevelRoute } from "../router/navigation-level";
 import { useWorkspacePreferences } from "../../shared/ui/workspace-preferences";
-import { useWorkspaceTime } from "../../shared/ui/workspace-time";
 import { useHelpSearch } from "../../shared/ui/help-search";
 import { useToast } from "../../shared/ui/toast-provider";
 import { useWorkspaceShortcuts } from "./useWorkspaceShortcuts";
@@ -42,13 +41,11 @@ const narrowViewport = () => window.matchMedia("(max-width: 1023px)").matches;
 export function AppShell() {
   const location = useLocation();
   const navigate = useNavigate();
-  const state = useProcurementData();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [logoutOpen, setLogoutOpen] = useState(false);
   const { preferences } = useWorkspacePreferences();
-  const dateTime = useWorkspaceTime();
   const helpSearch = useHelpSearch();
   const toast = useToast();
   const searchInput = useRef<HTMLInputElement>(null);
@@ -61,21 +58,13 @@ export function AppShell() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [location.pathname]);
-  const focus =
-    location.pathname.includes("/review/") ||
-    location.pathname.includes("/impor-a5/") ||
-    location.pathname.includes("/vendor/");
-  const procurement = state.procurements.find((p) => location.pathname === `/pengadaan/${p.id}`);
-  const vendorCount = procurement
-    ? state.vendors.filter((vendor) => vendor.procurementId === procurement.id).length
-    : 0;
   const active = [...links, ...generalLinks].find(([url]) =>
     url === "/" ? location.pathname === url : location.pathname.startsWith(url),
   );
-  const title = procurement?.name || active?.[1] || "Halaman tidak ditemukan";
+  const title = active?.[1] || "Halaman tidak ditemukan";
   const description = descriptions[active?.[0] || ""];
   const content = <AppRoutes />;
-  if (focus) return content;
+  if (isSecondLevelRoute(location.pathname)) return content;
   const closeNavigation = () => setMobileOpen(false);
   const openLogout = (element: HTMLElement) => {
     logoutOpener.current = element;
@@ -182,13 +171,7 @@ export function AppShell() {
           />
         </header>
         <section className="shell-surface">
-          <ShellPageHeading
-            procurement={procurement}
-            title={title}
-            description={description}
-            vendorCount={vendorCount}
-            dateTime={dateTime}
-          />
+          <ShellPageHeading title={title} description={description} />
           {content}
         </section>
       </main>

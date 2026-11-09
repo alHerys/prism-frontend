@@ -259,3 +259,139 @@ test("the skip link appears on keyboard focus and moves to the main content", as
   await page.keyboard.press("Enter");
   await expect(page.getByRole("main")).toBeFocused();
 });
+
+const firstLevelUrls = ["/", "/pengadaan", "/bank", "/riwayat", "/pengaturan", "/bantuan"];
+const secondLevelUrls = [
+  "/pengadaan/proc-terminal?tab=ringkasan",
+  "/pengadaan/proc-terminal?tab=hea",
+  "/pengadaan/proc-terminal?tab=harga",
+  "/pengadaan/tidak-ada",
+  "/pengadaan/proc-terminal/review/tidak-ada",
+  "/pengadaan/proc-terminal/impor-a5/tidak-ada",
+];
+
+for (const [device, width, height] of [
+  ["desktop", 1366, 768],
+  ["phone", 390, 844],
+] as const) {
+  test(`the sidebar belongs to first-level pages and the way back is fixed on ${device}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const shellEntry =
+      device === "desktop"
+        ? page.locator(".sidebar")
+        : page.getByRole("button", { name: "Buka navigasi", exact: true });
+    for (const url of firstLevelUrls) {
+      await page.goto(url);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await expect(shellEntry).toBeVisible();
+    }
+    for (const url of secondLevelUrls) {
+      await page.goto(url);
+      await expect(page.getByRole("heading").first()).toBeVisible();
+      await expect(page.locator(".sidebar, .topbar, .navigation-drawer")).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Buka navigasi" })).toHaveCount(0);
+      await expect(page.getByRole("navigation", { name: "Navigasi utama" })).toHaveCount(0);
+      await expect(page.getByRole("search")).toHaveCount(0);
+    }
+
+    // The same exit, wherever the Evaluator came from, and the browser's own back still works.
+    const back = page.getByRole("link", { name: "Semua pengadaan", exact: true });
+    await page.goto("/");
+    await page
+      .getByRole("link", { name: "Lanjutkan Penggantian Jalur Pipa Terminal", exact: true })
+      .click();
+    await page
+      .getByRole("navigation", { name: "Tahap pengadaan" })
+      .getByRole("button", { name: /Evaluasi/ })
+      .click();
+    await expect(page).toHaveURL(/\/pengadaan\/proc-terminal\?tab=hea$/);
+    await back.click();
+    await expect(page).toHaveURL(/\/pengadaan$/);
+    await expect(shellEntry).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/pengadaan\/proc-terminal\?tab=hea$/);
+    await expect(shellEntry).toHaveCount(0);
+
+    await page.goto("/riwayat");
+    await page.goto("/pengadaan/proc-terminal");
+    await back.click();
+    await expect(page).toHaveURL(/\/pengadaan$/);
+    await expect(shellEntry).toBeVisible();
+
+    // A procurement that does not exist keeps the exit.
+    await page.goto("/pengadaan/tidak-ada");
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Pengadaan tidak ditemukan", exact: true }),
+    ).toBeVisible();
+    await back.click();
+    await expect(page).toHaveURL(/\/pengadaan$/);
+  });
+
+  test(`the procurement work header stays put between stages on ${device}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("/pengadaan/proc-terminal?tab=ringkasan");
+    const header = page.locator(".work-header");
+    const back = header.getByRole("link", { name: "Semua pengadaan", exact: true });
+    const stages = page.getByRole("navigation", { name: "Tahap pengadaan" });
+    await expect(back).toBeVisible();
+    await expect(
+      header.getByRole("heading", {
+        level: 1,
+        name: "Penggantian Jalur Pipa Terminal",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(header.locator(".procurement-heading-meta > div")).toHaveCount(4);
+    await expect(stages.getByRole("button")).toHaveCount(2);
+    expect((await back.boundingBox())!.x).toBeLessThanOrEqual(20);
+    expect((await back.boundingBox())!.y).toBeLessThanOrEqual(16);
+
+    const main = page.getByRole("main");
+    await expect(main).toHaveCount(1);
+    const layout = async () => {
+      const [headerBox, mainBox, first, second] = await Promise.all([
+        header.boundingBox(),
+        main.boundingBox(),
+        stages.getByRole("button").first().boundingBox(),
+        stages.getByRole("button").last().boundingBox(),
+      ]);
+      return {
+        headerHeight: headerBox!.height,
+        mainX: mainBox!.x,
+        mainY: mainBox!.y,
+        mainWidth: mainBox!.width,
+        first,
+        second,
+      };
+    };
+    const start = await layout();
+    for (const stage of [/Evaluasi/, /Identitas & vendor/]) {
+      await stages.getByRole("button", { name: stage }).click();
+      await expect(stages.getByRole("button", { name: stage })).toHaveAttribute(
+        "aria-current",
+        "step",
+      );
+      expect(await layout()).toEqual(start);
+    }
+    await stages.getByRole("button", { name: /Evaluasi/ }).click();
+    await page.getByRole("button", { name: "Harga Timpang", exact: true }).click();
+    await expect(page).toHaveURL(/tab=harga$/);
+    expect(await layout()).toEqual(start);
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      .toBe(true);
+
+    // The shortcuts for the first-level search lead nowhere here, and the skip link reaches main.
+    await page.keyboard.press("Control+k");
+    await expect(page.locator("input:focus")).toHaveCount(0);
+    await page.reload();
+    await expect(main).toBeVisible();
+    await page.keyboard.press("Tab");
+    const skip = page.getByRole("link", { name: "Lewati ke konten", exact: true });
+    await expect(skip).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(main).toBeFocused();
+  });
+}

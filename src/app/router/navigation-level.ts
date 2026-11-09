@@ -1,0 +1,13 @@
+import { matchPath } from "react-router";
+
+export const secondLevelRoutes = {
+  procurementDetail: "/pengadaan/:id",
+  vendorDocuments: "/pengadaan/:id/vendor/:vendorId",
+  documentReview: "/pengadaan/:id/review/:documentId",
+  a5IntakeReview: "/pengadaan/:id/impor-a5/:batchId",
+} as const;
+
+/** The route alone decides this, so a procurement that does not exist still gets its way out. */
+export function isSecondLevelRoute(pathname: string) {
+  return Object.values(secondLevelRoutes).some((pattern) => matchPath(pattern, pathname));
+}

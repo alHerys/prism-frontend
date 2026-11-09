@@ -8,6 +8,7 @@ import {
 import { currentProcurementStage } from "../../modules/procurement/application/stage";
 import { errorMessage } from "../../shared/kernel/error-message";
 import { useToast } from "../../shared/ui/toast-provider";
+import { useWorkspaceTime } from "../../shared/ui/workspace-time";
 
 const retiredTabs: Record<string, string> = { dokumen: "ringkasan", riwayat: "hea" };
 
@@ -28,6 +29,7 @@ export function useProcurementDetail(): ProcurementDetailModel {
   }, [replacementTab, params, setParams]);
   const p = state.procurements.find((p) => p.id === id);
   const toast = useToast();
+  const dateTime = useWorkspaceTime();
   const [vendorOpen, setVendorOpen] = useState(false);
   const [vendorName, setVendorName] = useState("");
   const docs = state.documents.filter((d) => d.procurementId === id);
@@ -55,5 +57,6 @@ export function useProcurementDetail(): ProcurementDetailModel {
     docs,
     vendors,
     addVendor,
+    dateTime,
   };
 }
