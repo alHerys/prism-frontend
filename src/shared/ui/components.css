@@ -1016,3 +1016,19 @@ input[type="radio"] {
     animation: none !important;
   }
 }
+
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid transparent;
+  border-radius: var(--prism-radius-control);
+  background: transparent;
+  color: var(--prism-color-muted);
+}
+
+.icon-button:hover {
+  background: var(--prism-color-selected);
+  color: var(--prism-color-brand);
+}

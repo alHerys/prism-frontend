@@ -1,5 +1,5 @@
 import "../../../../shared/styles/focus.css";
-import "../../../../shared/styles/fernly-evaluation.css";
+import "./upload-panel.css";
 import { ErrorState } from "../../../../shared/ui/error-state";
 import { LoadingState } from "../../../../shared/ui/loading-state";
 import { UploadZone } from "../../../../shared/ui/upload-zone";

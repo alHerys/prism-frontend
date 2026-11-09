@@ -13,8 +13,8 @@ import type { Vendor } from "../../procurement/domain/models";
 import type { DocumentRecord } from "../domain/models";
 import { OESheetChoice } from "./OESheetChoice";
 import { useUploadPanel } from "./upload/useUploadPanel";
-import "../../../shared/styles/fernly-evaluation.css";
 import "./owner-estimate.css";
+import "./upload/upload-panel.css";
 import "./vendor-document-dialog.css";
 
 function DocumentSlot({

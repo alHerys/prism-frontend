@@ -1,22 +1,22 @@
 .procurement-detail-page .procurement-stage-content {
   grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
 }
 
-.procurement-detail-page .procurement-stage-content>* {
+.procurement-detail-page .procurement-stage-content > * {
   min-width: 0;
 }
 
 .procurement-summary-layout {
   display: grid;
-  grid-template-columns: minmax(240px, .72fr) minmax(0, 1.8fr);
-  gap: 20px;
+  grid-template-columns: minmax(240px, 0.72fr) minmax(0, 1.8fr);
+  gap: 16px;
   align-items: start;
 }
 
-.procurement-summary-layout>.panel {
+.procurement-summary-layout > .panel {
   min-width: 0;
   margin: 0;
-  padding: 25px;
 }
 
 .procurement-detail-page .panel-header {
@@ -26,9 +26,10 @@
 
 .procurement-detail-page .panel-header p {
   max-width: 60ch;
-  font-size: 13px;
-  color: var(--muted);
-  margin-top: 6px;
+  margin-top: 4px;
+  color: var(--prism-color-muted);
+  font-size: var(--prism-text-body-size);
+  line-height: var(--prism-text-body-line);
 }
 
 .procurement-detail-page .stage-navigation {
@@ -36,14 +37,9 @@
   align-items: center;
   justify-content: flex-end;
   gap: 12px;
-  border: 0;
-  padding: 24px 0 0;
   margin: 0;
-}
-
-.procurement-detail-page .stage-navigation .btn {
-  min-height: 44px;
-  font-size: 13px;
+  padding: 8px 0 0;
+  border: 0;
 }
 
 .procurement-detail-page .stage-navigation .btn:first-child:not(.primary) {
@@ -58,34 +54,42 @@
   margin: 0;
 }
 
+/* HEA / Harga Timpang switch: a quiet segmented control, the selected side in the brand colour. */
 .procurement-detail-page .evaluation-switch {
   display: flex;
-  margin: 0;
-  background: var(--surface);
-  border-radius: 50px;
-  border: 1px solid var(--border);
-  padding: 4px;
   flex-shrink: 0;
+  margin: 0;
+  padding: 2px;
+  border: 1px solid var(--prism-color-line);
+  border-radius: var(--prism-radius-control);
+  background: var(--prism-color-surface);
 }
 
 .procurement-detail-page .evaluation-switch button {
-  min-height: 40px;
-  padding: 9px 21px;
-  border-radius: 50px;
-  font-size: 13px;
-  color: var(--muted);
+  min-height: 32px;
+  padding: 4px 16px;
   border: 0;
+  border-radius: var(--prism-radius-control);
   background: transparent;
+  color: var(--prism-color-muted);
+  font-size: var(--prism-text-body-size);
+  line-height: var(--prism-text-body-line);
+  font-weight: var(--prism-text-panel-weight);
+}
+
+.procurement-detail-page .evaluation-switch button:hover:not(.selected) {
+  background: var(--prism-color-selected);
+  color: var(--prism-color-brand);
 }
 
 .procurement-detail-page .evaluation-switch button.selected {
-  color: #fff;
-  background: var(--accent, #155a37);
+  background: var(--prism-color-brand);
+  color: var(--prism-color-on-brand);
 }
 
 @media (max-width: 1199px) {
   .procurement-summary-layout {
-    grid-template-columns: minmax(230px, .7fr) minmax(0, 1.5fr);
+    grid-template-columns: minmax(230px, 0.7fr) minmax(0, 1.5fr);
   }
 }
 
@@ -96,14 +100,10 @@
 }
 
 @media (max-width: 639px) {
-  .procurement-summary-layout>.panel {
-    padding: 20px;
-  }
-
   .procurement-detail-page .stage-navigation {
     flex-direction: column-reverse;
     align-items: stretch;
-    gap: 10px;
+    gap: 8px;
   }
 
   .procurement-detail-page .stage-navigation .btn:first-child:not(.primary) {
@@ -123,13 +123,4 @@
   .procurement-detail-page .evaluation-switch {
     align-self: flex-start;
   }
-
-  .procurement-detail-page .evaluation-switch button {
-    min-height: 38px;
-    padding-inline: 22px;
-  }
-}
-
-.procurement-detail-page .procurement-stage-content {
-  gap: 12px;
 }

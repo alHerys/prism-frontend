@@ -1,21 +1,5 @@
 
 
-.icon-button {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border: 1px solid transparent;
-  background: transparent;
-  border-radius: 7px;
-  color: var(--muted);
-}
-
-.icon-button:hover {
-  background: var(--bg);
-  color: var(--ink);
-}
-
 * {
   scrollbar-width: thin;
   scrollbar-color: #c7cfd8 transparent;
