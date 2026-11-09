@@ -1,6 +1,4 @@
 import { ArrowRight } from "@phosphor-icons/react/dist/csr/ArrowRight";
-import { ArrowUpRight } from "@phosphor-icons/react/dist/csr/ArrowUpRight";
-import { ClockCounterClockwise } from "@phosphor-icons/react/dist/csr/ClockCounterClockwise";
 import { Folder } from "@phosphor-icons/react/dist/csr/Folder";
 import { Plus } from "@phosphor-icons/react/dist/csr/Plus";
 import { Link } from "react-router";
@@ -16,42 +14,34 @@ export function DashboardView({ state, pending }: DashboardModel) {
     {
       label: "Pengadaan aktif",
       value: state.procurements.length,
-      description: "Pengadaan di ruang kerja",
       to: "/pengadaan",
     },
     {
       label: "Perlu ditinjau",
       value: pending.length,
-      description: "Dokumen menunggu konfirmasi",
       to: "/pengadaan",
     },
     {
       label: "Evaluasi tersimpan",
       value: state.snapshots.length,
-      description: "Hasil evaluasi tersimpan",
       to: "/riwayat",
     },
   ];
   return (
     <div className="page dashboard-page">
       <dl className="dashboard-overview" aria-label="Ringkasan ruang kerja">
-        {metrics.map((metric, index) => (
-          <div
-            key={metric.label}
-            className={`dashboard-metric${index === 0 ? " dashboard-metric-featured" : ""}`}
-          >
-            <dt>{metric.label}</dt>
-            {metric.to && (
+        {metrics.map((metric) => (
+          <div key={metric.label} className="dashboard-metric">
+            <dt>
               <Link
-                className="dashboard-metric-open"
+                className="dashboard-metric-link"
                 to={metric.to}
                 aria-label={`Lihat ${metric.label.toLocaleLowerCase("id")}`}
               >
-                <ArrowUpRight size={20} aria-hidden="true" />
+                {metric.label}
               </Link>
-            )}
+            </dt>
             <dd>{metric.value}</dd>
-            <p>{metric.description}</p>
           </div>
         ))}
       </dl>
@@ -59,7 +49,6 @@ export function DashboardView({ state, pending }: DashboardModel) {
         <section className="panel dashboard-activity" aria-labelledby="dashboard-activity-title">
           <div className="panel-header">
             <h2 id="dashboard-activity-title">Aktivitas terbaru</h2>
-            <ClockCounterClockwise size={21} className="muted" />
           </div>
           {state.events.length ? (
             <ol>
@@ -87,18 +76,15 @@ export function DashboardView({ state, pending }: DashboardModel) {
             <Empty title="Belum ada aktivitas">Aktivitas dicatat setelah Anda mulai bekerja.</Empty>
           )}
           <Link className="dashboard-more" to="/riwayat">
-            Lihat riwayat <ArrowRight size={15} />
+            Lihat riwayat <ArrowRight size={16} aria-hidden="true" />
           </Link>
         </section>
         <section className="panel dashboard-continue" aria-labelledby="dashboard-continue-title">
           <div className="panel-header">
             <h2 id="dashboard-continue-title">Lanjutkan pengadaan</h2>
-            <Link
-              className="dashboard-circle-link"
-              to="/pengadaan?baru=1"
-              aria-label="Tambah pengadaan"
-            >
-              <Plus size={18} />
+            <Link className="dashboard-add" to="/pengadaan?baru=1">
+              <Plus size={16} aria-hidden="true" />
+              Tambah pengadaan
             </Link>
           </div>
           {state.procurements.length ? (
@@ -124,7 +110,7 @@ export function DashboardView({ state, pending }: DashboardModel) {
             <Empty title="Belum ada pengadaan">Tambahkan pengadaan untuk mulai bekerja.</Empty>
           )}
           <Link className="dashboard-more" to="/pengadaan">
-            Semua pengadaan <ArrowRight size={15} />
+            Semua pengadaan <ArrowRight size={16} aria-hidden="true" />
           </Link>
         </section>
       </div>

@@ -1,5 +1,4 @@
 import { Plus } from "@phosphor-icons/react/dist/csr/Plus";
-import { Folder } from "@phosphor-icons/react/dist/csr/Folder";
 import "../../../shared/styles/focus.css";
 import { Button } from "../../../shared/ui/button";
 import { Field } from "../../../shared/ui/field";
@@ -31,9 +30,7 @@ export function ProcurementListView({
       </HeaderAction>
       <section className="panel procurement-list-panel" aria-label="Daftar pengadaan">
         <ProcurementTable items={state.procurements} search={search} onSearchChange={setSearch}>
-          <span className="procurement-list-count">
-            <Folder size={18} aria-hidden="true" /> {state.procurements.length} pengadaan
-          </span>
+          <span className="procurement-list-count">{state.procurements.length} pengadaan</span>
         </ProcurementTable>
       </section>
       <Modal

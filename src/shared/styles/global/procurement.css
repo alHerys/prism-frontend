@@ -76,41 +76,6 @@ textarea::placeholder {
 }
 
 /* Source-oriented rows and explicit review readiness. */
-.procurement-name {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  min-width: 220px;
-}
-
-.procurement-name>div {
-  min-width: 0;
-}
-
-.procurement-name a {
-  color: var(--ink);
-}
-
-.procurement-name a:hover {
-  color: var(--blue);
-}
-
-.procurement-folder {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  flex-shrink: 0;
-  border-radius: 9px;
-  background: var(--blue-soft);
-  color: var(--blue-deep);
-}
-
-.procurement-table td {
-  padding-top: 22px;
-  padding-bottom: 22px;
-}
-
 .readiness-badges {
   display: flex;
   flex-wrap: wrap;

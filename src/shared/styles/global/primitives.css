@@ -4,12 +4,6 @@
   gap: 22px;
 }
 
-.dashboard-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
-  gap: 22px;
-}
-
 .stats {
   display: grid;
   grid-template-columns: repeat(4, 1fr);

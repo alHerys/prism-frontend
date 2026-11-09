@@ -2,7 +2,6 @@ import { ArrowDown } from "@phosphor-icons/react/dist/csr/ArrowDown";
 import { ArrowUp } from "@phosphor-icons/react/dist/csr/ArrowUp";
 import { CaretLeft } from "@phosphor-icons/react/dist/csr/CaretLeft";
 import { CaretRight } from "@phosphor-icons/react/dist/csr/CaretRight";
-import { Folder } from "@phosphor-icons/react/dist/csr/Folder";
 import { MagnifyingGlass } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import { FunnelSimple } from "@phosphor-icons/react/dist/csr/FunnelSimple";
 import { X } from "@phosphor-icons/react/dist/csr/X";
@@ -50,7 +49,7 @@ function ProcurementTableMenu({
           : rectangle.bottom + 8;
       setPosition({
         top,
-        left: Math.max(16, Math.min(rectangle.right - width, window.innerWidth - width - 16)),
+        left: Math.max(16, Math.min(rectangle.left, window.innerWidth - width - 16)),
         width,
         maxHeight: Math.max(64, window.innerHeight - top - 16),
       });
@@ -68,12 +67,12 @@ function ProcurementTableMenu({
       <Dialog.Trigger asChild>
         <button
           ref={trigger}
-          className="procurement-filter-trigger"
+          className="btn procurement-filter-trigger"
           aria-label="Filter dan urutkan pengadaan"
           data-filtered={status !== "all"}
         >
           <FunnelSimple size={17} aria-hidden="true" />
-          <span className="procurement-filter-label">Filter</span>
+          Filter
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>
@@ -206,6 +205,15 @@ export function ProcurementTableView({
             }}
           />
         </div>
+        <ProcurementTableMenu
+          sortKey={sortKey}
+          setSortKey={setSortKey}
+          ascending={ascending}
+          setAscending={setAscending}
+          status={status}
+          setStatus={setStatus}
+          setPage={setPage}
+        />
         {children}
       </div>
       <div className="table-wrap">
@@ -235,17 +243,8 @@ export function ProcurementTableView({
                   </button>
                 </th>
               ))}
-              <th scope="col" className="procurement-table-actions-heading">
+              <th scope="col">
                 <span className="sr-only">Buka pengadaan</span>
-                <ProcurementTableMenu
-                  sortKey={sortKey}
-                  setSortKey={setSortKey}
-                  ascending={ascending}
-                  setAscending={setAscending}
-                  status={status}
-                  setStatus={setStatus}
-                  setPage={setPage}
-                />
               </th>
             </tr>
           </thead>
@@ -255,17 +254,12 @@ export function ProcurementTableView({
                 <tr key={p.id}>
                   <td>
                     <div className="procurement-name">
-                      <span className="procurement-folder">
-                        <Folder size={22} />
-                      </span>
-                      <div>
-                        <Link to={`/pengadaan/${p.id}`}>
-                          <strong>{p.name}</strong>
-                        </Link>
-                        <small>
-                          {p.number} · {p.functionName}
-                        </small>
-                      </div>
+                      <Link to={`/pengadaan/${p.id}`}>
+                        <strong>{p.name}</strong>
+                      </Link>
+                      <small>
+                        {p.number} · {p.functionName}
+                      </small>
                     </div>
                   </td>
                   <td>{state.vendors.filter((v) => v.procurementId === p.id).length} vendor</td>

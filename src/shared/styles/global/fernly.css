@@ -86,16 +86,9 @@ h3 {
   min-width: 0;
 }
 
-.procurement-folder {
-  background: var(--accent-soft);
-  color: var(--accent);
-  border-radius: 50%;
-}
-
 @media (max-width: 1023px) {
 
-  .grid,
-  .dashboard-grid {
+  .grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }
