@@ -5,7 +5,7 @@ import { useDocumentsData } from "./binding";
 import { date, kindLabel } from "../../../shared/formatting/display";
 import type { DocumentRecord } from "../domain/models";
 import "../../../shared/styles/focus.css";
-import "../../../shared/styles/fernly-evaluation.css";
+import "./upload/upload-panel.css";
 import { EmptyState as Empty } from "../../../shared/ui/empty-state";
 import { Status } from "../../../shared/ui/status";
 

@@ -6,7 +6,6 @@ import { HEALeaderboard } from "./HEALeaderboard";
 import { HEAReportDialog } from "./HEAReportDialog";
 import "../../../shared/styles/focus.css";
 import "../../../shared/styles/evaluation.css";
-import "../../../shared/styles/fernly-evaluation.css";
 import type { ResultPanelModel } from "./view-models";
 
 export function ResultPanelView({ s, busy, detail, setDetail, exportResult }: ResultPanelModel) {

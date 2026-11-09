@@ -5,7 +5,7 @@ import type { PriceEmptyReason } from "../application/vendor-result";
 import { EmptyState } from "../../../shared/ui/empty-state";
 import { SelectField } from "../../../shared/ui/select-field";
 import "../../../shared/styles/evaluation.css";
-import "../../../shared/styles/fernly-evaluation.css";
+import "../../../shared/styles/price-deviation.css";
 
 const guidance: Record<
   PriceEmptyReason,

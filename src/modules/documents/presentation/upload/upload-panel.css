@@ -75,3 +75,11 @@
     padding: 24px 16px;
   }
 }
+
+.fernly-documents .table {
+  min-width: 680px;
+}
+
+.fernly-documents .table small {
+  margin-top: 4px;
+}

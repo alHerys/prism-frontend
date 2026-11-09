@@ -17,7 +17,7 @@ function CompositionPie({ label, rows }: { label: string; rows: ResultRow[] }) {
             role="img"
             aria-label={`${percent(composition.unequalPercent)} timpang, ${percent(composition.equalPercent)} tidak timpang`}
             style={{
-              background: `conic-gradient(#a75a06 0% ${composition.unequalPercent}%, var(--accent) ${composition.unequalPercent}% 100%)`,
+              background: `conic-gradient(var(--prism-color-pending) 0% ${composition.unequalPercent}%, var(--prism-color-brand) ${composition.unequalPercent}% 100%)`,
             }}
           />
           <dl className="price-composition-legend">
