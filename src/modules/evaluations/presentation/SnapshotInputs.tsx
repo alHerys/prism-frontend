@@ -1,4 +1,4 @@
-import "../../../shared/styles/bank.css";
+import "../../../shared/styles/snapshot.css";
 const categoryLabel: Record<string, string> = {
   MATERIAL: "Material",
   SERVICE: "Jasa",

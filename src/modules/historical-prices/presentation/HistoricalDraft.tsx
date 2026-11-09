@@ -2,7 +2,7 @@ import { DataTable } from "../../../shared/ui/data-table";
 import { CheckCircle } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import { FileXls } from "@phosphor-icons/react/dist/csr/FileXls";
 import { bankMoney as money } from "../../../shared/formatting/display";
-import "../../../shared/styles/bank.css";
+import "./bank.css";
 import type { BankPageModel } from "./view-models";
 export function HistoricalDraft({
   functionName,

@@ -1,7 +1,7 @@
 import { Sparkle } from "@phosphor-icons/react/dist/csr/Sparkle";
 import { bankMoney as money, exactMoney } from "../../../shared/formatting/display";
 import { useWorkspaceTime } from "../../../shared/ui/workspace-time";
-import "../../../shared/styles/bank.css";
+import "./bank.css";
 import type { BankPageModel } from "./view-models";
 export function HistoricalEstimate({
   busy,

@@ -1,5 +1,5 @@
 import { CloudArrowUp } from "@phosphor-icons/react/dist/csr/CloudArrowUp";
-import "../../../shared/styles/bank.css";
+import "./bank.css";
 import type { BankPageModel } from "./view-models";
 export function HistoricalUpload({
   state,

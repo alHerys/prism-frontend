@@ -1,6 +1,6 @@
 import { CircleNotch } from "@phosphor-icons/react/dist/csr/CircleNotch";
 import { Plus } from "@phosphor-icons/react/dist/csr/Plus";
-import "../../../shared/styles/bank.css";
+import "./bank.css";
 import { HeaderAction } from "../../../shared/ui/header-action";
 import { HistoricalDraft } from "./HistoricalDraft";
 import { HistoricalEstimate } from "./HistoricalEstimate";
