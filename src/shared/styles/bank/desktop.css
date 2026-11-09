@@ -8,28 +8,7 @@
   padding-right: 24px;
 }
 
-.bank-history .bank-filters {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(115px, 1fr)) minmax(200px, 1.5fr);
-}
-
-.bank-history .bank-search {
-  min-width: 0;
-}
-
 @media (min-width: 640px) and (max-width: 1023px) {
-  .bank-history .bank-filters {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .bank-history .bank-search {
-    grid-column: 1/-1;
-  }
-
-  .bank-stat-strip {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
   .bank-price-stats {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -39,35 +18,15 @@
   }
 
   .bank-two-col,
-  .bank-estimate-layout,
-  .history-workspace,
-  .history-stat-layout {
+  .bank-estimate-layout {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (max-width: 639px) {
-
   .bank-page,
   .bank-page .page-tab-content {
     gap: 16px;
-  }
-
-  .bank-filters,
-  .bank-history .bank-filters {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    padding: 18px;
-    gap: 14px;
-  }
-
-  .bank-filters .bank-search {
-    grid-column: 1/-1;
-    min-width: 0;
-  }
-
-  .bank-filters .field {
-    min-width: 0;
   }
 
   .bank-page .field input,
@@ -83,9 +42,7 @@
   .bank-details,
   .bank-draft-form,
   .bank-figure,
-  .bank-estimate-summary,
-  .history-timeline,
-  .history-context {
+  .bank-estimate-summary {
     padding-left: 20px;
     padding-right: 20px;
   }
@@ -100,9 +57,7 @@
   }
 
   .bank-two-col,
-  .bank-estimate-layout,
-  .history-workspace,
-  .history-stat-layout {
+  .bank-estimate-layout {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -117,15 +72,6 @@
 
   .bank-publication-stages li {
     width: 100%;
-  }
-
-  .bank-stat-strip {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-  }
-
-  .bank-stat-strip>div {
-    padding: 18px;
   }
 
   .bank-price-stats {
@@ -155,11 +101,6 @@
 
   .bank-chart-phone text {
     font-size: 15px;
-  }
-
-  .bank-bars {
-    padding: 24px 20px;
-    gap: 16px;
   }
 
   .bank-reference-selection {
@@ -192,9 +133,5 @@
 
   .bank-input-details {
     margin: 20px;
-  }
-
-  .history-event {
-    column-gap: 12px;
   }
 }

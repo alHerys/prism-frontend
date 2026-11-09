@@ -1,5 +1,5 @@
 import { MagnifyingGlass } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
-import "../../shared/styles/bank.css";
+import "./history.css";
 import { PageTabs } from "../../shared/ui/page-tabs";
 import { moduleLabel } from "./history-labels";
 import { HistoryActivity } from "./HistoryActivity";
@@ -28,7 +28,7 @@ export function HistoryPageView({
   procurementName,
 }: HistoryPageModel) {
   return (
-    <div className="page bank-page bank-history">
+    <div className="page history-page bank-history">
       <p className="history-date-basis muted">
         Rentang tanggal dan pengelompokan aktivitas menggunakan WIB. Waktu setiap aktivitas
         mengikuti zona waktu profil.
@@ -39,7 +39,7 @@ export function HistoryPageView({
         items={["Aktivitas", "Statistik Aktivitas"].map((label) => ({ label, value: label }))}
         onValueChange={setTab}
       >
-        <section className="bank-filters" aria-label="Filter riwayat">
+        <section className="history-filters" aria-label="Filter riwayat">
           <label className="field">
             Modul
             <select value={module} onChange={(e) => setModule(e.target.value)}>
@@ -75,7 +75,7 @@ export function HistoryPageView({
               onChange={(e) => setEnd(e.target.value)}
             />
           </label>
-          <label className="bank-search">
+          <label className="search history-search">
             <MagnifyingGlass size={17} />
             <input
               aria-label="Cari aktivitas"

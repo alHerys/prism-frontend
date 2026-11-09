@@ -2,8 +2,8 @@ import { ActivityIcon } from "../../shared/ui/activity-icon";
 import { CalendarBlank } from "@phosphor-icons/react/dist/csr/CalendarBlank";
 import { historyChartDay, localDay } from "../../shared/formatting/display";
 import { useWorkspaceTime } from "../../shared/ui/workspace-time";
-import "../../shared/styles/bank.css";
-import { Empty } from "./Empty";
+import { EmptyState } from "../../shared/ui/empty-state";
+import "./history.css";
 import { eventLabel, moduleLabel } from "./history-labels";
 import type { HistoryPageModel } from "./view-models";
 
@@ -26,16 +26,16 @@ export function HistoryActivity({
   return (
     <div className="history-workspace">
       <section className="panel">
-        <div className="bank-section-heading">
+        <div className="panel-header">
           <h2>Catatan aktivitas</h2>
-          <span className="bank-count">{events.length} aktivitas</span>
+          <span className="history-count">{events.length} aktivitas</span>
         </div>
         {events.length ? (
           <div className="history-timeline">
             {[...days].map(([day, dayEvents]) => (
               <section className="history-day" key={day} aria-label={historyChartDay(day)}>
                 <h3>
-                  <CalendarBlank size={18} aria-hidden="true" />
+                  <CalendarBlank size={16} aria-hidden="true" />
                   {historyChartDay(day)}
                 </h3>
                 <ol>
@@ -49,12 +49,12 @@ export function HistoryActivity({
                           <strong>{event.summary}</strong>
                           <time dateTime={event.createdAt}>{time(event.createdAt)}</time>
                         </div>
-                        <div className="muted bank-meta">
+                        <div className="history-event-type">
                           {eventLabel[event.type] ?? "Perubahan data"}
                         </div>
                         <div className="history-event-meta">
                           <span>{procurementName(event.procurementId)}</span>
-                          <span className="badge">{moduleLabel[event.module]}</span>
+                          <span>{moduleLabel[event.module]}</span>
                         </div>
                       </div>
                     </li>
@@ -64,14 +64,13 @@ export function HistoryActivity({
             ))}
           </div>
         ) : (
-          <Empty
-            title="Belum ada aktivitas pada pilihan ini"
-            text="Ubah filter atau mulai pekerjaan melalui Pengadaan dan Bank Data OE."
-          />
+          <EmptyState title="Belum ada aktivitas pada pilihan ini">
+            Ubah filter atau mulai pekerjaan melalui Pengadaan dan Bank Data OE.
+          </EmptyState>
         )}
       </section>
       <aside className="panel" aria-label="Ringkasan aktivitas terfilter">
-        <div className="bank-section-heading">
+        <div className="panel-header">
           <h2>Dalam pilihan ini</h2>
         </div>
         <div className="history-context">
@@ -89,7 +88,7 @@ export function HistoryActivity({
               <dd>{procurementCount}</dd>
             </div>
           </dl>
-          <p className="muted">Ringkasan mengikuti pencarian dan filter di atas.</p>
+          <p>Ringkasan mengikuti pencarian dan filter di atas.</p>
         </div>
       </aside>
     </div>

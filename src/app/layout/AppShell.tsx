@@ -22,7 +22,6 @@ import { useWorkspacePreferences } from "../../shared/ui/workspace-preferences";
 import { useHelpSearch } from "../../shared/ui/help-search";
 import { useToast } from "../../shared/ui/toast-provider";
 import { useWorkspaceShortcuts } from "./useWorkspaceShortcuts";
-import "../../shared/styles/features/workspace.css";
 
 const descriptions: Record<string, string> = {
   "/": "Pantau pengadaan, pemeriksaan dokumen, dan pekerjaan yang perlu ditindaklanjuti.",

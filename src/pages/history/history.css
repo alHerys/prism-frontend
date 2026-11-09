@@ -1,0 +1,392 @@
+.history-page {
+  min-width: 0;
+}
+
+.history-page .page-tabs-root {
+  min-width: 0;
+}
+
+.history-page .tabs {
+  margin-bottom: 16px;
+}
+
+.history-page .page-tab-content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.history-date-basis {
+  max-width: 75ch;
+  margin: 0 0 16px;
+  color: var(--prism-color-muted);
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
+  letter-spacing: var(--prism-text-caption-tracking);
+}
+
+/* Panels are flush so tables and timelines can run edge to edge; the header and body pad themselves. */
+.history-page .panel {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.history-page .panel-header {
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 16px 20px;
+}
+
+.history-count {
+  color: var(--prism-color-muted);
+  font-size: var(--prism-text-body-size);
+  line-height: var(--prism-text-body-line);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Filters */
+.history-filters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(120px, 1fr)) minmax(200px, 1.5fr);
+  gap: 12px 16px;
+  align-items: end;
+  padding: 16px 20px;
+  border: 1px solid var(--prism-color-line);
+  border-radius: var(--prism-radius-card);
+  background: var(--prism-color-surface);
+}
+
+.history-filters .field {
+  min-width: 0;
+  margin: 0;
+  color: var(--prism-color-ink);
+  font-size: var(--prism-text-body-size);
+  line-height: var(--prism-text-body-line);
+}
+
+.history-filters :is(.field input, .field select, .search input) {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+}
+
+.history-search {
+  min-width: 0;
+}
+
+/* The wrapper already shows the focus ring. */
+.history-search input:focus-visible {
+  outline: 0;
+}
+
+/* Activity */
+.history-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .history-page .history-workspace > aside {
+    position: sticky;
+    top: 20px;
+    max-height: calc(100dvh - 40px);
+    overflow: auto;
+  }
+}
+
+.history-timeline {
+  padding: 0 20px 20px;
+}
+
+.history-day + .history-day {
+  margin-top: 20px;
+}
+
+.history-day h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+  color: var(--prism-color-muted);
+  font-size: var(--prism-text-body-size);
+  line-height: var(--prism-text-body-line);
+  font-weight: var(--prism-text-panel-weight);
+  letter-spacing: var(--prism-text-body-tracking);
+}
+
+.history-day ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history-event {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  column-gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--prism-color-line);
+}
+
+.history-event:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+/* The icon stands alone, without a container; this class is shared with the Bank Data OE documents. */
+.history-event .bank-document-icon {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 0;
+  background: none;
+  color: var(--prism-color-muted);
+}
+
+.history-event-content {
+  min-width: 0;
+}
+
+.history-event-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+
+.history-event-heading strong {
+  min-width: 0;
+  color: var(--prism-color-ink);
+  font-size: var(--prism-text-body-size);
+  line-height: var(--prism-text-body-line);
+  font-weight: var(--prism-text-panel-weight);
+  overflow-wrap: anywhere;
+}
+
+.history-event-heading time {
+  color: var(--prism-color-muted);
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
+  letter-spacing: var(--prism-text-caption-tracking);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.history-event-type,
+.history-event-meta {
+  color: var(--prism-color-muted);
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
+  letter-spacing: var(--prism-text-caption-tracking);
+}
+
+.history-event-type {
+  margin-top: 2px;
+}
+
+.history-event-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+
+.history-event-meta span + span::before {
+  content: "\00b7";
+  margin-right: 8px;
+}
+
+/* Summary beside the activity list */
+.history-context {
+  padding: 0 20px 20px;
+}
+
+.history-context dl {
+  margin: 0 0 12px;
+}
+
+.history-context dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--prism-color-line);
+}
+
+.history-context dl > div:first-child {
+  padding-top: 0;
+}
+
+.history-context dl > div:last-child {
+  border-bottom: 0;
+}
+
+.history-context dt {
+  color: var(--prism-color-muted);
+  font-size: var(--prism-text-body-size);
+  line-height: var(--prism-text-body-line);
+}
+
+.history-context dd {
+  min-width: 48px;
+  margin: 0;
+  color: var(--prism-color-ink);
+  font-size: var(--prism-text-title-size);
+  line-height: var(--prism-text-title-line);
+  font-weight: var(--prism-text-title-weight);
+  letter-spacing: var(--prism-text-title-tracking);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.history-context p {
+  margin: 0;
+  color: var(--prism-color-muted);
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
+  letter-spacing: var(--prism-text-caption-tracking);
+}
+
+/* Statistics */
+.history-summary {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.history-summary > div {
+  min-width: 0;
+  padding: 16px 20px;
+  border-radius: var(--prism-radius-card);
+  background: var(--prism-color-summary);
+}
+
+.history-summary span {
+  display: block;
+  color: var(--prism-color-ink);
+  font-size: var(--prism-text-body-size);
+  line-height: var(--prism-text-body-line);
+}
+
+.history-summary strong {
+  display: block;
+  margin-top: 4px;
+  color: var(--prism-color-ink);
+  font-size: var(--prism-text-title-size);
+  line-height: var(--prism-text-title-line);
+  font-weight: var(--prism-text-title-weight);
+  letter-spacing: var(--prism-text-title-tracking);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.history-stat-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(260px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.history-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  min-height: 240px;
+  padding: 8px 20px 20px;
+  overflow-x: auto;
+}
+
+.history-bar-column {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 42px;
+  color: var(--prism-color-muted);
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
+  letter-spacing: var(--prism-text-caption-tracking);
+  font-variant-numeric: tabular-nums;
+}
+
+.history-bar-column strong {
+  color: var(--prism-color-ink);
+  font-size: var(--prism-text-body-size);
+  line-height: var(--prism-text-body-line);
+  font-weight: var(--prism-text-panel-weight);
+}
+
+.history-bar {
+  width: min(100%, 48px);
+  background: var(--prism-color-brand);
+  border-top-left-radius: var(--prism-radius-control);
+  border-top-right-radius: var(--prism-radius-control);
+}
+
+.history-table :is(th, td):first-child {
+  padding-left: 20px;
+}
+
+.history-table :is(th, td):last-child {
+  padding-right: 20px;
+}
+
+@media (min-width: 640px) and (max-width: 1023px) {
+  .history-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .history-search {
+    grid-column: 1 / -1;
+  }
+
+  .history-summary {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1023px) {
+  .history-workspace,
+  .history-stat-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 639px) {
+  .history-filters {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+  }
+
+  .history-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .history-summary > div {
+    padding: 12px 16px;
+  }
+
+  .history-page .panel-header,
+  .history-timeline,
+  .history-context {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .history-bars {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
