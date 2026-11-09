@@ -5,6 +5,11 @@ import { Link } from "react-router";
 import { useWorkspaceTime } from "../../shared/ui/workspace-time";
 import { EmptyState as Empty } from "../../shared/ui/empty-state";
 import { ActivityIcon } from "../../shared/ui/activity-icon";
+import { HeaderAction } from "../../shared/ui/header-action";
+import {
+  currentProcurementStage,
+  procurementStageLabels,
+} from "../../modules/procurement/application/stage";
 import type { DashboardModel } from "./view-models";
 import "./dashboard.css";
 
@@ -29,6 +34,12 @@ export function DashboardView({ state, pending }: DashboardModel) {
   ];
   return (
     <div className="page dashboard-page">
+      <HeaderAction>
+        <Link className="btn primary" to="/pengadaan?baru=1">
+          <Plus />
+          Tambah pengadaan
+        </Link>
+      </HeaderAction>
       <dl className="dashboard-overview" aria-label="Ringkasan ruang kerja">
         {metrics.map((metric) => (
           <div key={metric.label} className="dashboard-metric">
@@ -82,10 +93,6 @@ export function DashboardView({ state, pending }: DashboardModel) {
         <section className="panel dashboard-continue" aria-labelledby="dashboard-continue-title">
           <div className="panel-header">
             <h2 id="dashboard-continue-title">Lanjutkan pengadaan</h2>
-            <Link className="dashboard-add" to="/pengadaan?baru=1">
-              <Plus size={16} aria-hidden="true" />
-              Tambah pengadaan
-            </Link>
           </div>
           {state.procurements.length ? (
             <ul className="dashboard-procurement-list">
@@ -94,6 +101,7 @@ export function DashboardView({ state, pending }: DashboardModel) {
                   <Link
                     to={`/pengadaan/${procurement.id}`}
                     aria-label={`Lanjutkan ${procurement.name}`}
+                    aria-describedby={`dashboard-stage-${procurement.id}`}
                   >
                     <span className="dashboard-procurement-icon">
                       <Folder size={20} aria-hidden="true" />
@@ -101,6 +109,17 @@ export function DashboardView({ state, pending }: DashboardModel) {
                     <div>
                       <strong>{procurement.name}</strong>
                       <small>{procurement.number}</small>
+                      <small
+                        className="dashboard-procurement-stage"
+                        id={`dashboard-stage-${procurement.id}`}
+                      >
+                        Tahap:{" "}
+                        {
+                          procurementStageLabels[
+                            currentProcurementStage(procurement.id, state.snapshots)
+                          ]
+                        }
+                      </small>
                     </div>
                   </Link>
                 </li>

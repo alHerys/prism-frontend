@@ -5,6 +5,7 @@ import "../../shared/styles/focus.css";
 import { EmptyState as Empty } from "../../shared/ui/empty-state";
 import { Modal } from "../../shared/ui/modal";
 import { HEAPanel } from "../../modules/hea/presentation/HEAPanel";
+import { procurementStageLabels } from "../../modules/procurement/application/stage";
 import { PDPanel } from "../../modules/price-deviation/presentation/PDPanel";
 import type { ProcurementDetailModel } from "./view-models";
 import { ProcurementWorkspace } from "./ProcurementWorkspace";
@@ -33,13 +34,13 @@ export function ProcurementDetailView({
   const stages = [
     {
       value: "ringkasan",
-      label: "Identitas & vendor",
+      label: procurementStageLabels.ringkasan,
       detail: `${vendors.length} vendor`,
       current: tab === "ringkasan",
     },
     {
       value: "hea",
-      label: "Evaluasi",
+      label: procurementStageLabels.hea,
       detail: "HEA atau Harga Timpang",
       current: tab === "hea" || tab === "harga",
     },

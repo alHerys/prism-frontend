@@ -170,6 +170,7 @@ export function AppShell() {
           <ShellSearchHeader
             isHelp={isHelp}
             isDashboard={location.pathname === "/"}
+            showSearch={location.pathname !== "/pengadaan"}
             query={isHelp ? helpSearch.query : search}
             onQueryChange={isHelp ? helpSearch.setQuery : setSearch}
             onSubmit={() => {

@@ -132,7 +132,7 @@ const firstLevelPages = [
   ["/tidak-ada", "Halaman tidak ditemukan"],
 ] as const;
 const primaryAction: Record<(typeof firstLevelPages)[number][0], string[]> = {
-  "/": [],
+  "/": ["Tambah pengadaan"],
   "/pengadaan": ["Tambah pengadaan"],
   "/bank": ["Buat estimasi"],
   "/riwayat": [],
@@ -167,11 +167,15 @@ test("first-level pages share the solid sidebar, white topbar and one primary ac
 
     const topbar = page.locator(".topbar");
     await expect(topbar).toHaveCSS("background-color", white);
-    const search = (await page.getByRole("search").boundingBox())!;
     const profile = (await page
       .getByRole("link", { name: "Buka profil ruang kerja" })
       .boundingBox())!;
-    expect(search.x + search.width).toBeLessThan(profile.x);
+    if (url === "/pengadaan") {
+      await expect(page.getByRole("search")).toHaveCount(0);
+    } else {
+      const search = (await page.getByRole("search").boundingBox())!;
+      expect(search.x + search.width).toBeLessThan(profile.x);
+    }
 
     const logo = sidebar.getByRole("img", { name: "PRISM" }).first();
     await expect(logo).toHaveAttribute("src", "/prism-white-expand.svg");
@@ -187,7 +191,7 @@ test("first-level pages share the solid sidebar, white topbar and one primary ac
     expect(logoutBounds.y + logoutBounds.height).toBeGreaterThan(768 * 0.75);
 
     await expect(page.locator(".btn.primary:visible")).toHaveText(primaryAction[url]);
-    if (url === "/pengadaan" || url === "/bank") {
+    if (url === "/" || url === "/pengadaan" || url === "/bank") {
       const action = (await page.locator("#page-header-actions .btn").boundingBox())!;
       const titleBounds = (await heading.boundingBox())!;
       expect(action.x).toBeGreaterThan(titleBounds.x);

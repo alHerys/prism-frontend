@@ -5,6 +5,7 @@ import {
   useProcurementCommands,
   useProcurementData,
 } from "../../modules/procurement/presentation/binding";
+import { currentProcurementStage } from "../../modules/procurement/application/stage";
 import { errorMessage } from "../../shared/kernel/error-message";
 import { useToast } from "../../shared/ui/toast-provider";
 
@@ -17,9 +18,7 @@ export function useProcurementDetail(): ProcurementDetailModel {
   const [params, setParams] = useSearchParams();
   const requestedTab = params.get("tab");
   const replacementTab = requestedTab ? retiredTabs[requestedTab] : undefined;
-  const defaultTab = state.snapshots.some((s) => s.procurementId === id && s.module === "HEA")
-    ? "hea"
-    : "ringkasan";
+  const defaultTab = currentProcurementStage(id, state.snapshots);
   const tab = replacementTab || requestedTab || defaultTab;
   useEffect(() => {
     if (!replacementTab) return;

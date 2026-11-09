@@ -7,7 +7,6 @@ import { FunnelSimple } from "@phosphor-icons/react/dist/csr/FunnelSimple";
 import { X } from "@phosphor-icons/react/dist/csr/X";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useId, useLayoutEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { SelectField } from "../../../shared/ui/select-field";
 import { EmptyState as Empty } from "../../../shared/ui/empty-state";
@@ -180,8 +179,8 @@ export function ProcurementTableView({
   pages,
   current,
   shown,
-  children,
-}: ProcurementTableModel & { children?: ReactNode }) {
+  filtered,
+}: ProcurementTableModel) {
   const sort = (key: ProcurementSortKey) => {
     if (key === sortKey) setAscending((value) => !value);
     else {
@@ -197,6 +196,7 @@ export function ProcurementTableView({
           <MagnifyingGlass aria-hidden="true" />
           <input
             aria-label={searchLabel}
+            data-workspace-search
             placeholder="Cari nama, nomor, vendor, fungsi, atau dokumen"
             value={search}
             onChange={(e) => {
@@ -214,7 +214,9 @@ export function ProcurementTableView({
           setStatus={setStatus}
           setPage={setPage}
         />
-        {children}
+        {filtered.length > 0 && (
+          <span className="procurement-list-count">{filtered.length} pengadaan</span>
+        )}
       </div>
       <div className="table-wrap">
         <table className="table procurement-table">

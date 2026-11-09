@@ -29,9 +29,7 @@ export function ProcurementListView({
         </Button>
       </HeaderAction>
       <section className="panel procurement-list-panel" aria-label="Daftar pengadaan">
-        <ProcurementTable items={state.procurements} search={search} onSearchChange={setSearch}>
-          <span className="procurement-list-count">{state.procurements.length} pengadaan</span>
-        </ProcurementTable>
+        <ProcurementTable items={state.procurements} search={search} onSearchChange={setSearch} />
       </section>
       <Modal
         open={open}

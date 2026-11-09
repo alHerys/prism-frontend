@@ -67,17 +67,6 @@
   margin: 0;
 }
 
-.dashboard-add {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 8px;
-  border-radius: var(--prism-radius-control);
-  color: var(--prism-color-brand);
-  font-size: var(--prism-text-body-size);
-  line-height: var(--prism-text-body-line);
-}
-
 .dashboard-activity ol,
 .dashboard-procurement-list {
   margin: 0;
@@ -141,6 +130,10 @@
   line-height: var(--prism-text-caption-line);
   letter-spacing: var(--prism-text-caption-tracking);
   overflow-wrap: anywhere;
+}
+
+.dashboard-procurement-list small.dashboard-procurement-stage {
+  color: var(--prism-color-ink);
 }
 
 .dashboard-more {

@@ -32,9 +32,13 @@ export function useWorkspaceShortcuts(search: RefObject<HTMLInputElement | null>
       const commandSearch =
         key === "k" && (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey;
 
-      if (commandSearch && search.current) {
+      // A page without the topbar search offers its own field to the same shortcuts.
+      const searchField =
+        search.current ?? document.querySelector<HTMLInputElement>("[data-workspace-search]");
+
+      if (commandSearch && searchField) {
         event.preventDefault();
-        search.current.focus();
+        searchField.focus();
         prefixAt = 0;
         return;
       }
@@ -53,9 +57,9 @@ export function useWorkspaceShortcuts(search: RefObject<HTMLInputElement | null>
         return;
       }
 
-      if (key === "/" && search.current) {
+      if (key === "/" && searchField) {
         event.preventDefault();
-        search.current.focus();
+        searchField.focus();
         prefixAt = 0;
         return;
       }

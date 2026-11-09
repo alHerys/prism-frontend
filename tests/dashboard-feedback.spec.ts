@@ -25,7 +25,7 @@ test("requested composition and honest metric states fit desktop and breakpoint 
   // Summary cards hold only a label and a number, on the pale brand tint without a line.
   await expect(page.locator(".dashboard-metric p, .dashboard-metric svg")).toHaveCount(0);
   for (const card of await page.locator(".dashboard-metric").all()) {
-    await expect(card).toHaveCSS("background-color", "rgb(233, 238, 246)");
+    await expect(card).toHaveCSS("background-color", "rgb(207, 219, 238)");
     await expect(card).toHaveCSS("background-image", "none");
     await expect(card).toHaveCSS("border-top-width", "0px");
     await expect(card).toHaveCSS("box-shadow", "none");
@@ -42,7 +42,17 @@ test("requested composition and honest metric states fit desktop and breakpoint 
   }
   await expect(page.locator(".dashboard-metric-trend,.dashboard-trend-change")).toHaveCount(0);
   await expect(page.locator(".dashboard-grid > section").first()).toHaveClass(/dashboard-activity/);
-  await expect(page.locator("#page-header-actions > a")).toHaveCount(0);
+  // The one primary action sits in the title row, and each procurement names its stage.
+  await expect(page.locator("#page-header-actions > a.btn.primary")).toHaveText("Tambah pengadaan");
+  await expect(page.locator(".dashboard-continue .btn.primary")).toHaveCount(0);
+  await expect(page.locator(".dashboard-continue a[href$='baru=1']")).toHaveCount(0);
+  const continueRows = page.locator(".dashboard-procurement-list li");
+  await expect(continueRows).toHaveCount(3);
+  for (const row of await continueRows.all()) {
+    await expect(row.locator(".dashboard-procurement-stage")).toHaveText(
+      /^Tahap: (Identitas & vendor|Evaluasi)$/,
+    );
+  }
   await expect(page.locator(".dashboard-activity li")).toHaveCount(4);
   await expect(page.locator(".dashboard-activity time[datetime]")).toHaveCount(4);
   const icons = await page
@@ -93,7 +103,7 @@ test("adding a real procurement increments the workspace count and preserves dri
   await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
   const metric = page.locator(".dashboard-metric").filter({ hasText: "Pengadaan aktif" });
   await page
-    .getByRole("region", { name: "Lanjutkan pengadaan", exact: true })
+    .locator("#page-header-actions")
     .getByRole("link", { name: "Tambah pengadaan", exact: true })
     .click();
   await page.getByLabel("Nama pengadaan", { exact: true }).fill("Pengadaan statistik nyata");
@@ -161,4 +171,61 @@ test("the procurement list keeps its filter above the table with compact rows", 
       }),
     )
     .toBe(true);
+});
+
+test("the procurement list relies on its table search, counts honestly and opens whole rows", async ({
+  page,
+}) => {
+  await page.goto("/pengadaan");
+  const panel = page.getByRole("region", { name: "Daftar pengadaan", exact: true });
+  const table = panel.getByRole("table");
+  const search = panel.getByRole("textbox", { name: "Cari pengadaan", exact: true });
+  const count = panel.locator(".procurement-list-count");
+  await expect(table.locator("tbody tr")).toHaveCount(3);
+  await expect(page.getByRole("search")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Buka profil ruang kerja" })).toBeVisible();
+
+  await page.keyboard.press("Control+k");
+  await expect(search).toBeFocused();
+  await page.getByRole("heading", { level: 1, name: "Pengadaan", exact: true }).click();
+  await page.keyboard.press("/");
+  await expect(search).toBeFocused();
+
+  await expect(count).toHaveText("3 pengadaan");
+  await search.fill("Penggantian Jalur Pipa");
+  await expect(table.locator("tbody tr")).toHaveCount(2);
+  await expect(count).toHaveText("2 pengadaan");
+  await search.fill("tidak ada yang cocok");
+  await expect(panel.getByText("Pengadaan tidak ditemukan", { exact: true })).toBeVisible();
+  await expect(count).toHaveCount(0);
+  await expect(panel.getByText(/\d+ pengadaan$/)).toHaveCount(0);
+  await search.fill("");
+  await expect(table.locator("tbody tr")).toHaveCount(3);
+
+  // A click anywhere on the row and Enter on its link reach the same page, with no new Tab stop.
+  const row = table.locator("tbody tr").first();
+  const destination = await row.getByRole("link").first().getAttribute("href");
+  await expect(row.locator("a, button, [tabindex]")).toHaveCount(2);
+  const vendorCell = (await row.locator("td").nth(1).boundingBox())!;
+  await page.mouse.click(vendorCell.x + vendorCell.width / 2, vendorCell.y + vendorCell.height / 2);
+  await expect(page).toHaveURL(new RegExp(`${destination}(\\?|$)`));
+  await page.goBack();
+  await row.getByRole("link").first().focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(new RegExp(`${destination}(\\?|$)`));
+});
+
+test("the pagination row wraps so the next page stays reachable on a phone with 200% text", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/pengadaan");
+  const panel = page.getByRole("region", { name: "Daftar pengadaan", exact: true });
+  await expect(panel.getByRole("table").locator("tbody tr")).toHaveCount(3);
+  await page.addStyleTag({ content: "html { font-size: 200%; }" });
+  const next = panel.getByRole("button", { name: "Selanjutnya", exact: true });
+  await next.scrollIntoViewIfNeeded();
+  const [nextBox, panelBox] = await Promise.all([next.boundingBox(), panel.boundingBox()]);
+  expect(nextBox!.x).toBeGreaterThanOrEqual(panelBox!.x);
+  expect(nextBox!.x + nextBox!.width).toBeLessThanOrEqual(panelBox!.x + panelBox!.width);
 });

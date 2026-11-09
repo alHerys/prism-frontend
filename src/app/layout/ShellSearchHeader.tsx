@@ -4,6 +4,7 @@ import { Link } from "react-router";
 export function ShellSearchHeader({
   isHelp,
   isDashboard,
+  showSearch,
   query,
   onQueryChange,
   onSubmit,
@@ -13,6 +14,7 @@ export function ShellSearchHeader({
 }: {
   isHelp: boolean;
   isDashboard: boolean;
+  showSearch: boolean;
   query: string;
   onQueryChange: (query: string) => void;
   onSubmit: () => void;
@@ -22,30 +24,32 @@ export function ShellSearchHeader({
 }) {
   return (
     <>
-      <form
-        className="shell-search"
-        role="search"
-        onSubmit={(event) => {
-          event.preventDefault();
-          onSubmit();
-        }}
-      >
-        <MagnifyingGlass size={20} aria-hidden="true" />
-        <input
-          ref={searchInput}
-          aria-label={
-            isHelp
-              ? "Cari artikel bantuan"
-              : isDashboard
-                ? "Cari pengadaan"
-                : "Cari pengadaan di ruang kerja"
-          }
-          name="cari"
-          placeholder={isHelp ? "Cari artikel bantuan…" : "Cari pengadaan…"}
-          value={query}
-          onChange={(event) => onQueryChange(event.target.value)}
-        />
-      </form>
+      {showSearch && (
+        <form
+          className="shell-search"
+          role="search"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onSubmit();
+          }}
+        >
+          <MagnifyingGlass size={20} aria-hidden="true" />
+          <input
+            ref={searchInput}
+            aria-label={
+              isHelp
+                ? "Cari artikel bantuan"
+                : isDashboard
+                  ? "Cari pengadaan"
+                  : "Cari pengadaan di ruang kerja"
+            }
+            name="cari"
+            placeholder={isHelp ? "Cari artikel bantuan…" : "Cari pengadaan…"}
+            value={query}
+            onChange={(event) => onQueryChange(event.target.value)}
+          />
+        </form>
+      )}
       <div className="shell-context">
         <Link to="/pengaturan" className="workspace-profile" aria-label="Buka profil ruang kerja">
           <span className="workspace-avatar" aria-hidden="true">

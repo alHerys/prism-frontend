@@ -53,8 +53,24 @@
   font-variant-numeric: tabular-nums;
 }
 
+.procurement-data-table .procurement-table tbody tr {
+  position: relative;
+}
+
 .procurement-name {
   min-width: 220px;
+}
+
+/* The whole row opens the procurement through its name link, adding no extra Tab stop. */
+.procurement-name a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.procurement-data-table .table-open {
+  position: relative;
+  z-index: 1;
 }
 
 .procurement-name a {
