@@ -4,6 +4,7 @@ import { ArrowLeft } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import { FilePdf } from "@phosphor-icons/react/dist/csr/FilePdf";
 import { SidebarSimple } from "@phosphor-icons/react/dist/csr/SidebarSimple";
 import { X } from "@phosphor-icons/react/dist/csr/X";
+import { SkipToContent } from "../../../../shared/ui/skip-to-content";
 import "../a5-review.css";
 
 /** Presentation state only: both panes stay mounted to preserve their draft/view. */
@@ -14,6 +15,7 @@ export function A5ReviewLayout({
   busy,
   onBack,
   actions,
+  status,
   tabs,
 }: {
   name: string;
@@ -22,6 +24,7 @@ export function A5ReviewLayout({
   busy: boolean;
   onBack: () => void;
   actions?: ReactNode;
+  status?: ReactNode;
   tabs?: ReactNode;
 }) {
   const [open, setOpen] = useState(
@@ -42,6 +45,7 @@ export function A5ReviewLayout({
   }
   return (
     <>
+      <SkipToContent />
       <header className="focus-head a5-review-header">
         <div className="review-header-context">
           <button
@@ -55,6 +59,7 @@ export function A5ReviewLayout({
           </button>
           <FilePdf className="a5-review-file-icon" size={24} aria-hidden="true" />
           <h1 title={name}>{name}</h1>
+          {status && <span className="a5-review-status">{status}</span>}
         </div>
         <div className="a5-review-header-actions">
           {actions}
@@ -71,7 +76,11 @@ export function A5ReviewLayout({
         </div>
       </header>
       {tabs}
-      <main className={`focus-content a5-review-workspace${open ? " drawer-open" : ""}`}>
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className={`focus-content work-focus-main a5-review-workspace${open ? " drawer-open" : ""}`}
+      >
         <div className="a5-review-source">{source}</div>
         <aside
           id={panelId}

@@ -8,6 +8,7 @@ import { kindLabel } from "../../../../shared/formatting/display";
 import "../../../../shared/styles/focus.css";
 import { A5ReviewLayout } from "../common/A5ReviewLayout";
 import { EmptyState as Empty } from "../../../../shared/ui/empty-state";
+import { SkipToContent } from "../../../../shared/ui/skip-to-content";
 import { Status } from "../../../../shared/ui/status";
 import { ReviewConfirmation } from "./ReviewConfirmation";
 import { ReviewEditor } from "./ReviewEditor";
@@ -104,9 +105,11 @@ export function ReviewView({
           busy={busy}
           onBack={onBack}
           actions={removal}
+          status={<Status value={dirty ? "REVIEW_REQUIRED" : d.status} />}
         />
       ) : (
         <>
+          <SkipToContent />
           <header className="focus-head">
             <div className="review-header-context">
               <button
@@ -127,7 +130,7 @@ export function ReviewView({
             </div>
             {removal}
           </header>
-          <main className="focus-content">
+          <main className="focus-content work-focus-main" id="main-content" tabIndex={-1}>
             <div className="review-document-bar">
               <div className="review-document-identity">
                 <span className="review-file-icon">

@@ -182,7 +182,7 @@ test("vendor file removal requires confirmation and leaves the counterpart avail
       .locator("header")
       .getByRole("button", { name: `Hapus ${label}`, exact: true });
     await expect(remove).toBeVisible();
-    await expect(remove).toHaveCSS("color", "rgb(162, 43, 32)");
+    await expect(remove).toHaveCSS("color", "rgb(180, 35, 24)");
     await remove.click();
     const dialog = page.getByRole("dialog", { name: `Hapus ${label}?`, exact: true });
     await expect(dialog).toBeVisible();

@@ -266,6 +266,7 @@ const secondLevelUrls = [
   "/pengadaan/proc-terminal?tab=hea",
   "/pengadaan/proc-terminal?tab=harga",
   "/pengadaan/tidak-ada",
+  "/pengadaan/proc-terminal/review/doc-21",
   "/pengadaan/proc-terminal/review/tidak-ada",
   "/pengadaan/proc-terminal/impor-a5/tidak-ada",
 ];
@@ -395,3 +396,22 @@ for (const [device, width, height] of [
     await expect(main).toBeFocused();
   });
 }
+
+test("the review work header names the document and its status and returns to the procurement", async ({
+  page,
+}) => {
+  await page.goto("/pengadaan/proc-terminal/review/doc-21");
+  const header = page.locator(".a5-review-header");
+  await expect(header.getByRole("heading", { level: 1, name: "Form_A5_Nusa.pdf" })).toBeVisible();
+  await expect(header.locator(".badge")).toHaveText(/Terkonfirmasi|Perlu ditinjau|Hasil parsial/);
+  await expect(page.getByRole("main")).toHaveCount(1);
+  await page.reload();
+  await expect(header).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Lewati ke konten", exact: true })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
+  await expect(page).toHaveURL(/\/review\/doc-21$/);
+  await page.getByRole("button", { name: "Kembali ke pengadaan", exact: true }).click();
+  await expect(page).toHaveURL(/\/pengadaan\/proc-terminal/);
+});

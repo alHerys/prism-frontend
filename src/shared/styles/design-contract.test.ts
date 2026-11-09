@@ -17,6 +17,10 @@ const migratedStylesheets = [
   "src/pages/dashboard/dashboard.css",
   "src/modules/procurement/presentation/procurement.css",
   "src/pages/procurement/work-header.css",
+  "src/shared/styles/focus.css",
+  "src/modules/documents/presentation/a5-review.css",
+  "src/modules/documents/presentation/a5-intake.css",
+  "src/modules/documents/presentation/review-leave-dialog.css",
 ];
 
 const tokens = () =>

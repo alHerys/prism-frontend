@@ -1,4 +1,5 @@
-import { A5IntakeTabs } from "./A5IntakeTabs";
+import { A5IntakeTabs, phaseLabels } from "./A5IntakeTabs";
+import { Badge } from "../../../../shared/ui/badge";
 import { A5IntakeDialogs } from "./A5IntakeDialogs";
 import { Link } from "react-router";
 import { EmptyState } from "../../../../shared/ui/empty-state";
@@ -35,14 +36,17 @@ export function A5IntakeReviewView({
   requestConfirm,
   confirmActive,
 }: A5IntakeReviewModel) {
+  const conflictActive = [...conflicts, ...hashConflicts].some((conflict) =>
+    conflict.items.some((item) => item.id === active?.id),
+  );
   if (!batch)
     return (
-      <div className="page">
-        <EmptyState title="Unggahan sesi tidak ditemukan">
+      <main className="page">
+        <EmptyState title="Unggahan sesi tidak ditemukan" headingLevel={1}>
           Data sementara hilang setelah refresh.{" "}
           <Link to="/pengadaan">Kembali ke daftar pengadaan untuk mengunggah ulang.</Link>
         </EmptyState>
-      </div>
+      </main>
     );
   return (
     <div className="focus-shell fernly-review a5-review a5-intake-review">
@@ -50,6 +54,17 @@ export function A5IntakeReviewView({
         name={active?.source.name ?? "Unggah Form A5"}
         busy={publishing}
         onBack={back}
+        status={
+          active && (
+            <Badge tone={active.phase === "confirmed" ? "success" : "warning"}>
+              {conflictActive
+                ? "Konflik"
+                : saveConfirms && active.phase === "confirmed"
+                  ? "Tersimpan"
+                  : phaseLabels[active.phase]}
+            </Badge>
+          )
+        }
         actions={
           <button className="btn small" disabled={publishing} onClick={back}>
             Selesai

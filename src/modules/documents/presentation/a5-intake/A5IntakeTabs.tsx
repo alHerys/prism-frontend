@@ -1,6 +1,6 @@
 import type { A5IntakeReviewModel } from "./useA5IntakeReview";
 import type { IntakeBatch } from "../../domain/intake";
-const phaseLabels = {
+export const phaseLabels = {
   queued: "Menunggu",
   reading: "Membaca",
   ready: "Perlu diperiksa",

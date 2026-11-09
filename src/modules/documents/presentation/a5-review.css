@@ -17,7 +17,11 @@
   padding: 10px 20px;
   gap: 20px;
   border-radius: 0;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--prism-color-line);
+}
+
+.a5-review-status {
+  flex-shrink: 0;
 }
 
 .fernly-review.a5-review .review-header-context {
@@ -31,13 +35,15 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 18px;
-  line-height: 1.5;
+  font-size: var(--prism-text-title-size);
+  line-height: var(--prism-text-title-line);
+  font-weight: var(--prism-text-title-weight);
+  letter-spacing: var(--prism-text-title-tracking);
 }
 
 .a5-review-file-icon {
   flex-shrink: 0;
-  color: var(--accent);
+  color: var(--prism-color-brand);
 }
 
 .a5-review-header-actions {
@@ -49,7 +55,7 @@
 .a5-review-header-actions .btn {
   min-height: 36px;
   padding: 6px 12px;
-  font-size: 12px;
+  font-size: var(--prism-text-body-size);
 }
 
 .a5-review-header-actions .btn svg {
@@ -88,8 +94,9 @@
   height: 100%;
   min-height: 0;
   padding: 0;
+  border: 0;
   border-radius: 0;
-  background: #303437;
+  background: var(--prism-color-ink);
 }
 
 .fernly-review.a5-review .review-pdf-preview {
@@ -100,7 +107,7 @@
   width: 100%;
   border: 0;
   border-radius: 0;
-  background: #303437;
+  background: var(--prism-color-ink);
 }
 
 .review-drawer {
@@ -144,7 +151,8 @@
   padding: 22px 20px 0;
   border-radius: 0;
   overflow-y: auto;
-  border-left: 1px solid var(--border);
+  border: 0;
+  border-left: 1px solid var(--prism-color-line);
 }
 
 .fernly-review.a5-review .review-editor>.panel-header {
@@ -153,11 +161,11 @@
 }
 
 .fernly-review.a5-review .review-editor .panel-header h2 {
-  font-size: 17px;
+  font-size: var(--prism-text-panel-size);
 }
 
 .fernly-review.a5-review .review-editor>.panel-header p {
-  font-size: 12px;
+  font-size: var(--prism-text-caption-size);
   line-height: 1.6;
   margin-top: 8px;
 }
@@ -169,13 +177,13 @@
 }
 
 .fernly-review.a5-review .review-editor .field label {
-  font-size: 12px;
+  font-size: var(--prism-text-body-size);
 }
 
 .fernly-review.a5-review .review-editor .field input {
   min-height: 42px;
-  border-radius: 8px;
-  font-size: 14px;
+  border-radius: var(--prism-radius-control);
+  font-size: var(--prism-text-body-size);
 }
 
 .fernly-review.a5-review .review-editor .review-field-meta {
@@ -190,24 +198,24 @@
   margin: 22px -20px 0;
   padding: 16px 20px;
   border-radius: 0;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--prism-color-line);
   box-shadow: none;
 }
 
 .fernly-review.a5-review .review-action .btn {
   width: 100%;
   justify-content: center;
-  font-size: 13px;
+  font-size: var(--prism-text-body-size);
   min-height: 42px;
 }
 
 .fernly-review.a5-review .review-editor .alert {
   padding: 12px;
-  font-size: 12px;
+  font-size: var(--prism-text-body-size);
 }
 
 .fernly-review.a5-review .review-editor .notice {
-  font-size: 12px;
+  font-size: var(--prism-text-body-size);
 }
 
 @media (max-width: 899px) {
@@ -239,11 +247,7 @@
   }
 
   .drawer-open .review-drawer-content {
-    box-shadow: -8px 0 24px #0002;
-  }
-
-  .a5-review-header h1 {
-    font-size: 16px;
+    box-shadow: var(--prism-shadow-floating);
   }
 
   .fernly-review.a5-review .review-editor {

@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import "../../shared/styles/focus.css";
 import { EmptyState as Empty } from "../../shared/ui/empty-state";
 import { Modal } from "../../shared/ui/modal";
+import { SkipToContent } from "../../shared/ui/skip-to-content";
 import { HEAPanel } from "../../modules/hea/presentation/HEAPanel";
 import { procurementStageLabels } from "../../modules/procurement/application/stage";
 import { PDPanel } from "../../modules/price-deviation/presentation/PDPanel";
@@ -28,9 +29,7 @@ export function ProcurementDetailView({
   if (!p)
     return (
       <div className="work-screen">
-        <a className="skip-link" href="#main-content">
-          Lewati ke konten
-        </a>
+        <SkipToContent />
         <ProcurementWorkHeader />
         <main className="page procurement-detail-page" id="main-content" tabIndex={-1}>
           <Empty title="Pengadaan tidak ditemukan" headingLevel={1}>
@@ -55,9 +54,7 @@ export function ProcurementDetailView({
   ];
   return (
     <div className="work-screen">
-      <a className="skip-link" href="#main-content">
-        Lewati ke konten
-      </a>
+      <SkipToContent />
       <ProcurementWorkHeader
         procurement={p}
         vendorCount={vendors.length}
