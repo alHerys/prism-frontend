@@ -53,6 +53,20 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Pointing at a row marks it clearly: tinted row, underlined name. */
+.procurement-data-table .procurement-table tbody tr:is(:hover, :focus-within) {
+  background: var(--prism-color-selected);
+}
+
+.procurement-data-table .procurement-table tbody tr:hover {
+  cursor: pointer;
+}
+
+.procurement-data-table .procurement-table tbody tr:hover .procurement-name strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .procurement-data-table .procurement-table tbody tr {
   position: relative;
 }
@@ -83,7 +97,7 @@
 }
 
 .procurement-data-table .procurement-name small {
-  margin-top: 0;
+  margin-top: 4px;
   color: var(--prism-color-muted);
   letter-spacing: var(--prism-text-caption-tracking);
   overflow-wrap: anywhere;

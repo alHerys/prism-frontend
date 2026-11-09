@@ -202,6 +202,47 @@
   background: var(--prism-color-selected);
 }
 
+/*
+ * Collapse button of the wide sidebar: small, black, halfway down the right edge. It stays hidden
+ * until the sidebar or the area around the button is hovered, and always shows on keyboard focus
+ * and on devices that cannot hover. The drawer's close button (.drawer-close) is unchanged.
+ */
+.sidebar > .sidebar-toggle {
+  top: 50%;
+  right: -10px;
+  width: 20px;
+  height: 36px;
+  border: 0;
+  background: var(--prism-color-ink);
+  color: var(--prism-color-on-brand);
+  opacity: 0;
+  transform: translateY(-50%);
+  transition: opacity 200ms var(--ease-out);
+}
+
+/* A larger invisible hit area, so the button does not vanish while the pointer travels to it. */
+.sidebar > .sidebar-toggle::before {
+  content: "";
+  position: absolute;
+  inset: -28px -20px;
+}
+
+.sidebar:hover > .sidebar-toggle,
+.sidebar > .sidebar-toggle:hover,
+.sidebar > .sidebar-toggle:focus-visible {
+  opacity: 1;
+}
+
+.sidebar > .sidebar-toggle:hover {
+  background: var(--prism-color-ink);
+}
+
+@media (hover: none) {
+  .sidebar > .sidebar-toggle {
+    opacity: 1;
+  }
+}
+
 .sidebar-toggle.drawer-close {
   top: 14px;
   right: -18px;

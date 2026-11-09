@@ -122,6 +122,39 @@ describe("design rules for a migrated stylesheet", () => {
   });
 });
 
+describe("the approved gradient", () => {
+  const card =
+    ".help-hero { background: linear-gradient(120deg, var(--prism-color-brand-deep), var(--prism-color-brand)); }";
+  const allow = { allowGradientIn: [".help-hero"] };
+
+  it("passes on the named selector when every colour is a token", () => {
+    expect(findDesignViolations(card, allow)).toEqual([]);
+    expect(
+      findDesignViolations(
+        ".help-hero::before { background: repeating-radial-gradient(ellipse at 95% 20%, transparent 0 29px, var(--prism-color-on-brand) 30px 31px); }",
+        { allowGradientIn: [".help-hero::before"] },
+      ),
+    ).toEqual([]);
+  });
+
+  it("still fails without the exception or on another selector", () => {
+    expect(rules(card)).toContain("gradient");
+    expect(rules(card.replace(".help-hero", ".help-contact"))).toContain("gradient");
+    const other = findDesignViolations(card.replace(".help-hero", ".help-contact"), allow);
+    expect(other.map((violation) => violation.selector)).toContain(".help-contact");
+    expect(other.map((violation) => violation.rule)).toContain("gradient");
+  });
+
+  it("still fails when the gradient holds a colour that is not a token", () => {
+    for (const css of [
+      ".help-hero { background: linear-gradient(#123456, var(--prism-color-brand)); }",
+      ".help-hero { background: linear-gradient(red, var(--prism-color-brand)); }",
+      ".help-hero { background: linear-gradient(var(--accent), var(--prism-color-brand)); }",
+    ])
+      expect(findDesignViolations(css, allow).length, css).toBeGreaterThan(0);
+  });
+});
+
 describe("reading declarations", () => {
   it("names the rule a declaration belongs to, looking through grouping rules", () => {
     const css = `

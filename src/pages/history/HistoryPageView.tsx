@@ -29,10 +29,6 @@ export function HistoryPageView({
 }: HistoryPageModel) {
   return (
     <div className="page history-page bank-history">
-      <p className="history-date-basis muted">
-        Rentang tanggal dan pengelompokan aktivitas menggunakan WIB. Waktu setiap aktivitas
-        mengikuti zona waktu profil.
-      </p>
       <PageTabs
         ariaLabel="Bagian riwayat"
         value={tab}

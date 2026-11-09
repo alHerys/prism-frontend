@@ -1,13 +1,39 @@
+/*
+ * The one gradient the design rules allow (the rule check names `.help-hero` and its
+ * `::before` pattern): Biru Tua tokens only, white text.
+ */
 .help-hero {
+  position: relative;
   margin-bottom: 16px;
   padding: 20px;
+  overflow: hidden;
   border: 1px solid var(--prism-color-line);
   border-radius: var(--prism-radius-card);
-  background: var(--prism-color-surface);
+  background: linear-gradient(120deg, var(--prism-color-brand-deep), var(--prism-color-brand));
+  color: var(--prism-color-on-brand);
+}
+
+.help-hero::before {
+  content: "";
+  position: absolute;
+  inset: -30% -15%;
+  background: repeating-radial-gradient(
+    ellipse at 95% 20%,
+    transparent 0 29px,
+    var(--prism-color-on-brand) 30px 31px,
+    transparent 32px 54px
+  );
+  opacity: 0.12;
+  pointer-events: none;
+  transform: rotate(-18deg);
+}
+
+.help-hero > * {
+  position: relative;
 }
 
 .help-hero h2 {
-  color: var(--prism-color-ink);
+  color: var(--prism-color-on-brand);
   font-size: var(--prism-text-panel-size);
   line-height: var(--prism-text-panel-line);
   font-weight: var(--prism-text-panel-weight);
@@ -17,7 +43,7 @@
 .help-hero > p {
   max-width: 70ch;
   margin: 4px 0 16px;
-  color: var(--prism-color-muted);
+  color: var(--prism-color-on-brand);
   font-size: var(--prism-text-body-size);
   line-height: var(--prism-text-body-line);
 }

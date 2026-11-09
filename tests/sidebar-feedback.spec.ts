@@ -57,9 +57,10 @@ test("edge toggle and organization footer remain reachable at breakpoint and sho
       const bounds = await navigation.boundingBox();
       const button = await toggle.boundingBox();
       expect(Math.abs(button!.x + button!.width / 2 - bounds!.x - bounds!.width)).toBeLessThan(1);
-      await navigation.locator(".brand").scrollIntoViewIfNeeded();
-      const logo = await navigation.locator(".brand").boundingBox();
-      expect(Math.abs(button!.y + button!.height / 2 - logo!.y - logo!.height / 2)).toBeLessThan(1);
+      // The collapse button sits halfway down the sidebar's right edge.
+      expect(
+        Math.abs(button!.y + button!.height / 2 - bounds!.y - bounds!.height / 2),
+      ).toBeLessThan(1);
       if (height === 790)
         await page.screenshot({
           path: info.outputPath(`sidebar-${width}.png`),

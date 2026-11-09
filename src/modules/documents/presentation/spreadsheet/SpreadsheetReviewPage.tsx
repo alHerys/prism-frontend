@@ -163,7 +163,7 @@ export function SpreadsheetReviewPage({
             {(source || canConfirm) && (
               <footer className="oe-review-footer">
                 {source && (
-                  <a href={source} download={name}>
+                  <a className="btn" href={source} download={name}>
                     Buka berkas asli
                   </a>
                 )}

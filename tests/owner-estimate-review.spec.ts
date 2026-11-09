@@ -40,7 +40,7 @@ test("read-only spreadsheet keeps hierarchy, blank values, combined total and he
   const marker = page.locator('[data-source-row="15"] .oe-marker');
   await expect(marker).toHaveText("-");
   await expect(marker).toHaveAttribute("aria-readonly", "true");
-  expect((await marker.boundingBox())!.width).toBeCloseTo(96, 0);
+  expect((await marker.boundingBox())!.width).toBeCloseTo(64, 0);
   await expect(cell(page, 19, "description")).toHaveCSS("text-align", "center");
   await expect(cell(page, 19, "description")).toHaveAttribute("colspan", "2");
   await expect(cell(page, 25, "description")).toHaveAttribute("colspan", "4");

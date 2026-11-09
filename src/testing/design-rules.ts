@@ -97,6 +97,24 @@ function breaksColorRule({ property }: Declaration, plain: string, definesTokens
   return words.some((word) => !nonColorWord.test(word));
 }
 
+const gradientCall =
+  /\b(?:repeating-)?(?:linear|radial|conic)-gradient\(((?:[^()]|\([^()]*\))*)\)/gi;
+const gradientGeometry =
+  /^(ellipse|circle|at|to|from|in|top|bottom|left|right|center|closest-side|farthest-side|closest-corner|farthest-corner|transparent)$/i;
+
+/**
+ * For the one approved gradient: removes each gradient call from the value, but only if every
+ * colour inside it is a design token (or transparent). Anything else stays in the value and fails.
+ */
+function withoutApprovedGradients(value: string) {
+  return value.replace(gradientCall, (call, inner: string) => {
+    const rest = inner.replace(colorToken, " ").replace(/[-+]?(\d*\.)?\d+[a-z%]*/gi, " ");
+    const words = rest.match(/[a-z][a-z-]*/gi) ?? [];
+    const clean = !/var\(|#|\(/i.test(rest) && words.every((word) => gradientGeometry.test(word));
+    return clean ? " " : call;
+  });
+}
+
 function breaksRadiusRule({ selector, value }: Declaration) {
   return value.split(/[\s/]+/).some((part) => {
     if (part === "0" || part === "inherit") return false;
@@ -111,13 +129,22 @@ function breaksRadiusRule({ selector, value }: Declaration) {
  */
 export function findDesignViolations(
   css: string,
-  { definesTokens = false }: { definesTokens?: boolean } = {},
+  {
+    definesTokens = false,
+    allowGradientIn = [],
+  }: {
+    definesTokens?: boolean;
+    /** Exact selectors that may carry a token-coloured gradient. Empty for every other rule. */
+    allowGradientIn?: readonly string[];
+  } = {},
 ): DesignViolation[] {
   return readDeclarations(css).flatMap((declaration) => {
     const value = declaration.value.replace(/\s*!important$/i, "");
     const entry = { ...declaration, value };
     const { property, selector, line } = entry;
-    const plain = withoutLiteralText(value);
+    const plain = allowGradientIn.includes(selector)
+      ? withoutApprovedGradients(withoutLiteralText(value))
+      : withoutLiteralText(value);
     const broken: DesignRule[] = [];
     if (
       (property === "font-size" && value !== "inherit" && !scaleSize.test(value)) ||

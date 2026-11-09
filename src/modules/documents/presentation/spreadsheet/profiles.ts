@@ -71,6 +71,5 @@ export const offerProfile: SpreadsheetProfile = {
   rowStyle: (row) =>
     ({
       backgroundColor: row.appearance?.background ?? "white",
-      "--oe-row-border-style": row.appearance?.borderBottom,
     }) as CSSProperties,
 };

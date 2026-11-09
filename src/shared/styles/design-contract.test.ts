@@ -109,6 +109,11 @@ describe("PRISM design tokens", () => {
   });
 });
 
+// The only gradients the design rules allow: the Bantuan welcome card and its line pattern.
+const approvedGradients: Record<string, string[]> = {
+  "src/pages/help/help.css": [".help-hero", ".help-hero::before"],
+};
+
 describe("stylesheets", () => {
   it("define tokens without breaking the design rules", () => {
     expect(findDesignViolations(read(tokenStylesheet), { definesTokens: true })).toEqual([]);
@@ -117,9 +122,37 @@ describe("stylesheets", () => {
   it.each(allStylesheets().filter((file) => file !== tokenStylesheet))(
     "%s follows the design rules",
     (stylesheet) => {
-      expect(findDesignViolations(read(stylesheet))).toEqual([]);
+      expect(
+        findDesignViolations(read(stylesheet), { allowGradientIn: approvedGradients[stylesheet] }),
+      ).toEqual([]);
     },
   );
+
+  it("allows a gradient only on the Bantuan welcome card", () => {
+    expect(Object.keys(approvedGradients)).toEqual(["src/pages/help/help.css"]);
+    const help = read("src/pages/help/help.css");
+    const allowed = approvedGradients["src/pages/help/help.css"];
+    // The card itself is fine ...
+    expect(findDesignViolations(help, { allowGradientIn: allowed })).toEqual([]);
+    // ... but not without the exception, and not for any other selector, in this file or another.
+    expect(findDesignViolations(help).some((violation) => violation.rule === "gradient")).toBe(
+      true,
+    );
+    const other = `${help}\n.help-contact { background: linear-gradient(var(--prism-color-brand), var(--prism-color-brand-deep)); }\n`;
+    const found = findDesignViolations(other, { allowGradientIn: allowed });
+    expect(found.length).toBeGreaterThan(0);
+    expect(new Set(found.map((violation) => violation.selector))).toEqual(
+      new Set([".help-contact"]),
+    );
+    expect(found.map((violation) => violation.rule)).toContain("gradient");
+    for (const file of allStylesheets().filter((name) => !(name in approvedGradients)))
+      expect(
+        findDesignViolations(
+          ".help-hero { background: linear-gradient(120deg, var(--prism-color-brand), var(--prism-color-brand-deep)); }",
+        ).map((violation) => violation.rule),
+        file,
+      ).toContain("gradient");
+  });
 
   it("covers every stylesheet in the app", () => {
     expect(allStylesheets().length).toBeGreaterThan(30);
