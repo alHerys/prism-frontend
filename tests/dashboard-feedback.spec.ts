@@ -92,7 +92,7 @@ test("adding a real procurement increments the workspace count and preserves dri
   await expect(
     page.getByRole("heading", { name: "Pengadaan statistik nyata", exact: true }),
   ).toBeVisible();
-  await expect(page).toHaveURL(/\?tab=riwayat$/);
+  await expect(page).toHaveURL(/\?tab=hea$/);
   await page.keyboard.press("g");
   await page.keyboard.press("d");
   await metric.getByRole("link", { name: "Lihat pengadaan aktif", exact: true }).click();
