@@ -5,16 +5,22 @@ import ExcelJS from "exceljs";
 
 const file = (name: string) => path.resolve("public/files", name);
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
-async function confirm(page: Page) {
-  const ack = page.getByRole("checkbox", { name: /Saya telah memeriksa/ });
-  if (await ack.count()) await ack.check();
-  await button(page, "Konfirmasi data").click();
-  const confirmation = page.getByRole("dialog", { name: "Konfirmasi data dokumen", exact: true });
-  const warning = confirmation.getByRole("checkbox", { name: /Saya telah memeriksa/ });
-  if (await warning.count()) await warning.check();
-  await confirmation.getByRole("button", { name: "Konfirmasi data", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "Konfirmasi data dokumen" })).toHaveCount(0);
+/** Saves any correction, then leaves the review screen, which confirms the document. */
+async function leaveReview(page: Page) {
+  const save = button(page, "Simpan");
+  if (await save.isEnabled()) {
+    await save.click();
+    await expect(save).toBeDisabled();
+  }
+  await expect(page.getByRole("checkbox", { name: /Saya telah memeriksa/ })).toHaveCount(0);
+  await button(page, "Kembali ke pengadaan").click();
+  await expect(page.getByRole("dialog", { name: "Perubahan belum disimpan" })).toHaveCount(0);
   await expect(page).not.toHaveURL(/\/review\//);
+}
+async function closeVendorDocuments(page: Page) {
+  await button(page, "Tutup dokumen vendor").click();
+  // Focus returns to the opener when the dialog finishes closing; type only after that.
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 }
 async function upload(page: Page, name: string, label = "Pilih berkas dokumen") {
   // Observe the real 450ms progress state before selecting a file. Polling after
@@ -78,7 +84,15 @@ test("workflow lengkap: unggah PDF/Excel, koreksi, HEA, Harga Timpang, snapshot 
   await page.getByLabel("Nomor pengadaan", { exact: true }).fill("REG-2026-001");
   await page.getByLabel("Fungsi / unit kerja").fill("Maintenance");
   await button(page, "Buat pengadaan").click();
-  await expect(page.locator('[aria-current="step"]')).toContainText("Identitas & vendor");
+  // One page: OE and vendors on top, the evaluation below and locked until a Form A5 counts.
+  await expect(
+    page.getByRole("heading", { name: "Unggah Owner Estimate (OE)", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("region", { name: "Identitas dan vendor" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Evaluasi", exact: true })).toBeVisible();
+  const heaLock = page.getByRole("region", { name: "Evaluasi HEA belum tersedia" });
+  await expect(heaLock).toContainText("Unggah Form A5 vendor");
+  await expect(page.getByLabel("Preferensi barang (%)")).toHaveCount(0);
   for (const name of ["PT Nusa Teknik Mandiri", "PT Borneo Teknik Nusantara"]) {
     await button(page, "Tambah vendor").click();
     await page.getByRole("button", { name: "Isi nama vendor secara manual", exact: true }).click();
@@ -104,15 +118,18 @@ test("workflow lengkap: unggah PDF/Excel, koreksi, HEA, Harga Timpang, snapshot 
   );
   await expect(page.getByRole("navigation", { name: "Progres evaluasi" })).toHaveCount(0);
   await page.screenshot({ path: info.outputPath("review-pdf.png"), fullPage: true });
-  await confirm(page);
-  await button(page, "Tutup dokumen vendor").click();
+  await leaveReview(page);
+  await closeVendorDocuments(page);
+  await expect(heaLock).toHaveCount(0);
+  await expect(page.getByLabel("Preferensi barang (%)")).toBeVisible();
   await page.getByRole("link", { name: /PT Borneo Teknik Nusantara.*Buka dokumen/ }).click();
   await expect(page.getByRole("heading", { name: "Pilih Dokumen", exact: true })).toBeVisible();
   await upload(page, "Form-A5-Borneo.pdf", "Unggah Form A5");
   await expect(page.getByLabel("TKDN jasa (%)")).toHaveValue("30");
+  await expect(page.getByRole("note")).toContainText("Periksa kembali TKDN jasa");
   await page.getByLabel("TKDN jasa (%)").fill("35");
-  await confirm(page);
-  await button(page, "Tutup dokumen vendor").click();
+  await leaveReview(page);
+  await closeVendorDocuments(page);
   await page.getByLabel("Preferensi barang (%)").fill("15");
   await page.getByLabel("Preferensi jasa (%)").fill("7,5");
   await button(page, "Simpan").click();
@@ -125,7 +142,7 @@ test("workflow lengkap: unggah PDF/Excel, koreksi, HEA, Harga Timpang, snapshot 
   await page.getByRole("link", { name: /PT Nusa Teknik Mandiri.*Buka dokumen/ }).click();
   await upload(page, "Penawaran-Nusa.xlsx", "Unggah Penawaran Harga");
   await button(page, "Kembali ke pengadaan").click();
-  await button(page, "Tutup dokumen vendor").click();
+  await closeVendorDocuments(page);
   await button(page, "Harga Timpang").click();
   await expect(
     page.getByRole("heading", { name: "Pilih vendor untuk melihat hasil Harga Timpang." }),
