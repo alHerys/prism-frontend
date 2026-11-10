@@ -47,6 +47,16 @@ async function capture(page: Page, name: string) {
     .toBe(true);
   // Native PDF plugin contents vary; mask them in visual comparisons.
   await page.evaluate(() => document.fonts.ready);
+  // Let the page entrance finish so the scrollbar and widths are settled before capturing.
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every(
+        (animation) =>
+          animation.playState !== "running" ||
+          animation.effect?.getTiming().iterations === Infinity,
+      ),
+  );
   // Functional acceptance and reconstructed visual regression are separate runs.
   // Keep the original snapshots intact; the visual config selects its own namespace.
   if (process.env.PRISM_VISUAL_CAPTURE === "1") {
@@ -194,6 +204,11 @@ test("confirmed HEA, read-only price results and Bank Data preserve XLSX traceab
   await expect(
     page.locator('td[title="1261794759.4224293029478248835170918485030216358352"]'),
   ).toBeVisible();
+  // The completion notice arrives after the table; close it so the capture never races it.
+  const notice = page.getByRole("status").filter({ hasText: "Evaluasi HEA selesai" });
+  await expect(notice).toBeVisible();
+  await notice.getByRole("button", { name: "Tutup pemberitahuan" }).click();
+  await expect(notice).toHaveCount(0);
   await capture(page, "hea-result");
   await click(page, "Lihat Detail");
   await expect(
