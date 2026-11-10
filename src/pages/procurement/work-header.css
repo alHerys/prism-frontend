@@ -31,6 +31,11 @@ html:has(.work-screen) {
   background: var(--prism-color-surface);
 }
 
+/* Room under the procurement info row, so the header does not feel cramped. */
+.work-header:has(h1) {
+  padding-bottom: 20px;
+}
+
 .work-header:not(:has(h1)) {
   padding-bottom: 8px;
 }

@@ -28,7 +28,6 @@ export function HistoryActivity({
       <section className="panel">
         <div className="panel-header">
           <h2>Catatan aktivitas</h2>
-          <span className="history-count">{events.length} aktivitas</span>
         </div>
         {events.length ? (
           <div className="history-timeline">
