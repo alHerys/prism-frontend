@@ -1,10 +1,10 @@
 import { defineConfig } from "@playwright/test";
-import base from "./playwright.config";
+import base from "./desktop.config";
 
 export default defineConfig({
   ...base,
   testMatch: "pertamina-local.spec.ts",
-  outputDir: "test-results/pertamina-local",
+  outputDir: "../test-results/pertamina-local",
   use: { ...base.use, baseURL: process.env.PRISM_PREVIEW_URL || "http://127.0.0.1:5178" },
   projects: [
     { name: "pertamina-desktop", use: { viewport: { width: 1368, height: 800 } } },

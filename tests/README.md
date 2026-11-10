@@ -14,7 +14,7 @@ Run `npm run demo:pertamina`, then select the private catalog explicitly:
 
 ```sh
 PRISM_PERTAMINA_REFERENCE="/absolute/workspace/data-pertamina/demo/pertamina-v1/catalog.json" \
-  npx playwright test --config playwright.pertamina.config.ts
+  npx playwright test --config playwright/pertamina.config.ts
 ```
 
 The suite checks both desktop and phone: source uploads, single-action saving,

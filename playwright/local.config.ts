@@ -1,13 +1,13 @@
 import { defineConfig } from "@playwright/test";
 
 export default defineConfig({
-  testDir: "./tests",
+  testDir: "../tests",
   testMatch: "local-regression.spec.ts",
   timeout: 120_000,
   workers: 1,
   retries: 0,
   reporter: "list",
-  outputDir: "test-results/local",
+  outputDir: "../test-results/local",
   expect: { timeout: 10_000 },
   use: {
     baseURL: process.env.PRISM_PREVIEW_URL || "http://127.0.0.1:5175",

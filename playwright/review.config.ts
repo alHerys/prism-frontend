@@ -1,10 +1,10 @@
 import { defineConfig } from "@playwright/test";
-import desktop from "./playwright.config";
+import desktop from "./desktop.config";
 
 export default defineConfig({
   ...desktop,
   testMatch: "review-source.spec.ts",
-  outputDir: "test-results/review-source",
+  outputDir: "../test-results/review-source",
   projects: [
     ...desktop.projects!,
     { name: "annotation-1368", use: { viewport: { width: 1368, height: 695 } } },

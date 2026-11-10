@@ -1,10 +1,10 @@
 import { defineConfig } from "@playwright/test";
-import desktop from "./playwright.config";
+import desktop from "./desktop.config";
 
 export default defineConfig({
   ...desktop,
   testMatch: "workspace-preferences.spec.ts",
-  outputDir: "test-results/preferences-review",
+  outputDir: "../test-results/preferences-review",
   timeout: 45_000,
   snapshotPathTemplate:
     "{testDir}/../test-results/preferences-snapshots/ocean-default/{projectName}/{arg}{ext}",
