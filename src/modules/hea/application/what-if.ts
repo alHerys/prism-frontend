@@ -7,6 +7,7 @@ import {
   cellValue,
   compareDecimals,
   editedForm,
+  lockedCells,
   readRupiah,
   simulatedTkdn,
   subtractDecimals,
@@ -45,6 +46,8 @@ export interface WhatIfVendor {
   titikAwalForm: WhatIfForm;
   /** The cells the Evaluator typed, by cellKey. */
   typed: readonly string[];
+  /** Figures whose parts are all zero, by cellKey: only their parts can change. */
+  locked: readonly string[];
 }
 
 export interface WhatIfWorkspace {
@@ -146,6 +149,7 @@ export function createWhatIf(calculator: HEACalculator) {
         ...vendor,
         form: editedForm(vendor.titikAwalForm, own),
         typed: own.map((edit) => cellKey(edit.cell)),
+        locked: lockedCells(vendor.titikAwalForm, own),
       };
     });
     const tkdn = new Map(
@@ -194,14 +198,21 @@ export function createWhatIf(calculator: HEACalculator) {
     };
   }
 
-  /** Stores a new rupiah amount for one cell. A negative amount is refused and changes nothing. */
+  /**
+   * Stores a new rupiah amount for one cell. A negative amount is refused and changes nothing. A
+   * locked figure, or a cell the table does not have, cannot be typed in.
+   */
   function edit(workspace: WhatIfWorkspace, change: WhatIfChange): EditOutcome {
     const vendor = workspace.vendors.find((item) => item.id === change.vendorId);
-    if (!vendor || cellValue(vendor.titikAwalForm, change.cell) === undefined)
+    const key = cellKey(change.cell);
+    if (
+      !vendor ||
+      cellValue(vendor.titikAwalForm, change.cell) === undefined ||
+      vendor.locked.includes(key)
+    )
       throw new Error("Sel ini tidak dapat diubah.");
     const amount = readRupiah(change.text);
     if ("error" in amount) return amount;
-    const key = cellKey(change.cell);
     const others = workspace.edits.filter(
       (other) => other.vendorId !== change.vendorId || cellKey(other.cell) !== key,
     );
@@ -261,6 +272,7 @@ export function createWhatIf(calculator: HEACalculator) {
           form,
           titikAwalForm: form,
           typed: [],
+          locked: [],
         };
       }),
       results: [],

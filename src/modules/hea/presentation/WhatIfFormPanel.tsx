@@ -12,30 +12,27 @@ import type {
 } from "../application/what-if";
 import { cellKey, cellValue, compareDecimals } from "../domain/what-if";
 import type {
+  AmountColumn,
   CostAmounts,
-  CostColumn,
   CostSection,
   WhatIfCell,
   WhatIfForm,
 } from "../domain/what-if";
 import { WhatIfEditPanel } from "./WhatIfEditPanel";
 import { WhatIfPicker } from "./WhatIfPicker";
-import { amount, percent, rupiahSign } from "./what-if-format";
+import { amount, percent } from "./what-if-format";
 import "./what-if-edit.css";
 
-/** The selected cell and the typed cells of the Vendor shown. */
+/** The selected cell, and the typed and locked cells of the Vendor shown, by cellKey. */
 interface TableState {
   typed: ReadonlySet<string>;
+  locked: ReadonlySet<string>;
   active?: string;
   select: (cell: WhatIfCell) => void;
 }
 
-const line = (section: CostSection, index: number, column: CostColumn): WhatIfCell => ({
-  kind: "line",
-  section,
-  index,
-  column,
-});
+/** The three cells of a row: Biaya Dalam Negeri, Biaya Luar Negeri and Biaya Total. */
+type RowCells = (column: AmountColumn) => WhatIfCell;
 
 /**
  * One amount. A figure added up from parts that are all zero is locked: only its parts can change.
@@ -44,27 +41,26 @@ const line = (section: CostSection, index: number, column: CostColumn): WhatIfCe
 function Cell({
   value,
   was,
-  sum,
   strong,
   cell,
   table,
 }: {
   value: string;
   was: string;
-  sum?: boolean;
   strong?: boolean;
-  /** Set when the Evaluator can type in this cell. */
+  /** Set when the Evaluator can type in this cell, unless it is locked. */
   cell?: WhatIfCell;
   table: TableState;
 }) {
-  const locked = sum && rupiahSign(value) === 0;
   const key = cell && cellKey(cell);
+  const locked = !!key && table.locked.has(key);
+  const editable = !!cell && !locked;
   const active = !!key && key === table.active;
   const className = [
     "what-if-cell",
     strong && "is-strong",
     locked && "is-locked",
-    cell && "is-editable",
+    editable && "is-editable",
     key && table.typed.has(key) && "is-typed",
     active && "is-active",
   ]
@@ -83,7 +79,7 @@ function Cell({
   );
   return (
     <td className={className}>
-      {cell ? (
+      {editable ? (
         <button type="button" aria-pressed={active} onClick={() => table.select(cell)}>
           {content}
         </button>
@@ -98,40 +94,35 @@ function Cell({
 function Amounts({
   values,
   was,
-  leaves,
   strong,
   cells,
   table,
 }: {
   values: CostAmounts;
   was: CostAmounts;
-  leaves: boolean;
   strong?: boolean;
-  cells?: { domestic: WhatIfCell; foreign: WhatIfCell };
+  cells: RowCells;
   table: TableState;
 }) {
   return (
     <>
-      <Cell
-        value={values.domestic}
-        was={was.domestic}
-        sum={!leaves}
-        strong={strong}
-        cell={cells?.domestic}
-        table={table}
-      />
-      <Cell
-        value={values.foreign}
-        was={was.foreign}
-        sum={!leaves}
-        strong={strong}
-        cell={cells?.foreign}
-        table={table}
-      />
-      <Cell value={values.total} was={was.total} sum strong={strong} table={table} />
+      {(["domestic", "foreign", "total"] as const).map((column) => (
+        <Cell
+          key={column}
+          value={values[column]}
+          was={was[column]}
+          strong={strong}
+          cell={cells(column)}
+          table={table}
+        />
+      ))}
     </>
   );
 }
+
+const subtotal =
+  (section: CostSection): RowCells =>
+  (column) => ({ kind: "subtotal", section, column });
 
 function Group({
   label,
@@ -164,18 +155,20 @@ function Group({
           <Amounts
             values={item}
             was={start[section][index]}
-            leaves
-            cells={{
-              domestic: line(section, index, "domestic"),
-              foreign: line(section, index, "foreign"),
-            }}
+            cells={(column) => ({ kind: "line", section, index, column })}
             table={table}
           />
         </tr>
       ))}
       <tr className="what-if-subtotal">
         <th scope="row">{totalLabel}</th>
-        <Amounts values={form[total]} was={start[total]} leaves={false} strong table={table} />
+        <Amounts
+          values={form[total]}
+          was={start[total]}
+          strong
+          cells={subtotal(section)}
+          table={table}
+        />
       </tr>
     </>
   );
@@ -201,8 +194,8 @@ function FormTable({ vendor, table }: { vendor: WhatIfVendor; table: TableState 
               <Amounts
                 values={form.goodsTotal}
                 was={start.goodsTotal}
-                leaves
                 strong
+                cells={subtotal("goods")}
                 table={table}
               />
             </tr>
@@ -211,8 +204,8 @@ function FormTable({ vendor, table }: { vendor: WhatIfVendor; table: TableState 
               <Amounts
                 values={form.servicesTotal}
                 was={start.servicesTotal}
-                leaves
                 strong
+                cells={subtotal("services")}
                 table={table}
               />
             </tr>
@@ -242,8 +235,8 @@ function FormTable({ vendor, table }: { vendor: WhatIfVendor; table: TableState 
           <Amounts
             values={form.combined}
             was={start.combined}
-            leaves={false}
             strong
+            cells={(column) => ({ kind: "combined", column })}
             table={table}
           />
         </tr>
@@ -264,11 +257,22 @@ function FormTable({ vendor, table }: { vendor: WhatIfVendor; table: TableState 
   );
 }
 
-/** What a cell is, for the label of the rupiah field. */
+const columnNames: Record<AmountColumn, string> = {
+  domestic: "Biaya Dalam Negeri",
+  foreign: "Biaya Luar Negeri",
+  total: "Biaya Total",
+};
+
+/** What a cell is, for the label of the rupiah field: "Biaya Total sub jumlah barang (HPB)". */
 function cellLabel(form: WhatIfForm, cell: WhatIfCell) {
   if (cell.kind === "knb") return "Komponen Bukan Biaya (KNB)";
-  const column = cell.column === "domestic" ? "Biaya Dalam Negeri" : "Biaya Luar Negeri";
-  return `${column} ${form[cell.section][cell.index]?.name ?? ""}`.trim();
+  const row =
+    cell.kind === "combined"
+      ? "jumlah barang dan jasa"
+      : cell.kind === "subtotal"
+        ? `${form.withoutComponents ? "" : "sub jumlah "}${cell.section === "goods" ? "barang (HPB)" : "jasa (HPJ)"}`
+        : (form[cell.section][cell.index]?.name ?? "");
+  return `${columnNames[cell.column]} ${row}`.trim();
 }
 
 function TkdnCard({
@@ -343,7 +347,12 @@ export function WhatIfFormPanel({
   const edited = new Set(workspace.edits.map((edit) => edit.vendorId));
   const typed = new Set(vendor.typed);
   const activeKey = activeCell && cellKey(activeCell);
-  const table: TableState = { typed, active: activeKey, select: onSelectCell };
+  const table: TableState = {
+    typed,
+    locked: new Set(vendor.locked),
+    active: activeKey,
+    select: onSelectCell,
+  };
 
   // The edit panel sticks to the top of the Form A5 panel; once the table scrolls under it, a line
   // and a shadow mark the edge. The marker sits where the panel would be without sticking.

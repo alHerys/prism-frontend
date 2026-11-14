@@ -148,10 +148,17 @@ export function whatIfForm(values: A5Values): WhatIfForm {
 
 export type CostSection = "goods" | "services";
 export type CostColumn = "domestic" | "foreign";
+/** Biaya Dalam Negeri, Biaya Luar Negeri or Biaya Total. */
+export type AmountColumn = CostColumn | "total";
 
 /** A cell of the Form A5 table the Evaluator can type a new rupiah amount in. */
 export type WhatIfCell =
-  { kind: "line"; section: CostSection; index: number; column: CostColumn } | { kind: "knb" };
+  | { kind: "line"; section: CostSection; index: number; column: AmountColumn }
+  /** Sub jumlah barang (HPB) or jasa (HPJ). */
+  | { kind: "subtotal"; section: CostSection; column: AmountColumn }
+  /** Jumlah barang dan jasa. */
+  | { kind: "combined"; column: AmountColumn }
+  | { kind: "knb" };
 
 /** A new value for one cell, against the Titik Awal; the official figures never change. */
 export interface WhatIfEdit {
@@ -162,12 +169,19 @@ export interface WhatIfEdit {
 }
 
 /** A stable name for a cell: "line:goods:0:domestic" or "knb". */
-export const cellKey = (cell: WhatIfCell) =>
-  cell.kind === "knb" ? "knb" : `line:${cell.section}:${cell.index}:${cell.column}`;
+export function cellKey(cell: WhatIfCell) {
+  if (cell.kind === "knb") return "knb";
+  if (cell.kind === "subtotal") return `subtotal:${cell.section}:${cell.column}`;
+  if (cell.kind === "combined") return `combined:${cell.column}`;
+  return `line:${cell.section}:${cell.index}:${cell.column}`;
+}
 
 /** The value of a cell, or undefined when the table has no such cell. */
 export function cellValue(form: WhatIfForm, cell: WhatIfCell): string | undefined {
   if (cell.kind === "knb") return form.knb;
+  if (cell.kind === "combined") return form.combined[cell.column];
+  if (cell.kind === "subtotal")
+    return form[cell.section === "goods" ? "goodsTotal" : "servicesTotal"][cell.column];
   return form[cell.section][cell.index]?.[cell.column];
 }
 
@@ -180,30 +194,158 @@ export function readRupiah(text: string): { value: string } | { error: string } 
   return { value: BigInt(digits).toString() };
 }
 
+/** The amounts typed directly: Biaya Dalam Negeri and Biaya Luar Negeri of each line, and KNB. */
+interface Leaves {
+  /** Without Komponen Biaya, each section holds one line: its HPB or HPJ. */
+  withoutComponents: boolean;
+  goods: { domestic: string; foreign: string }[];
+  services: { domestic: string; foreign: string }[];
+  knb: string;
+}
+
+/** How many lines each section has, and whether the table has Komponen Biaya at all. */
+interface Shape {
+  withoutComponents: boolean;
+  goods: readonly unknown[];
+  services: readonly unknown[];
+}
+
+/** The cells a figure is added up from, or none when it is typed directly. */
+function parts(shape: Shape, cell: WhatIfCell): WhatIfCell[] | undefined {
+  if (cell.kind === "knb") return undefined;
+  // HPB and HPJ make up the jumlah barang dan jasa, column by column and in Biaya Total.
+  if (cell.kind === "combined")
+    return (["goods", "services"] as const).map((section) => ({
+      kind: "subtotal",
+      section,
+      column: cell.column,
+    }));
+  if (cell.column === "total")
+    return (["domestic", "foreign"] as const).map((column) => ({ ...cell, column }));
+  if (cell.kind === "subtotal" && !shape.withoutComponents)
+    return shape[cell.section].map((_, index) => ({ ...cell, kind: "line", index }));
+  return undefined;
+}
+
+/** Where an amount typed directly is kept: a Komponen Biaya, or HPB or HPJ without them. */
+function leaf(leaves: Leaves, cell: WhatIfCell) {
+  if (cell.kind === "knb" || cell.kind === "combined" || cell.column === "total")
+    throw new Error("Angka ini dijumlahkan dari penyusunnya.");
+  return { line: leaves[cell.section][cell.kind === "line" ? cell.index : 0], column: cell.column };
+}
+
+function read(leaves: Leaves, cell: WhatIfCell): string {
+  const below = parts(leaves, cell);
+  if (below) return below.reduce((total, part) => add(total, read(leaves, part)), "0");
+  if (cell.kind === "knb") return leaves.knb;
+  const { line, column } = leaf(leaves, cell);
+  return line[column];
+}
+
 /**
- * The table with every typed cell replaced. Each figure above a typed cell is added up again, so
- * it moves by the same amount (DEC-022).
+ * Whole rupiah shares of `target` in proportion to `values`. A zero value gets nothing; what the
+ * rounding down leaves goes to the largest value, the first one when two are equal.
+ */
+function split(values: readonly string[], target: string): string[] {
+  const digits = Math.max(...[target, ...values].map((value) => exact(value).digits));
+  const scaledValues = values.map((value) => scaled(exact(value), digits));
+  const whole = scaled(exact(target), digits);
+  const sum = scaledValues.reduce((total, value) => total + value, 0n);
+  const shares = scaledValues.map((value) =>
+    ((value * whole) / (sum * 10n ** BigInt(digits))).toString(),
+  );
+  const largest = scaledValues.reduce(
+    (best, value, index) => (value > scaledValues[best] ? index : best),
+    0,
+  );
+  const rest = shares.reduce((left, share) => subtractDecimals(left, share), target);
+  shares[largest] = add(shares[largest], rest);
+  return shares;
+}
+
+/**
+ * Gives a cell a new value. A figure with parts splits its change over them in proportion to their
+ * current values, down to the Komponen Biaya (DEC-022); one whose parts are all zero stays as it is.
+ */
+function write(leaves: Leaves, cell: WhatIfCell, value: string) {
+  const below = parts(leaves, cell);
+  if (below) {
+    const values = below.map((part) => read(leaves, part));
+    if (values.every((part) => exact(part).value === 0n)) return;
+    split(values, value).forEach((share, index) => write(leaves, below[index], share));
+  } else if (cell.kind === "knb") leaves.knb = value;
+  else {
+    const { line, column } = leaf(leaves, cell);
+    line[column] = value;
+  }
+}
+
+/**
+ * The table with every edit applied in order, each to the figures as the edits before it left
+ * them. Every figure above an edited one is added up again, so it moves by the same amount. An
+ * edit of a cell the table does not have is ignored.
  */
 export function editedForm(form: WhatIfForm, edits: readonly WhatIfEdit[]): WhatIfForm {
-  const typed = new Map(edits.map((edit) => [cellKey(edit.cell), edit.value]));
+  const pair = ({ domestic, foreign }: CostAmounts) => ({ domestic, foreign });
+  const leaves: Leaves = {
+    withoutComponents: form.withoutComponents,
+    goods: form.withoutComponents ? [pair(form.goodsTotal)] : form.goods.map(pair),
+    services: form.withoutComponents ? [pair(form.servicesTotal)] : form.services.map(pair),
+    knb: form.knb,
+  };
+  for (const edit of edits)
+    if (cellValue(form, edit.cell) !== undefined) write(leaves, edit.cell, edit.value);
   const lines = (section: CostSection) =>
-    form[section].map((item, index) => {
-      const value = (column: CostColumn) =>
-        typed.get(cellKey({ kind: "line", section, index, column })) ?? item[column];
-      return { name: item.name, ...amounts(value("domestic"), value("foreign")) };
-    });
+    form[section].map((item, index) => ({
+      name: item.name,
+      ...amounts(leaves[section][index].domestic, leaves[section][index].foreign),
+    }));
   if (form.withoutComponents)
     return assemble(
       true,
       [],
       [],
-      form.goodsTotal,
-      form.servicesTotal,
-      typed.get("knb") ?? form.knb,
+      amounts(leaves.goods[0].domestic, leaves.goods[0].foreign),
+      amounts(leaves.services[0].domestic, leaves.services[0].foreign),
+      leaves.knb,
     );
   const goods = lines("goods");
   const services = lines("services");
-  return assemble(false, goods, services, sum(goods), sum(services), typed.get("knb") ?? form.knb);
+  return assemble(false, goods, services, sum(goods), sum(services), leaves.knb);
+}
+
+/** Every figure added up from parts: Biaya Total of each line, then HPB, HPJ and the jumlah. */
+function summedCells(form: WhatIfForm): WhatIfCell[] {
+  const columns = ["domestic", "foreign", "total"] as const;
+  return [
+    ...(["goods", "services"] as const).flatMap((section): WhatIfCell[] => [
+      ...form[section].map((_, index) => ({
+        kind: "line" as const,
+        section,
+        index,
+        column: "total" as const,
+      })),
+      ...columns.map((column) => ({ kind: "subtotal" as const, section, column })),
+    ]),
+    ...columns.map((column) => ({ kind: "combined" as const, column })),
+  ].filter((cell) => parts(form, cell));
+}
+
+/**
+ * The figures that cannot take a new value, by cellKey: all their parts are zero in the table a new
+ * value would apply to, that is with every other edit of the Vendor (DEC-022). Their parts can
+ * still be typed in, and a figure the Evaluator set to zero can be typed again.
+ */
+export function lockedCells(titikAwal: WhatIfForm, edits: readonly WhatIfEdit[]): string[] {
+  const now = editedForm(titikAwal, edits);
+  return summedCells(now)
+    .filter((cell) => {
+      const key = cellKey(cell);
+      const others = edits.filter((edit) => cellKey(edit.cell) !== key);
+      const before = others.length < edits.length ? editedForm(titikAwal, others) : now;
+      return parts(before, cell)!.every((part) => exact(cellValue(before, part)!).value === 0n);
+    })
+    .map(cellKey);
 }
 
 /** Biaya Dalam Negeri ÷ Biaya Total as an exact fraction; a zero Biaya Total has none. */

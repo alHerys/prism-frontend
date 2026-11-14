@@ -314,8 +314,14 @@ describe("opening What-if", () => {
 });
 
 // Simulated HEA strings were checked with Python Decimal (precision 50).
-const line = (section: "goods" | "services", index: number, column: "domestic" | "foreign") =>
+type Column = "domestic" | "foreign" | "total";
+const line = (section: "goods" | "services", index: number, column: Column) =>
   ({ kind: "line", section, index, column }) as const;
+/** A column of the sub jumlah barang (HPB) or jasa (HPJ). */
+const subtotal = (section: "goods" | "services", column: Column) =>
+  ({ kind: "subtotal", section, column }) as const;
+/** A column of the jumlah barang dan jasa. */
+const combined = (column: Column) => ({ kind: "combined", column }) as const;
 type Workspace = ReturnType<typeof open>;
 type Cell = Parameters<typeof whatIf.edit>[1]["cell"];
 function edit(workspace: Workspace, vendorId: string, cell: Cell, text: string) {
@@ -422,6 +428,415 @@ describe("editing the Form A5 table", () => {
     expect(vendor(workspace, "borneo").titikAwalForm).toEqual(open([hasil]).vendors[2].form);
     expect(workspace.titikAwal.results).toEqual(open([hasil]).titikAwal.results);
     expect(hasil).toEqual(official);
+  });
+});
+
+describe("changing a figure that has parts", () => {
+  it("splits a Komponen Biaya's Biaya Total over its two parts, keeping that line's TKDN", () => {
+    // −5%: 430 and 390 become 408,5 and 370,5 (×Rp1.000.000).
+    const workspace = edit(
+      open([hasilEvaluasi()]),
+      "borneo",
+      line("goods", 0, "total"),
+      "779000000",
+    );
+    const borneo = vendor(workspace, "borneo");
+    expect(borneo.form.goods[0]).toEqual({
+      name: "Biaya Material Langsung",
+      domestic: "408500000",
+      foreign: "370500000",
+      total: "779000000",
+    });
+    expect(borneo.form.goodsTotal).toEqual({
+      domestic: "498500000",
+      foreign: "500500000",
+      total: "999000000",
+    });
+    expect(borneo.form.combined).toEqual({
+      domestic: "610500000",
+      foreign: "708500000",
+      total: "1319000000",
+    });
+    expect(borneo.form.offerTotal).toBe("1337000000");
+    expect(borneo.typed).toEqual(["line:goods:0:total"]);
+    // TKDN barang 0,5 + (498,5 ÷ 999 − 520 ÷ 1.040).
+    expect(simulated(workspace, "borneo")).toMatchObject({
+      tkdn: { goods: "0.498998998998998998998998998998998998998998998999", services: "0.35" },
+      hea: "1259247003.532422338562105626923079868000163685378",
+    });
+  });
+
+  it("rounds each share down to whole rupiah and gives what is left to the largest part", () => {
+    // 430.000.000,52… and 390.000.000,47… round down to 430.000.000 and 390.000.000; the Rp1 left
+    // goes to Biaya Dalam Negeri, the larger part.
+    const workspace = edit(
+      open([hasilEvaluasi()]),
+      "borneo",
+      line("goods", 0, "total"),
+      "820000001",
+    );
+    expect(vendor(workspace, "borneo").form.goods[0]).toMatchObject({
+      domestic: "430000001",
+      foreign: "390000000",
+      total: "820000001",
+    });
+  });
+
+  it("gives what is left to the first part when two parts are equally large", () => {
+    // Biaya Peralatan of Kembar is 100.000.000 + 100.000.000; both shares are 100.000.000,5.
+    const workspace = edit(
+      open([hasilEvaluasi()]),
+      "kembar",
+      line("goods", 1, "total"),
+      "200000001",
+    );
+    expect(vendor(workspace, "kembar").form.goods[1]).toMatchObject({
+      domestic: "100000001",
+      foreign: "100000000",
+      total: "200000001",
+    });
+  });
+
+  it("leaves a zero part at zero", () => {
+    // Biaya Manajemen Proyek of Borneo has no Biaya Luar Negeri.
+    const workspace = edit(
+      open([hasilEvaluasi()]),
+      "borneo",
+      line("services", 0, "total"),
+      "66000000",
+    );
+    expect(vendor(workspace, "borneo").form.services[0]).toEqual({
+      name: "Biaya Manajemen Proyek",
+      domestic: "66000000",
+      foreign: "0",
+      total: "66000000",
+    });
+  });
+
+  it("moves every Biaya Dalam Negeri barang along with their sub jumlah", () => {
+    // −5%: 430 and 90 become 408,5 and 85,5 (×Rp1.000.000).
+    const workspace = edit(
+      open([hasilEvaluasi()]),
+      "borneo",
+      subtotal("goods", "domestic"),
+      "494000000",
+    );
+    const borneo = vendor(workspace, "borneo");
+    expect(borneo.form.goods.map((item) => [item.domestic, item.foreign, item.total])).toEqual([
+      ["408500000", "390000000", "798500000"],
+      ["85500000", "130000000", "215500000"],
+    ]);
+    expect(borneo.form.goodsTotal).toEqual({
+      domestic: "494000000",
+      foreign: "520000000",
+      total: "1014000000",
+    });
+    expect(borneo.form.combined).toEqual({
+      domestic: "606000000",
+      foreign: "728000000",
+      total: "1334000000",
+    });
+    expect(borneo.typed).toEqual(["subtotal:goods:domestic"]);
+    // TKDN barang 0,5 + (494 ÷ 1.014 − 520 ÷ 1.040).
+    expect(simulated(workspace, "borneo")).toMatchObject({
+      tkdn: { goods: "0.48717948717948717948717948717948717948717948717949", services: "0.35" },
+      hea: "1274761096.486058177150865060966825141120846594109",
+    });
+  });
+
+  it("moves every Biaya Luar Negeri jasa along with their sub jumlah, except the empty one", () => {
+    // 208 → 200 (×Rp1.000.000) over 0, 118 and 90: 113.461.538,46… and 86.538.461,53… round down,
+    // and the Rp1 left goes to Biaya Alat Kerja, the largest part.
+    const workspace = edit(
+      open([hasilEvaluasi()]),
+      "borneo",
+      subtotal("services", "foreign"),
+      "200000000",
+    );
+    const borneo = vendor(workspace, "borneo");
+    expect(borneo.form.services.map((item) => item.foreign)).toEqual([
+      "0",
+      "113461539",
+      "86538461",
+    ]);
+    expect(borneo.form.servicesTotal).toEqual({
+      domestic: "112000000",
+      foreign: "200000000",
+      total: "312000000",
+    });
+    expect(simulated(workspace, "borneo")).toMatchObject({
+      tkdn: { goods: "0.5", services: "0.35897435897435897435897435897435897435897435897436" },
+      hea: "1289262085.1842174026652730598379932061667102168801",
+    });
+  });
+
+  it("splits a change of HPB down to every Komponen Biaya barang, so TKDN barang stays", () => {
+    // −5%: 520 and 520 become 494 and 494, then each column follows its lines (×Rp1.000.000).
+    const workspace = edit(
+      open([hasilEvaluasi()]),
+      "borneo",
+      subtotal("goods", "total"),
+      "988000000",
+    );
+    const borneo = vendor(workspace, "borneo");
+    expect(borneo.form.goods.map((item) => [item.domestic, item.foreign, item.total])).toEqual([
+      ["408500000", "370500000", "779000000"],
+      ["85500000", "123500000", "209000000"],
+    ]);
+    expect(borneo.form.goodsTotal).toEqual({
+      domestic: "494000000",
+      foreign: "494000000",
+      total: "988000000",
+    });
+    expect(borneo.form.services).toEqual(open([hasilEvaluasi()]).vendors[2].form.services);
+    expect(simulated(workspace, "borneo")).toMatchObject({
+      tkdn: { goods: "0.5", services: "0.35" },
+      hea: "1248884627.3687788573209075715944820553494037333938",
+    });
+  });
+
+  it("splits a change of HPJ down to every Komponen Biaya jasa, so TKDN jasa stays", () => {
+    // −5%: 112 and 208 become 106,4 and 197,6, then each line (×Rp1.000.000).
+    const workspace = edit(
+      open([hasilEvaluasi()]),
+      "borneo",
+      subtotal("services", "total"),
+      "304000000",
+    );
+    expect(
+      vendor(workspace, "borneo").form.services.map((item) => [item.domestic, item.foreign]),
+    ).toEqual([
+      ["57000000", "0"],
+      ["20900000", "112100000"],
+      ["28500000", "85500000"],
+    ]);
+    expect(simulated(workspace, "borneo")).toMatchObject({
+      tkdn: { goods: "0.5", services: "0.35" },
+      hea: "1281665977.3956887516641645185961533014191428490497",
+    });
+  });
+
+  it("splits a change of the jumlah Biaya Luar Negeri over barang and jasa", () => {
+    // ×0,75: 520 → 390 and 208 → 156, then each line (×Rp1.000.000).
+    const workspace = edit(open([hasilEvaluasi()]), "borneo", combined("foreign"), "546000000");
+    const borneo = vendor(workspace, "borneo");
+    expect(borneo.form.goods.map((item) => item.foreign)).toEqual(["292500000", "97500000"]);
+    expect(borneo.form.services.map((item) => item.foreign)).toEqual(["0", "88500000", "67500000"]);
+    // TKDN barang 0,5 + (520 ÷ 910 − 0,5) and jasa 0,35 + (112 ÷ 268 − 112 ÷ 320).
+    expect(simulated(workspace, "borneo")).toMatchObject({
+      tkdn: {
+        goods: "0.57142857142857142857142857142857142857142857142857",
+        services: "0.41791044776119402985074626865671641791044776119403",
+      },
+      hea: "1116013176.9365526696625790235356843628608424099322",
+    });
+  });
+
+  it("shifts TKDN only by the rupiah left over from rounding", () => {
+    // HPB + Rp1: both columns get 520.000.000,5, so Biaya Dalam Negeri, the first, takes the Rp1,
+    // and in that column Biaya Material Langsung, the larger line.
+    const workspace = edit(
+      open([hasilEvaluasi()]),
+      "borneo",
+      subtotal("goods", "total"),
+      "1040000001",
+    );
+    const borneo = vendor(workspace, "borneo");
+    expect(borneo.form.goods.map((item) => [item.domestic, item.foreign])).toEqual([
+      ["430000001", "390000000"],
+      ["90000000", "130000000"],
+    ]);
+    // 520.000.001 ÷ 1.040.000.001.
+    expect(simulated(workspace, "borneo").tkdn.goods).toBe(
+      "0.500000000480769230306952663166391670032315701892",
+    );
+  });
+
+  it("splits a change of the jumlah barang dan jasa over HPB and HPJ, down to the whole table", () => {
+    // −5%: HPB 1.040 → 988 and HPJ 320 → 304, then every Biaya Dalam Negeri and Biaya Luar Negeri
+    // (×Rp1.000.000). TKDN barang and jasa stay, and KNB is left alone.
+    const workspace = edit(open([hasilEvaluasi()]), "borneo", combined("total"), "1292000000");
+    const borneo = vendor(workspace, "borneo");
+    expect(borneo.form.goods.map((item) => [item.domestic, item.foreign])).toEqual([
+      ["408500000", "370500000"],
+      ["85500000", "123500000"],
+    ]);
+    expect(borneo.form.services.map((item) => [item.domestic, item.foreign])).toEqual([
+      ["57000000", "0"],
+      ["20900000", "112100000"],
+      ["28500000", "85500000"],
+    ]);
+    expect(borneo.form.combined).toEqual({
+      domestic: "600400000",
+      foreign: "691600000",
+      total: "1292000000",
+    });
+    expect(borneo.form).toMatchObject({ knb: "18000000", offerTotal: "1310000000" });
+    expect(simulated(workspace, "borneo")).toMatchObject({
+      tkdn: { goods: "0.5", services: "0.35" },
+      hea: "1233293884.3724329377106761465031300456051893606776",
+    });
+  });
+
+  it("splits a change of the jumlah Biaya Dalam Negeri over barang and jasa", () => {
+    // ×0,75: 520 → 390 and 112 → 84, then each line (×Rp1.000.000). TKDN jasa falls under 30%.
+    const workspace = edit(open([hasilEvaluasi()]), "borneo", combined("domestic"), "474000000");
+    const borneo = vendor(workspace, "borneo");
+    expect(borneo.form.goods.map((item) => item.domestic)).toEqual(["322500000", "67500000"]);
+    expect(borneo.form.services.map((item) => item.domestic)).toEqual([
+      "45000000",
+      "16500000",
+      "22500000",
+    ]);
+    expect(borneo.form.combined).toEqual({
+      domestic: "474000000",
+      foreign: "728000000",
+      total: "1202000000",
+    });
+    expect(simulated(workspace, "borneo")).toMatchObject({
+      tkdn: {
+        goods: "0.42857142857142857142857142857142857142857142857143",
+        services: "0.28767123287671232876712328767123287671232876712329",
+      },
+      preference: { goods: true, services: false },
+      hea: "1165033557.0469798657718120805369127516778523489933",
+    });
+  });
+
+  it("splits over the parts as the earlier edits left them", () => {
+    let workspace = open([hasilEvaluasi()]);
+    workspace = edit(workspace, "borneo", line("goods", 0, "domestic"), "330000000");
+    // Sub jumlah Biaya Dalam Negeri barang is now 330 + 90 = 420; halving it halves both.
+    workspace = edit(workspace, "borneo", subtotal("goods", "domestic"), "210000000");
+    const borneo = vendor(workspace, "borneo");
+    expect(borneo.form.goods.map((item) => item.domestic)).toEqual(["165000000", "45000000"]);
+    expect(borneo.typed).toEqual(["line:goods:0:domestic", "subtotal:goods:domestic"]);
+  });
+
+  it("replaces an earlier value of the same figure instead of adding to it", () => {
+    let workspace = open([hasilEvaluasi()]);
+    workspace = edit(workspace, "borneo", combined("total"), "1292000000");
+    workspace = edit(workspace, "borneo", combined("total"), "1360000000");
+    expect(workspace.edits).toEqual([
+      { vendorId: "borneo", cell: combined("total"), value: "1360000000" },
+    ]);
+    expect(vendor(workspace, "borneo").form).toEqual(vendor(workspace, "borneo").titikAwalForm);
+    expect(simulated(workspace, "borneo").hea).toBe(BORNEO_HEA);
+  });
+
+  it("locks a figure whose parts are all zero, while its parts can still be typed in", () => {
+    let workspace = open([hasilEvaluasi()]);
+    workspace = edit(workspace, "borneo", line("services", 1, "foreign"), "0");
+    workspace = edit(workspace, "borneo", line("services", 2, "foreign"), "0");
+    // Biaya Luar Negeri jasa is now 0 + 0 + 0.
+    expect(vendor(workspace, "borneo").locked).toEqual(["subtotal:services:foreign"]);
+    expect(() =>
+      whatIf.edit(workspace, {
+        vendorId: "borneo",
+        cell: subtotal("services", "foreign"),
+        text: "10000000",
+      }),
+    ).toThrow("Sel ini tidak dapat diubah.");
+    workspace = edit(workspace, "borneo", line("services", 0, "foreign"), "5000000");
+    expect(vendor(workspace, "borneo").locked).toEqual([]);
+    workspace = edit(workspace, "borneo", subtotal("services", "foreign"), "10000000");
+    expect(vendor(workspace, "borneo").form.services.map((item) => item.foreign)).toEqual([
+      "10000000",
+      "0",
+      "0",
+    ]);
+  });
+
+  it("keeps a figure the Evaluator set to zero open, so it can be typed again", () => {
+    let workspace = edit(open([hasilEvaluasi()]), "borneo", subtotal("services", "foreign"), "0");
+    expect(vendor(workspace, "borneo").form.services.map((item) => item.foreign)).toEqual([
+      "0",
+      "0",
+      "0",
+    ]);
+    expect(vendor(workspace, "borneo").locked).toEqual([]);
+    workspace = edit(workspace, "borneo", subtotal("services", "foreign"), "208000000");
+    expect(vendor(workspace, "borneo").form).toEqual(vendor(workspace, "borneo").titikAwalForm);
+  });
+
+  it("locks nothing at the Titik Awal when every figure has a part above zero", () => {
+    expect(open([hasilEvaluasi()]).vendors.map((item) => item.locked)).toEqual([[], [], []]);
+  });
+
+  it("changes a Vendor without Komponen Biaya at the HPB and HPJ level, still marked", () => {
+    // Nusa has no table: HPB 1.000 = 400 + 600 and HPJ 300 = 90 + 210 from TKDN (×Rp1.000.000).
+    // −5% on the jumlah: HPB 950 = 380 + 570 and HPJ 285 = 85,5 + 199,5.
+    const workspace = edit(open([hasilEvaluasi()]), "nusa", combined("total"), "1235000000");
+    expect(vendor(workspace, "nusa").form).toEqual({
+      withoutComponents: true,
+      goods: [],
+      services: [],
+      goodsTotal: { domestic: "380000000", foreign: "570000000", total: "950000000" },
+      servicesTotal: { domestic: "85500000", foreign: "199500000", total: "285000000" },
+      combined: { domestic: "465500000", foreign: "769500000", total: "1235000000" },
+      knb: "25000000",
+      offerTotal: "1260000000",
+    });
+    expect(simulated(workspace, "nusa")).toMatchObject({
+      tkdn: { goods: "0.4", services: "0.3" },
+      hea: "1199955021.4513078378004336393412372560778705540434",
+    });
+  });
+
+  it("types Biaya Dalam Negeri of HPB directly for a Vendor without Komponen Biaya", () => {
+    const workspace = edit(
+      open([hasilEvaluasi()]),
+      "nusa",
+      subtotal("goods", "domestic"),
+      "300000000",
+    );
+    expect(vendor(workspace, "nusa").form.goodsTotal).toEqual({
+      domestic: "300000000",
+      foreign: "600000000",
+      total: "900000000",
+    });
+    // TKDN barang 0,4 + (300 ÷ 900 − 400 ÷ 1.000).
+    expect(simulated(workspace, "nusa")).toMatchObject({
+      tkdn: { goods: "0.33333333333333333333333333333333333333333333333333", services: "0.3" },
+      hea: "1175541390.1501921061823262312259867272092210967517",
+    });
+    expect(() =>
+      whatIf.edit(workspace, { vendorId: "nusa", cell: line("goods", 0, "total"), text: "1" }),
+    ).toThrow("Sel ini tidak dapat diubah.");
+  });
+
+  it("splits HPB of a Vendor without Komponen Biaya over its two parts, so TKDN stays", () => {
+    // 400 + 600 = 1.000 → 380 + 570 = 950 (×Rp1.000.000).
+    const workspace = edit(
+      open([hasilEvaluasi()]),
+      "nusa",
+      subtotal("goods", "total"),
+      "950000000",
+    );
+    expect(vendor(workspace, "nusa").form.goodsTotal).toEqual({
+      domestic: "380000000",
+      foreign: "570000000",
+      total: "950000000",
+    });
+    expect(simulated(workspace, "nusa").tkdn).toEqual({ goods: "0.4", services: "0.3" });
+  });
+
+  it("ignores an edit of a cell the Vendor's table does not have", () => {
+    const workspace = open([hasilEvaluasi()]);
+    const simulation = whatIf.simulate(workspace, [
+      { vendorId: "nusa", cell: line("goods", 0, "domestic"), value: "1" },
+      { vendorId: "borneo", cell: line("services", 7, "foreign"), value: "1" },
+    ]);
+    expect(simulation.vendors.map((item) => item.form)).toEqual(
+      workspace.vendors.map((item) => item.form),
+    );
+  });
+
+  it("refuses a negative amount for a figure that has parts", () => {
+    const workspace = open([hasilEvaluasi()]);
+    expect(
+      whatIf.edit(workspace, { vendorId: "borneo", cell: subtotal("goods", "total"), text: "-1" }),
+    ).toEqual({ error: "Tidak boleh negatif" });
   });
 });
 
