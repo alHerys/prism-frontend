@@ -16,6 +16,8 @@ import { ReviewLeaveDialog } from "../common/ReviewLeaveDialog";
 import { ReviewSource } from "./ReviewSource";
 import { OwnerEstimateArchiveNotice } from "../OwnerEstimateArchiveNotice";
 import { ReviewRemoval } from "../common/ReviewRemoval";
+import { editedWarnings } from "../common/cost-totals";
+import { reviewWarnings } from "../../domain/review";
 
 import type { ReviewModel } from "./models";
 export function ReviewView({
@@ -57,6 +59,9 @@ export function ReviewView({
         </Link>
       </main>
     );
+  const warnings = values
+    ? editedWarnings(() => reviewWarnings(d, values), d.warnings)
+    : d.warnings;
   const evidence = <ReviewSource d={d} focused={focused} p={p} vendor={vendor} source={source} />;
   const editor =
     d.removedAt || d.supersededBy ? (
@@ -106,11 +111,11 @@ export function ReviewView({
           onBack={onBack}
           actions={removal}
           notice={
-            d.warnings.length > 0 && (
+            warnings.length > 0 && (
               <div className="alert review-warning a5-review-notice" role="note">
                 <strong>Perhatikan sebelum keluar</strong>
-                {d.warnings.map((warning) => (
-                  <p key={warning}>{warning}</p>
+                {warnings.map((warning, index) => (
+                  <p key={index}>{warning}</p>
                 ))}
               </div>
             )

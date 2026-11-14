@@ -154,6 +154,57 @@ export function reconcileCostComponents(table: CostComponents, knb: string): Cos
   return { lineTotals, totals, differences };
 }
 
+const columnLabels: Record<CostColumn, string> = {
+  domestic: "Biaya Dalam Negeri",
+  foreign: "Biaya Luar Negeri",
+  total: "Biaya Total",
+};
+const sectionLabels: Record<Section, string> = { goods: "Barang", services: "Jasa" };
+
+function differenceLabel(table: CostComponents, where: CostDifference["where"]) {
+  switch (where.kind) {
+    case "line":
+      return `Biaya Total ${table[where.section][where.index].name.replace(/\s+/g, " ").trim()}`;
+    case "subtotal":
+      return `${columnLabels[where.column]} sub jumlah ${sectionLabels[where.section]}`;
+    case "combined":
+      return `${columnLabels[where.column]} jumlah barang dan jasa`;
+    case "offerTotal":
+      return "Jumlah Nilai Penawaran";
+  }
+}
+
+const rupiah = (amount: string) => {
+  const [whole, fraction] = normalize(amount).split(".");
+  return `Rp${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ".")}${fraction ? `,${fraction}` : ""}`;
+};
+
+/** Up to this gap a printed total is used silently (DEC-023; a team decision, HEA-Q03). */
+const silentGap = "5";
+
+/** One warning per printed total that differs from the computed one by more than Rp5. */
+export function costDifferenceWarnings(values: A5Values | undefined): string[] {
+  const table = values?.komponen_biaya;
+  if (!table) return [];
+  return reconcileCostComponents(table, values.knb)
+    .differences.filter(({ difference }) => {
+      const {
+        values: [gapValue, limit],
+      } = scaled([difference, silentGap]);
+      return gapValue > limit;
+    })
+    .map(
+      ({ where, printed, computed }) =>
+        `${differenceLabel(table, where)}: tercetak ${rupiah(printed)}, hasil hitung ${rupiah(computed)}.`,
+    );
+}
+
+/** The warnings a Form A5 carries: those from extraction, then its cost differences. */
+export const formA5Warnings = (extracted: string[], values: A5Values | undefined) => [
+  ...extracted,
+  ...costDifferenceWarnings(values),
+];
+
 /** The figures of a table that come from the print and never from a correction. */
 const printedFigures = (table: CostComponents | undefined) =>
   table &&

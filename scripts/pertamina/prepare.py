@@ -78,7 +78,8 @@ def a5_candidates(sources):
             vendor = review["candidate"]["vendor_name"].replace("PT ", "PT. ", 1)
         fields = [{"field": key, "location": f"Halaman {payload[key]['source']['page']}", "quote": payload[key]["source"]["raw_text"]} for key in original["values"]]
         fields.append({"field": "vendor_name", "location": "Halaman 1", "quote": vendor})
-        warnings = ["Subtotal pada dokumen berbeda dari penjumlahan komponennya. Periksa nilai sumber sebelum menyimpan."] if original["notes"] else []
+        # With a table PRISM compares the printed totals itself and keeps a gap up to Rp5 silent.
+        warnings = ["Subtotal pada dokumen berbeda dari penjumlahan komponennya. Periksa nilai sumber sebelum menyimpan."] if original["notes"] and ident not in tables else []
         values = {**original["values"], **({"komponen_biaya": tables[ident]} if ident in tables else {})}
         results.append({"sourceId": ident, "candidate": {"sha256": source["sha256"], "vendorName": vendor, "values": values, "sources": fields, "warnings": warnings}})
     return results, evidence["preferences"]

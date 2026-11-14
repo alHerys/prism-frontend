@@ -4,7 +4,7 @@ import type { EvaluationCoordinator } from "./evaluations";
 import type { SpreadsheetSheet } from "../../modules/documents/domain/spreadsheet";
 import { identifySpreadsheet } from "../../modules/documents/domain/spreadsheet";
 import { copy } from "../../shared/kernel/validation";
-import { reconciledA5Values } from "../../modules/documents/domain/cost-components";
+import { formA5Warnings, reconciledA5Values } from "../../modules/documents/domain/cost-components";
 import type { LocalDocumentRecord } from "../local/state/state";
 
 function seedDocument(
@@ -31,7 +31,7 @@ function seedDocument(
     uploadedAt: new Date().toISOString(),
     status: "CONFIRMED",
     acknowledged: true,
-    warnings: copy(candidate?.warnings ?? sheet?.warnings ?? []),
+    warnings: formA5Warnings(copy(candidate?.warnings ?? sheet?.warnings ?? []), candidate?.values),
     sources: copy(candidate?.sources ?? []),
     groups: [],
     pairs: [],

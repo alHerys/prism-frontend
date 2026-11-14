@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { CostComponents } from "./models";
-import { reconcileCostComponents } from "./cost-components";
+import { costDifferenceWarnings, reconcileCostComponents } from "./cost-components";
 
 // Invented figures; the printed totals agree with the lines.
 const table = (): CostComponents => ({
@@ -62,4 +62,21 @@ it("lists each printed total that differs from the computed one", () => {
     { where: { kind: "offerTotal" }, printed: "1399", computed: "1405", difference: "6" },
   ]);
   expect(reconcileCostComponents(table(), "5").differences).toEqual([]);
+});
+
+it("warns only about a gap above Rp5, with the printed and computed figures", () => {
+  const values = (domestic: string) => {
+    const misread = table();
+    misread.goods[0] = { ...misread.goods[0], name: "Material\n  impor", domestic };
+    return { hpb: "", hpj: "", knb: "5", tkdn_barang: "", tkdn_jasa: "", komponen_biaya: misread };
+  };
+
+  expect(costDifferenceWarnings(values("305"))).toEqual([]);
+  expect(costDifferenceWarnings(values("305.01"))).toContain(
+    "Biaya Total Material impor: tercetak Rp700, hasil hitung Rp705,01.",
+  );
+  expect(costDifferenceWarnings(values("294.99"))).toContain(
+    "Biaya Dalam Negeri sub jumlah Barang: tercetak Rp500, hasil hitung Rp494,99.",
+  );
+  expect(costDifferenceWarnings({ ...values("300"), komponen_biaya: undefined })).toEqual([]);
 });

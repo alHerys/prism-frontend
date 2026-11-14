@@ -3,11 +3,24 @@ import type { A5Values, DocumentRecord } from "./models";
 import { copy, DomainError } from "../../../shared/kernel/validation";
 import { oeIssues } from "./owner-estimate";
 import {
+  costDifferenceWarnings,
   ensurePrintedCostComponents,
+  formA5Warnings,
   reconciledA5Values,
   sameA5Values,
   validateA5Values,
 } from "./cost-components";
+/**
+ * The warnings a Form A5 carries once reviewed with these values: those from extraction, then
+ * each printed total more than Rp5 off the computed one.
+ */
+export function reviewWarnings(current: DocumentRecord, values: A5Values) {
+  const previous = costDifferenceWarnings(current.reviewed);
+  return formA5Warnings(
+    current.warnings.filter((warning) => !previous.includes(warning)),
+    values,
+  );
+}
 export function reviewedDocument(
   current: DocumentRecord,
   values: A5Values,
@@ -20,6 +33,7 @@ export function reviewedDocument(
   return {
     ...copy(current),
     reviewed: copy(reviewed),
+    warnings: reviewWarnings(current, reviewed),
     revision: current.revision + 1,
     status: "REVIEW_REQUIRED",
     acknowledged: false,

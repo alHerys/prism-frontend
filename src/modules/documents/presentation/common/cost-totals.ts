@@ -20,6 +20,15 @@ export function computedCostTotals(table: CostComponents, knb: string) {
   }
 }
 
+/** Warnings for the figures being edited; the saved ones while a figure is not a valid amount. */
+export function editedWarnings(warnings: () => string[], saved: string[]) {
+  try {
+    return warnings();
+  } catch {
+    return saved;
+  }
+}
+
 /** HPB and HPJ as the table computes them, or blank while it cannot; KNB plays no part. */
 export function computedPrices(values: A5Values) {
   if (!values.komponen_biaya) return undefined;

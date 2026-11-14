@@ -1,6 +1,9 @@
 import { toDocument, toLocalDocument } from "./document-mapping";
 import { reviewedDocument, confirmedDocument } from "../../../modules/documents/domain/review";
-import { reconciledA5Values } from "../../../modules/documents/domain/cost-components";
+import {
+  formA5Warnings,
+  reconciledA5Values,
+} from "../../../modules/documents/domain/cost-components";
 import {
   ensureCurrentDocument,
   validateOwnerEstimateReplacement,
@@ -83,7 +86,7 @@ export function makeDocument(store: LocalStore, input: UploadInput): DocumentRec
           ...(input.fixtureId === "a5-borneo" ? { tkdn_jasa: "0.3" } : {}),
         })
       : undefined,
-    warnings: file?.warnings ?? [],
+    warnings: formA5Warnings(file?.warnings ?? [], candidate),
     acknowledged: false,
     sources: copy(file?.sources ?? []),
     groups: candidate ? [] : ["Harga satuan material dan jasa", "Ringkasan total"],

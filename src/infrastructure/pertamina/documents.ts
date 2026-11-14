@@ -2,7 +2,7 @@ import type { DocumentsGateway } from "../../modules/documents/application/ports
 import type { A5Values } from "../../modules/documents/domain/models";
 import type { LocalStore } from "../local/state/store";
 import { reviewedDocument } from "../../modules/documents/domain/review";
-import { reconciledA5Values } from "../../modules/documents/domain/cost-components";
+import { formA5Warnings, reconciledA5Values } from "../../modules/documents/domain/cost-components";
 import { ensureCurrentDocument } from "../../modules/documents/domain/replacement";
 import { toDocument, toLocalDocument } from "../local/documents/document-mapping";
 import type { EvaluationCoordinator } from "./evaluations";
@@ -82,7 +82,7 @@ export function createSavingDocuments(
           candidate: copy(candidate.values),
           reviewed: reconciledA5Values(copy(candidate.values)),
           candidateVendorName: candidate.vendorName,
-          warnings: copy(candidate.warnings),
+          warnings: formA5Warnings(copy(candidate.warnings), candidate.values),
           sources: copy(candidate.sources),
           acknowledged: false,
           groups: [],

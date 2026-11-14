@@ -1,6 +1,6 @@
 import type { A5Values, Source } from "./models";
 import { requireText } from "../../../shared/kernel/validation";
-import { ensurePrintedCostComponents, validateA5Values } from "./cost-components";
+import { ensurePrintedCostComponents, formA5Warnings, validateA5Values } from "./cost-components";
 import { vendorNameKey } from "../../../shared/kernel/vendor-name";
 
 export type IntakePhase = "queued" | "reading" | "ready" | "failed" | "skipped" | "confirmed";
@@ -82,13 +82,17 @@ export function intakeConflicts(
       : [];
   });
 }
+/** The warnings of an imported Form A5 with its current values. */
+export const intakeWarnings = (item: IntakeItem) =>
+  item.candidate ? formA5Warnings(item.candidate.warnings, item.values) : [];
+
 export function validateIntakeDraft(item: IntakeItem) {
   requireText(item.vendorName, "Nama vendor");
   if (item.vendorName.trim().length > 200 || /[\x00-\x1f]/.test(item.vendorName))
     throw new Error("Nama vendor tidak valid.");
   validateA5Values(item.values);
   if (item.candidate) ensurePrintedCostComponents(item.candidate.values, item.values);
-  if (item.candidate?.warnings.length && !item.acknowledged)
+  if (intakeWarnings(item).length && !item.acknowledged)
     throw new Error("Periksa dan akui peringatan sebelum konfirmasi.");
 }
 

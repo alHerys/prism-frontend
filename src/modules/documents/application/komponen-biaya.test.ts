@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { webcrypto } from "node:crypto";
+import { createHash, webcrypto } from "node:crypto";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createLocalRuntime } from "../../../infrastructure/local/runtime";
 import { createPertaminaRuntime } from "../../../infrastructure/pertamina/runtime";
@@ -11,6 +11,7 @@ import {
 import { createTestApplication } from "../../../testing/application";
 import type { Snapshot } from "../../evaluations/domain/models";
 import type { CostComponents, DocumentRecord } from "../domain/models";
+import type { A5ExtractionPort } from "./intake-ports";
 
 beforeEach(() => {
   vi.stubGlobal("crypto", webcrypto);
@@ -294,6 +295,116 @@ it("keeps the computed HPB on a Form A5 uploaded or imported with a Rp1 gap", as
   });
 });
 
+// Penyedia A's first Biaya Dalam Negeri was read Rp6 above the print.
+function misreadLineCatalog() {
+  const catalog = syntheticCatalog();
+  const a = catalog.a5[0].candidate;
+  a.values.komponen_biaya!.goods[0].domestic = "306";
+  a.warnings = [];
+  return catalog;
+}
+const misreadLineWarnings = [
+  "Biaya Total Material sintetis: tercetak Rp700, hasil hitung Rp706.",
+  "Biaya Dalam Negeri sub jumlah Barang: tercetak Rp500, hasil hitung Rp506.",
+  "Biaya Total sub jumlah Barang: tercetak Rp1.000, hasil hitung Rp1.006.",
+  "Biaya Dalam Negeri jumlah barang dan jasa: tercetak Rp660, hasil hitung Rp666.",
+  "Biaya Total jumlah barang dan jasa: tercetak Rp1.400, hasil hitung Rp1.406.",
+  "Jumlah Nilai Penawaran: tercetak Rp1.405, hasil hitung Rp1.411.",
+];
+
+it("drops the warnings once a corrected line closes the gap", async () => {
+  const s = pertaminaSession(misreadLineCatalog());
+  expect(s.formA5("proc-pertamina-complete", "HEA-001")!.warnings).toEqual(misreadLineWarnings);
+
+  const vendor = await s.procurement.addVendor("proc-pertamina-new", "Penyedia A");
+  const uploaded = await s.documents.upload(
+    {
+      procurementId: "proc-pertamina-new",
+      vendorId: vendor.id,
+      kind: "FORM_A5",
+      file: syntheticA() as unknown as File,
+    },
+    () => {},
+  );
+  expect(uploaded).toMatchObject({
+    status: "REVIEW_REQUIRED",
+    acknowledged: false,
+    warnings: misreadLineWarnings,
+    reviewed: { hpb: "1006" },
+  });
+
+  await s.documents.saveReview({
+    document: uploaded,
+    values: {
+      ...uploaded.reviewed!,
+      komponen_biaya: withLine(uploaded.reviewed!.komponen_biaya!, "goods", 0, {
+        domestic: "300",
+      }),
+    },
+    pairs: [],
+  });
+  expect(s.formA5("proc-pertamina-new", "HEA-001")).toMatchObject({
+    status: "CONFIRMED",
+    warnings: [],
+    reviewed: { hpb: "1000" },
+  });
+});
+
+// The standard runtime imports with a separate acknowledgement of warnings.
+async function standardImport(subtotalAbove: number) {
+  const bytes = new TextEncoder().encode("%PDF-1.7\n% Tabel sintetis\n%%EOF").buffer;
+  const table = syntheticCostComponents();
+  table.printed.goods.total = String(1000 + subtotalAbove);
+  const extraction: A5ExtractionPort = {
+    extract: async () => ({
+      sha256: createHash("sha256").update(new Uint8Array(bytes)).digest("hex"),
+      vendorName: "PT Tabel Sintetis",
+      values: {
+        hpb: table.printed.goods.total,
+        hpj: "400",
+        knb: "5",
+        tkdn_barang: "0.5",
+        tkdn_jasa: "0.4",
+        komponen_biaya: table,
+      },
+      sources: [],
+      warnings: [],
+    }),
+    cancel: () => {},
+  };
+  const runtime = createLocalRuntime(true, false, extraction);
+  const intake = createTestApplication(runtime).intake.commands;
+  const file = {
+    name: "Tabel-sintetis.pdf",
+    size: bytes.byteLength,
+    arrayBuffer: async () => bytes,
+  };
+  const batchId = await intake.start("proc-terminal", [file]);
+  const item = () =>
+    runtime.intake.store.getSnapshot().batches.find((b) => b.id === batchId)!.items[0];
+  await vi.waitFor(() => expect(item().phase).toBe("ready"));
+  const published = () =>
+    runtime.documents.queries.getSnapshot().documents.find((d) => d.id === item().documentId);
+  return { intake, batchId, item, published };
+}
+
+it("holds an imported Form A5 with a total more than Rp5 off until its warning is acknowledged", async () => {
+  const s = await standardImport(6);
+  await expect(s.intake.confirm(s.batchId, s.item().id)).rejects.toThrow("peringatan");
+  s.intake.edit(s.batchId, s.item().id, { acknowledged: true });
+  await s.intake.confirm(s.batchId, s.item().id);
+  expect(s.published()).toMatchObject({
+    status: "CONFIRMED",
+    acknowledged: true,
+    warnings: ["Biaya Total sub jumlah Barang: tercetak Rp1.006, hasil hitung Rp1.000."],
+    reviewed: { hpb: "1000" },
+  });
+
+  const silent = await standardImport(5);
+  await silent.intake.confirm(silent.batchId, silent.item().id);
+  expect(silent.published()).toMatchObject({ status: "CONFIRMED", warnings: [] });
+});
+
 it("imports a corrected table but never a changed printed figure", async () => {
   const s = pertaminaSession();
   const batchId = await s.intake.start("proc-pertamina-new", [syntheticA()]);
@@ -368,7 +479,7 @@ it("corrects a Komponen Biaya line and computes HPB and HPJ from the table", asy
   await confirmAsSaved(s.documents, borneo, { ...borneo.reviewed!, komponen_biaya: table });
   const saved = s.formA5("vendor-borneo");
   expect(saved.status).toBe("CONFIRMED");
-  expect(saved.warnings).toEqual(borneo.warnings);
+  expect(saved.warnings).toEqual(expect.arrayContaining(borneo.warnings));
   // HPB: 1040000000 − 10000000; HPJ: 320000000 + 5000000. The printed figures stay.
   expect(saved.reviewed).toMatchObject({
     hpb: "1030000000",
@@ -380,6 +491,41 @@ it("corrects a Komponen Biaya line and computes HPB and HPJ from the table", asy
   expect(saved.reviewed!.komponen_biaya!.printed).toEqual(borneoTable.printed);
   expect(saved.candidate).toMatchObject({ hpb: "1040000000", komponen_biaya: borneoTable });
   expect(s.events().map((e) => e.summary)).toContain(`Nilai ${borneo.name} diperbarui`);
+});
+
+it("warns about each printed total more than Rp5 off the computed one, never at Rp5", async () => {
+  const s = standardSession();
+  const borneo = s.formA5("vendor-borneo");
+  const save = (domestic: string) => {
+    const current = s.formA5("vendor-borneo");
+    return confirmAsSaved(s.documents, current, {
+      ...current.reviewed!,
+      komponen_biaya: withLine(borneoTable, "goods", 0, { domestic }),
+    });
+  };
+
+  await save("430000005");
+  expect(s.formA5("vendor-borneo")).toMatchObject({
+    status: "CONFIRMED",
+    warnings: borneo.warnings,
+    reviewed: { hpb: "1040000005" },
+  });
+
+  await save("430000006");
+  expect(s.formA5("vendor-borneo")).toMatchObject({
+    status: "CONFIRMED",
+    acknowledged: true,
+    reviewed: { hpb: "1040000006" },
+  });
+  expect(s.formA5("vendor-borneo").warnings).toEqual([
+    ...borneo.warnings,
+    "Biaya Total Biaya Material Langsung (Bahan Baku): tercetak Rp820.000.000, hasil hitung Rp820.000.006.",
+    "Biaya Dalam Negeri sub jumlah Barang: tercetak Rp520.000.000, hasil hitung Rp520.000.006.",
+    "Biaya Total sub jumlah Barang: tercetak Rp1.040.000.000, hasil hitung Rp1.040.000.006.",
+    "Biaya Dalam Negeri jumlah barang dan jasa: tercetak Rp632.000.000, hasil hitung Rp632.000.006.",
+    "Biaya Total jumlah barang dan jasa: tercetak Rp1.360.000.000, hasil hitung Rp1.360.000.006.",
+    "Jumlah Nilai Penawaran: tercetak Rp1.378.000.000, hasil hitung Rp1.378.000.006.",
+  ]);
 });
 
 it("follows the table for HPB and HPJ and keeps every printed figure of it", async () => {
