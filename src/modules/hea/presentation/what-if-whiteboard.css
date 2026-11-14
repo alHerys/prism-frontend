@@ -1,0 +1,122 @@
+/* Pannable, zoomable board for the What-if result cards. */
+.what-if-whiteboard {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  background: var(--prism-color-canvas);
+  cursor: grab;
+  touch-action: none;
+}
+
+.what-if-whiteboard.is-dragging {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.what-if-whiteboard-dots {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.what-if-whiteboard-dots circle {
+  fill: var(--prism-color-line-strong);
+}
+
+.what-if-whiteboard-world {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+
+.what-if-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 980px;
+}
+
+.what-if-whiteboard-controls {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transform: translateX(-50%);
+  cursor: default;
+}
+
+.what-if-zoom,
+.what-if-fit {
+  border: 1px solid var(--prism-color-line);
+  border-radius: var(--prism-radius-control);
+  background: var(--prism-color-surface);
+  box-shadow: var(--prism-shadow-floating);
+  color: var(--prism-color-ink);
+}
+
+.what-if-zoom {
+  display: flex;
+  align-items: center;
+  padding: 0 2px;
+}
+
+.what-if-zoom-button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--prism-radius-control);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.what-if-zoom-value {
+  min-width: 40px;
+  text-align: center;
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
+  font-variant-numeric: tabular-nums;
+}
+
+.what-if-fit {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
+  cursor: pointer;
+}
+
+.what-if-minimap {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  overflow: hidden;
+  border: 1px solid var(--prism-color-line-strong);
+  border-radius: var(--prism-radius-control);
+  background: var(--prism-color-surface);
+  box-shadow: var(--prism-shadow-floating);
+  cursor: pointer;
+}
+
+.what-if-minimap-card {
+  position: absolute;
+  border: 1px solid var(--prism-color-line-strong);
+  background: var(--prism-color-selected);
+}
+
+.what-if-minimap-view {
+  position: absolute;
+  border: 2px solid var(--prism-color-brand);
+}
