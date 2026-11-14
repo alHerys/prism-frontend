@@ -8,6 +8,7 @@ import {
   compareDecimals,
   editedForm,
   lockedCells,
+  percentAmount,
   readRupiah,
   simulatedTkdn,
   subtractDecimals,
@@ -65,12 +66,13 @@ export interface WhatIfWorkspace {
   edits: readonly WhatIfEdit[];
 }
 
-/** A rupiah amount typed in one cell of one Vendor's Form A5 table. */
-export interface WhatIfChange {
-  vendorId: string;
-  cell: WhatIfCell;
-  text: string;
-}
+/**
+ * A new value for one cell of one Vendor's Form A5 table: a typed rupiah amount, or a percent
+ * change of the cell's Titik Awal value, typed or set with the slider.
+ */
+export type WhatIfChange = { vendorId: string; cell: WhatIfCell } & (
+  { text: string } | { percent: string }
+);
 
 export type EditOutcome = { workspace: WhatIfWorkspace } | { error: string };
 
@@ -199,19 +201,18 @@ export function createWhatIf(calculator: HEACalculator) {
   }
 
   /**
-   * Stores a new rupiah amount for one cell. A negative amount is refused and changes nothing. A
-   * locked figure, or a cell the table does not have, cannot be typed in.
+   * Stores a new rupiah amount for one cell, typed or as a percent of its Titik Awal value. A
+   * refused amount changes nothing. A locked figure, or a cell the table does not have, cannot be
+   * typed in.
    */
   function edit(workspace: WhatIfWorkspace, change: WhatIfChange): EditOutcome {
     const vendor = workspace.vendors.find((item) => item.id === change.vendorId);
     const key = cellKey(change.cell);
-    if (
-      !vendor ||
-      cellValue(vendor.titikAwalForm, change.cell) === undefined ||
-      vendor.locked.includes(key)
-    )
+    const titikAwal = vendor && cellValue(vendor.titikAwalForm, change.cell);
+    if (!vendor || titikAwal === undefined || vendor.locked.includes(key))
       throw new Error("Sel ini tidak dapat diubah.");
-    const amount = readRupiah(change.text);
+    const amount =
+      "percent" in change ? percentAmount(titikAwal, change.percent) : readRupiah(change.text);
     if ("error" in amount) return amount;
     const others = workspace.edits.filter(
       (other) => other.vendorId !== change.vendorId || cellKey(other.cell) !== key,

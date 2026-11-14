@@ -54,6 +54,40 @@ export function millions(value: string) {
   return Number(rounded(value, 0).whole) / 1_000_000;
 }
 
+/** A non-negative decimal string as a whole number of 10^-digits. */
+function scaledTo(value: string, digits: number) {
+  const [whole, decimals = ""] = value.trim().split(".");
+  return BigInt((whole || "0") + decimals.padEnd(digits, "0"));
+}
+
+/**
+ * How far a cell moved from its Titik Awal value, in 1/`steps` of a percent, rounded half away
+ * from zero. A zero Titik Awal has no percent.
+ */
+function percentSteps(titikAwal: string, value: string, steps: bigint) {
+  const digits = Math.max(...[titikAwal, value].map((item) => item.split(".")[1]?.length ?? 0));
+  const base = scaledTo(titikAwal, digits);
+  if (base === 0n) return undefined;
+  const moved = scaledTo(value, digits) - base;
+  const size = ((moved < 0n ? -moved : moved) * 200n * steps + base) / (base * 2n);
+  return moved < 0n ? -size : size;
+}
+
+/** The change from the Titik Awal value for the percent field: "−10,53", "+5,00" or "0,00". */
+export function percentChange(titikAwal: string, value: string) {
+  const hundredths = percentSteps(titikAwal, value, 100n);
+  if (hundredths === undefined) return undefined;
+  const digits = (hundredths < 0n ? -hundredths : hundredths).toString().padStart(3, "0");
+  const text = `${digits.slice(0, -2)},${digits.slice(-2)}`;
+  return hundredths === 0n ? text : `${hundredths < 0n ? MINUS : "+"}${text}`;
+}
+
+/** The slider position for a value: its percent change to the nearest 0,5%, within ±50%. */
+export function sliderPercent(titikAwal: string, value: string) {
+  const halves = percentSteps(titikAwal, value, 2n) ?? 0n;
+  return Number(halves < -100n ? -100n : halves > 100n ? 100n : halves) / 2;
+}
+
 /** Whole rupiah for an input field: "390.000.000", or "0". */
 export function rupiahDigits(value: string) {
   const { negative, whole } = rounded(value, 0);

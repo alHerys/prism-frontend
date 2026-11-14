@@ -325,6 +325,7 @@ export function WhatIfFormPanel({
   onVendor,
   onSelectCell,
   onEdit,
+  onPercent,
   onResetCell,
   onResetVendor,
 }: {
@@ -337,6 +338,8 @@ export function WhatIfFormPanel({
   onSelectCell: (cell: WhatIfCell) => void;
   /** Returns why the amount was refused. */
   onEdit: (text: string) => string | undefined;
+  /** Returns why the percent was refused. */
+  onPercent: (percent: string) => string | undefined;
   onResetCell: () => void;
   onResetVendor: () => void;
 }) {
@@ -445,6 +448,7 @@ export function WhatIfFormPanel({
           titikAwal={activeCell && cellValue(vendor.titikAwalForm, activeCell)}
           typed={!!activeKey && typed.has(activeKey)}
           onEdit={onEdit}
+          onPercent={onPercent}
           onReset={onResetCell}
           onDone={() =>
             panel.current?.querySelector<HTMLElement>(".what-if-cell.is-active > button")?.focus()

@@ -54,6 +54,13 @@ export function useWhatIfWorkspace({
       if ("error" in outcome) return outcome.error;
       setEdits(outcome.workspace.edits);
     },
+    /** Applies a percent change of the selected cell's Titik Awal value; returns why it was refused. */
+    editPercent(percent: string): string | undefined {
+      if (!workspace || !vendor || !activeCell) return;
+      const outcome = whatIf.edit(workspace, { vendorId: vendor.id, cell: activeCell, percent });
+      if ("error" in outcome) return outcome.error;
+      setEdits(outcome.workspace.edits);
+    },
     resetCell() {
       if (workspace && vendor && activeCell)
         setEdits(whatIf.resetCell(workspace, vendor.id, activeCell).edits);
