@@ -1,0 +1,155 @@
+.what-if-list-page .what-if-list-panel {
+  padding: 0;
+  overflow: hidden;
+}
+
+.what-if-list-panel .table-toolbar {
+  flex-wrap: wrap;
+  padding: 16px 20px;
+}
+
+.what-if-list-panel .table-toolbar .search {
+  flex: 1 1 280px;
+  min-width: 0;
+  max-width: 480px;
+}
+
+.what-if-count {
+  margin-left: auto;
+  color: var(--prism-color-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.what-if-sort {
+  position: relative;
+}
+
+.what-if-sort-trigger:hover,
+.what-if-sort-trigger[data-state="open"] {
+  border-color: var(--prism-color-brand);
+  background: var(--prism-color-selected);
+  color: var(--prism-color-brand);
+}
+
+.what-if-sort-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 30;
+  min-width: 220px;
+  padding: 4px 0;
+  border: 1px solid var(--prism-color-line);
+  border-radius: var(--prism-radius-control);
+  background: var(--prism-color-surface);
+  box-shadow: var(--prism-shadow-floating);
+}
+
+.what-if-sort-menu button {
+  display: block;
+  width: 100%;
+  padding: 8px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--prism-color-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.what-if-sort-menu button:is(:hover, :focus-visible),
+.what-if-sort-menu button[aria-pressed="true"] {
+  background: var(--prism-color-selected);
+}
+
+.what-if-sort-menu button[aria-pressed="true"] {
+  color: var(--prism-color-brand);
+  font-weight: var(--prism-text-panel-weight);
+}
+
+.what-if-table {
+  min-width: 480px;
+}
+
+.what-if-table td {
+  padding-block: 4px;
+  vertical-align: middle;
+}
+
+.what-if-table :is(th, td):first-child {
+  padding-left: 20px;
+}
+
+.what-if-table :is(th, td):last-child {
+  width: 1%;
+  padding-right: 20px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.what-if-table td:nth-child(2) {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.what-if-table tbody tr {
+  position: relative;
+}
+
+/* A ready row opens through its name link, so pointing anywhere on it marks it. */
+.what-if-table tbody tr[data-ready="true"]:is(:hover, :focus-within) {
+  background: var(--prism-color-selected);
+}
+
+.what-if-table tbody tr[data-ready="true"]:hover {
+  cursor: pointer;
+}
+
+.what-if-table tbody tr[data-ready="true"]:hover .what-if-name strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.what-if-name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 220px;
+  max-width: 640px;
+}
+
+.what-if-name a {
+  color: var(--prism-color-brand);
+}
+
+.what-if-name a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.what-if-name strong {
+  font-weight: var(--prism-text-panel-weight);
+  overflow-wrap: anywhere;
+}
+
+.what-if-name small {
+  color: var(--prism-color-muted);
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
+  letter-spacing: var(--prism-text-caption-tracking);
+  overflow-wrap: anywhere;
+}
+
+.what-if-table .table-open,
+.what-if-table .what-if-link {
+  position: relative;
+  z-index: 1;
+}
+
+.what-if-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 40px;
+}

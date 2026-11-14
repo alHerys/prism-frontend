@@ -7,8 +7,16 @@ import { HEAReportDialog } from "./HEAReportDialog";
 import "../../../shared/styles/focus.css";
 import "../../../shared/styles/evaluation.css";
 import type { ResultPanelModel } from "./view-models";
+import type { ResultPanelProps } from "./input-models";
 
-export function ResultPanelView({ s, busy, detail, setDetail, exportResult }: ResultPanelModel) {
+export function ResultPanelView({
+  s,
+  busy,
+  detail,
+  setDetail,
+  exportResult,
+  actions,
+}: ResultPanelModel & Pick<ResultPanelProps, "actions">) {
   const exportButton = (
     <button className="btn" disabled={busy} onClick={() => void exportResult()}>
       <Download />
@@ -40,6 +48,7 @@ export function ResultPanelView({ s, busy, detail, setDetail, exportResult }: Re
             <Eye aria-hidden="true" />
             {detail ? "Tutup Detail" : "Lihat Detail"}
           </button>
+          {actions}
         </div>
       </div>
       {s.excluded.length > 0 && (

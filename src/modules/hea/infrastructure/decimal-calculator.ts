@@ -53,6 +53,10 @@ function calculate(input: HEACalculationInput, preferences: Preferences) {
 }
 
 export const decimalHEACalculator: HEACalculator = {
+  thresholds: {
+    goods: localHEAPolicy.goodsThreshold,
+    services: localHEAPolicy.servicesThreshold,
+  },
   evaluate(inputs, preferences) {
     decimal(preferences.preferensi_barang, true);
     decimal(preferences.preferensi_jasa, true);

@@ -3,6 +3,7 @@ import { expect, it, vi } from "vitest";
 import { createTestApplication as createApplication } from "../../testing/application";
 import { createLocalRuntime } from "./runtime";
 import { createHEAUseCases } from "../../modules/hea/application/use-cases";
+import { decimalHEACalculator } from "../../modules/hea/infrastructure/decimal-calculator";
 import { createPriceDeviationUseCases } from "../../modules/price-deviation/application/use-cases";
 import type { HEAGateway } from "../../modules/hea/application/ports";
 import type { PriceDeviationGateway } from "../../modules/price-deviation/application/ports";
@@ -27,7 +28,7 @@ it("uses the same HEA and price-deviation argument/exception contracts with fake
   ]) {
     const delay = vi.fn(async () => {});
     await expect(
-      createHEAUseCases(gateways.hea, delay).evaluateHEA("missing", ["a5"]),
+      createHEAUseCases(gateways.hea, delay, decimalHEACalculator).evaluateHEA("missing", ["a5"]),
     ).rejects.toMatchObject({ code: "NOT_FOUND", message: error.message });
     await expect(
       createPriceDeviationUseCases(gateways.prices, delay).evaluateDeviation(

@@ -10,5 +10,7 @@ export interface HEACalculationInput {
 }
 
 export interface HEACalculator {
+  /** Minimum TKDN barang and jasa for Preferensi, as ratios. */
+  readonly thresholds: { readonly goods: string; readonly services: string };
   evaluate(inputs: readonly HEACalculationInput[], preferences: Preferences): ResultRow[];
 }

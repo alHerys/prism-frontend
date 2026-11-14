@@ -1,5 +1,7 @@
+import { SlidersHorizontal } from "@phosphor-icons/react/dist/csr/SlidersHorizontal";
 import { ResultPanel } from "../../modules/evaluations/presentation/ResultPanel";
 import { useEffect, useRef } from "react";
+import type { ComponentProps } from "react";
 import { Link } from "react-router";
 import "../../shared/styles/focus.css";
 import { EmptyState as Empty } from "../../shared/ui/empty-state";
@@ -11,6 +13,21 @@ import type { ProcurementDetailModel } from "./view-models";
 import { ProcurementWorkHeader } from "./ProcurementWorkHeader";
 import { ProcurementWorkspace } from "./ProcurementWorkspace";
 import "./procurement.css";
+
+/** The Leaderboard HEA, with a way into What-if for this Pengadaan. */
+function HEAResult(props: ComponentProps<typeof ResultPanel>) {
+  return (
+    <ResultPanel
+      {...props}
+      actions={
+        <Link className="btn" to={`/what-if/${props.procurement.id}?dari=pengadaan`}>
+          <SlidersHorizontal aria-hidden="true" />
+          What-if
+        </Link>
+      }
+    />
+  );
+}
 
 export function ProcurementDetailView({
   setParams,
@@ -84,7 +101,7 @@ export function ProcurementDetailView({
               </div>
             </div>
             {evaluation === "hea" ? (
-              <HEAPanel procurement={p} ResultView={ResultPanel} />
+              <HEAPanel procurement={p} ResultView={HEAResult} />
             ) : (
               <PDPanel procurement={p} ResultView={ResultPanel} />
             )}

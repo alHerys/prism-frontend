@@ -42,7 +42,7 @@ export function createApplication(
     },
     documents: { commands: documents, queries: runtime.documents.queries },
     hea: {
-      commands: createHEAUseCases(runtime.hea.gateway, runtime.delay),
+      commands: createHEAUseCases(runtime.hea.gateway, runtime.delay, runtime.hea.calculator),
       queries: runtime.hea.queries,
     },
     priceDeviation: {

@@ -2,6 +2,7 @@
 import { expect, it, vi } from "vitest";
 import { createApplication } from "./application";
 import type { ApplicationDependencies } from "./contracts";
+import { decimalHEACalculator } from "../../modules/hea/infrastructure/decimal-calculator";
 
 it("composes only supplied ports and preserves query identity, errors and delay ordering", async () => {
   const failure = new Error("adapter unavailable");
@@ -46,6 +47,7 @@ it("composes only supplied ports and preserves query identity, errors and delay 
     hea: {
       gateway: { setPreferences: reject, confirmPreferences: reject, evaluateHEA },
       queries: read,
+      calculator: decimalHEACalculator,
     },
     priceDeviation: {
       gateway: {

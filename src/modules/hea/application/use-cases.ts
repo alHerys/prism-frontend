@@ -1,10 +1,17 @@
 import type { HEAUseCases } from "./commands";
 import type { HEAGateway } from "./ports";
+import type { HEACalculator } from "./calculation";
+import { createWhatIf } from "./what-if";
 import type { Delay } from "../../../shared/kernel/binary-source";
 import type { Preferences } from "../domain/models";
 
-export function createHEAUseCases(gateway: HEAGateway, delay: Delay): HEAUseCases {
+export function createHEAUseCases(
+  gateway: HEAGateway,
+  delay: Delay,
+  calculator: HEACalculator,
+): HEAUseCases {
   return {
+    whatIf: createWhatIf(calculator),
     setPreferences: (...args: Parameters<HEAGateway["setPreferences"]>) =>
       gateway.setPreferences(...args),
     confirmPreferences: (...args: Parameters<HEAGateway["confirmPreferences"]>) =>

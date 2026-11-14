@@ -1,4 +1,5 @@
 import { createModuleQueries } from "./state/module-queries";
+import { decimalHEACalculator } from "../../modules/hea/infrastructure/decimal-calculator";
 import type { A5ExtractionPort } from "../../modules/documents/application/intake-ports";
 import { LocalStore } from "./state/store";
 import { initializeSession } from "./fixtures/seed";
@@ -47,6 +48,7 @@ export function createLocalRuntime(
     hea: {
       gateway: heaGateway,
       queries: queries.hea,
+      calculator: decimalHEACalculator,
     },
     priceDeviation: {
       gateway: priceDeviationGateway,
