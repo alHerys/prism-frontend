@@ -2,6 +2,7 @@ import { ArrowCounterClockwise } from "@phosphor-icons/react/dist/csr/ArrowCount
 import { Check } from "@phosphor-icons/react/dist/csr/Check";
 import { ClockCounterClockwise } from "@phosphor-icons/react/dist/csr/ClockCounterClockwise";
 import { useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { pct } from "../../../shared/formatting/display";
 import { useWorkspaceTimeParts } from "../../../shared/ui/workspace-time";
 import type {
@@ -327,6 +328,7 @@ export function WhatIfFormPanel({
   onEdit,
   onResetCell,
   onResetVendor,
+  children,
 }: {
   workspace: WhatIfWorkspace;
   vendor: WhatIfVendor;
@@ -339,6 +341,8 @@ export function WhatIfFormPanel({
   onEdit: (text: string) => string | undefined;
   onResetCell: () => void;
   onResetVendor: () => void;
+  /** Shown under the TKDN cards: the Harga Target box. */
+  children?: ReactNode;
 }) {
   const timeParts = useWorkspaceTimeParts();
   const titikAwal = timeParts(workspace.titikAwal.createdAt);
@@ -468,6 +472,7 @@ export function WhatIfFormPanel({
           preference={workspace.preferences.services}
         />
       </div>
+      {children}
     </aside>
   );
 }

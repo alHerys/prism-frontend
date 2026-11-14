@@ -70,6 +70,11 @@ export function subtractDecimals(a: string, b: string) {
   return add(a, b, -1n);
 }
 
+/** a + b, exactly. */
+export function addDecimals(a: string, b: string) {
+  return add(a, b);
+}
+
 /** Compares two decimal strings exactly: −1, 0 or 1. */
 export function compareDecimals(a: string, b: string): number {
   const difference = exact(subtractDecimals(a, b)).value;
@@ -368,6 +373,29 @@ function quotient(numerator: bigint, denominator: bigint) {
   if (twice > denominator || (twice === denominator && value % 2n !== 0n))
     value += scaled < 0n ? -1n : 1n;
   return text({ value, digits });
+}
+
+/** a ÷ b, exactly, with 50 decimals, half to even. b must not be zero. */
+export function divideDecimals(a: string, b: string) {
+  const left = exact(a),
+    right = exact(b);
+  const numerator = left.value * 10n ** BigInt(right.digits);
+  const denominator = right.value * 10n ** BigInt(left.digits);
+  return denominator < 0n ? quotient(-numerator, -denominator) : quotient(numerator, denominator);
+}
+
+/** amount × numerator ÷ denominator in whole rupiah, rounded down or up. All three are positive. */
+export function scaleToRupiah(
+  amount: string,
+  numerator: string,
+  denominator: string,
+  rounding: "down" | "up",
+) {
+  const [a, n, d] = [amount, numerator, denominator].map(exact);
+  const top = a.value * n.value * 10n ** BigInt(d.digits);
+  const bottom = d.value * 10n ** BigInt(a.digits + n.digits);
+  const whole = top / bottom;
+  return (rounding === "up" && whole * bottom < top ? whole + 1n : whole).toString();
 }
 
 /**

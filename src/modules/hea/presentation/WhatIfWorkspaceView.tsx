@@ -6,6 +6,8 @@ import { Modal } from "../../../shared/ui/modal";
 import { SkipToContent } from "../../../shared/ui/skip-to-content";
 import { CompositionCard, GapCard, RankingCard, SummaryCard } from "./WhatIfCards";
 import { WhatIfFormPanel } from "./WhatIfFormPanel";
+import { WhatIfSnackbar } from "./WhatIfSnackbar";
+import { WhatIfTargetBox } from "./WhatIfTargetBox";
 import type { WhatIfWorkspaceModel } from "./useWhatIfWorkspace";
 import "../../../shared/styles/focus.css";
 import "./what-if.css";
@@ -38,6 +40,12 @@ export function WhatIfWorkspaceView({
   resetCell,
   resetVendor,
   resetAll,
+  targetRank,
+  selectTargetRank,
+  target,
+  applied,
+  applyTarget,
+  undoTarget,
   onBack,
   onProcurement,
 }: WhatIfWorkspaceModel & {
@@ -109,7 +117,19 @@ export function WhatIfWorkspaceView({
             onEdit={editCell}
             onResetCell={resetCell}
             onResetVendor={resetVendor}
-          />
+          >
+            {target && (
+              <WhatIfTargetBox
+                vendors={workspace.vendors.length}
+                rank={targetRank}
+                target={target}
+                canUndo={applied?.vendorId === vendor.id}
+                onRank={selectTargetRank}
+                onApply={applyTarget}
+                onUndo={undoTarget}
+              />
+            )}
+          </WhatIfFormPanel>
           <section className="what-if-results" aria-label="Hasil simulasi">
             <div className="what-if-tabs" role="tablist" aria-label="Simulasi">
               <button
@@ -145,6 +165,23 @@ export function WhatIfWorkspaceView({
             </div>
           </section>
         </main>
+      )}
+      {applied && (
+        <WhatIfSnackbar
+          key={applied.serial}
+          rank={applied.rank}
+          onUndo={undoTarget}
+          onLeave={() =>
+            // Keyboard focus moves to the Harga Target box: its action, or else its rank.
+            requestAnimationFrame(() => {
+              const box = document.querySelector(".what-if-target");
+              (
+                box?.querySelector<HTMLElement>("[data-target-action]") ??
+                box?.querySelector<HTMLElement>('[aria-label="Peringkat tujuan"]')
+              )?.focus();
+            })
+          }
+        />
       )}
       <Modal
         open={confirmReset}

@@ -1032,3 +1032,290 @@ describe("reset to the Titik Awal", () => {
     expect(workspace).toEqual(open([hasilEvaluasi()]));
   });
 });
+
+// Harga Target figures were checked with Python Decimal (precision 50) and exact fractions.
+const CAKRA_HEA = "1414428453.9473684210526315789473684210526315789474";
+const cakra: A5Values = {
+  hpb: "1100000000",
+  hpj: "350000000",
+  knb: "20000000",
+  tkdn_barang: "0.3",
+  tkdn_jasa: "0.32",
+  komponen_biaya: {
+    goods: [
+      {
+        name: "Biaya Material Langsung",
+        domestic: "280000000",
+        foreign: "620000000",
+        total: "900000000",
+      },
+      { name: "Biaya Peralatan", domestic: "50000000", foreign: "150000000", total: "200000000" },
+    ],
+    services: [
+      {
+        name: "Biaya Manajemen Proyek",
+        domestic: "40000000",
+        foreign: "10000000",
+        total: "50000000",
+      },
+      { name: "Biaya Konstruksi", domestic: "72000000", foreign: "228000000", total: "300000000" },
+    ],
+    printed: {
+      goods: { domestic: "330000000", foreign: "770000000", total: "1100000000" },
+      services: { domestic: "112000000", foreign: "238000000", total: "350000000" },
+      combined: { domestic: "442000000", foreign: "1008000000", total: "1450000000" },
+      offerTotal: "1470000000",
+    },
+  },
+};
+/** Three Vendors, no Seri: Nusa 1, Borneo 2, Cakra 3. */
+const ranked: Offer[] = [
+  offers[0],
+  { ...offers[2], rank: 2 },
+  { vendorId: "cakra", vendorName: "PT Cakra Energi", values: cakra, hea: CAKRA_HEA, rank: 3 },
+];
+
+describe("Harga Target", () => {
+  it("lowers every cost just enough to put the Vendor at peringkat 1", () => {
+    const workspace = open([hasilEvaluasi({}, ranked)]);
+    expect(whatIf.target(workspace, "borneo", 1)).toEqual({
+      status: "reachable",
+      costs: "down",
+      change: "0.02772075409440715825021562870217411412124077070147",
+      total: "1322299774",
+      offerTotal: { now: "1378000000", target: "1340299774" },
+      offerChange: "-0.02735865457184325108853410740203193033381712626996",
+    });
+  });
+
+  it("aims at the Vendor now holding a middle rank when moving up to it", () => {
+    const workspace = open([hasilEvaluasi({}, ranked)]);
+    expect(whatIf.target(workspace, "cakra", 2)).toEqual({
+      status: "reachable",
+      costs: "down",
+      change: "0.08402850158689913142961122446059331610784083646602",
+      total: "1328158672",
+      offerTotal: { now: "1470000000", target: "1348158672" },
+      offerChange: "-0.08288525714285714285714285714285714285714285714286",
+    });
+    expect(whatIf.target(workspace, "cakra", 1)).toMatchObject({
+      costs: "down",
+      total: "1291283461",
+      change: "0.1094596815583197744875458557424054919102547384147",
+    });
+  });
+
+  it("raises every cost just over the Vendor one place above when moving down", () => {
+    const workspace = open([hasilEvaluasi({}, ranked)]);
+    expect(whatIf.target(workspace, "nusa", 2)).toEqual({
+      status: "reachable",
+      costs: "up",
+      change: "-0.02867247026997894700541144615121419731772079433867",
+      total: "1337274212",
+      offerTotal: { now: "1325000000", target: "1362274212" },
+      offerChange: "0.02813148075471698113207547169811320754716981132075",
+    });
+    expect(whatIf.target(workspace, "nusa", 3)).toMatchObject({ costs: "up", total: "1460433897" });
+    expect(whatIf.target(workspace, "borneo", 3)).toMatchObject({
+      costs: "up",
+      total: "1484567302",
+    });
+  });
+
+  it("has nothing to change when the Vendor already holds that rank alone", () => {
+    const workspace = open([hasilEvaluasi({}, ranked)]);
+    expect(whatIf.target(workspace, "nusa", 1)).toEqual({ status: "held" });
+    expect(whatIf.target(workspace, "cakra", 3)).toEqual({ status: "held" });
+  });
+
+  it("separates a Vendor from its Seri at the same rank", () => {
+    // Nusa and Kembar share peringkat 1 with the same HEA, so keep is exactly 1.
+    const workspace = open([hasilEvaluasi()]);
+    expect(whatIf.target(workspace, "nusa", 1)).toEqual({
+      status: "reachable",
+      costs: "down",
+      change: "0",
+      total: "1300000000",
+      offerTotal: { now: "1325000000", target: "1325000000" },
+      offerChange: "0",
+    });
+  });
+
+  it("cannot be reached when KNB alone is above the reference HEA", () => {
+    const workspace = edit(
+      open([hasilEvaluasi({}, ranked)]),
+      "cakra",
+      { kind: "knb" },
+      "1270000000",
+    );
+    expect(whatIf.target(workspace, "cakra", 1)).toEqual({ status: "unreachable", reason: "knb" });
+    expect(whatIf.target(workspace, "cakra", 2)).toMatchObject({
+      status: "reachable",
+      total: "28342970",
+    });
+  });
+
+  it("cannot be reached when the Vendors around that rank are Seri, leaving no gap", () => {
+    // Nusa and Kembar are Seri at peringkat 1, so nobody can be alone at peringkat 2.
+    const workspace = open([hasilEvaluasi()]);
+    expect(whatIf.target(workspace, "borneo", 2)).toEqual({
+      status: "unreachable",
+      reason: "tied",
+    });
+    expect(whatIf.target(workspace, "borneo", 1)).toMatchObject({ status: "reachable" });
+  });
+
+  it("cannot be reached when every cost is zero, since no percentage moves them", () => {
+    const workspace = edit(open([hasilEvaluasi({}, ranked)]), "nusa", combined("total"), "0");
+    expect(simulated(workspace, "nusa").rank).toBe(1);
+    expect(whatIf.target(workspace, "nusa", 2)).toEqual({ status: "unreachable", reason: "zero" });
+  });
+
+  it("follows the simulation: another Vendor's change, then the Vendor's own rank", () => {
+    let workspace = open([hasilEvaluasi({}, ranked)]);
+    expect(whatIf.target(workspace, "borneo", 1)).toMatchObject({ total: "1322299774" });
+    // Nusa's HEA drops by Rp10.000.000, so Borneo must go lower.
+    workspace = edit(workspace, "nusa", { kind: "knb" }, "15000000");
+    expect(whatIf.target(workspace, "borneo", 1)).toMatchObject({
+      total: "1311668601",
+      change: "0.03553779334899512678985992828411983792199185126549",
+    });
+    // Borneo's own cut moves it to peringkat 1, and Nusa now has a target there.
+    workspace = edit(workspace, "borneo", line("services", 1, "foreign"), "40000000");
+    expect(simulated(workspace, "borneo").rank).toBe(1);
+    expect(whatIf.target(workspace, "borneo", 1)).toEqual({ status: "held" });
+    expect(whatIf.target(workspace, "nusa", 1)).toMatchObject({
+      status: "reachable",
+      costs: "down",
+    });
+  });
+});
+
+describe("Terapkan Harga Target", () => {
+  function apply(workspace: Workspace, vendorId: string, rank: number) {
+    const outcome = whatIf.applyTarget(workspace, vendorId, rank);
+    if (!outcome) throw new Error("Harga Target tidak diterapkan");
+    return outcome.workspace;
+  }
+
+  it("changes the Biaya Total jumlah barang dan jasa to the Harga Target, so the Vendor is peringkat 1", () => {
+    const workspace = apply(open([hasilEvaluasi({}, ranked)]), "borneo", 1);
+    expect(workspace.edits).toEqual([
+      { vendorId: "borneo", cell: combined("total"), value: "1322299774" },
+    ]);
+    expect(vendor(workspace, "borneo").form).toMatchObject({
+      combined: { total: "1322299774" },
+      knb: "18000000",
+      offerTotal: "1340299774",
+    });
+    expect(workspace.results.map((row) => [row.vendorId, row.rank, row.tied])).toEqual([
+      ["borneo", 1, false],
+      ["nusa", 2, false],
+      ["cakra", 3, false],
+    ]);
+  });
+
+  it("moves the Harga Target by Rp1 until the Vendor holds the rank without Seri", () => {
+    // Kalimantan has Borneo's figures, so both share peringkat 2 and the Harga Target is the same
+    // jumlah. One rupiah less puts Kalimantan alone at peringkat 2.
+    const twins: Offer[] = [
+      ...ranked.slice(0, 2),
+      { ...ranked[1], vendorId: "kalimantan", vendorName: "PT Kalimantan Teknik" },
+    ];
+    const start = open([hasilEvaluasi({}, twins)]);
+    expect(whatIf.target(start, "kalimantan", 2)).toMatchObject({ total: "1360000000" });
+    const workspace = apply(start, "kalimantan", 2);
+    expect(workspace.edits).toEqual([
+      { vendorId: "kalimantan", cell: combined("total"), value: "1359999999" },
+    ]);
+    expect(workspace.results.map((row) => [row.vendorId, row.rank, row.tied])).toEqual([
+      ["nusa", 1, false],
+      ["kalimantan", 2, false],
+      ["borneo", 3, false],
+    ]);
+  });
+
+  it("keeps moving by Rp1 while rounding in the split drops TKDN below the threshold", () => {
+    // Nusa's TKDN jasa is exactly 30%. From Rp1.299.999.999 to Rp1.299.999.961 its HPJ is not a
+    // multiple of Rp10, so Biaya Dalam Negeri jasa rounds down, TKDN jasa falls under 30% and
+    // Preferensi jasa is lost. At Rp1.299.999.960, HPJ is Rp299.999.990 and TKDN jasa stays 30%.
+    const workspace = apply(open([hasilEvaluasi()]), "nusa", 1);
+    expect(workspace.edits).toEqual([
+      { vendorId: "nusa", cell: combined("total"), value: "1299999960" },
+    ]);
+    expect(vendor(workspace, "nusa").form.servicesTotal).toEqual({
+      domestic: "89999997",
+      foreign: "209999993",
+      total: "299999990",
+    });
+    expect(simulated(workspace, "nusa")).toMatchObject({
+      rank: 1,
+      tied: false,
+      tkdn: { services: "0.3" },
+      preference: { goods: true, services: true },
+    });
+  });
+
+  it("puts the Vendor at a middle rank, moving up or down", () => {
+    const start = open([hasilEvaluasi({}, ranked)]);
+    const up = apply(start, "cakra", 2);
+    expect(vendor(up, "cakra").form.combined.total).toBe("1328158672");
+    expect(simulated(up, "cakra")).toMatchObject({ rank: 2, tied: false });
+    const down = apply(start, "nusa", 2);
+    expect(vendor(down, "nusa").form.combined.total).toBe("1337274212");
+    expect(down.results.map((row) => [row.vendorId, row.rank, row.tied])).toEqual([
+      ["borneo", 1, false],
+      ["nusa", 2, false],
+      ["cakra", 3, false],
+    ]);
+    const last = apply(start, "nusa", 3);
+    expect(vendor(last, "nusa").form.combined.total).toBe("1460433897");
+    expect(simulated(last, "nusa")).toMatchObject({ rank: 3, tied: false });
+  });
+
+  it("replaces an earlier jumlah and aims from the table the other edits leave", () => {
+    // The jumlah is changed first, then one line. Terapkan replaces that jumlah, so the new one is
+    // split over the Titik Awal table with only the line changed: TKDN barang 49/101 there.
+    let workspace = open([hasilEvaluasi({}, ranked)]);
+    workspace = edit(workspace, "borneo", combined("total"), "1400000000");
+    workspace = edit(workspace, "borneo", line("goods", 0, "domestic"), "400000000");
+    // Aimed from the table as it is now, the Harga Target would be Rp1.318.974.108.
+    expect(whatIf.target(workspace, "borneo", 1)).toMatchObject({ total: "1318974108" });
+    workspace = apply(workspace, "borneo", 1);
+    expect(workspace.edits).toEqual([
+      { vendorId: "borneo", cell: line("goods", 0, "domestic"), value: "400000000" },
+      { vendorId: "borneo", cell: combined("total"), value: "1319912226" },
+    ]);
+    expect(simulated(workspace, "borneo")).toMatchObject({ rank: 1, tied: false });
+  });
+
+  it("applies nothing when the Harga Target is held or cannot be reached", () => {
+    expect(whatIf.applyTarget(open([hasilEvaluasi({}, ranked)]), "nusa", 1)).toBeUndefined();
+    expect(whatIf.applyTarget(open([hasilEvaluasi()]), "borneo", 2)).toBeUndefined();
+  });
+});
+
+describe("Urungkan Terapkan", () => {
+  function edited() {
+    let workspace = open([hasilEvaluasi({}, ranked)]);
+    workspace = edit(workspace, "cakra", { kind: "knb" }, "15000000");
+    workspace = edit(workspace, "borneo", combined("total"), "1400000000");
+    return edit(workspace, "borneo", line("goods", 0, "domestic"), "400000000");
+  }
+
+  it("brings the simulation back exactly as it was before Terapkan", () => {
+    const before = edited();
+    const { workspace, applied } = whatIf.applyTarget(before, "borneo", 1)!;
+    expect(applied).toMatchObject({ vendorId: "borneo", rank: 1 });
+    expect(whatIf.canUndoTarget(workspace, applied)).toBe(true);
+    expect(whatIf.undoTarget(workspace, applied)).toEqual(before);
+  });
+
+  it("is only available while the simulation has not changed since", () => {
+    const { workspace, applied } = whatIf.applyTarget(edited(), "borneo", 1)!;
+    const changed = edit(workspace, "nusa", { kind: "knb" }, "20000000");
+    expect(whatIf.canUndoTarget(changed, applied)).toBe(false);
+    expect(whatIf.undoTarget(changed, applied)).toBeUndefined();
+    expect(whatIf.canUndoTarget(whatIf.resetAll(workspace), applied)).toBe(false);
+  });
+});
