@@ -220,6 +220,14 @@ dan nomor halaman/null `page`. TKDN berupa rasio 0–1. Frontend memvalidasi res
 serta hash sumber dan tidak mengganti kegagalan backend dengan hasil palsu.
 Kredensial/model/provider dikonfigurasi di backend pada tahap integrasi berikutnya.
 
+Kandidat boleh memuat `komponen_biaya`; bila tidak ada atau `null`, review memakai
+lima angka. `goods` dan `services` berisi baris `name` (teks tercetak, maksimal 200
+karakter) dengan `domestic`, `foreign`, dan `total`. `printed` memuat `goods`,
+`services`, dan `combined` (masing-masing `domestic`, `foreign`, `total`) serta
+`offer_total`. Setiap angka tabel berbentuk sama dengan field numerik di atas.
+Tabel tanpa baris, tabel yang salah satu angkanya `null`, atau tabel yang tidak
+sesuai bentuk itu dibuang dengan peringatan; lima angka tetap dibaca.
+
 Ekstraksi dipisahkan dari publikasi vendor melalui port application. Sumber asli,
 kandidat, koreksi dan bukti sumber dipertahankan dalam sesi. Nilai impor tidak
 memakai hasil kalkulasi fixture; evaluasinya belum tersedia sampai backend
