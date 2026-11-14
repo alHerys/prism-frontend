@@ -26,6 +26,8 @@ import "./what-if-edit.css";
 
 /** The selected cell, and the typed and locked cells of the Vendor shown, by cellKey. */
 interface TableState {
+  /** A Skenario Tersimpan is shown: no cell can be selected. */
+  readOnly: boolean;
   typed: ReadonlySet<string>;
   locked: ReadonlySet<string>;
   active?: string;
@@ -55,7 +57,7 @@ function Cell({
 }) {
   const key = cell && cellKey(cell);
   const locked = !!key && table.locked.has(key);
-  const editable = !!cell && !locked;
+  const editable = !!cell && !locked && !table.readOnly;
   const active = !!key && key === table.active;
   const className = [
     "what-if-cell",
@@ -321,6 +323,7 @@ export function WhatIfFormPanel({
   workspace,
   vendor,
   entries,
+  readOnly,
   activeCell,
   onProcurement,
   onVendor,
@@ -328,11 +331,14 @@ export function WhatIfFormPanel({
   onEdit,
   onResetCell,
   onResetVendor,
+  onInvalid,
   children,
 }: {
   workspace: WhatIfWorkspace;
   vendor: WhatIfVendor;
   entries: readonly WhatIfEntry[];
+  /** A Skenario Tersimpan is shown: only the Vendor and the Harga Target rank can be chosen. */
+  readOnly: boolean;
   activeCell?: WhatIfCell;
   onProcurement: (procurementId: string) => void;
   onVendor: (vendorId: string) => void;
@@ -341,6 +347,8 @@ export function WhatIfFormPanel({
   onEdit: (text: string) => string | undefined;
   onResetCell: () => void;
   onResetVendor: () => void;
+  /** Whether the rupiah field holds an amount that was refused. */
+  onInvalid: (invalid: boolean) => void;
   /** Shown under the TKDN cards: the Harga Target box. */
   children?: ReactNode;
 }) {
@@ -352,6 +360,7 @@ export function WhatIfFormPanel({
   const typed = new Set(vendor.typed);
   const activeKey = activeCell && cellKey(activeCell);
   const table: TableState = {
+    readOnly,
     typed,
     locked: new Set(vendor.locked),
     active: activeKey,
@@ -387,6 +396,7 @@ export function WhatIfFormPanel({
         <WhatIfPicker
           label="Pilih Pengadaan"
           searchLabel="Cari Pengadaan"
+          disabled={readOnly}
           value={workspace.procurementId}
           onChange={onProcurement}
           items={entries.map(({ procurement, status }) => ({
@@ -409,7 +419,7 @@ export function WhatIfFormPanel({
           </span>
         </div>
       </div>
-      <div className="what-if-field has-action">
+      <div className={`what-if-field${readOnly ? "" : " has-action"}`}>
         <span className="what-if-field-label">Vendor</span>
         <WhatIfPicker
           label="Pilih Vendor"
@@ -422,20 +432,22 @@ export function WhatIfFormPanel({
             marked: edited.has(row.vendorId),
           }))}
         />
-        <button
-          type="button"
-          className="what-if-reset-vendor"
-          disabled={!typed.size}
-          onClick={() => {
-            onResetVendor();
-            // The button turns disabled; keep focus on the Vendor.
-            requestAnimationFrame(() =>
-              panel.current?.querySelector<HTMLElement>('[aria-label="Pilih Vendor"]')?.focus(),
-            );
-          }}
-        >
-          <ArrowCounterClockwise size={16} aria-hidden="true" /> Reset Vendor
-        </button>
+        {!readOnly && (
+          <button
+            type="button"
+            className="what-if-reset-vendor"
+            disabled={!typed.size}
+            onClick={() => {
+              onResetVendor();
+              // The button turns disabled; keep focus on the Vendor.
+              requestAnimationFrame(() =>
+                panel.current?.querySelector<HTMLElement>('[aria-label="Pilih Vendor"]')?.focus(),
+              );
+            }}
+          >
+            <ArrowCounterClockwise size={16} aria-hidden="true" /> Reset Vendor
+          </button>
+        )}
       </div>
       {vendor.form.withoutComponents && (
         <span className="what-if-status what-if-flag">Tanpa Komponen Biaya</span>
@@ -450,6 +462,7 @@ export function WhatIfFormPanel({
           typed={!!activeKey && typed.has(activeKey)}
           onEdit={onEdit}
           onReset={onResetCell}
+          onInvalid={onInvalid}
           onDone={() =>
             panel.current?.querySelector<HTMLElement>(".what-if-cell.is-active > button")?.focus()
           }

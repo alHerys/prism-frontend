@@ -1,7 +1,9 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
+import { createHEAUseCases } from "./use-cases";
 import { createWhatIf } from "./what-if";
 import { decimalHEACalculator } from "../infrastructure/decimal-calculator";
+import { createSessionScenarios } from "../infrastructure/session-scenarios";
 import type { A5Values } from "../../documents/domain/models";
 import type { ResultRow, Snapshot } from "../../evaluations/domain/models";
 
@@ -1317,5 +1319,165 @@ describe("Urungkan Terapkan", () => {
     expect(whatIf.canUndoTarget(changed, applied)).toBe(false);
     expect(whatIf.undoTarget(changed, applied)).toBeUndefined();
     expect(whatIf.canUndoTarget(whatIf.resetAll(workspace), applied)).toBe(false);
+  });
+});
+
+describe("Skenario Tersimpan", () => {
+  const titikAwal = hasilEvaluasi({}, ranked);
+  /** One session: Skenario Tersimpan in memory, saved one minute apart. */
+  function session() {
+    let minute = 0;
+    const scenarios = createSessionScenarios(() => new Date(Date.UTC(2026, 10, 15, 3, minute++)));
+    const unused = () => Promise.reject(new Error("Tidak dipakai di tes ini"));
+    const hea = createHEAUseCases(
+      { setPreferences: unused, confirmPreferences: unused, evaluateHEA: unused },
+      async () => {},
+      decimalHEACalculator,
+      scenarios,
+    );
+    return { scenarios, hea };
+  }
+  /** Cakra's KNB down by Rp5.000.000: its HEA drops by exactly that, ranks stay. */
+  const cakraKnb = () => edit(open([titikAwal]), "cakra", { kind: "knb" }, "15000000");
+
+  it("keeps the Titik Awal, Preferensi and ambang, each edit, the results before and after and the Harga Target", async () => {
+    const { hea } = session();
+    const saved = await hea.saveScenario(cakraKnb(), {
+      name: "  Cakra turunkan KNB ",
+      note: " Untuk rapat Negosiasi Opsi ",
+    });
+    expect(saved).toMatchObject({
+      procurementId: "proc",
+      name: "Cakra turunkan KNB",
+      note: "Untuk rapat Negosiasi Opsi",
+      savedAt: "2026-11-15T03:00:00.000Z",
+    });
+    const { simulation, targets } = saved;
+    expect(simulation.titikAwal).toMatchObject({
+      id: "result-1",
+      createdAt: "2026-11-14T02:40:00.000Z",
+    });
+    expect(simulation.preferences).toEqual({ goods: "0.15", services: "0.075" });
+    expect(simulation.thresholds).toEqual({ goods: "0.25", services: "0.30" });
+    expect(simulation.edits).toEqual([
+      { vendorId: "cakra", cell: { kind: "knb" }, value: "15000000" },
+    ]);
+    expect(simulation.titikAwal.results.map((row) => [row.vendorId, row.hea, row.rank])).toEqual([
+      ["nusa", NUSA_HEA, 1],
+      ["borneo", BORNEO_HEA, 2],
+      ["cakra", CAKRA_HEA, 3],
+    ]);
+    expect(simulation.results.map((row) => [row.vendorId, row.hea, row.rank])).toEqual([
+      ["nusa", NUSA_HEA, 1],
+      ["borneo", BORNEO_HEA, 2],
+      ["cakra", "1409428453.9473684210526315789473684210526315789474", 3],
+    ]);
+    expect(targets.borneo[0]).toEqual({
+      status: "reachable",
+      costs: "down",
+      change: "0.02772075409440715825021562870217411412124077070147",
+      total: "1322299774",
+      offerTotal: { now: "1378000000", target: "1340299774" },
+      offerChange: "-0.02735865457184325108853410740203193033381712626996",
+    });
+    expect(targets.nusa[0]).toEqual({ status: "held" });
+    expect(targets.cakra[2]).toEqual({ status: "held" });
+    expect(Object.values(targets).map((ranks) => ranks.length)).toEqual([3, 3, 3]);
+  });
+
+  it("stays as saved while the simulation goes on, and cannot be changed", async () => {
+    const { hea, scenarios } = session();
+    const workspace = cakraKnb();
+    const saved = await hea.saveScenario(workspace, { name: "Cakra turunkan KNB", note: "" });
+    edit(workspace, "nusa", { kind: "knb" }, "40000000");
+    expect(scenarios.getSnapshot()).toEqual([saved]);
+    expect(saved.simulation.edits).toEqual([
+      { vendorId: "cakra", cell: { kind: "knb" }, value: "15000000" },
+    ]);
+    expect(() => {
+      (saved.simulation.edits as unknown[]).push("ubah");
+    }).toThrow();
+    expect(() => {
+      (saved.simulation.results[0] as { hea: string }).hea = "0";
+    }).toThrow();
+    expect(saved.simulation.results[0].hea).toBe(NUSA_HEA);
+  });
+
+  it("needs a name and stores nothing without one", async () => {
+    const { hea, scenarios } = session();
+    await expect(hea.saveScenario(cakraKnb(), { name: "   ", note: "Catatan" })).rejects.toThrow(
+      "Nama skenario wajib diisi.",
+    );
+    expect(scenarios.getSnapshot()).toEqual([]);
+  });
+
+  it("lists the Skenario Tersimpan of the Pengadaan newest first, with Peringkat 1 of each", async () => {
+    const { hea, scenarios } = session();
+    const cakra = await hea.saveScenario(cakraKnb(), { name: "Cakra turunkan KNB", note: "" });
+    const elsewhere = hasilEvaluasi({ id: "lain-1", procurementId: "lain" }, ranked);
+    const opened = whatIf.open([elsewhere], "lain");
+    if (opened.status !== "ready") throw new Error("Pengadaan lain tidak terbuka");
+    await hea.saveScenario(opened.workspace, { name: "Pengadaan lain", note: "" });
+    const borneo = await hea.saveScenario(
+      whatIf.applyTarget(open([titikAwal]), "borneo", 1)!.workspace,
+      { name: "Borneo ke peringkat 1", note: "Dari rekan" },
+    );
+    expect(whatIf.savedScenarios(scenarios.getSnapshot(), [titikAwal, elsewhere], "proc")).toEqual([
+      { scenario: borneo, old: false, leaders: ["PT Borneo Teknik"] },
+      { scenario: cakra, old: false, leaders: ["PT Nusa Teknik Mandiri"] },
+    ]);
+  });
+
+  it("continues from a Skenario Tersimpan as a new simulation; saving again makes a new one", async () => {
+    const { hea, scenarios } = session();
+    const saved = await hea.saveScenario(whatIf.applyTarget(cakraKnb(), "borneo", 1)!.workspace, {
+      name: "Borneo ke peringkat 1",
+      note: "",
+    });
+    const continued = whatIf.continueFrom(open([titikAwal]), saved);
+    expect(continued?.edits).toEqual([
+      { vendorId: "cakra", cell: { kind: "knb" }, value: "15000000" },
+      { vendorId: "borneo", cell: combined("total"), value: "1322299774" },
+    ]);
+    expect(continued?.results).toEqual(saved.simulation.results);
+    expect(continued?.results.map((row) => [row.vendorId, row.rank])).toEqual([
+      ["borneo", 1],
+      ["nusa", 2],
+      ["cakra", 3],
+    ]);
+
+    const changed = edit(continued!, "nusa", { kind: "knb" }, "10000000");
+    const again = await hea.saveScenario(changed, { name: "Nusa turunkan KNB", note: "" });
+    expect(again.id).not.toBe(saved.id);
+    expect(scenarios.getSnapshot()).toEqual([again, saved]);
+    expect(saved.simulation.edits).toHaveLength(2);
+    expect(again.simulation.edits).toHaveLength(3);
+  });
+
+  it("marks a Skenario Tersimpan from an older Hasil Evaluasi as old, which cannot be continued", async () => {
+    const { hea, scenarios } = session();
+    const saved = await hea.saveScenario(cakraKnb(), { name: "Cakra turunkan KNB", note: "" });
+    // A corrected Form A5 gives a newer Hasil Evaluasi HEA for the same Pengadaan.
+    const newer = hasilEvaluasi({ id: "result-2", createdAt: "2026-11-15T01:00:00.000Z" }, ranked);
+    const [listed] = whatIf.savedScenarios(scenarios.getSnapshot(), [titikAwal, newer], "proc");
+    expect(listed).toMatchObject({ old: true, leaders: ["PT Nusa Teknik Mandiri"] });
+    expect(whatIf.continueFrom(open([titikAwal, newer]), saved)).toBeUndefined();
+    // Opened read-only, it still shows what was saved.
+    expect(listed.scenario.simulation.titikAwal.id).toBe("result-1");
+    expect(listed.scenario.simulation.results[2].hea).toBe(
+      "1409428453.9473684210526315789473684210526315789474",
+    );
+  });
+
+  it("deletes one Skenario Tersimpan and keeps the others", async () => {
+    const { hea, scenarios } = session();
+    const first = await hea.saveScenario(cakraKnb(), { name: "Pertama", note: "" });
+    const second = await hea.saveScenario(cakraKnb(), { name: "Kedua", note: "" });
+    await hea.removeScenario(first.id);
+    expect(
+      whatIf
+        .savedScenarios(scenarios.getSnapshot(), [titikAwal], "proc")
+        .map((listed) => listed.scenario),
+    ).toEqual([second]);
   });
 });

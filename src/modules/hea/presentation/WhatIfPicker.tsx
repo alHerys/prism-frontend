@@ -28,10 +28,12 @@ export function WhatIfPicker({
   searchLabel,
   value,
   items,
+  disabled = false,
   onChange,
 }: {
   label: string;
   searchLabel: string;
+  disabled?: boolean;
   value: string;
   items: readonly WhatIfPickerItem[];
   onChange: (value: string) => void;
@@ -63,7 +65,12 @@ export function WhatIfPicker({
     >
       <div className="what-if-picker">
         <Dialog.Trigger asChild>
-          <button type="button" className="what-if-picker-trigger" aria-label={label}>
+          <button
+            type="button"
+            className="what-if-picker-trigger"
+            aria-label={label}
+            disabled={disabled}
+          >
             <span className="what-if-picker-value">
               <Mark item={current} />
               {current?.label}

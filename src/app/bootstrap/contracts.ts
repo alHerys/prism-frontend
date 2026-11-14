@@ -8,7 +8,7 @@ import type { DocumentsUseCases } from "../../modules/documents/application/comm
 import type { DocumentsGateway } from "../../modules/documents/application/ports";
 import type { DocumentsData, DocumentsQueries } from "../../modules/documents/application/queries";
 import type { HEAUseCases } from "../../modules/hea/application/commands";
-import type { HEAGateway } from "../../modules/hea/application/ports";
+import type { HEAGateway, SavedScenarioGateway } from "../../modules/hea/application/ports";
 import type { HEAData, HEAQueries } from "../../modules/hea/application/queries";
 import type { HEACalculator } from "../../modules/hea/application/calculation";
 import type { PriceDeviationUseCases } from "../../modules/price-deviation/application/commands";
@@ -49,7 +49,12 @@ interface ModuleAccess<Commands, Data> {
 export interface ApplicationDependencies {
   procurement: { gateway: ProcurementGateway; queries: ProcurementQueries };
   documents: { gateway: DocumentsGateway; queries: DocumentsQueries };
-  hea: { gateway: HEAGateway; queries: HEAQueries; calculator: HEACalculator };
+  hea: {
+    gateway: HEAGateway;
+    queries: HEAQueries;
+    calculator: HEACalculator;
+    scenarios: SavedScenarioGateway;
+  };
   priceDeviation: { gateway: PriceDeviationGateway; queries: PriceDeviationQueries };
   historicalPrices: { gateway: HistoricalPricesGateway; queries: HistoricalPricesQueries };
   evaluations: { gateway: EvaluationsGateway; queries: EvaluationsQueries };

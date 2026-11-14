@@ -24,6 +24,7 @@ export function WhatIfTargetBox({
   vendors,
   rank,
   target,
+  readOnly,
   canUndo,
   onRank,
   onApply,
@@ -33,6 +34,8 @@ export function WhatIfTargetBox({
   vendors: number;
   rank: number;
   target: HargaTarget;
+  /** A Skenario Tersimpan is shown: the Harga Target as saved, without Terapkan. */
+  readOnly: boolean;
   /** Whether Urungkan can take back a Terapkan of this Vendor. */
   canUndo: boolean;
   onRank: (rank: number) => void;
@@ -105,20 +108,22 @@ export function WhatIfTargetBox({
                 </span>
               </span>
             </div>
-            <button
-              type="button"
-              className="btn small"
-              data-target-action="apply"
-              onClick={() => {
-                if (onApply()) focusNext.current = "undo";
-              }}
-            >
-              Terapkan
-            </button>
+            {!readOnly && (
+              <button
+                type="button"
+                className="btn small"
+                data-target-action="apply"
+                onClick={() => {
+                  if (onApply()) focusNext.current = "undo";
+                }}
+              >
+                Terapkan
+              </button>
+            )}
           </>
         )}
       </div>
-      {target.status === "reachable" && (
+      {target.status === "reachable" && !readOnly && (
         <p className="what-if-target-note">
           <Info size={16} aria-hidden="true" />
           Seluruh penawaran berubah: semua biaya {target.costs === "up" ? "naik" : "turun"}{" "}

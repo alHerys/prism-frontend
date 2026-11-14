@@ -121,6 +121,38 @@ export interface AppliedTarget {
   after: readonly WhatIfEdit[];
 }
 
+/**
+ * Skenario Tersimpan (DEC-022): a fixed record of one simulation. Its content never changes once
+ * saved, even after a newer Hasil Evaluasi HEA.
+ */
+export interface SavedScenario {
+  id: string;
+  procurementId: string;
+  name: string;
+  /** Empty when no Catatan was given. */
+  note: string;
+  savedAt: string;
+  /**
+   * The simulation as saved: the identity and results of its Titik Awal, Preferensi and ambang,
+   * the Form A5 tables, each cell edit and the simulated results.
+   */
+  simulation: WhatIfWorkspace;
+  /** Harga Target of each Vendor to each rank when saved: targets[vendorId][rank − 1]. */
+  targets: Readonly<Record<string, readonly HargaTarget[]>>;
+}
+
+/** What a Skenario Tersimpan holds before the store gives it an id and the time it was saved. */
+export type SavedScenarioDraft = Omit<SavedScenario, "id" | "savedAt">;
+
+/** A Skenario Tersimpan as the What-if page and list show it. */
+export interface ScenarioListing {
+  scenario: SavedScenario;
+  /** Made from an older Hasil Evaluasi than the latest one: read-only, cannot be continued. */
+  old: boolean;
+  /** The Vendors at Peringkat 1 of the saved simulation: more than one when Seri. */
+  leaders: string[];
+}
+
 /** One row of the What-if list. */
 export interface WhatIfEntry {
   procurement: Procurement;
@@ -462,9 +494,71 @@ export function createWhatIf(calculator: HEACalculator) {
     });
   }
 
+  /**
+   * What "Simpan skenario" keeps of the simulation: everything shown, plus the Harga Target of each
+   * Vendor to each rank. The name is required; name and note are trimmed.
+   */
+  function scenarioDraft(
+    workspace: WhatIfWorkspace,
+    input: { name: string; note: string },
+  ): SavedScenarioDraft {
+    const name = input.name.trim();
+    if (!name) throw new Error("Nama skenario wajib diisi.");
+    return {
+      procurementId: workspace.procurementId,
+      name,
+      note: input.note.trim(),
+      simulation: workspace,
+      targets: Object.fromEntries(
+        workspace.vendors.map((vendor) => [
+          vendor.id,
+          workspace.vendors.map((_, index) => target(workspace, vendor.id, index + 1)),
+        ]),
+      ),
+    };
+  }
+
+  /** The Skenario Tersimpan of one Pengadaan, newest first. */
+  function savedScenarios(
+    saved: readonly SavedScenario[],
+    snapshots: readonly Snapshot[],
+    procurementId: string,
+  ): ScenarioListing[] {
+    const latest = latestHEA(snapshots, procurementId);
+    return saved
+      .filter((scenario) => scenario.procurementId === procurementId)
+      .sort((a, b) => Date.parse(b.savedAt) - Date.parse(a.savedAt))
+      .map((scenario) => ({
+        scenario,
+        old: scenario.simulation.titikAwal.id !== latest?.id,
+        leaders: scenario.simulation.results
+          .filter((row) => row.rank === 1)
+          .map((row) => row.vendorName),
+      }));
+  }
+
+  /**
+   * Lanjutkan dari sini: the saved edits as a new simulation from the Titik Awal now open. Nothing
+   * when the Skenario Tersimpan was made from another Hasil Evaluasi, so old figures never replace
+   * a newer Form A5.
+   */
+  function continueFrom(workspace: WhatIfWorkspace, scenario: SavedScenario) {
+    const { simulation } = scenario;
+    if (
+      simulation.procurementId !== workspace.procurementId ||
+      simulation.titikAwal.id !== workspace.titikAwal.id
+    )
+      return undefined;
+    return simulate(workspace, simulation.edits);
+  }
+
   return {
     open,
     entries,
+    scenarioDraft,
+    savedScenarios,
+    continueFrom,
+    sameEdits,
     simulate,
     edit,
     resetCell,

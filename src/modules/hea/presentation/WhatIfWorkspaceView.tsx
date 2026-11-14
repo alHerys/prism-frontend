@@ -4,14 +4,19 @@ import { Link } from "react-router";
 import { Hint } from "../../../shared/ui/hint";
 import { Modal } from "../../../shared/ui/modal";
 import { SkipToContent } from "../../../shared/ui/skip-to-content";
+import { useToast } from "../../../shared/ui/toast-provider";
+import type { ScenarioListing } from "../application/what-if";
 import { CompositionCard, GapCard, RankingCard, SummaryCard } from "./WhatIfCards";
 import { WhatIfFormPanel } from "./WhatIfFormPanel";
+import { WhatIfSaveDialog } from "./WhatIfSaveDialog";
+import { OLD_SCENARIO, WhatIfScenarioTabs, tabId } from "./WhatIfScenarioTabs";
 import { WhatIfSnackbar } from "./WhatIfSnackbar";
 import { WhatIfTargetBox } from "./WhatIfTargetBox";
 import type { WhatIfWorkspaceModel } from "./useWhatIfWorkspace";
 import "../../../shared/styles/focus.css";
 import "./what-if.css";
 import "./what-if-workspace.css";
+import "./what-if-scenarios.css";
 
 function DotGrid() {
   return (
@@ -31,15 +36,24 @@ export function WhatIfWorkspaceView({
   status,
   workspace,
   entries,
+  scenarios,
+  scenario,
   vendor,
   activeCell,
   blocker,
+  dirty,
+  canSave,
+  setInvalid,
   selectVendor,
+  showTab,
   selectCell,
   editCell,
   resetCell,
   resetVendor,
   resetAll,
+  save,
+  continueScenario,
+  remove,
   targetRank,
   selectTargetRank,
   target,
@@ -52,7 +66,11 @@ export function WhatIfWorkspaceView({
   onBack: () => void;
   onProcurement: (procurementId: string) => void;
 }) {
+  const toast = useToast();
   const [confirmReset, setConfirmReset] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [replacing, setReplacing] = useState(false);
+  const [removing, setRemoving] = useState<ScenarioListing>();
   const before = vendor && workspace?.titikAwal.results.find((row) => row.vendorId === vendor.id);
   const after = vendor && workspace?.results.find((row) => row.vendorId === vendor.id);
   return (
@@ -73,16 +91,39 @@ export function WhatIfWorkspaceView({
           )}
         </div>
         <div className="what-if-actions">
-          {workspace && (
-            <button
-              type="button"
-              className="what-if-reset-all"
-              disabled={!workspace.edits.length}
-              onClick={() => setConfirmReset(true)}
-            >
-              Reset Semua
-            </button>
-          )}
+          {workspace &&
+            (scenario ? (
+              scenario.old ? (
+                <span className="what-if-old-status">{OLD_SCENARIO}</span>
+              ) : (
+                <button
+                  type="button"
+                  className="what-if-primary"
+                  onClick={() => (dirty ? setReplacing(true) : continueScenario())}
+                >
+                  Lanjutkan dari sini
+                </button>
+              )
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="what-if-reset-all"
+                  disabled={!workspace.edits.length}
+                  onClick={() => setConfirmReset(true)}
+                >
+                  Reset Semua
+                </button>
+                <button
+                  type="button"
+                  className="what-if-primary"
+                  disabled={!canSave}
+                  onClick={() => setSaving(true)}
+                >
+                  Simpan skenario
+                </button>
+              </>
+            ))}
         </div>
       </header>
       {!workspace || !vendor || !before || !after ? (
@@ -110,6 +151,7 @@ export function WhatIfWorkspaceView({
             workspace={workspace}
             vendor={vendor}
             entries={entries}
+            readOnly={!!scenario}
             activeCell={activeCell}
             onProcurement={onProcurement}
             onVendor={selectVendor}
@@ -117,13 +159,15 @@ export function WhatIfWorkspaceView({
             onEdit={editCell}
             onResetCell={resetCell}
             onResetVendor={resetVendor}
+            onInvalid={setInvalid}
           >
             {target && (
               <WhatIfTargetBox
                 vendors={workspace.vendors.length}
                 rank={targetRank}
                 target={target}
-                canUndo={applied?.vendorId === vendor.id}
+                readOnly={!!scenario}
+                canUndo={!scenario && applied?.vendorId === vendor.id}
                 onRank={selectTargetRank}
                 onApply={applyTarget}
                 onUndo={undoTarget}
@@ -131,23 +175,17 @@ export function WhatIfWorkspaceView({
             )}
           </WhatIfFormPanel>
           <section className="what-if-results" aria-label="Hasil simulasi">
-            <div className="what-if-tabs" role="tablist" aria-label="Simulasi">
-              <button
-                type="button"
-                role="tab"
-                id="what-if-tab-simulation"
-                aria-selected="true"
-                aria-controls="what-if-board"
-                className="what-if-tab"
-              >
-                Simulasi
-              </button>
-            </div>
+            <WhatIfScenarioTabs
+              scenarios={scenarios}
+              active={scenario?.scenario.id}
+              onSelect={showTab}
+              onRemove={setRemoving}
+            />
             <div
               className="what-if-board"
               id="what-if-board"
               role="tabpanel"
-              aria-labelledby="what-if-tab-simulation"
+              aria-labelledby={tabId(scenario?.scenario.id)}
             >
               <DotGrid />
               <div className="what-if-board-scroll">
@@ -169,6 +207,7 @@ export function WhatIfWorkspaceView({
       {applied && (
         <WhatIfSnackbar
           key={applied.serial}
+          hidden={!!scenario}
           rank={applied.rank}
           onUndo={undoTarget}
           onLeave={() =>
@@ -203,6 +242,66 @@ export function WhatIfWorkspaceView({
             }}
           >
             Reset Semua
+          </button>
+        </div>
+      </Modal>
+      <WhatIfSaveDialog
+        open={saving}
+        onOpenChange={setSaving}
+        onSave={async (input) => {
+          await save(input);
+          toast("Skenario tersimpan");
+        }}
+      />
+      <Modal
+        open={replacing}
+        onOpenChange={setReplacing}
+        title="Ganti simulasi saat ini?"
+        description="Perubahan belum disimpan."
+        fallbackFocus="#main-content"
+      >
+        <div className="modal-actions">
+          <button type="button" className="btn" onClick={() => setReplacing(false)}>
+            Batal
+          </button>
+          <button
+            type="button"
+            className="btn primary"
+            onClick={() => {
+              continueScenario();
+              setReplacing(false);
+            }}
+          >
+            Ganti
+          </button>
+        </div>
+      </Modal>
+      <Modal
+        open={!!removing}
+        onOpenChange={(open) => !open && setRemoving(undefined)}
+        title="Hapus Skenario Tersimpan?"
+        description={removing?.scenario.name}
+        fallbackFocus="#main-content"
+      >
+        <div className="modal-actions">
+          <button type="button" className="btn" onClick={() => setRemoving(undefined)}>
+            Batal
+          </button>
+          <button
+            type="button"
+            className="btn danger"
+            onClick={async () => {
+              const listing = removing;
+              setRemoving(undefined);
+              if (!listing) return;
+              try {
+                await remove(listing.scenario.id);
+              } catch {
+                toast("Skenario Tersimpan tidak terhapus. Coba lagi.", true);
+              }
+            }}
+          >
+            Hapus
           </button>
         </div>
       </Modal>

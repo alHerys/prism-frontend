@@ -14,10 +14,13 @@ const FADE_AFTER = HIDE_AFTER - 1200;
  */
 export function WhatIfSnackbar({
   rank,
+  hidden = false,
   onUndo,
   onLeave,
 }: {
   rank: number;
+  /** Out of sight while a Skenario Tersimpan is open; its time keeps running. */
+  hidden?: boolean;
   onUndo: () => void;
   /** Called when keyboard focus would be lost as the snackbar goes away from under it. */
   onLeave: () => void;
@@ -26,6 +29,11 @@ export function WhatIfSnackbar({
   const [fading, setFading] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
+  // Hidden, it can no longer be hovered or focused, so it is not held either.
+  if (hidden && (hovered || focused)) {
+    setHovered(false);
+    setFocused(false);
+  }
   const held = hovered || focused;
   useEffect(() => {
     if (!open || held) return;
@@ -44,7 +52,7 @@ export function WhatIfSnackbar({
   // Keyboard focus on a button that disappears would fall back to the page.
   const leaving = () => !!bar.current?.querySelector(":focus-visible");
 
-  if (!open) return null;
+  if (!open || hidden) return null;
   return (
     <div
       ref={bar}

@@ -153,3 +153,75 @@
   gap: 8px;
   padding: 40px;
 }
+
+.what-if-table .what-if-count-cell {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Skenario Tersimpan found by the search sit indented under their Pengadaan. */
+.what-if-table .what-if-group-head td {
+  border-bottom-color: transparent;
+}
+
+.what-if-table .what-if-scenario-row td {
+  padding-top: 6px;
+  padding-bottom: 10px;
+  background: var(--prism-color-canvas);
+}
+
+.what-if-scenario {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 640px;
+  margin-left: 8px;
+  padding-left: 20px;
+  border-left: 2px solid var(--prism-color-line-strong);
+}
+
+.what-if-scenario a {
+  color: var(--prism-color-brand);
+}
+
+.what-if-scenario a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.what-if-scenario strong {
+  font-weight: var(--prism-text-panel-weight);
+  overflow-wrap: anywhere;
+}
+
+.what-if-scenario small,
+.what-if-scenario-note {
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
+  overflow-wrap: anywhere;
+}
+
+.what-if-scenario small {
+  color: var(--prism-color-muted);
+}
+
+.what-if-scenario .what-if-status {
+  align-self: flex-start;
+}
+
+.what-if-table tbody tr.what-if-scenario-row:is(:hover, :focus-within) td {
+  background: var(--prism-color-selected);
+}
+
+.what-if-table tbody tr.what-if-scenario-row:hover .what-if-scenario strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.what-if-mark {
+  padding: 0;
+  background: var(--prism-color-pending-soft);
+  color: inherit;
+}

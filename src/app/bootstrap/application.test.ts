@@ -18,6 +18,7 @@ it("composes only supplied ports and preserves query identity, errors and delay 
       events: [],
       historicalItems: [],
       estimates: [],
+      scenarios: [],
     }),
     subscribe: vi.fn(() => () => {}),
   };
@@ -48,6 +49,7 @@ it("composes only supplied ports and preserves query identity, errors and delay 
       gateway: { setPreferences: reject, confirmPreferences: reject, evaluateHEA },
       queries: read,
       calculator: decimalHEACalculator,
+      scenarios: { save: reject, remove: reject },
     },
     priceDeviation: {
       gateway: {

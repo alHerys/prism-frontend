@@ -8,12 +8,17 @@ import type { Procurement } from "../../procurement/domain/models";
 export function useWhatIfWorkspace({
   procurementId,
   procurements,
+  scenarioId,
+  onScenario,
 }: {
   procurementId: string;
   procurements: readonly Procurement[];
+  /** The Skenario Tersimpan whose tab is open; none for the Simulasi tab. */
+  scenarioId?: string;
+  onScenario: (scenarioId?: string) => void;
 }) {
-  const { whatIf } = useHEACommands();
-  const { snapshots } = useHEAData();
+  const { whatIf, saveScenario, removeScenario } = useHEACommands();
+  const { snapshots, scenarios: saved } = useHEAData();
   const opened = useMemo(
     () => whatIf.open(snapshots, procurementId),
     [whatIf, snapshots, procurementId],
@@ -22,25 +27,39 @@ export function useWhatIfWorkspace({
     () => whatIf.entries(procurements, snapshots),
     [whatIf, procurements, snapshots],
   );
+  const scenarios = useMemo(
+    () => whatIf.savedScenarios(saved, snapshots, procurementId),
+    [whatIf, saved, snapshots, procurementId],
+  );
+  // A Skenario Tersimpan tab makes the whole page read-only and shows the figures as saved.
+  const scenario = scenarios.find((item) => item.scenario.id === scenarioId);
   const titikAwal = opened.status === "ready" ? opened.workspace : undefined;
   // Every edit of every Vendor, against the Titik Awal; the simulation is derived from them.
   const [edits, setEdits] = useState<readonly WhatIfEdit[]>([]);
+  // The edits last saved or continued from: anything else is a change not saved yet.
+  const [savedEdits, setSavedEdits] = useState<readonly WhatIfEdit[]>([]);
   const workspace = useMemo(
     () => titikAwal && (edits.length ? whatIf.simulate(titikAwal, edits) : titikAwal),
     [whatIf, titikAwal, edits],
   );
-  const [vendorId, setVendorId] = useState<string>();
+  const view = scenario?.scenario.simulation ?? workspace;
+  // A Skenario Tersimpan opens on the first Vendor it changed.
+  const [vendorId, setVendorId] = useState(() => scenario?.scenario.simulation.edits[0]?.vendorId);
   const [activeCell, setActiveCell] = useState<WhatIfCell>();
   // The Vendor ranked first at the Titik Awal until the Evaluator picks another.
-  const vendor = workspace?.vendors.find((item) => item.id === vendorId) ?? workspace?.vendors[0];
-  const blocker = useLeaveGuard(edits.length > 0);
+  const vendor = view?.vendors.find((item) => item.id === vendorId) ?? view?.vendors[0];
+  const dirty = !whatIf.sameEdits(edits, savedEdits);
+  const blocker = useLeaveGuard(dirty);
+  // A refused amount in the edit panel: nothing can be saved until it is fixed or left.
+  const [invalid, setInvalid] = useState(false);
   // Harga Target aims at peringkat 1 until the Evaluator picks another rank for this Vendor.
   const [rankPicked, setTargetRank] = useState(1);
-  const targetRank = Math.min(rankPicked, workspace?.vendors.length ?? 1);
-  const target = useMemo(
-    () => workspace && vendor && whatIf.target(workspace, vendor.id, targetRank),
-    [whatIf, workspace, vendor, targetRank],
-  );
+  const targetRank = Math.min(rankPicked, view?.vendors.length ?? 1);
+  const target = useMemo(() => {
+    if (!view || !vendor) return undefined;
+    if (scenario) return scenario.scenario.targets[vendor.id]?.[targetRank - 1];
+    return whatIf.target(view, vendor.id, targetRank);
+  }, [whatIf, view, vendor, scenario, targetRank]);
   // The last Terapkan, which Urungkan takes back while the simulation has not changed since. Any
   // other change ends it for good, even if a later change brings the same figures back. The
   // serial tells one Terapkan from the next, so the snackbar starts again.
@@ -49,38 +68,77 @@ export function useWhatIfWorkspace({
     workspace && applied && whatIf.canUndoTarget(workspace, applied) ? applied : undefined;
   if (applied && !undoable) setApplied(undefined);
 
+  const selectVendor = (id: string | undefined) => {
+    if (id && id !== vendor?.id) setTargetRank(1);
+    if (id) setVendorId(id);
+    setActiveCell(undefined);
+  };
+  /** Opens the Simulasi tab, or a Skenario Tersimpan on the first Vendor it changed. */
+  const showTab = (id?: string) => {
+    const next = scenarios.find((item) => item.scenario.id === id);
+    selectVendor(next?.scenario.simulation.edits[0]?.vendorId);
+    onScenario(next?.scenario.id);
+  };
+
   return {
     procurement: procurements.find((item) => item.id === procurementId),
     status: opened.status,
-    workspace,
+    /** What the page shows: the simulation, or the Skenario Tersimpan whose tab is open. */
+    workspace: view,
     entries,
+    scenarios,
+    /** The Skenario Tersimpan whose tab is open: nothing can change. */
+    scenario,
     vendor,
-    activeCell,
+    activeCell: scenario ? undefined : activeCell,
     blocker,
-    selectVendor(id: string) {
-      if (id !== vendor?.id) setTargetRank(1);
-      setVendorId(id);
-      setActiveCell(undefined);
-    },
+    /** The simulation has changes that are not in a Skenario Tersimpan it was saved as. */
+    dirty,
+    /** Simpan skenario: only for a changed simulation without a refused amount. */
+    canSave: !scenario && !!workspace?.edits.length && !invalid,
+    setInvalid,
+    selectVendor: (id: string) => selectVendor(id),
+    showTab,
     selectCell: setActiveCell,
     /** Applies a typed amount to the selected cell; returns why it was refused. */
     editCell(text: string): string | undefined {
-      if (!workspace || !vendor || !activeCell || !text.trim()) return;
+      if (scenario || !workspace || !vendor || !activeCell || !text.trim()) return;
       const outcome = whatIf.edit(workspace, { vendorId: vendor.id, cell: activeCell, text });
       if ("error" in outcome) return outcome.error;
       setEdits(outcome.workspace.edits);
     },
     resetCell() {
-      if (workspace && vendor && activeCell)
+      if (!scenario && workspace && vendor && activeCell)
         setEdits(whatIf.resetCell(workspace, vendor.id, activeCell).edits);
     },
     resetVendor() {
-      if (workspace && vendor) setEdits(whatIf.resetVendor(workspace, vendor.id).edits);
+      if (!scenario && workspace && vendor)
+        setEdits(whatIf.resetVendor(workspace, vendor.id).edits);
       setActiveCell(undefined);
     },
     resetAll() {
       setEdits([]);
       setActiveCell(undefined);
+    },
+    /** Saves the simulation as a new Skenario Tersimpan; the Evaluator stays on the simulation. */
+    async save(input: { name: string; note: string }) {
+      if (!workspace) return;
+      await saveScenario(workspace, input);
+      setSavedEdits(workspace.edits);
+    },
+    /** Lanjutkan dari sini: the open Skenario Tersimpan becomes the simulation, on its Simulasi tab. */
+    continueScenario() {
+      const next = titikAwal && scenario && whatIf.continueFrom(titikAwal, scenario.scenario);
+      if (!next) return;
+      setEdits(next.edits);
+      setSavedEdits(next.edits);
+      setApplied(undefined);
+      showTab(undefined);
+    },
+    /** Deletes a Skenario Tersimpan; deleting the open one goes back to the simulation. */
+    async remove(id: string) {
+      if (id === scenario?.scenario.id) showTab(undefined);
+      await removeScenario(id);
     },
     targetRank,
     selectTargetRank: setTargetRank,
@@ -89,7 +147,8 @@ export function useWhatIfWorkspace({
     applied: undoable,
     /** Terapkan: the selected Vendor's table moves to its Harga Target. Returns whether it did. */
     applyTarget() {
-      const outcome = workspace && vendor && whatIf.applyTarget(workspace, vendor.id, targetRank);
+      const outcome =
+        !scenario && workspace && vendor && whatIf.applyTarget(workspace, vendor.id, targetRank);
       if (!outcome) return false;
       setApplied({ ...outcome.applied, serial: (applied?.serial ?? 0) + 1 });
       setEdits(outcome.workspace.edits);
@@ -98,7 +157,7 @@ export function useWhatIfWorkspace({
     },
     /** Urungkan: the simulation as it was before the last Terapkan, on that Terapkan's Vendor. */
     undoTarget() {
-      const before = workspace && undoable && whatIf.undoTarget(workspace, undoable);
+      const before = !scenario && workspace && undoable && whatIf.undoTarget(workspace, undoable);
       if (!before || !undoable) return false;
       if (undoable.vendorId !== vendor?.id) setTargetRank(1);
       setEdits(before.edits);

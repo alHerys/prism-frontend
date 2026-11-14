@@ -28,7 +28,12 @@ it("uses the same HEA and price-deviation argument/exception contracts with fake
   ]) {
     const delay = vi.fn(async () => {});
     await expect(
-      createHEAUseCases(gateways.hea, delay, decimalHEACalculator).evaluateHEA("missing", ["a5"]),
+      createHEAUseCases(
+        gateways.hea,
+        delay,
+        decimalHEACalculator,
+        runtime.hea.scenarios,
+      ).evaluateHEA("missing", ["a5"]),
     ).rejects.toMatchObject({ code: "NOT_FOUND", message: error.message });
     await expect(
       createPriceDeviationUseCases(gateways.prices, delay).evaluateDeviation(

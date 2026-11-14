@@ -2,13 +2,14 @@ import { CaretRight } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { FunnelSimple } from "@phosphor-icons/react/dist/csr/FunnelSimple";
 import { MagnifyingGlass } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import * as Dialog from "@radix-ui/react-dialog";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Link } from "react-router";
 import { DataTablePagination } from "../../../shared/ui/data-table-pagination";
 import { EmptyState } from "../../../shared/ui/empty-state";
 import { useWorkspaceTimeParts } from "../../../shared/ui/workspace-time";
-import type { WhatIfEntry } from "../application/what-if";
-import type { WhatIfListModel, WhatIfSort } from "./useWhatIfList";
+import type { ScenarioListing } from "../application/what-if";
+import { OLD_SCENARIO } from "./WhatIfScenarioTabs";
+import type { WhatIfListModel, WhatIfRow, WhatIfSort } from "./useWhatIfList";
 import "../../../shared/styles/focus.css";
 import "./what-if.css";
 import "./what-if-list.css";
@@ -52,19 +53,75 @@ function SortMenu({ sort, setSort }: Pick<WhatIfListModel, "sort" | "setSort">) 
   );
 }
 
-function Row({ entry }: { entry: WhatIfEntry }) {
+/** The part of the text the search found, marked. */
+function Found({ text, query }: { text: string; query: string }) {
+  const at = query ? text.toLocaleLowerCase("id-ID").indexOf(query.toLocaleLowerCase("id-ID")) : -1;
+  if (at < 0) return text;
+  return (
+    <>
+      {text.slice(0, at)}
+      <mark className="what-if-mark">{text.slice(at, at + query.length)}</mark>
+      {text.slice(at + query.length)}
+    </>
+  );
+}
+
+/** A Skenario Tersimpan found by the search, under its Pengadaan; it opens on its own tab. */
+function ScenarioRow({
+  listing,
+  procurementId,
+  query,
+}: {
+  listing: ScenarioListing;
+  procurementId: string;
+  query: string;
+}) {
   const timeParts = useWorkspaceTimeParts();
-  const { procurement, status, titikAwal } = entry;
+  const { scenario, old, leaders } = listing;
+  const when = timeParts(scenario.savedAt);
+  const to = `/what-if/${procurementId}?skenario=${encodeURIComponent(scenario.id)}`;
+  return (
+    <tr className="what-if-scenario-row" data-ready="true">
+      <td colSpan={3}>
+        <div className="what-if-scenario">
+          <Link to={to}>
+            <strong>
+              <Found text={scenario.name} query={query} />
+            </strong>
+          </Link>
+          <small>
+            {when.date}, {when.time} · Peringkat 1: {leaders.join(", ")}
+          </small>
+          {scenario.note && <span className="what-if-scenario-note">{scenario.note}</span>}
+          {old && <span className="what-if-status">{OLD_SCENARIO}</span>}
+        </div>
+      </td>
+      <td>
+        <Link className="table-open" to={to} aria-label={`Buka ${scenario.name}`}>
+          <CaretRight size={20} />
+        </Link>
+      </td>
+    </tr>
+  );
+}
+
+function Row({ row, query }: { row: WhatIfRow; query: string }) {
+  const timeParts = useWorkspaceTimeParts();
+  const { procurement, status, titikAwal, count, matches } = row;
   const ready = status === "ready";
-  const name = <strong>{procurement.name}</strong>;
+  const name = (
+    <strong>
+      <Found text={procurement.name} query={query} />
+    </strong>
+  );
   const when = titikAwal && timeParts(titikAwal.createdAt);
   return (
-    <tr data-ready={ready}>
+    <tr data-ready={ready} className={matches.length ? "what-if-group-head" : undefined}>
       <td>
         <div className="what-if-name">
           {ready ? <Link to={`/what-if/${procurement.id}`}>{name}</Link> : name}
           <small>
-            {procurement.number} · {procurement.functionName}
+            <Found text={procurement.number} query={query} /> · {procurement.functionName}
           </small>
         </div>
       </td>
@@ -76,6 +133,9 @@ function Row({ entry }: { entry: WhatIfEntry }) {
         ) : (
           <span className="what-if-muted">–</span>
         )}
+      </td>
+      <td className="what-if-count-cell">
+        {ready ? count : <span className="what-if-muted">–</span>}
       </td>
       <td>
         {ready ? (
@@ -97,7 +157,7 @@ function Row({ entry }: { entry: WhatIfEntry }) {
 }
 
 export function WhatIfListView(model: WhatIfListModel) {
-  const { total, search, setSearch, filtered, shown } = model;
+  const { total, query, search, setSearch, filtered, matched, shown } = model;
   return (
     <div className="page what-if-list-page">
       <section className="panel what-if-list-panel" aria-label="Daftar What-if">
@@ -105,15 +165,18 @@ export function WhatIfListView(model: WhatIfListModel) {
           <div className="search">
             <MagnifyingGlass aria-hidden="true" />
             <input
-              aria-label="Cari Pengadaan"
+              aria-label="Cari Pengadaan atau Skenario Tersimpan"
               data-workspace-search
-              placeholder="Cari nama atau nomor Pengadaan"
+              placeholder="Cari Pengadaan atau Skenario Tersimpan"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
           </div>
           <SortMenu sort={model.sort} setSort={model.setSort} />
-          <span className="what-if-count">{filtered.length} pengadaan</span>
+          <span className="what-if-count">
+            {filtered.length} pengadaan
+            {query && ` · ${matched} Skenario Tersimpan`}
+          </span>
         </div>
         <div className="table-wrap">
           <table className="table what-if-table">
@@ -121,14 +184,27 @@ export function WhatIfListView(model: WhatIfListModel) {
               <tr>
                 <th scope="col">Pengadaan</th>
                 <th scope="col">Titik Awal</th>
+                <th scope="col" className="what-if-count-cell">
+                  Skenario Tersimpan
+                </th>
                 <th scope="col">
                   <span className="sr-only">Buka</span>
                 </th>
               </tr>
             </thead>
             <tbody>
-              {shown.map((entry) => (
-                <Row key={entry.procurement.id} entry={entry} />
+              {shown.map((row) => (
+                <Fragment key={row.procurement.id}>
+                  <Row row={row} query={query} />
+                  {row.matches.map((listing) => (
+                    <ScenarioRow
+                      key={listing.scenario.id}
+                      listing={listing}
+                      procurementId={row.procurement.id}
+                      query={query}
+                    />
+                  ))}
+                </Fragment>
               ))}
             </tbody>
           </table>

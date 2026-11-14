@@ -15,6 +15,7 @@ export function WhatIfEditPanel({
   typed,
   onEdit,
   onReset,
+  onInvalid,
   onDone,
 }: {
   cell?: WhatIfCell;
@@ -27,6 +28,8 @@ export function WhatIfEditPanel({
   /** Returns why the amount was refused. */
   onEdit: (text: string) => string | undefined;
   onReset: () => void;
+  /** Whether the field holds a refused amount, which blocks saving the simulation. */
+  onInvalid: (invalid: boolean) => void;
   /** Enter: hand focus back to the selected cell. */
   onDone: () => void;
 }) {
@@ -36,6 +39,8 @@ export function WhatIfEditPanel({
   const [focused, setFocused] = useState(false);
   const [error, setError] = useState<string>();
   const formatted = value === undefined ? "" : rupiahDigits(value);
+
+  useEffect(() => onInvalid(!!error), [error, onInvalid]);
 
   // Every selection puts the cursor in the field with the amount selected.
   useEffect(() => {
