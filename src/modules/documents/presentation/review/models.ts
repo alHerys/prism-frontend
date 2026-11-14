@@ -32,7 +32,7 @@ export interface ReviewFields {
   vendor: import("../../../procurement/domain/models").Vendor | undefined;
   source: import("../../application/ports").DocumentSource | undefined;
   back: () => void | Promise<void>;
-  changeValue: (key: keyof import("../../domain/models").A5Values, value: string) => void;
+  changeValue: (key: import("../../domain/models").A5Field, value: string) => void;
   save: () => Promise<boolean>;
   confirmDocument: () => Promise<void>;
   editPair: (index: number, key: "oe" | "offer" | "matched", value: string | boolean) => void;

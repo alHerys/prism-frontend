@@ -6,6 +6,19 @@ import type { SpreadsheetSheet } from "../../modules/documents/domain/spreadshee
 import type { PertaminaCatalog } from "./catalog";
 
 // Independently authored data. No original document data belongs in this helper.
+export const syntheticCostComponents = () => ({
+  goods: [
+    { name: "Material sintetis", domestic: "300", foreign: "400", total: "700" },
+    { name: "Peralatan sintetis", domestic: "200", foreign: "100", total: "300" },
+  ],
+  services: [{ name: "Manajemen sintetis", domestic: "160", foreign: "240", total: "400" }],
+  printed: {
+    goods: { domestic: "500", foreign: "500", total: "1000" },
+    services: { domestic: "160", foreign: "240", total: "400" },
+    combined: { domestic: "660", foreign: "740", total: "1400" },
+    offerTotal: "1405",
+  },
+});
 export function syntheticCatalog(): PertaminaCatalog {
   const a5 = ["A", "B"].map((key, index) => {
     const sha256 = createHash("sha256").update(`%PDF-1.7\n% Synthetic ${key}\n%%EOF`).digest("hex");
@@ -20,6 +33,8 @@ export function syntheticCatalog(): PertaminaCatalog {
           knb: "5",
           tkdn_barang: "0.5",
           tkdn_jasa: "0.4",
+          // Penyedia A prints a Komponen Biaya table; Penyedia B does not.
+          ...(index ? {} : { komponen_biaya: syntheticCostComponents() }),
         },
         sources: [{ field: "hpb", location: "Halaman 1", quote: "Synthetic source" }],
         warnings: index ? [] : ["Periksa subtotal sumber."],

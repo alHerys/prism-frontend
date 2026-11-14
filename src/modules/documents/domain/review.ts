@@ -1,14 +1,15 @@
 import { reviewDataState } from "./models";
 import type { A5Values, DocumentRecord } from "./models";
-import { copy, decimal, DomainError, equalValues } from "../../../shared/kernel/validation";
+import { copy, DomainError } from "../../../shared/kernel/validation";
 import { oeIssues } from "./owner-estimate";
+import { sameA5Values, validateA5Values } from "./cost-components";
 export function reviewedDocument(
   current: DocumentRecord,
   values: A5Values,
 ): DocumentRecord | undefined {
   if (!current.candidate) throw new DomainError("WRONG_KIND", "Dokumen ini bukan Form A5.");
-  Object.entries(values).forEach(([key, value]) => decimal(value, key.startsWith("tkdn")));
-  if (current.reviewed && equalValues(values, current.reviewed)) return undefined;
+  validateA5Values(values);
+  if (current.reviewed && sameA5Values(values, current.reviewed)) return undefined;
   return {
     ...copy(current),
     reviewed: copy(values),

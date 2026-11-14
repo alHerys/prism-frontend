@@ -54,3 +54,48 @@ it("projects stored audit values in insertion order without financial conversion
     buildAuditReport({ ...snapshot, rows: [], inputs: undefined }, { name: "", number: "" })[2],
   ).toEqual({ name: "Rincian", headers: ["Hasil"], rows: [] });
 });
+
+it("labels a Form A5 Komponen Biaya table in the source trail with its printed terms", () => {
+  const table = {
+    goods: [{ name: "Material sintetis", domestic: "300", foreign: "400", total: "700" }],
+    services: [],
+    printed: {
+      goods: { domestic: "300", foreign: "400", total: "700" },
+      services: { domestic: "0", foreign: "0", total: "0" },
+      combined: { domestic: "300", foreign: "400", total: "700" },
+      offerTotal: "705",
+    },
+  };
+  const snapshot: Snapshot = {
+    id: "audit-a5",
+    procurementId: "synthetic",
+    module: "HEA",
+    createdAt: "2026-10-01T10:00:00Z",
+    status: "COMPLETE",
+    policy: "synthetic-policy",
+    rows: [],
+    excluded: [],
+    inputs: { documents: [{ reviewed: { knb: "5", komponen_biaya: table } }], total: "9" },
+  };
+  const trail = buildAuditReport(snapshot, { name: "Synthetic", number: "SYN-1" })[3].rows;
+  const table_ = "Dokumen / 1 / Nilai review / Komponen Biaya";
+  expect(trail).toEqual([
+    ["Dokumen / 1 / Nilai review / Komponen bukan biaya (Rp)", "5"],
+    [`${table_} / Barang / 1 / Nama`, "Material sintetis"],
+    [`${table_} / Barang / 1 / Biaya Dalam Negeri (Rp)`, "300"],
+    [`${table_} / Barang / 1 / Biaya Luar Negeri (Rp)`, "400"],
+    [`${table_} / Barang / 1 / Biaya Total (Rp)`, "700"],
+    [`${table_} / Total tercetak / Barang / Biaya Dalam Negeri (Rp)`, "300"],
+    [`${table_} / Total tercetak / Barang / Biaya Luar Negeri (Rp)`, "400"],
+    [`${table_} / Total tercetak / Barang / Biaya Total (Rp)`, "700"],
+    [`${table_} / Total tercetak / Jasa / Biaya Dalam Negeri (Rp)`, "0"],
+    [`${table_} / Total tercetak / Jasa / Biaya Luar Negeri (Rp)`, "0"],
+    [`${table_} / Total tercetak / Jasa / Biaya Total (Rp)`, "0"],
+    [`${table_} / Total tercetak / Jumlah barang dan jasa / Biaya Dalam Negeri (Rp)`, "300"],
+    [`${table_} / Total tercetak / Jumlah barang dan jasa / Biaya Luar Negeri (Rp)`, "400"],
+    [`${table_} / Total tercetak / Jumlah barang dan jasa / Biaya Total (Rp)`, "700"],
+    [`${table_} / Total tercetak / Jumlah Nilai Penawaran (Rp)`, "705"],
+    // Outside the table, other fields keep their own labels.
+    ["total", "9"],
+  ]);
+});

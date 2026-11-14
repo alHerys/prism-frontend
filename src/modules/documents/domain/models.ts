@@ -8,13 +8,48 @@ export type DocumentKind = "FORM_A5" | "OE" | "OFFER" | "HISTORICAL_OE";
 
 export type Status = "REVIEW_REQUIRED" | "CONFIRMED";
 
-export interface A5Values {
-  hpb: string;
-  hpj: string;
-  tkdn_barang: string;
-  tkdn_jasa: string;
-  knb: string;
+/** The five Form A5 figures used by HEA. */
+export const a5Keys = ["hpb", "hpj", "knb", "tkdn_barang", "tkdn_jasa"] as const;
+export type A5Field = (typeof a5Keys)[number];
+
+/** One Komponen Biaya line, named as printed on Form A5. */
+export interface CostComponent {
+  name: string;
+  /** Biaya Dalam Negeri. */
+  domestic: string;
+  /** Biaya Luar Negeri. */
+  foreign: string;
+  /** Biaya Total as printed. */
+  total: string;
 }
+
+/** A total line as printed: Biaya Dalam Negeri, Biaya Luar Negeri and Biaya Total. */
+export interface PrintedCostTotal {
+  domestic: string;
+  foreign: string;
+  total: string;
+}
+
+/** The Komponen Biaya table of Form A5 in printed order; %TKDN per line is not kept. */
+export interface CostComponents {
+  goods: CostComponent[];
+  services: CostComponent[];
+  printed: {
+    /** Sub jumlah of the Barang lines. */
+    goods: PrintedCostTotal;
+    /** Sub jumlah of the Jasa lines. */
+    services: PrintedCostTotal;
+    /** Jumlah barang dan jasa. */
+    combined: PrintedCostTotal;
+    /** Jumlah Nilai Penawaran. */
+    offerTotal: string;
+  };
+}
+
+export type A5Values = Record<A5Field, string> & {
+  /** Present only when the Form A5 prints a readable Komponen Biaya table. */
+  komponen_biaya?: CostComponents;
+};
 
 export interface Source {
   field: string;

@@ -1,0 +1,81 @@
+/* Read-only Komponen Biaya table in the Form A5 review drawer, after the printed form. */
+.cost-components {
+  margin-bottom: 18px;
+}
+
+.cost-components h3 {
+  margin-bottom: 8px;
+  font-size: var(--prism-text-body-size);
+  line-height: var(--prism-text-body-line);
+  font-weight: 600;
+}
+
+.cost-components-scroll {
+  overflow-x: auto;
+}
+
+.cost-components table {
+  width: 100%;
+  border-collapse: collapse;
+  border: 2px solid var(--prism-color-brand);
+  font-variant-numeric: tabular-nums;
+}
+
+.cost-components thead th {
+  padding: 6px 4px;
+  background: var(--prism-color-brand);
+  color: var(--prism-color-on-brand);
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
+  font-weight: 600;
+  text-align: center;
+  vertical-align: bottom;
+}
+
+.cost-components tbody th,
+.cost-components td {
+  border-inline: 1px solid var(--prism-color-line);
+  font-size: var(--prism-text-body-size);
+  line-height: var(--prism-text-body-line);
+}
+
+.cost-components tbody th {
+  padding: 6px 4px 0;
+  text-align: left;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.cost-components td {
+  padding: 0 4px 6px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.cost-components tbody {
+  border-top: 1px solid var(--prism-color-line);
+}
+
+.cost-components-section th {
+  padding-bottom: 6px;
+  font-weight: 600;
+}
+
+.cost-components .cost-components-subtotal,
+.cost-components .cost-components-subtotal th {
+  background: var(--prism-color-selected);
+  font-weight: 600;
+}
+
+.cost-components .cost-components-sum {
+  border-top: 2px solid var(--prism-color-brand);
+  font-weight: 600;
+}
+
+.cost-components .cost-components-sum th {
+  font-weight: 600;
+}
+
+.cost-components td.cost-components-empty {
+  background: var(--prism-color-canvas);
+}

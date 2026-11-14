@@ -1,4 +1,4 @@
-import type { A5Values } from "../../domain/models";
+import type { A5Field, A5Values } from "../../domain/models";
 import { CurrencyInput } from "../../../../shared/ui/currency-input";
 import { toPercent } from "../../../../shared/formatting/review-input";
 import { fields } from "./review-fields";
@@ -12,8 +12,8 @@ export function A5ValueFields({
 }: {
   values: A5Values;
   candidate: A5Values;
-  onChange: (key: keyof A5Values, value: string) => void;
-  onFocus?: (key: keyof A5Values) => void;
+  onChange: (key: A5Field, value: string) => void;
+  onFocus?: (key: A5Field) => void;
   idPrefix?: string;
 }) {
   return (
