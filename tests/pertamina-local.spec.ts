@@ -89,8 +89,17 @@ test("local HEA follows saved A5/preferences and reports the saved values", asyn
   expect(initial.getWorksheet("Perhitungan HEA")).toBeDefined();
   await oldRow.getByRole("link").click();
   await openFields(page);
-  const edited = (BigInt(catalog!.a5[0].candidate.values.hpb) * 2n).toString();
-  await page.getByLabel("Harga Penawaran Barang", { exact: true }).fill(edited);
+  // With a Komponen Biaya table, HPB follows its lines and is corrected through them.
+  const values = catalog!.a5[0].candidate.values;
+  const line = values.komponen_biaya?.goods[0];
+  if (line)
+    await page
+      .getByLabel(`Biaya Dalam Negeri ${line.name}`, { exact: true })
+      .fill((BigInt(line.domestic.split(".")[0]) + 1000000n).toString());
+  else
+    await page
+      .getByLabel("Harga Penawaran Barang", { exact: true })
+      .fill((BigInt(values.hpb) * 2n).toString());
   await page.getByRole("button", { name: "Simpan", exact: true }).click();
   await expect(page.getByRole("dialog", { name: /Konfirmasi/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Kembali ke pengadaan", exact: true }).click();

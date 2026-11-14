@@ -1,6 +1,7 @@
 import type { InputHTMLAttributes } from "react";
 
-function formatAmount(value: string) {
+/** An amount as the input shows it: dots between thousands and a decimal comma. */
+export function formatAmount(value: string) {
   const match = /^(-?\d*)(?:\.(\d*))?$/.exec(value);
   if (!match) return value;
   const whole = match[1].replace(/\B(?=(\d{3})+(?!\d))/g, ".");
@@ -10,14 +11,17 @@ function formatAmount(value: string) {
 export function CurrencyInput({
   value,
   onValueChange,
+  unit = "Rp",
   ...props
 }: Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type"> & {
   value: string;
   onValueChange: (value: string) => void;
+  /** Shown before the amount; empty where a column heading already names it. */
+  unit?: string;
 }) {
   return (
     <div className="currency-input">
-      <span aria-hidden="true">Rp</span>
+      {unit && <span aria-hidden="true">{unit}</span>}
       <input
         {...props}
         type="text"

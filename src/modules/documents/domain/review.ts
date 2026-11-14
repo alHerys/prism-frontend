@@ -2,17 +2,24 @@ import { reviewDataState } from "./models";
 import type { A5Values, DocumentRecord } from "./models";
 import { copy, DomainError } from "../../../shared/kernel/validation";
 import { oeIssues } from "./owner-estimate";
-import { sameA5Values, validateA5Values } from "./cost-components";
+import {
+  ensurePrintedCostComponents,
+  reconciledA5Values,
+  sameA5Values,
+  validateA5Values,
+} from "./cost-components";
 export function reviewedDocument(
   current: DocumentRecord,
   values: A5Values,
 ): DocumentRecord | undefined {
   if (!current.candidate) throw new DomainError("WRONG_KIND", "Dokumen ini bukan Form A5.");
   validateA5Values(values);
-  if (current.reviewed && sameA5Values(values, current.reviewed)) return undefined;
+  ensurePrintedCostComponents(current.candidate, values);
+  const reviewed = reconciledA5Values(values);
+  if (current.reviewed && sameA5Values(reviewed, current.reviewed)) return undefined;
   return {
     ...copy(current),
-    reviewed: copy(values),
+    reviewed: copy(reviewed),
     revision: current.revision + 1,
     status: "REVIEW_REQUIRED",
     acknowledged: false,

@@ -33,6 +33,7 @@ export interface ReviewFields {
   source: import("../../application/ports").DocumentSource | undefined;
   back: () => void | Promise<void>;
   changeValue: (key: import("../../domain/models").A5Field, value: string) => void;
+  changeCostComponents: (table: import("../../domain/models").CostComponents) => void;
   save: () => Promise<boolean>;
   confirmDocument: () => Promise<void>;
   editPair: (index: number, key: "oe" | "offer" | "matched", value: string | boolean) => void;
@@ -56,6 +57,7 @@ export interface ReviewModel {
     | "setDirty"
     | "failure"
     | "changeValue"
+    | "changeCostComponents"
     | "save"
     | "editPair"
   >;

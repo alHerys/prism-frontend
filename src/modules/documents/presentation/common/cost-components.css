@@ -1,4 +1,4 @@
-/* Read-only Komponen Biaya table in the Form A5 review drawer, after the printed form. */
+/* Komponen Biaya table in the Form A5 review drawer, after the printed form. */
 .cost-components {
   margin-bottom: 18px;
 }
@@ -77,5 +77,46 @@
 }
 
 .cost-components td.cost-components-empty {
+  background: var(--prism-color-canvas);
+}
+
+/*
+ * Biaya Dalam Negeri and Biaya Luar Negeri are corrected in place. A hidden copy of each amount
+ * widens its column to the digits, so the table scrolls rather than cutting an amount.
+ */
+.cost-components td.cost-components-input {
+  padding: 2px 1px 6px;
+}
+
+.cost-components .cost-components-field {
+  display: grid;
+}
+
+.cost-components .cost-components-field::after {
+  content: attr(data-value);
+  grid-area: 1 / 1;
+  height: 0;
+  padding-inline: 4px;
+  visibility: hidden;
+  white-space: pre;
+}
+
+.cost-components .cost-components-field .currency-input {
+  grid-area: 1 / 1;
+}
+
+.cost-components table .cost-components-input .currency-input input {
+  padding: 4px 3px;
+  text-align: right;
+}
+
+.cost-components table .cost-components-corrected .currency-input input {
+  background: var(--prism-color-info-soft);
+}
+
+/* HPB and HPJ follow the table. */
+.review-values .review-value-field.review-value-computed .currency-input input:read-only,
+.review-values .review-value-field.review-value-computed .currency-input input:read-only:hover {
+  border-color: var(--prism-color-line);
   background: var(--prism-color-canvas);
 }

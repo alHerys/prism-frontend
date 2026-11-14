@@ -55,6 +55,132 @@ const normalizedTable = (table: CostComponents | undefined) =>
     normalize(table.printed.offerTotal),
   ]);
 
+// Exact arithmetic on non-negative decimal strings; core code has no decimal package.
+function scaled(amounts: string[]) {
+  amounts.forEach((amount) => decimal(amount));
+  const parts = amounts.map((amount) => normalize(amount).split("."));
+  const places = Math.max(0, ...parts.map(([, fraction = ""]) => fraction.length));
+  const values = parts.map(([whole, fraction = ""]) =>
+    BigInt((whole || "0") + fraction.padEnd(places, "0")),
+  );
+  const text = (value: bigint) => {
+    const digits = value.toString().padStart(places + 1, "0");
+    return normalize(places ? `${digits.slice(0, -places)}.${digits.slice(-places)}` : digits);
+  };
+  return { values, text };
+}
+const sum = (amounts: string[]) => {
+  const { values, text } = scaled(amounts);
+  return text(values.reduce((total, value) => total + value, 0n));
+};
+const gap = (a: string, b: string) => {
+  const {
+    values: [x, y],
+    text,
+  } = scaled([a, b]);
+  return text(x > y ? x - y : y - x);
+};
+
+const column = (lines: PrintedCostTotal[], key: keyof PrintedCostTotal) =>
+  sum(lines.map((line) => line[key]));
+
+function subtotal(lines: CostComponent[]): PrintedCostTotal {
+  const domestic = column(lines, "domestic");
+  const foreign = column(lines, "foreign");
+  return { domestic, foreign, total: sum([domestic, foreign]) };
+}
+
+export type CostColumn = keyof PrintedCostTotal;
+type Section = "goods" | "services";
+
+/** A printed total that differs from the one PRISM computes. */
+export interface CostDifference {
+  /** A line's Biaya Total, a sub jumlah, jumlah barang dan jasa, or Jumlah Nilai Penawaran. */
+  where:
+    | { kind: "line"; section: Section; index: number }
+    | { kind: "subtotal"; section: Section; column: CostColumn }
+    | { kind: "combined"; column: CostColumn }
+    | { kind: "offerTotal" };
+  printed: string;
+  computed: string;
+  /** Absolute gap in rupiah. */
+  difference: string;
+}
+
+/** Totals PRISM computes from the Biaya Dalam Negeri and Biaya Luar Negeri lines and KNB. */
+export interface CostReconciliation {
+  /** Biaya Total of each line, in printed order. */
+  lineTotals: Record<Section, string[]>;
+  /** Shaped like the printed totals. */
+  totals: CostComponents["printed"];
+  /** Printed totals that differ from the computed ones, in printed order. */
+  differences: CostDifference[];
+}
+
+const columns: CostColumn[] = ["domestic", "foreign", "total"];
+
+/** Computes every total of a Komponen Biaya table from its lines and KNB. */
+export function reconcileCostComponents(table: CostComponents, knb: string): CostReconciliation {
+  const lineTotal = (line: CostComponent) => sum([line.domestic, line.foreign]);
+  const goods = subtotal(table.goods);
+  const services = subtotal(table.services);
+  const combined = {
+    domestic: sum([goods.domestic, services.domestic]),
+    foreign: sum([goods.foreign, services.foreign]),
+    total: sum([goods.total, services.total]),
+  };
+  const lineTotals = { goods: table.goods.map(lineTotal), services: table.services.map(lineTotal) };
+  const totals = { goods, services, combined, offerTotal: sum([combined.total, knb]) };
+
+  const differences: CostDifference[] = [];
+  const compare = (where: CostDifference["where"], printed: string, computed: string) => {
+    const difference = gap(printed, computed);
+    if (difference !== "0") differences.push({ where, printed, computed, difference });
+  };
+  for (const section of ["goods", "services"] as const) {
+    table[section].forEach((line, index) =>
+      compare({ kind: "line", section, index }, line.total, lineTotals[section][index]),
+    );
+    for (const column of columns)
+      compare(
+        { kind: "subtotal", section, column },
+        table.printed[section][column],
+        totals[section][column],
+      );
+  }
+  for (const column of columns)
+    compare({ kind: "combined", column }, table.printed.combined[column], combined[column]);
+  compare({ kind: "offerTotal" }, table.printed.offerTotal, totals.offerTotal);
+  return { lineTotals, totals, differences };
+}
+
+/** The figures of a table that come from the print and never from a correction. */
+const printedFigures = (table: CostComponents | undefined) =>
+  table &&
+  JSON.stringify([
+    [table.goods, table.services].map((lines) =>
+      lines.map((line) => [line.name, normalize(line.total)]),
+    ),
+    [table.printed.goods, table.printed.services, table.printed.combined].map(figures),
+    normalize(table.printed.offerTotal),
+  ]);
+
+/** A review may correct only Biaya Dalam Negeri and Biaya Luar Negeri of the extracted table. */
+export function ensurePrintedCostComponents(candidate: A5Values, values: A5Values) {
+  if (printedFigures(candidate.komponen_biaya) !== printedFigures(values.komponen_biaya))
+    throw new DomainError(
+      "PRINTED_TABLE",
+      "Hanya Biaya Dalam Negeri dan Biaya Luar Negeri yang dapat dikoreksi.",
+    );
+}
+
+/** With a table, HPB and HPJ are its computed sub jumlah; the printed figures stay in it. */
+export function reconciledA5Values(values: A5Values): A5Values {
+  if (!values.komponen_biaya) return values;
+  const { totals } = reconcileCostComponents(values.komponen_biaya, values.knb);
+  return { ...values, hpb: totals.goods.total, hpj: totals.services.total };
+}
+
 /** Whether two sets of Form A5 values carry the same figures and the same table. */
 export function sameA5Values(a: A5Values, b: A5Values) {
   return (

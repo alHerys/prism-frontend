@@ -1,6 +1,6 @@
 import type { A5Values, Source } from "./models";
 import { requireText } from "../../../shared/kernel/validation";
-import { validateA5Values } from "./cost-components";
+import { ensurePrintedCostComponents, validateA5Values } from "./cost-components";
 import { vendorNameKey } from "../../../shared/kernel/vendor-name";
 
 export type IntakePhase = "queued" | "reading" | "ready" | "failed" | "skipped" | "confirmed";
@@ -87,6 +87,7 @@ export function validateIntakeDraft(item: IntakeItem) {
   if (item.vendorName.trim().length > 200 || /[\x00-\x1f]/.test(item.vendorName))
     throw new Error("Nama vendor tidak valid.");
   validateA5Values(item.values);
+  if (item.candidate) ensurePrintedCostComponents(item.candidate.values, item.values);
   if (item.candidate?.warnings.length && !item.acknowledged)
     throw new Error("Periksa dan akui peringatan sebelum konfirmasi.");
 }

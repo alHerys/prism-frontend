@@ -5,6 +5,7 @@ import { buildBankSnapshot, buildEstimate } from "../historical/historical";
 import { buildDeviation } from "../evaluations/price-deviation";
 import type { LocalStore } from "../state/store";
 import { copy } from "../../../shared/kernel/validation";
+import { reconciledA5Values } from "../../../modules/documents/domain/cost-components";
 // Prepared records only seed the fixture session; new uploads still require confirmation.
 export function prepareShowcase(store: LocalStore) {
   const procurementId = "proc-showcase";
@@ -61,7 +62,7 @@ export function prepareShowcase(store: LocalStore) {
       doc.offerSpreadsheet.acknowledged = true;
     }
     if (doc.reviewed) {
-      doc.reviewed = copy(A5_FIXTURES[doc.fixtureId]);
+      doc.reviewed = reconciledA5Values(copy(A5_FIXTURES[doc.fixtureId]));
       if (doc.fixtureId === "a5-borneo") doc.revision = 2;
     } else {
       doc.selectedGroup = "Harga satuan material dan jasa";

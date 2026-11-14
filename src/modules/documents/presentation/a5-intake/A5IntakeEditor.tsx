@@ -109,7 +109,11 @@ export function A5IntakeEditor({
             {item.values.komponen_biaya && (
               <CostComponentsTable
                 table={item.values.komponen_biaya}
-                knb={item.candidate.values.knb}
+                extracted={item.candidate.values.komponen_biaya}
+                knb={item.values.knb}
+                onChange={(komponen_biaya) =>
+                  onEdit({ values: { ...item.values, komponen_biaya } })
+                }
               />
             )}
             {item.candidate.warnings.length > 0 && (

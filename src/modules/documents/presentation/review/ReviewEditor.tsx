@@ -21,6 +21,7 @@ export function ReviewEditor({
   setDirty,
   failure,
   changeValue,
+  changeCostComponents,
   editPair,
   save,
 }: Pick<
@@ -39,6 +40,7 @@ export function ReviewEditor({
   | "setDirty"
   | "failure"
   | "changeValue"
+  | "changeCostComponents"
   | "editPair"
   | "save"
 > & { d: DocumentRecord }) {
@@ -64,7 +66,12 @@ export function ReviewEditor({
             onFocus={setFocused}
           />
           {values.komponen_biaya && (
-            <CostComponentsTable table={values.komponen_biaya} knb={d.candidate!.knb} />
+            <CostComponentsTable
+              table={values.komponen_biaya}
+              extracted={d.candidate!.komponen_biaya}
+              knb={values.knb}
+              onChange={changeCostComponents}
+            />
           )}
         </>
       ) : (

@@ -38,6 +38,7 @@ export function ReviewView({
     setDirty,
     failure,
     changeValue,
+    changeCostComponents,
     save,
     editPair,
   } = draft;
@@ -76,6 +77,7 @@ export function ReviewView({
         setDirty={setDirty}
         failure={failure}
         changeValue={changeValue}
+        changeCostComponents={changeCostComponents}
         editPair={editPair}
         save={save}
       />

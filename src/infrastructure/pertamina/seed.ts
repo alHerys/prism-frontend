@@ -4,6 +4,7 @@ import type { EvaluationCoordinator } from "./evaluations";
 import type { SpreadsheetSheet } from "../../modules/documents/domain/spreadsheet";
 import { identifySpreadsheet } from "../../modules/documents/domain/spreadsheet";
 import { copy } from "../../shared/kernel/validation";
+import { reconciledA5Values } from "../../modules/documents/domain/cost-components";
 import type { LocalDocumentRecord } from "../local/state/state";
 
 function seedDocument(
@@ -38,7 +39,7 @@ function seedDocument(
     ...(candidate
       ? {
           candidate: copy(candidate.values),
-          reviewed: copy(candidate.values),
+          reviewed: reconciledA5Values(copy(candidate.values)),
           candidateVendorName: candidate.vendorName,
         }
       : {}),
