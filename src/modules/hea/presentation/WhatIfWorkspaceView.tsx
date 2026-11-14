@@ -1,6 +1,8 @@
 import { ArrowLeft } from "@phosphor-icons/react/dist/csr/ArrowLeft";
+import { useState } from "react";
 import { Link } from "react-router";
 import { Hint } from "../../../shared/ui/hint";
+import { Modal } from "../../../shared/ui/modal";
 import { SkipToContent } from "../../../shared/ui/skip-to-content";
 import { CompositionCard, GapCard, RankingCard, SummaryCard } from "./WhatIfCards";
 import { WhatIfFormPanel } from "./WhatIfFormPanel";
@@ -28,13 +30,21 @@ export function WhatIfWorkspaceView({
   workspace,
   entries,
   vendor,
-  setVendorId,
+  activeCell,
+  blocker,
+  selectVendor,
+  selectCell,
+  editCell,
+  resetCell,
+  resetVendor,
+  resetAll,
   onBack,
   onProcurement,
 }: WhatIfWorkspaceModel & {
   onBack: () => void;
   onProcurement: (procurementId: string) => void;
 }) {
+  const [confirmReset, setConfirmReset] = useState(false);
   const before = vendor && workspace?.titikAwal.results.find((row) => row.vendorId === vendor.id);
   const after = vendor && workspace?.results.find((row) => row.vendorId === vendor.id);
   return (
@@ -54,7 +64,18 @@ export function WhatIfWorkspaceView({
             </span>
           )}
         </div>
-        <div className="what-if-actions" />
+        <div className="what-if-actions">
+          {workspace && (
+            <button
+              type="button"
+              className="what-if-reset-all"
+              disabled={!workspace.edits.length}
+              onClick={() => setConfirmReset(true)}
+            >
+              Reset Semua
+            </button>
+          )}
+        </div>
       </header>
       {!workspace || !vendor || !before || !after ? (
         <main className="what-if-unavailable" id="main-content" tabIndex={-1}>
@@ -81,8 +102,13 @@ export function WhatIfWorkspaceView({
             workspace={workspace}
             vendor={vendor}
             entries={entries}
+            activeCell={activeCell}
             onProcurement={onProcurement}
-            onVendor={setVendorId}
+            onVendor={selectVendor}
+            onSelectCell={selectCell}
+            onEdit={editCell}
+            onResetCell={resetCell}
+            onResetVendor={resetVendor}
           />
           <section className="what-if-results" aria-label="Hasil simulasi">
             <div className="what-if-tabs" role="tablist" aria-label="Simulasi">
@@ -120,6 +146,54 @@ export function WhatIfWorkspaceView({
           </section>
         </main>
       )}
+      <Modal
+        open={confirmReset}
+        onOpenChange={setConfirmReset}
+        title="Reset semua perubahan?"
+        description="Semua Vendor kembali ke Titik Awal."
+        fallbackFocus="#main-content"
+      >
+        <div className="modal-actions">
+          <button type="button" className="btn" onClick={() => setConfirmReset(false)}>
+            Batal
+          </button>
+          <button
+            type="button"
+            className="btn danger"
+            onClick={() => {
+              resetAll();
+              setConfirmReset(false);
+            }}
+          >
+            Reset Semua
+          </button>
+        </div>
+      </Modal>
+      <Modal
+        open={blocker.state === "blocked"}
+        onOpenChange={(open) => {
+          if (!open && blocker.state === "blocked") blocker.reset();
+        }}
+        title="Tinggalkan simulasi?"
+        description="Perubahan belum disimpan."
+      >
+        <div className="modal-actions">
+          <button
+            type="button"
+            className="btn"
+            onClick={() => blocker.state === "blocked" && blocker.reset()}
+          >
+            Tetap di sini
+          </button>
+          <button
+            type="button"
+            className="btn primary"
+            onClick={() => blocker.state === "blocked" && blocker.proceed()}
+          >
+            Tinggalkan
+          </button>
+        </div>
+      </Modal>
     </div>
   );
 }

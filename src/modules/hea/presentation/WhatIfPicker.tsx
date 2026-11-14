@@ -10,6 +10,16 @@ export interface WhatIfPickerItem {
   /** A short status under the label. */
   note?: string;
   disabled?: boolean;
+  /** Shows a dot: this Vendor has been changed in the simulation. */
+  marked?: boolean;
+}
+
+function Mark({ item }: { item?: WhatIfPickerItem }) {
+  return item?.marked ? (
+    <span className="what-if-dot">
+      <span className="sr-only">Diubah</span>
+    </span>
+  ) : null;
 }
 
 /** A dropdown with a search field, for choosing a Pengadaan or a Vendor. */
@@ -30,6 +40,8 @@ export function WhatIfPicker({
   const [query, setQuery] = useState("");
   const list = useRef<HTMLUListElement>(null);
   const current = items.find((item) => item.value === value);
+  // Leave room for the dot on every row once any row has one, so the names stay aligned.
+  const marking = items.some((item) => item.marked);
   const needle = query.trim().toLocaleLowerCase("id-ID");
   const shown = items.filter((item) => item.label.toLocaleLowerCase("id-ID").includes(needle));
   const options = () =>
@@ -52,7 +64,10 @@ export function WhatIfPicker({
       <div className="what-if-picker">
         <Dialog.Trigger asChild>
           <button type="button" className="what-if-picker-trigger" aria-label={label}>
-            <span className="what-if-picker-value">{current?.label}</span>
+            <span className="what-if-picker-value">
+              <Mark item={current} />
+              {current?.label}
+            </span>
             <CaretDown size={16} aria-hidden="true" />
           </button>
         </Dialog.Trigger>
@@ -87,7 +102,11 @@ export function WhatIfPicker({
                     if (item.value !== value) onChange(item.value);
                   }}
                 >
-                  <span>{item.label}</span>
+                  <span className={marking ? "what-if-picker-item" : undefined}>
+                    {marking &&
+                      (item.marked ? <Mark item={item} /> : <span className="what-if-dot-space" />)}
+                    <span>{item.label}</span>
+                  </span>
                   {item.note && <small>{item.note}</small>}
                 </button>
               </li>

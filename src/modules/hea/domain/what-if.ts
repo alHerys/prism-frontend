@@ -109,21 +109,139 @@ function fallback(total: string, tkdn: string): CostAmounts {
   return amounts(domestic, subtractDecimals(total, domestic));
 }
 
-export function whatIfForm(values: A5Values): WhatIfForm {
-  const table = values.komponen_biaya;
-  const goods = table ? table.goods.map(line) : [];
-  const services = table ? table.services.map(line) : [];
-  const goodsTotal = table ? sum(goods) : fallback(values.hpb, values.tkdn_barang);
-  const servicesTotal = table ? sum(services) : fallback(values.hpj, values.tkdn_jasa);
+function assemble(
+  withoutComponents: boolean,
+  goods: CostLine[],
+  services: CostLine[],
+  goodsTotal: CostAmounts,
+  servicesTotal: CostAmounts,
+  knb: string,
+): WhatIfForm {
   const combined = sum([goodsTotal, servicesTotal]);
   return {
-    withoutComponents: !table,
+    withoutComponents,
     goods,
     services,
     goodsTotal,
     servicesTotal,
     combined,
-    knb: add(values.knb, "0"),
-    offerTotal: add(combined.total, values.knb),
+    knb: add(knb, "0"),
+    offerTotal: add(combined.total, knb),
   };
+}
+
+export function whatIfForm(values: A5Values): WhatIfForm {
+  const table = values.komponen_biaya;
+  if (!table)
+    return assemble(
+      true,
+      [],
+      [],
+      fallback(values.hpb, values.tkdn_barang),
+      fallback(values.hpj, values.tkdn_jasa),
+      values.knb,
+    );
+  const goods = table.goods.map(line);
+  const services = table.services.map(line);
+  return assemble(false, goods, services, sum(goods), sum(services), values.knb);
+}
+
+export type CostSection = "goods" | "services";
+export type CostColumn = "domestic" | "foreign";
+
+/** A cell of the Form A5 table the Evaluator can type a new rupiah amount in. */
+export type WhatIfCell =
+  { kind: "line"; section: CostSection; index: number; column: CostColumn } | { kind: "knb" };
+
+/** A new value for one cell, against the Titik Awal; the official figures never change. */
+export interface WhatIfEdit {
+  vendorId: string;
+  cell: WhatIfCell;
+  /** Whole rupiah, never negative. */
+  value: string;
+}
+
+/** A stable name for a cell: "line:goods:0:domestic" or "knb". */
+export const cellKey = (cell: WhatIfCell) =>
+  cell.kind === "knb" ? "knb" : `line:${cell.section}:${cell.index}:${cell.column}`;
+
+/** The value of a cell, or undefined when the table has no such cell. */
+export function cellValue(form: WhatIfForm, cell: WhatIfCell): string | undefined {
+  if (cell.kind === "knb") return form.knb;
+  return form[cell.section][cell.index]?.[cell.column];
+}
+
+/** Typed text as whole rupiah: "Rp1.250.000" → "1250000". Negative amounts are refused. */
+export function readRupiah(text: string): { value: string } | { error: string } {
+  const body = text.trim().replace(/^rp\s*/i, "");
+  if (/^[-\u2212]/.test(body)) return { error: "Tidak boleh negatif" };
+  const digits = body.replace(/[.\s]/g, "");
+  if (!/^\d+$/.test(digits)) return { error: "Masukkan angka rupiah" };
+  return { value: BigInt(digits).toString() };
+}
+
+/**
+ * The table with every typed cell replaced. Each figure above a typed cell is added up again, so
+ * it moves by the same amount (DEC-022).
+ */
+export function editedForm(form: WhatIfForm, edits: readonly WhatIfEdit[]): WhatIfForm {
+  const typed = new Map(edits.map((edit) => [cellKey(edit.cell), edit.value]));
+  const lines = (section: CostSection) =>
+    form[section].map((item, index) => {
+      const value = (column: CostColumn) =>
+        typed.get(cellKey({ kind: "line", section, index, column })) ?? item[column];
+      return { name: item.name, ...amounts(value("domestic"), value("foreign")) };
+    });
+  if (form.withoutComponents)
+    return assemble(
+      true,
+      [],
+      [],
+      form.goodsTotal,
+      form.servicesTotal,
+      typed.get("knb") ?? form.knb,
+    );
+  const goods = lines("goods");
+  const services = lines("services");
+  return assemble(false, goods, services, sum(goods), sum(services), typed.get("knb") ?? form.knb);
+}
+
+/** Biaya Dalam Negeri ÷ Biaya Total as an exact fraction; a zero Biaya Total has none. */
+function ratio({ domestic, total }: CostAmounts) {
+  const d = exact(domestic),
+    t = exact(total);
+  if (t.value === 0n) return undefined;
+  return {
+    numerator: d.value * 10n ** BigInt(t.digits),
+    denominator: t.value * 10n ** BigInt(d.digits),
+  };
+}
+
+/** numerator ÷ denominator with 50 decimals, half to even. */
+function quotient(numerator: bigint, denominator: bigint) {
+  const digits = 50;
+  const scaled = numerator * 10n ** BigInt(digits);
+  let value = scaled / denominator;
+  const twice = 2n * (scaled % denominator < 0n ? -(scaled % denominator) : scaled % denominator);
+  if (twice > denominator || (twice === denominator && value % 2n !== 0n))
+    value += scaled < 0n ? -1n : 1n;
+  return text({ value, digits });
+}
+
+/**
+ * TKDN simulasi = TKDN Titik Awal + (Biaya Dalam Negeri ÷ Biaya Total now − Biaya Dalam Negeri ÷
+ * Biaya Total at the Titik Awal), for barang or jasa (DEC-022). Without an edit it is the Titik
+ * Awal TKDN exactly. A zero Biaya Total gives no ratio: a zero Titik Awal counts as 0, and a zero
+ * Biaya Total now leaves TKDN at the Titik Awal.
+ */
+export function simulatedTkdn(titikAwalTkdn: string, titikAwal: CostAmounts, now: CostAmounts) {
+  const zero = { numerator: 0n, denominator: 1n };
+  const before = ratio(titikAwal) ?? zero;
+  const after = ratio(now) ?? before;
+  const shift = after.numerator * before.denominator - before.numerator * after.denominator;
+  if (shift === 0n) return titikAwalTkdn;
+  const printed = exact(titikAwalTkdn);
+  const scale = 10n ** BigInt(printed.digits);
+  const denominator = after.denominator * before.denominator;
+  return quotient(printed.value * denominator + shift * scale, denominator * scale);
 }

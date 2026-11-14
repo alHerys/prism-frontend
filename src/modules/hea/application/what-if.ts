@@ -2,8 +2,17 @@ import type { HEACalculator } from "./calculation";
 import type { A5Values } from "../../documents/domain/models";
 import type { ResultRow, Snapshot } from "../../evaluations/domain/models";
 import type { Procurement } from "../../procurement/domain/models";
-import { compareDecimals, subtractDecimals, whatIfForm } from "../domain/what-if";
-import type { WhatIfForm } from "../domain/what-if";
+import {
+  cellKey,
+  cellValue,
+  compareDecimals,
+  editedForm,
+  readRupiah,
+  simulatedTkdn,
+  subtractDecimals,
+  whatIfForm,
+} from "../domain/what-if";
+import type { WhatIfCell, WhatIfEdit, WhatIfForm } from "../domain/what-if";
 
 /** One Vendor's outcome, at the Titik Awal or in the simulation. */
 export interface WhatIfResult {
@@ -30,7 +39,12 @@ export interface SimulatedResult extends WhatIfResult {
 export interface WhatIfVendor {
   id: string;
   name: string;
+  /** The Form A5 table with every edit applied. */
   form: WhatIfForm;
+  /** The Form A5 table at the Titik Awal. */
+  titikAwalForm: WhatIfForm;
+  /** The cells the Evaluator typed, by cellKey. */
+  typed: readonly string[];
 }
 
 export interface WhatIfWorkspace {
@@ -44,7 +58,18 @@ export interface WhatIfWorkspace {
   vendors: WhatIfVendor[];
   /** Simulation results in rank order. */
   results: SimulatedResult[];
+  /** One new value per typed cell, oldest first. */
+  edits: readonly WhatIfEdit[];
 }
+
+/** A rupiah amount typed in one cell of one Vendor's Form A5 table. */
+export interface WhatIfChange {
+  vendorId: string;
+  cell: WhatIfCell;
+  text: string;
+}
+
+export type EditOutcome = { workspace: WhatIfWorkspace } | { error: string };
 
 export type OpenedWhatIf =
   | { status: "ready"; workspace: WhatIfWorkspace }
@@ -94,20 +119,114 @@ function latestHEA(snapshots: readonly Snapshot[], procurementId: string) {
 
 export function createWhatIf(calculator: HEACalculator) {
   const { thresholds } = calculator;
-  function result(row: ResultRow, rows: readonly ResultRow[], values: A5Values): WhatIfResult {
+  function result(
+    row: ResultRow,
+    rows: readonly ResultRow[],
+    tkdn: WhatIfResult["tkdn"],
+  ): WhatIfResult {
     return {
       vendorId: row.vendorId!,
       vendorName: row.vendorName ?? "",
-      tkdn: { goods: values.tkdn_barang, services: values.tkdn_jasa },
+      tkdn,
       preference: {
-        goods: compareDecimals(values.tkdn_barang, thresholds.goods) >= 0,
-        services: compareDecimals(values.tkdn_jasa, thresholds.services) >= 0,
+        goods: compareDecimals(tkdn.goods, thresholds.goods) >= 0,
+        services: compareDecimals(tkdn.services, thresholds.services) >= 0,
       },
       hea: row.hea ?? "0",
       rank: row.rank ?? 0,
       tied: rows.filter((other) => other.rank === row.rank).length > 1,
     };
   }
+
+  /** The workspace with these edits applied to the Titik Awal: tables, TKDN, HEA and ranks. */
+  function simulate(workspace: WhatIfWorkspace, edits: readonly WhatIfEdit[]): WhatIfWorkspace {
+    const vendors = workspace.vendors.map((vendor) => {
+      const own = edits.filter((edit) => edit.vendorId === vendor.id);
+      return {
+        ...vendor,
+        form: editedForm(vendor.titikAwalForm, own),
+        typed: own.map((edit) => cellKey(edit.cell)),
+      };
+    });
+    const tkdn = new Map(
+      vendors.map((vendor) => {
+        const was = workspace.titikAwal.results.find((row) => row.vendorId === vendor.id)!.tkdn;
+        const { titikAwalForm: before, form: now } = vendor;
+        return [
+          vendor.id,
+          {
+            goods: simulatedTkdn(was.goods, before.goodsTotal, now.goodsTotal),
+            services: simulatedTkdn(was.services, before.servicesTotal, now.servicesTotal),
+          },
+        ];
+      }),
+    );
+    const rows = calculator.simulate(
+      vendors.map((vendor) => ({
+        vendorId: vendor.id,
+        vendorName: vendor.name,
+        source: "",
+        values: {
+          hpb: vendor.form.goodsTotal.total,
+          hpj: vendor.form.servicesTotal.total,
+          knb: vendor.form.knb,
+          tkdn_barang: tkdn.get(vendor.id)!.goods,
+          tkdn_jasa: tkdn.get(vendor.id)!.services,
+        },
+      })),
+      {
+        preferensi_barang: workspace.preferences.goods,
+        preferensi_jasa: workspace.preferences.services,
+      },
+    );
+    return {
+      ...workspace,
+      vendors,
+      edits: [...edits],
+      results: rows.map((row) => {
+        const before = workspace.titikAwal.results.find((other) => other.vendorId === row.vendorId);
+        return {
+          ...result(row, rows, tkdn.get(row.vendorId!)!),
+          heaChange: subtractDecimals(row.hea ?? "0", before?.hea ?? "0"),
+          gapToFirst: subtractDecimals(row.hea ?? "0", rows[0]?.hea ?? "0"),
+        };
+      }),
+    };
+  }
+
+  /** Stores a new rupiah amount for one cell. A negative amount is refused and changes nothing. */
+  function edit(workspace: WhatIfWorkspace, change: WhatIfChange): EditOutcome {
+    const vendor = workspace.vendors.find((item) => item.id === change.vendorId);
+    if (!vendor || cellValue(vendor.titikAwalForm, change.cell) === undefined)
+      throw new Error("Sel ini tidak dapat diubah.");
+    const amount = readRupiah(change.text);
+    if ("error" in amount) return amount;
+    const key = cellKey(change.cell);
+    const others = workspace.edits.filter(
+      (other) => other.vendorId !== change.vendorId || cellKey(other.cell) !== key,
+    );
+    return {
+      workspace: simulate(workspace, [
+        ...others,
+        { vendorId: change.vendorId, cell: change.cell, value: amount.value },
+      ]),
+    };
+  }
+
+  /** Back to the Titik Awal: one cell, one Vendor, or the whole simulation. */
+  const resetCell = (workspace: WhatIfWorkspace, vendorId: string, cell: WhatIfCell) =>
+    simulate(
+      workspace,
+      workspace.edits.filter(
+        (other) => other.vendorId !== vendorId || cellKey(other.cell) !== cellKey(cell),
+      ),
+    );
+  const resetVendor = (workspace: WhatIfWorkspace, vendorId: string) =>
+    simulate(
+      workspace,
+      workspace.edits.filter((other) => other.vendorId !== vendorId),
+    );
+  const resetAll = (workspace: WhatIfWorkspace) => simulate(workspace, []);
 
   function open(snapshots: readonly Snapshot[], procurementId: string): OpenedWhatIf {
     const titikAwal = latestHEA(snapshots, procurementId);
@@ -119,53 +238,35 @@ export function createWhatIf(calculator: HEACalculator) {
     const services = text(record(preferences).preferensi_jasa);
     if (!values || !goods || !services) return { status: "none" };
 
-    const vendors = titikAwal.rows.map((row) => ({
-      id: row.vendorId!,
-      name: row.vendorName ?? "",
-      form: whatIfForm(values.get(row.vendorId!)!),
-    }));
-    const simulated = calculator.evaluate(
-      vendors.map((vendor) => {
-        const printed = values.get(vendor.id)!;
-        return {
-          vendorId: vendor.id,
-          vendorName: vendor.name,
-          source: "",
-          values: {
-            hpb: vendor.form.goodsTotal.total,
-            hpj: vendor.form.servicesTotal.total,
-            knb: vendor.form.knb,
-            tkdn_barang: printed.tkdn_barang,
-            tkdn_jasa: printed.tkdn_jasa,
-          },
-        };
-      }),
-      { preferensi_barang: goods, preferensi_jasa: services },
-    );
-    return {
-      status: "ready",
-      workspace: {
-        procurementId,
-        titikAwal: {
-          id: titikAwal.id,
-          createdAt: titikAwal.createdAt,
-          results: titikAwal.rows.map((row) =>
-            result(row, titikAwal.rows, values.get(row.vendorId!)!),
-          ),
-        },
-        preferences: { goods, services },
-        thresholds: { ...thresholds },
-        vendors,
-        results: simulated.map((row) => {
-          const before = titikAwal.rows.find((other) => other.vendorId === row.vendorId);
-          return {
-            ...result(row, simulated, values.get(row.vendorId!)!),
-            heaChange: subtractDecimals(row.hea ?? "0", before?.hea ?? "0"),
-            gapToFirst: subtractDecimals(row.hea ?? "0", simulated[0]?.hea ?? "0"),
-          };
+    const workspace: WhatIfWorkspace = {
+      procurementId,
+      titikAwal: {
+        id: titikAwal.id,
+        createdAt: titikAwal.createdAt,
+        results: titikAwal.rows.map((row) => {
+          const printed = values.get(row.vendorId!)!;
+          return result(row, titikAwal.rows, {
+            goods: printed.tkdn_barang,
+            services: printed.tkdn_jasa,
+          });
         }),
       },
+      preferences: { goods, services },
+      thresholds: { ...thresholds },
+      vendors: titikAwal.rows.map((row) => {
+        const form = whatIfForm(values.get(row.vendorId!)!);
+        return {
+          id: row.vendorId!,
+          name: row.vendorName ?? "",
+          form,
+          titikAwalForm: form,
+          typed: [],
+        };
+      }),
+      results: [],
+      edits: [],
     };
+    return { status: "ready", workspace: simulate(workspace, []) };
   }
 
   function entries(
@@ -184,7 +285,7 @@ export function createWhatIf(calculator: HEACalculator) {
     });
   }
 
-  return { open, entries };
+  return { open, entries, simulate, edit, resetCell, resetVendor, resetAll };
 }
 
 export type WhatIf = ReturnType<typeof createWhatIf>;

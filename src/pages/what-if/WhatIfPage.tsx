@@ -9,5 +9,13 @@ export default function WhatIfPage() {
   const { procurements } = useProcurementData();
   const back =
     params.get("dari") === "pengadaan" ? `/pengadaan/${procurementId}?tab=hea` : "/what-if";
-  return <WhatIfWorkspace procurementId={procurementId} procurements={procurements} back={back} />;
+  // A simulation belongs to one Pengadaan: choosing another starts from its own Titik Awal.
+  return (
+    <WhatIfWorkspace
+      key={procurementId}
+      procurementId={procurementId}
+      procurements={procurements}
+      back={back}
+    />
+  );
 }

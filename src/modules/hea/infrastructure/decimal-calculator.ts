@@ -13,10 +13,29 @@ export const localHEAPolicy = {
 } as const;
 const text = (value: Decimal) => value.toFixed();
 
-function calculate(input: HEACalculationInput, preferences: Preferences) {
+function validatePreferences(preferences: Preferences) {
+  decimal(preferences.preferensi_barang, true);
+  decimal(preferences.preferensi_jasa, true);
+}
+
+function validate(input: HEACalculationInput) {
   const v = input.values;
   for (const key of ["hpb", "hpj", "knb"] as const) decimal(v[key]);
   for (const key of ["tkdn_barang", "tkdn_jasa"] as const) decimal(v[key], true);
+}
+
+/** What-if amounts are whole rupiah from the Evaluator; a simulated TKDN may leave 0–1. */
+function validateSimulated(input: HEACalculationInput) {
+  const v = input.values;
+  for (const key of ["hpb", "hpj", "knb"] as const)
+    if (!/^\d+(?:\.\d+)?$/.test(v[key])) throw new Error(`Nilai What-if tidak valid: ${key}`);
+  for (const key of ["tkdn_barang", "tkdn_jasa"] as const)
+    if (!/^-?(?:\d+(?:\.\d+)?|\.\d+)$/.test(v[key]))
+      throw new Error(`TKDN What-if tidak valid: ${key}`);
+}
+
+function calculate(input: HEACalculationInput, preferences: Preferences) {
+  const v = input.values;
   const goods = new D(v.hpb),
     services = new D(v.hpj);
   const kpb = new D(v.tkdn_barang).gte(localHEAPolicy.goodsThreshold)
@@ -52,21 +71,30 @@ function calculate(input: HEACalculationInput, preferences: Preferences) {
   };
 }
 
+function ranked(inputs: readonly HEACalculationInput[], preferences: Preferences) {
+  const rows = inputs
+    .map((input) => calculate(input, preferences))
+    .sort((a, b) => new D(a.hea).cmp(b.hea));
+  let rank = 0;
+  return rows.map((row, index) => {
+    if (!index || !new D(row.hea).eq(rows[index - 1].hea)) rank = index + 1;
+    return { ...row, rank };
+  });
+}
+
 export const decimalHEACalculator: HEACalculator = {
   thresholds: {
     goods: localHEAPolicy.goodsThreshold,
     services: localHEAPolicy.servicesThreshold,
   },
   evaluate(inputs, preferences) {
-    decimal(preferences.preferensi_barang, true);
-    decimal(preferences.preferensi_jasa, true);
-    const rows = inputs
-      .map((input) => calculate(input, preferences))
-      .sort((a, b) => new D(a.hea).cmp(b.hea));
-    let rank = 0;
-    return rows.map((row, index) => {
-      if (!index || !new D(row.hea).eq(rows[index - 1].hea)) rank = index + 1;
-      return { ...row, rank };
-    });
+    validatePreferences(preferences);
+    inputs.forEach(validate);
+    return ranked(inputs, preferences);
+  },
+  simulate(inputs, preferences) {
+    validatePreferences(preferences);
+    inputs.forEach(validateSimulated);
+    return ranked(inputs, preferences);
   },
 };

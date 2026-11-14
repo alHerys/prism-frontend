@@ -53,3 +53,9 @@ export function percent(ratio: string) {
 export function millions(value: string) {
   return Number(rounded(value, 0).whole) / 1_000_000;
 }
+
+/** Whole rupiah for an input field: "390.000.000", or "0". */
+export function rupiahDigits(value: string) {
+  const { negative, whole } = rounded(value, 0);
+  return (negative ? MINUS : "") + grouped(whole);
+}

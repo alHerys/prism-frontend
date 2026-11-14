@@ -1,5 +1,7 @@
+import { ArrowCounterClockwise } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
 import { Check } from "@phosphor-icons/react/dist/csr/Check";
 import { ClockCounterClockwise } from "@phosphor-icons/react/dist/csr/ClockCounterClockwise";
+import { useEffect, useRef, useState } from "react";
 import { pct } from "../../../shared/formatting/display";
 import { useWorkspaceTimeParts } from "../../../shared/ui/workspace-time";
 import type {
@@ -8,49 +10,145 @@ import type {
   WhatIfVendor,
   WhatIfWorkspace,
 } from "../application/what-if";
-import type { CostAmounts, CostLine } from "../domain/what-if";
+import { cellKey, cellValue, compareDecimals } from "../domain/what-if";
+import type {
+  CostAmounts,
+  CostColumn,
+  CostSection,
+  WhatIfCell,
+  WhatIfForm,
+} from "../domain/what-if";
+import { WhatIfEditPanel } from "./WhatIfEditPanel";
 import { WhatIfPicker } from "./WhatIfPicker";
 import { amount, percent, rupiahSign } from "./what-if-format";
+import "./what-if-edit.css";
 
-/** A figure added up from parts that are all zero is locked: only its parts can change. */
-function Cell({ value, sum, strong }: { value: string; sum?: boolean; strong?: boolean }) {
-  const locked = sum && rupiahSign(value) === 0;
-  const className = ["what-if-cell", strong && "is-strong", locked && "is-locked"]
-    .filter(Boolean)
-    .join(" ");
-  return <td className={className}>{locked ? "–" : amount(value)}</td>;
+/** The selected cell and the typed cells of the Vendor shown. */
+interface TableState {
+  typed: ReadonlySet<string>;
+  active?: string;
+  select: (cell: WhatIfCell) => void;
 }
 
-/** The leaves (Biaya Dalam Negeri, Biaya Luar Negeri) of a line, then its Biaya Total. */
+const line = (section: CostSection, index: number, column: CostColumn): WhatIfCell => ({
+  kind: "line",
+  section,
+  index,
+  column,
+});
+
+/**
+ * One amount. A figure added up from parts that are all zero is locked: only its parts can change.
+ * A changed figure keeps its Titik Awal value under it, struck through; a typed one is tinted.
+ */
+function Cell({
+  value,
+  was,
+  sum,
+  strong,
+  cell,
+  table,
+}: {
+  value: string;
+  was: string;
+  sum?: boolean;
+  strong?: boolean;
+  /** Set when the Evaluator can type in this cell. */
+  cell?: WhatIfCell;
+  table: TableState;
+}) {
+  const locked = sum && rupiahSign(value) === 0;
+  const key = cell && cellKey(cell);
+  const active = !!key && key === table.active;
+  const className = [
+    "what-if-cell",
+    strong && "is-strong",
+    locked && "is-locked",
+    cell && "is-editable",
+    key && table.typed.has(key) && "is-typed",
+    active && "is-active",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const content = (
+    <>
+      <span>{locked ? "–" : amount(value)}</span>
+      {compareDecimals(value, was) !== 0 && (
+        <s className="what-if-was">
+          <span className="sr-only">Titik Awal </span>
+          {amount(was)}
+        </s>
+      )}
+    </>
+  );
+  return (
+    <td className={className}>
+      {cell ? (
+        <button type="button" aria-pressed={active} onClick={() => table.select(cell)}>
+          {content}
+        </button>
+      ) : (
+        content
+      )}
+    </td>
+  );
+}
+
+/** Biaya Dalam Negeri, Biaya Luar Negeri, then Biaya Total. */
 function Amounts({
   values,
+  was,
   leaves,
   strong,
+  cells,
+  table,
 }: {
   values: CostAmounts;
+  was: CostAmounts;
   leaves: boolean;
   strong?: boolean;
+  cells?: { domestic: WhatIfCell; foreign: WhatIfCell };
+  table: TableState;
 }) {
   return (
     <>
-      <Cell value={values.domestic} sum={!leaves} strong={strong} />
-      <Cell value={values.foreign} sum={!leaves} strong={strong} />
-      <Cell value={values.total} sum strong={strong} />
+      <Cell
+        value={values.domestic}
+        was={was.domestic}
+        sum={!leaves}
+        strong={strong}
+        cell={cells?.domestic}
+        table={table}
+      />
+      <Cell
+        value={values.foreign}
+        was={was.foreign}
+        sum={!leaves}
+        strong={strong}
+        cell={cells?.foreign}
+        table={table}
+      />
+      <Cell value={values.total} was={was.total} sum strong={strong} table={table} />
     </>
   );
 }
 
 function Group({
   label,
-  lines,
-  total,
+  section,
+  form,
+  start,
   totalLabel,
+  table,
 }: {
   label: string;
-  lines: CostLine[];
-  total: CostAmounts;
+  section: CostSection;
+  form: WhatIfForm;
+  start: WhatIfForm;
   totalLabel: string;
+  table: TableState;
 }) {
+  const total = section === "goods" ? "goodsTotal" : "servicesTotal";
   return (
     <>
       <tr className="what-if-group">
@@ -58,24 +156,33 @@ function Group({
           {label}
         </th>
       </tr>
-      {lines.map((line, index) => (
-        <tr key={`${index}-${line.name}`}>
+      {form[section].map((item, index) => (
+        <tr key={`${index}-${item.name}`}>
           <th scope="row" className="what-if-indent">
-            {line.name}
+            {item.name}
           </th>
-          <Amounts values={line} leaves />
+          <Amounts
+            values={item}
+            was={start[section][index]}
+            leaves
+            cells={{
+              domestic: line(section, index, "domestic"),
+              foreign: line(section, index, "foreign"),
+            }}
+            table={table}
+          />
         </tr>
       ))}
       <tr className="what-if-subtotal">
         <th scope="row">{totalLabel}</th>
-        <Amounts values={total} leaves={false} strong />
+        <Amounts values={form[total]} was={start[total]} leaves={false} strong table={table} />
       </tr>
     </>
   );
 }
 
-function FormTable({ vendor }: { vendor: WhatIfVendor }) {
-  const { form } = vendor;
+function FormTable({ vendor, table }: { vendor: WhatIfVendor; table: TableState }) {
+  const { form, titikAwalForm: start } = vendor;
   return (
     <table className="what-if-table-a5" aria-label={`Form A5 ${vendor.name}`}>
       <thead>
@@ -91,48 +198,77 @@ function FormTable({ vendor }: { vendor: WhatIfVendor }) {
           <>
             <tr className="what-if-subtotal">
               <th scope="row">Barang (HPB)</th>
-              <Amounts values={form.goodsTotal} leaves strong />
+              <Amounts
+                values={form.goodsTotal}
+                was={start.goodsTotal}
+                leaves
+                strong
+                table={table}
+              />
             </tr>
             <tr className="what-if-subtotal">
               <th scope="row">Jasa (HPJ)</th>
-              <Amounts values={form.servicesTotal} leaves strong />
+              <Amounts
+                values={form.servicesTotal}
+                was={start.servicesTotal}
+                leaves
+                strong
+                table={table}
+              />
             </tr>
           </>
         ) : (
           <>
             <Group
               label="Barang"
-              lines={form.goods}
-              total={form.goodsTotal}
+              section="goods"
+              form={form}
+              start={start}
               totalLabel="Sub jumlah barang (HPB)"
+              table={table}
             />
             <Group
               label="Jasa"
-              lines={form.services}
-              total={form.servicesTotal}
+              section="services"
+              form={form}
+              start={start}
               totalLabel="Sub jumlah jasa (HPJ)"
+              table={table}
             />
           </>
         )}
         <tr className="what-if-subtotal what-if-combined">
           <th scope="row">Jumlah barang dan jasa</th>
-          <Amounts values={form.combined} leaves={false} strong />
+          <Amounts
+            values={form.combined}
+            was={start.combined}
+            leaves={false}
+            strong
+            table={table}
+          />
         </tr>
         <tr>
           <th scope="row">Komponen Bukan Biaya (KNB)</th>
           <td className="what-if-cell is-void" />
           <td className="what-if-cell is-void" />
-          <Cell value={form.knb} />
+          <Cell value={form.knb} was={start.knb} cell={{ kind: "knb" }} table={table} />
         </tr>
         <tr className="what-if-offer-total">
           <th scope="row">Jumlah Nilai Penawaran</th>
           <td className="what-if-cell is-void" />
           <td className="what-if-cell is-void" />
-          <Cell value={form.offerTotal} strong />
+          <Cell value={form.offerTotal} was={start.offerTotal} strong table={table} />
         </tr>
       </tbody>
     </table>
   );
+}
+
+/** What a cell is, for the label of the rupiah field. */
+function cellLabel(form: WhatIfForm, cell: WhatIfCell) {
+  if (cell.kind === "knb") return "Komponen Bukan Biaya (KNB)";
+  const column = cell.column === "domestic" ? "Biaya Dalam Negeri" : "Biaya Luar Negeri";
+  return `${column} ${form[cell.section][cell.index]?.name ?? ""}`.trim();
 }
 
 function TkdnCard({
@@ -180,21 +316,58 @@ export function WhatIfFormPanel({
   workspace,
   vendor,
   entries,
+  activeCell,
   onProcurement,
   onVendor,
+  onSelectCell,
+  onEdit,
+  onResetCell,
+  onResetVendor,
 }: {
   workspace: WhatIfWorkspace;
   vendor: WhatIfVendor;
   entries: readonly WhatIfEntry[];
+  activeCell?: WhatIfCell;
   onProcurement: (procurementId: string) => void;
   onVendor: (vendorId: string) => void;
+  onSelectCell: (cell: WhatIfCell) => void;
+  /** Returns why the amount was refused. */
+  onEdit: (text: string) => string | undefined;
+  onResetCell: () => void;
+  onResetVendor: () => void;
 }) {
   const timeParts = useWorkspaceTimeParts();
   const titikAwal = timeParts(workspace.titikAwal.createdAt);
   const was = workspace.titikAwal.results.find((row) => row.vendorId === vendor.id)!;
   const now = workspace.results.find((row) => row.vendorId === vendor.id)!;
+  const edited = new Set(workspace.edits.map((edit) => edit.vendorId));
+  const typed = new Set(vendor.typed);
+  const activeKey = activeCell && cellKey(activeCell);
+  const table: TableState = { typed, active: activeKey, select: onSelectCell };
+
+  // The edit panel sticks to the top of the Form A5 panel; once the table scrolls under it, a line
+  // and a shadow mark the edge. The marker sits where the panel would be without sticking.
+  const panel = useRef<HTMLElement>(null);
+  const marker = useRef<HTMLDivElement>(null);
+  const dock = useRef<HTMLDivElement>(null);
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    const scroller = panel.current;
+    if (!scroller) return;
+    const measure = () =>
+      setStuck(
+        !!marker.current &&
+          !!dock.current &&
+          marker.current.getBoundingClientRect().top <
+            dock.current.getBoundingClientRect().top - 0.5,
+      );
+    measure();
+    scroller.addEventListener("scroll", measure, { passive: true });
+    return () => scroller.removeEventListener("scroll", measure);
+  }, [vendor.id]);
+
   return (
-    <aside className="what-if-form" aria-label="Form A5">
+    <aside className="what-if-form" aria-label="Form A5" ref={panel}>
       <h2 className="what-if-form-title">Form A5</h2>
       <div className="what-if-field">
         <span className="what-if-field-label">Pengadaan</span>
@@ -223,7 +396,7 @@ export function WhatIfFormPanel({
           </span>
         </div>
       </div>
-      <div className="what-if-field">
+      <div className="what-if-field has-action">
         <span className="what-if-field-label">Vendor</span>
         <WhatIfPicker
           label="Pilih Vendor"
@@ -233,13 +406,43 @@ export function WhatIfFormPanel({
           items={workspace.titikAwal.results.map((row) => ({
             value: row.vendorId,
             label: row.vendorName,
+            marked: edited.has(row.vendorId),
           }))}
         />
+        <button
+          type="button"
+          className="what-if-reset-vendor"
+          disabled={!typed.size}
+          onClick={() => {
+            onResetVendor();
+            // The button turns disabled; keep focus on the Vendor.
+            requestAnimationFrame(() =>
+              panel.current?.querySelector<HTMLElement>('[aria-label="Pilih Vendor"]')?.focus(),
+            );
+          }}
+        >
+          <ArrowCounterClockwise size={16} aria-hidden="true" /> Reset Vendor
+        </button>
       </div>
       {vendor.form.withoutComponents && (
         <span className="what-if-status what-if-flag">Tanpa Komponen Biaya</span>
       )}
-      <FormTable vendor={vendor} />
+      <div ref={marker} className="what-if-dock-marker" aria-hidden="true" />
+      <div ref={dock} className={`what-if-dock${stuck ? " is-stuck" : ""}`}>
+        <WhatIfEditPanel
+          cell={activeCell}
+          label={activeCell && cellLabel(vendor.form, activeCell)}
+          value={activeCell && cellValue(vendor.form, activeCell)}
+          titikAwal={activeCell && cellValue(vendor.titikAwalForm, activeCell)}
+          typed={!!activeKey && typed.has(activeKey)}
+          onEdit={onEdit}
+          onReset={onResetCell}
+          onDone={() =>
+            panel.current?.querySelector<HTMLElement>(".what-if-cell.is-active > button")?.focus()
+          }
+        />
+      </div>
+      <FormTable vendor={vendor} table={table} />
       <div className="what-if-tkdn-row">
         <TkdnCard
           kind="goods"

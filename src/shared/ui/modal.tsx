@@ -16,7 +16,7 @@ export function Modal({
   onOpenChange: (v: boolean) => void;
   title: ReactNode;
   description?: string;
-  /** Where focus goes when the element that opened this dialog no longer exists. */
+  /** Where focus goes when the element that opened this dialog is gone or disabled. */
   fallbackFocus?: string;
   children: ReactNode;
 }) {
@@ -35,7 +35,9 @@ export function Modal({
           }}
           onCloseAutoFocus={(event) => {
             const target =
-              opener.current?.isConnected && opener.current !== document.body
+              opener.current?.isConnected &&
+              opener.current !== document.body &&
+              !opener.current.matches(":disabled")
                 ? opener.current
                 : fallbackFocus
                   ? document.querySelector<HTMLElement>(fallbackFocus)
