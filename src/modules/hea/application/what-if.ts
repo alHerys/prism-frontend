@@ -89,8 +89,9 @@ export type HargaTarget =
   /**
    * knb: KNB alone reaches the reference HEA. tied: the Vendors around that rank are Seri, so
    * nothing fits between them. zero: every cost is zero, so no percentage can move them.
+   * rounding: no whole-rupiah jumlah within Rp200 of the target puts the Vendor there alone.
    */
-  | { status: "unreachable"; reason: "knb" | "tied" | "zero" }
+  | { status: "unreachable"; reason: "knb" | "tied" | "zero" | "rounding" }
   | Reachable;
 
 interface Reachable {
@@ -99,7 +100,7 @@ interface Reachable {
   costs: "down" | "up";
   /** 1 − keep: the change of every cost as a ratio, positive when they go down. */
   change: string;
-  /** Biaya Total jumlah barang dan jasa at the Harga Target, whole rupiah. */
+  /** Biaya Total jumlah barang dan jasa that Terapkan types, whole rupiah. */
   total: string;
   /** Jumlah Nilai Penawaran now and at the Harga Target. */
   offerTotal: { now: string; target: string };
@@ -232,6 +233,16 @@ export function createWhatIf(calculator: HEACalculator) {
     },
   });
 
+  /** TKDN simulasi of a Vendor with its table as it is in `vendor.form` (DEC-022). */
+  function tkdnOf(workspace: WhatIfWorkspace, vendor: WhatIfVendor): WhatIfResult["tkdn"] {
+    const was = workspace.titikAwal.results.find((row) => row.vendorId === vendor.id)!.tkdn;
+    const { titikAwalForm: before, form: now } = vendor;
+    return {
+      goods: simulatedTkdn(was.goods, before.goodsTotal, now.goodsTotal),
+      services: simulatedTkdn(was.services, before.servicesTotal, now.servicesTotal),
+    };
+  }
+
   /** The workspace with these edits applied to the Titik Awal: tables, TKDN, HEA and ranks. */
   function simulate(workspace: WhatIfWorkspace, edits: readonly WhatIfEdit[]): WhatIfWorkspace {
     const vendors = workspace.vendors.map((vendor) => {
@@ -243,19 +254,7 @@ export function createWhatIf(calculator: HEACalculator) {
         locked: lockedCells(vendor.titikAwalForm, own),
       };
     });
-    const tkdn = new Map(
-      vendors.map((vendor) => {
-        const was = workspace.titikAwal.results.find((row) => row.vendorId === vendor.id)!.tkdn;
-        const { titikAwalForm: before, form: now } = vendor;
-        return [
-          vendor.id,
-          {
-            goods: simulatedTkdn(was.goods, before.goodsTotal, now.goodsTotal),
-            services: simulatedTkdn(was.services, before.servicesTotal, now.servicesTotal),
-          },
-        ];
-      }),
-    );
+    const tkdn = new Map(vendors.map((vendor) => [vendor.id, tkdnOf(workspace, vendor)]));
     const rows = calculator.simulate(
       vendors.map((vendor) => inputOf(vendor, tkdn.get(vendor.id)!)),
       preferencesOf(workspace),
@@ -330,44 +329,93 @@ export function createWhatIf(calculator: HEACalculator) {
    * The Vendor's HPB ÷ (1 + KP barang) + HPJ ÷ (1 + KP jasa) at full precision: HEA without KNB.
    * The same change on every cost changes it by that share, since TKDN stays.
    */
-  function withoutKnb(workspace: WhatIfWorkspace, vendorId: string) {
-    const vendor = workspace.vendors.find((item) => item.id === vendorId)!;
-    const row = workspace.results.find((item) => item.vendorId === vendorId)!;
-    const [own] = calculator.simulate([inputOf(vendor, row.tkdn)], preferencesOf(workspace));
+  function withoutKnb(workspace: WhatIfWorkspace, vendor: WhatIfVendor) {
+    const [own] = calculator.simulate(
+      [inputOf(vendor, tkdnOf(workspace, vendor))],
+      preferencesOf(workspace),
+    );
     return own.calculation!.heCombined;
+  }
+
+  const jumlah: WhatIfCell = { kind: "combined", column: "total" };
+  /** The edits without the Vendor's typed jumlah barang dan jasa, which Terapkan replaces. */
+  const withoutJumlah = (edits: readonly WhatIfEdit[], vendorId: string) =>
+    edits.filter((edit) => edit.vendorId !== vendorId || cellKey(edit.cell) !== cellKey(jumlah));
+
+  /** Whether the Vendor with these edits of its own holds the rank alone; the others stay put. */
+  function holds(
+    workspace: WhatIfWorkspace,
+    vendor: WhatIfVendor,
+    own: readonly WhatIfEdit[],
+    rank: number,
+  ) {
+    const moved = { ...vendor, form: editedForm(vendor.titikAwalForm, own) };
+    const [row] = calculator.simulate(
+      [inputOf(moved, tkdnOf(workspace, moved))],
+      preferencesOf(workspace),
+    );
+    const others = workspace.results.filter((item) => item.vendorId !== vendor.id);
+    const order = others.map((item) => compareDecimals(item.hea, row.hea!));
+    return (
+      order.filter((sign) => sign < 0).length === rank - 1 && order.every((sign) => sign !== 0)
+    );
+  }
+
+  /**
+   * The jumlah barang dan jasa Terapkan types: (HPB + HPJ) × keep, rounded down when moving up and
+   * up when moving down, then moved by Rp1 until the Vendor holds the rank without Seri, since
+   * rounding in the split can shift TKDN, even across a threshold. The new jumlah replaces an
+   * earlier one of the Vendor, so it is aimed from the table the other edits leave, at the same
+   * reference HEA. Undefined when no amount within Rp200 holds the rank.
+   */
+  function settle(
+    workspace: WhatIfWorkspace,
+    vendor: WhatIfVendor,
+    rank: number,
+    { up, room }: { up: boolean; room: string },
+  ) {
+    const own = withoutJumlah(workspace.edits, vendor.id).filter(
+      (edit) => edit.vendorId === vendor.id,
+    );
+    const base = { ...vendor, form: editedForm(vendor.titikAwalForm, own) };
+    const scaled = withoutKnb(workspace, base);
+    if (compareDecimals(scaled, "0") === 0) return undefined;
+    let value = scaleToRupiah(base.form.combined.total, room, scaled, up ? "down" : "up");
+    for (let tries = 0; tries < 200 && compareDecimals(value, "0") >= 0; tries++) {
+      if (holds(workspace, vendor, [...own, { vendorId: vendor.id, cell: jumlah, value }], rank))
+        return value;
+      value = addDecimals(value, up ? "-1" : "1");
+    }
+    return undefined;
   }
 
   /**
    * Harga Target to a rank, from the Vendor's simulated figures (DEC-022):
    * keep = (HEA acuan − KNB) ÷ (HPB ÷ (1 + KP barang) + HPJ ÷ (1 + KP jasa)), perubahan = 1 − keep.
-   * The new Biaya Total jumlah barang dan jasa is (HPB + HPJ) × keep, rounded down when moving up
-   * and up when moving down.
+   * The amounts shown are the ones Terapkan types.
    */
   function target(workspace: WhatIfWorkspace, vendorId: string, rank: number): HargaTarget {
     const aimed = aim(workspace, vendorId, rank);
     if (aimed.status !== "aimed") return aimed;
-    const { up, room } = aimed;
-    const scaled = withoutKnb(workspace, vendorId);
+    const vendor = workspace.vendors.find((item) => item.id === vendorId)!;
+    const scaled = withoutKnb(workspace, vendor);
     if (compareDecimals(scaled, "0") === 0) return { status: "unreachable", reason: "zero" };
-    const { form } = workspace.vendors.find((item) => item.id === vendorId)!;
-    const costs = form.combined.total;
-    const total = scaleToRupiah(costs, room, scaled, up ? "down" : "up");
+    const total = settle(workspace, vendor, rank, aimed);
+    if (total === undefined) return { status: "unreachable", reason: "rounding" };
+    const { form } = vendor;
     return {
       status: "reachable",
-      costs: up ? "down" : "up",
-      change: divideDecimals(subtractDecimals(scaled, room), scaled),
+      costs: aimed.up ? "down" : "up",
+      change: divideDecimals(subtractDecimals(scaled, aimed.room), scaled),
       total,
       offerTotal: { now: form.offerTotal, target: addDecimals(total, form.knb) },
-      offerChange: divideDecimals(subtractDecimals(total, costs), form.offerTotal),
+      offerChange: divideDecimals(subtractDecimals(total, form.combined.total), form.offerTotal),
     };
   }
 
   /**
    * Terapkan: types the Harga Target into the Vendor's Biaya Total jumlah barang dan jasa, split
-   * over the table like any typed amount, then moves it by Rp1 until the Vendor holds the rank
-   * without Seri. Rounding in the split can shift TKDN a little, even across a threshold, so it can
-   * take more than one rupiah. Nothing happens when the target is held or unreachable, or when no
-   * amount within 200 rupiah holds the rank.
+   * over the table like any typed amount. Nothing happens when the target is held or unreachable.
    */
   function applyTarget(
     workspace: WhatIfWorkspace,
@@ -376,33 +424,14 @@ export function createWhatIf(calculator: HEACalculator) {
   ): { workspace: WhatIfWorkspace; applied: AppliedTarget } | undefined {
     const found = target(workspace, vendorId, rank);
     if (found.status !== "reachable") return undefined;
-    const cell: WhatIfCell = { kind: "combined", column: "total" };
-    const kept = workspace.edits.filter(
-      (other) => other.vendorId !== vendorId || cellKey(other.cell) !== cellKey(cell),
-    );
-    let value = found.total;
-    const aimed = aim(workspace, vendorId, rank);
-    if (kept.length < workspace.edits.length && aimed.status === "aimed") {
-      // The new amount replaces the Vendor's earlier jumlah, so it is split over the table as the
-      // other edits leave it. Aim from that table, at the same reference HEA.
-      const base = simulate(workspace, kept);
-      const scaled = withoutKnb(base, vendorId);
-      const costs = base.vendors.find((item) => item.id === vendorId)!.form.combined.total;
-      if (compareDecimals(scaled, "0") !== 0)
-        value = scaleToRupiah(costs, aimed.room, scaled, aimed.up ? "down" : "up");
-    }
-    const step = found.costs === "down" ? "-1" : "1";
-    for (let tries = 0; tries < 200 && compareDecimals(value, "0") >= 0; tries++) {
-      const next = simulate(workspace, [...kept, { vendorId, cell, value }]);
-      const own = next.results.find((row) => row.vendorId === vendorId)!;
-      if (own.rank === rank && !own.tied)
-        return {
-          workspace: next,
-          applied: { vendorId, rank, before: workspace.edits, after: next.edits },
-        };
-      value = addDecimals(value, step);
-    }
-    return undefined;
+    const next = simulate(workspace, [
+      ...withoutJumlah(workspace.edits, vendorId),
+      { vendorId, cell: jumlah, value: found.total },
+    ]);
+    return {
+      workspace: next,
+      applied: { vendorId, rank, before: workspace.edits, after: next.edits },
+    };
   }
 
   const sameEdits = (a: readonly WhatIfEdit[], b: readonly WhatIfEdit[]) =>

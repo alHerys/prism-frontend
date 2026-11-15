@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { createHEAUseCases } from "./use-cases";
 import { createWhatIf } from "./what-if";
+import { compareDecimals } from "../domain/what-if";
 import { decimalHEACalculator } from "../infrastructure/decimal-calculator";
 import { createSessionScenarios } from "../infrastructure/session-scenarios";
 import type { A5Values } from "../../documents/domain/models";
@@ -1210,15 +1211,16 @@ describe("Harga Target", () => {
   });
 
   it("separates a Vendor from its Seri at the same rank", () => {
-    // Nusa and Kembar share peringkat 1 with the same HEA, so keep is exactly 1.
+    // Nusa and Kembar share peringkat 1 with the same HEA, so keep is exactly 1. The box shows
+    // the jumlah Terapkan will type, after the Rp1 steps (see "keeps moving by Rp1" below).
     const workspace = open([hasilEvaluasi()]);
     expect(whatIf.target(workspace, "nusa", 1)).toEqual({
       status: "reachable",
       costs: "down",
       change: "0",
-      total: "1300000000",
-      offerTotal: { now: "1325000000", target: "1325000000" },
-      offerChange: "0",
+      total: "1299999960",
+      offerTotal: { now: "1325000000", target: "1324999960" },
+      offerChange: "-0.00000003018867924528301886792452830188679245283019",
     });
   });
 
@@ -1244,6 +1246,33 @@ describe("Harga Target", () => {
       reason: "tied",
     });
     expect(whatIf.target(workspace, "borneo", 1)).toMatchObject({ status: "reachable" });
+  });
+
+  it("cannot be reached when no whole-rupiah jumlah within Rp200 puts the Vendor at that rank", () => {
+    // Kalimantan has Borneo's figures but Rp1 of Biaya Material Langsung moved from Dalam Negeri to
+    // Luar Negeri, so its HEA is a fraction of a rupiah above Borneo's. Each rupiah of Cakra's
+    // jumlah moves its HEA by almost a rupiah, so none lands between the two.
+    const four: Offer[] = [
+      ...ranked.slice(0, 2),
+      { ...ranked[1], vendorId: "kalimantan", vendorName: "PT Kalimantan Teknik" },
+      { ...ranked[2], rank: 4 },
+    ];
+    let workspace = open([hasilEvaluasi({}, four)]);
+    workspace = edit(workspace, "kalimantan", line("goods", 0, "domestic"), "429999999");
+    workspace = edit(workspace, "kalimantan", line("goods", 0, "foreign"), "390000001");
+    expect(workspace.results.map((row) => [row.vendorId, row.rank, row.tied])).toEqual([
+      ["nusa", 1, false],
+      ["borneo", 2, false],
+      ["kalimantan", 3, false],
+      ["cakra", 4, false],
+    ]);
+    expect(compareDecimals(simulated(workspace, "kalimantan").heaChange, "1")).toBe(-1);
+    expect(whatIf.target(workspace, "cakra", 3)).toEqual({
+      status: "unreachable",
+      reason: "rounding",
+    });
+    expect(whatIf.applyTarget(workspace, "cakra", 3)).toBeUndefined();
+    expect(whatIf.target(workspace, "cakra", 2)).toMatchObject({ status: "reachable" });
   });
 
   it("cannot be reached when every cost is zero, since no percentage moves them", () => {
@@ -1304,7 +1333,11 @@ describe("Terapkan Harga Target", () => {
       { ...ranked[1], vendorId: "kalimantan", vendorName: "PT Kalimantan Teknik" },
     ];
     const start = open([hasilEvaluasi({}, twins)]);
-    expect(whatIf.target(start, "kalimantan", 2)).toMatchObject({ total: "1360000000" });
+    expect(whatIf.target(start, "kalimantan", 2)).toMatchObject({
+      total: "1359999999",
+      offerTotal: { now: "1378000000", target: "1377999999" },
+      offerChange: "-0.0000000007256894049346879535558780841799709724238",
+    });
     const workspace = apply(start, "kalimantan", 2);
     expect(workspace.edits).toEqual([
       { vendorId: "kalimantan", cell: combined("total"), value: "1359999999" },
@@ -1360,8 +1393,13 @@ describe("Terapkan Harga Target", () => {
     let workspace = open([hasilEvaluasi({}, ranked)]);
     workspace = edit(workspace, "borneo", combined("total"), "1400000000");
     workspace = edit(workspace, "borneo", line("goods", 0, "domestic"), "400000000");
-    // Aimed from the table as it is now, the Harga Target would be Rp1.318.974.108.
-    expect(whatIf.target(workspace, "borneo", 1)).toMatchObject({ total: "1318974108" });
+    // Aimed from the table as it is now it would be Rp1.318.974.108; the box shows what Terapkan
+    // will type instead.
+    expect(whatIf.target(workspace, "borneo", 1)).toMatchObject({
+      total: "1319912226",
+      offerTotal: { now: "1375352940", target: "1337912226" },
+      offerChange: "-0.02722262258006297641680251179744451631448143049013",
+    });
     workspace = apply(workspace, "borneo", 1);
     expect(workspace.edits).toEqual([
       { vendorId: "borneo", cell: line("goods", 0, "domestic"), value: "400000000" },
