@@ -7,6 +7,7 @@ import { createTestApplication as createApplication } from "../../../../testing/
 import { ApplicationProviders } from "../../../../app/providers/ApplicationProviders";
 import { ToastProvider } from "../../../../shared/ui/toast-provider";
 import { Review } from "../Review";
+const PROCUREMENT = "proc-dermaga";
 beforeEach(() => {
   HTMLElement.prototype.scrollIntoView = vi.fn();
   vi.stubGlobal("AbortController", transferableAbortController().constructor);
@@ -19,15 +20,21 @@ afterEach(() => {
 function setup() {
   const runtime = createLocalRuntime(true, true);
   const app = createApplication(runtime);
+  const offer = runtime.documents.queries
+    .getSnapshot()
+    .documents.find(
+      (d) =>
+        d.procurementId === PROCUREMENT &&
+        d.vendorId === "vendor-karang-bahari" &&
+        d.kind === "OFFER",
+    )!;
+  const review = `/pengadaan/${PROCUREMENT}/review/${offer.id}`;
   const router = createMemoryRouter(
     [
       { path: "/pengadaan/:id/review/:documentId", element: <Review /> },
       { path: "/pengadaan/:id", element: <h1>Dokumen vendor</h1> },
     ],
-    {
-      initialEntries: ["/pengadaan/proc-showcase", "/pengadaan/proc-showcase/review/doc-28"],
-      initialIndex: 1,
-    },
+    { initialEntries: [`/pengadaan/${PROCUREMENT}`, review], initialIndex: 1 },
   );
   render(
     <ApplicationProviders application={app}>
@@ -36,39 +43,39 @@ function setup() {
       </ToastProvider>
     </ApplicationProviders>,
   );
-  const cell = (field = "material", row = 13) =>
+  const cell = (field = "material", row = 15) =>
     screen
       .getByRole("treegrid")
       .querySelector<HTMLElement>(`[data-source-row="${row}"] [data-field="${field}"]`)!;
   const change = (value: string) => {
     fireEvent.doubleClick(cell());
-    fireEvent.change(screen.getByLabelText("Jumlah Harga Material 1.2"), { target: { value } });
-    fireEvent.blur(screen.getByLabelText("Jumlah Harga Material 1.2"));
+    fireEvent.change(screen.getByLabelText("Jumlah Harga Material 1.1.3"), { target: { value } });
+    fireEvent.blur(screen.getByLabelText("Jumlah Harga Material 1.1.3"));
   };
-  return { runtime, app, router, cell, change };
+  return { runtime, app, router, offer, review, cell, change };
 }
 const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 it("defaults to the readonly source-styled sheet, keeps bullets and blank rows, and keeps legacy pairing URLs on the spreadsheet", async () => {
-  const { cell, router } = setup();
+  const { cell, router, review } = setup();
   expect(screen.getByRole("treegrid").querySelector("input,textarea,.oe-expand")).toBeNull();
-  expect(cell()).toHaveTextContent("250.000");
+  expect(cell()).toHaveTextContent("19.260.000");
   expect(cell()).not.toHaveTextContent("Rp");
-  expect(cell("services", 23)).toHaveTextContent("-");
-  expect(cell("material", 12)).toHaveTextContent("");
+  expect(cell("material", 76)).toHaveTextContent(/^-$/);
+  expect(cell("material", 12).textContent).toBe("");
   expect(
-    screen.getByRole("treegrid").querySelector('[data-source-row="19"] [data-field]'),
+    screen.getByRole("treegrid").querySelector('[data-source-row="78"] [data-field]'),
   ).toBeNull();
   expect(screen.queryByRole("button", { name: "Periksa Pasangan Harga" })).not.toBeInTheDocument();
-  expect(document.querySelector(".oe-review-title p")).toHaveTextContent(/^Penawaran-Nusa.xlsx$/);
-  await act(() => router.navigate("/pengadaan/proc-showcase/review/doc-28?view=pairs"));
+  expect(document.querySelector(".oe-review-title p")).toHaveTextContent(
+    /^Penawaran-Karang-Bahari-Wiratama\.xlsx$/,
+  );
+  await act(() => router.navigate(`${review}?view=pairs`));
   expect(screen.getByRole("treegrid")).toBeVisible();
   expect(screen.queryByLabelText("Kelompok harga yang digunakan")).not.toBeInTheDocument();
 });
 it("retains failed saves, handles invalid hidden cells and keeps stored evaluation data untouched", async () => {
-  const { runtime, app, cell, change } = setup();
-  const before = structuredClone(
-    runtime.documents.queries.getSnapshot().documents.find((d) => d.id === "doc-28")!,
-  );
+  const { runtime, app, offer, cell, change } = setup();
+  const before = structuredClone(offer);
   vi.spyOn(app.documents.commands, "saveAndConfirmOfferSpreadsheet").mockRejectedValueOnce(
     new Error("Revisi berubah"),
   );
@@ -78,8 +85,8 @@ it("retains failed saves, handles invalid hidden cells and keeps stored evaluati
     target: { value: "tidak ada" },
   });
   click("Simpan Perubahan");
-  await waitFor(() => expect(screen.getByLabelText("Jumlah Harga Material 1.2")).toHaveFocus());
-  expect(screen.getByLabelText("Jumlah Harga Material 1.2")).toHaveAttribute(
+  await waitFor(() => expect(screen.getByLabelText("Jumlah Harga Material 1.1.3")).toHaveFocus());
+  expect(screen.getByLabelText("Jumlah Harga Material 1.1.3")).toHaveAttribute(
     "aria-invalid",
     "true",
   );
@@ -94,7 +101,7 @@ it("retains failed saves, handles invalid hidden cells and keeps stored evaluati
   await waitFor(() => expect(screen.getByRole("button", { name: "Edit Penawaran" })).toBeVisible());
   const after = runtime.documents.queries.getSnapshot().documents.find((d) => d.id === before.id)!;
   expect(
-    after.offerSpreadsheet?.reviewed?.rows.find((r) => r.sourceRow === 13)?.material.value,
+    after.offerSpreadsheet?.reviewed?.rows.find((r) => r.sourceRow === 15)?.material.value,
   ).toBe("300000.123456789");
   expect(after.offerSpreadsheet?.candidate).toEqual(before.offerSpreadsheet?.candidate);
   expect(after.pairs).toEqual(before.pairs);

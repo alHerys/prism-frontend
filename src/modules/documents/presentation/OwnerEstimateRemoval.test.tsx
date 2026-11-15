@@ -17,7 +17,7 @@ function setup() {
     <MemoryRouter>
       <ApplicationProviders application={application}>
         <ToastProvider>
-          <UploadPanel procurementId="proc-showcase" scope="procurement" />
+          <UploadPanel procurementId="proc-pipa-penyalur" scope="procurement" />
         </ToastProvider>
       </ApplicationProviders>
     </MemoryRouter>,
@@ -45,7 +45,7 @@ it("keeps OE until explicit confirmation and restores the uploader after deletio
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   expect(screen.getByRole("button", { name: "Pilih berkas dokumen" })).toBeInTheDocument();
   expect(
-    currentOwnerEstimate(runtime.documents.queries.getSnapshot().documents, "proc-showcase"),
+    currentOwnerEstimate(runtime.documents.queries.getSnapshot().documents, "proc-pipa-penyalur"),
   ).toBeUndefined();
 });
 

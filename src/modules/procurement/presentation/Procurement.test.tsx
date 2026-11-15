@@ -17,7 +17,7 @@ describe("Preferensi evaluasi", () => {
     const runtime = createLocalRuntime(true, true);
     const application = createApplication(runtime);
     const before = runtime.documents.queries.getSnapshot();
-    const procurement = before.procurements.find((p) => p.id === "proc-showcase")!;
+    const procurement = before.procurements.find((p) => p.id === "proc-genset")!;
     const a5 = before.documents.filter(
       (d) => d.procurementId === procurement.id && d.kind === "FORM_A5",
     );
@@ -54,9 +54,9 @@ describe("Preferensi evaluasi", () => {
   });
   it("requires both percentage fields and keeps edits unsaved until evaluation", async () => {
     const runtime = createLocalRuntime(true, true);
-    const service = createTestSession(true, false, runtime);
+    const service = createTestSession(true, true, runtime);
     const procurement = () =>
-      service.getState().procurements.find((p) => p.id === "proc-showcase")!;
+      service.getState().procurements.find((p) => p.id === "proc-pipa-penyalur")!;
     const initial = procurement();
     await act(async () => {
       await service.setPreferences(
@@ -86,7 +86,7 @@ describe("Preferensi evaluasi", () => {
     const application = createApplication(runtime);
     const procurement = runtime.documents.queries
       .getSnapshot()
-      .procurements.find((p) => p.id === "proc-terminal")!;
+      .procurements.find((p) => p.id === "proc-dermaga")!;
     render(
       <MemoryRouter>
         <ApplicationProviders application={application}>
@@ -96,7 +96,9 @@ describe("Preferensi evaluasi", () => {
         </ApplicationProviders>
       </MemoryRouter>,
     );
-    expect(screen.getByText(/Buka Form A5 berikut/)).toHaveTextContent("Form_A5_Nusa.pdf");
+    expect(screen.getByText(/Buka Form A5 berikut/)).toHaveTextContent(
+      "Form-A5-Karang-Bahari-Wiratama.pdf",
+    );
     expect(screen.queryByLabelText("Preferensi barang (%)")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Simpan" })).not.toBeInTheDocument();
   });
@@ -105,8 +107,12 @@ describe("Preferensi evaluasi", () => {
 describe("Pencarian pengadaan", () => {
   it("menemukan pengadaan melalui vendor dan dokumen tanpa menampilkan pengadaan lain", () => {
     const runtime = createLocalRuntime(true, true);
-    const service = createTestSession(true, false, runtime);
+    const service = createTestSession(true, true, runtime);
     const state = service.getState();
+    const genset = state.procurements.find((p) => p.id === "proc-genset")!;
+    const pipeline = state.procurements.find((p) => p.id === "proc-pipa-penyalur")!;
+    const vendor = state.vendors.find((v) => v.procurementId === genset.id)!;
+    const document = state.documents.find((d) => d.procurementId === genset.id)!;
     render(
       <MemoryRouter>
         <ApplicationProviders application={createApplication(runtime)}>
@@ -115,12 +121,10 @@ describe("Pencarian pengadaan", () => {
       </MemoryRouter>,
     );
     const search = screen.getByRole("textbox", { name: "Cari pengadaan" });
-    for (const query of [state.vendors[0].name, state.documents[0].name]) {
+    for (const query of [vendor.name, document.name]) {
       fireEvent.change(search, { target: { value: query } });
-      expect(screen.getByRole("link", { name: state.procurements[0].name })).toBeInTheDocument();
-      expect(
-        screen.queryByRole("link", { name: state.procurements[1].name }),
-      ).not.toBeInTheDocument();
+      expect(screen.getByRole("link", { name: genset.name })).toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: pipeline.name })).not.toBeInTheDocument();
     }
     fireEvent.change(search, { target: { value: "tidak-ada-hasil" } });
     expect(screen.getByText("Pengadaan tidak ditemukan")).toBeInTheDocument();
