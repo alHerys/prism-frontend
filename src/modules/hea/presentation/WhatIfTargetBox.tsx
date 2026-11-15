@@ -12,6 +12,7 @@ const unreachable: Record<Extract<HargaTarget, { status: "unreachable" }>["reaso
   knb: "KNB sudah melebihi HEA Vendor di peringkat ini",
   tied: "Dua Vendor di sekitar peringkat ini Seri, tidak ada celah di antaranya",
   zero: "Semua biaya Rp0, tidak ada yang dapat diubah",
+  rounding: "Tidak ada nilai rupiah penuh yang menempatkan Vendor sendiri di peringkat ini",
 };
 
 const magnitude = (ratio: string) => percent(ratio.replace(/^-/, ""));
