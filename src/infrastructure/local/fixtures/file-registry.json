@@ -844,5 +844,240 @@
     "warnings": [],
     "groups": [],
     "sha256": "aa474f8c31829465ba8af8e44f6c2667c1b4fd02be4667c0135544fe8a0bac50"
+  },
+  {
+    "id": "a5-tanjung-arus",
+    "name": "Form-A5-Tanjung-Arus-Pipindo.pdf",
+    "path": "/files/Form-A5-Tanjung-Arus-Pipindo.pdf",
+    "kind": "FORM_A5",
+    "scenario": "normal",
+    "vendorName": "PT Tanjung Arus Pipindo",
+    "values": {
+      "hpb": "3751691000",
+      "hpj": "2156541000",
+      "knb": "95000000",
+      "tkdn_barang": "0.418",
+      "tkdn_jasa": "0.364"
+    },
+    "sources": [
+      {
+        "field": "hpb",
+        "location": "Halaman 1 · Sub Jumlah I (Barang)",
+        "quote": "Sub Jumlah I (Barang): Biaya Total 3,751,691,000"
+      },
+      {
+        "field": "hpj",
+        "location": "Halaman 1 · Sub Jumlah II (Jasa)",
+        "quote": "Sub Jumlah II (Jasa): Biaya Total 2,156,541,000"
+      },
+      {
+        "field": "tkdn_barang",
+        "location": "Halaman 1 · Sub Jumlah I (Barang)",
+        "quote": "Sub Jumlah I (Barang): % TKDN 41.80%"
+      },
+      {
+        "field": "tkdn_jasa",
+        "location": "Halaman 1 · Sub Jumlah II (Jasa)",
+        "quote": "Sub Jumlah II (Jasa): % TKDN 36.40%"
+      },
+      {
+        "field": "knb",
+        "location": "Halaman 1 · Komponen Bukan Biaya (KNB)",
+        "quote": "Komponen Bukan Biaya (KNB): 95,000,000"
+      }
+    ],
+    "warnings": [],
+    "groups": [],
+    "sha256": "d8793ecf95608a0716ae2bccf944c8b049aaf5cae34e63579ae9f832e94b6000"
+  },
+  {
+    "id": "a5-selat-baruna",
+    "name": "Form-A5-Selat-Baruna-Konstruksi.pdf",
+    "path": "/files/Form-A5-Selat-Baruna-Konstruksi.pdf",
+    "kind": "FORM_A5",
+    "scenario": "normal",
+    "vendorName": "PT Selat Baruna Konstruksi",
+    "values": {
+      "hpb": "4007514000",
+      "hpj": "2280163000",
+      "knb": "120000000",
+      "tkdn_barang": "0.262",
+      "tkdn_jasa": "0.318"
+    },
+    "sources": [
+      {
+        "field": "hpb",
+        "location": "Halaman 1 · Sub Jumlah I (Barang)",
+        "quote": "Sub Jumlah I (Barang): Biaya Total 4.007.514.000"
+      },
+      {
+        "field": "hpj",
+        "location": "Halaman 1 · Sub Jumlah II (Jasa)",
+        "quote": "Sub Jumlah II (Jasa): Biaya Total 2.280.163.000"
+      },
+      {
+        "field": "tkdn_barang",
+        "location": "Halaman 1 · Sub Jumlah I (Barang)",
+        "quote": "Sub Jumlah I (Barang): % TKDN 26,20%"
+      },
+      {
+        "field": "tkdn_jasa",
+        "location": "Halaman 1 · Sub Jumlah II (Jasa)",
+        "quote": "Sub Jumlah II (Jasa): % TKDN 31,80%"
+      },
+      {
+        "field": "knb",
+        "location": "Halaman 1 · Komponen Bukan Biaya (KNB)",
+        "quote": "Komponen Bukan Biaya (KNB): 120.000.000"
+      }
+    ],
+    "warnings": [],
+    "groups": [],
+    "sha256": "07039c695b478feb809b7891eaa03af076dee522865083ee9460d9a7d9f67b58"
+  },
+  {
+    "id": "a5-lintang-pesisir",
+    "name": "Form-A5-Lintang-Pesisir-Mekanikal.pdf",
+    "path": "/files/Form-A5-Lintang-Pesisir-Mekanikal.pdf",
+    "kind": "FORM_A5",
+    "scenario": "normal",
+    "vendorName": "CV Lintang Pesisir Mekanikal",
+    "values": {
+      "hpb": "3706676000",
+      "hpj": "2090100000",
+      "knb": "80000000",
+      "tkdn_barang": "0.305",
+      "tkdn_jasa": "0.297"
+    },
+    "sources": [
+      {
+        "field": "hpb",
+        "location": "Halaman 1 · Sub Jumlah I (Barang)",
+        "quote": "Sub Jumlah I (Barang): Biaya Total 3.706.676.000"
+      },
+      {
+        "field": "hpj",
+        "location": "Halaman 1 · Sub Jumlah II (Jasa)",
+        "quote": "Sub Jumlah II (Jasa): Biaya Total 2.090.100.000"
+      },
+      {
+        "field": "tkdn_barang",
+        "location": "Halaman 1 · Sub Jumlah I (Barang)",
+        "quote": "Sub Jumlah I (Barang): % TKDN 30,50%"
+      },
+      {
+        "field": "tkdn_jasa",
+        "location": "Halaman 1 · Sub Jumlah II (Jasa)",
+        "quote": "Sub Jumlah II (Jasa): % TKDN 29,70%"
+      },
+      {
+        "field": "knb",
+        "location": "Halaman 1 · Komponen Bukan Biaya (KNB)",
+        "quote": "Komponen Bukan Biaya (KNB): 80.000.000"
+      }
+    ],
+    "warnings": [],
+    "groups": [],
+    "sha256": "03b10d8ab1d70a24b2fa29dab0d3903e993c6ac9cb97c127ee8fdecde6f1c1ce"
+  },
+  {
+    "id": "a5-bumi-kenanga",
+    "name": "Form-A5-Bumi-Kenanga-Rekayasa.pdf",
+    "path": "/files/Form-A5-Bumi-Kenanga-Rekayasa.pdf",
+    "kind": "FORM_A5",
+    "scenario": "normal",
+    "vendorName": "PT Bumi Kenanga Rekayasa",
+    "values": {
+      "hpb": "3990701000",
+      "hpj": "2298083000",
+      "knb": "140000000",
+      "tkdn_barang": "0.512",
+      "tkdn_jasa": "0.455"
+    },
+    "sources": [
+      {
+        "field": "hpb",
+        "location": "Halaman 1 · Sub Jumlah I (Barang)",
+        "quote": "Sub Jumlah I (Barang): Biaya Total 3,990,701,000"
+      },
+      {
+        "field": "hpj",
+        "location": "Halaman 1 · Sub Jumlah II (Jasa)",
+        "quote": "Sub Jumlah II (Jasa): Biaya Total 2,298,083,000"
+      },
+      {
+        "field": "tkdn_barang",
+        "location": "Halaman 1 · Sub Jumlah I (Barang)",
+        "quote": "Sub Jumlah I (Barang): % TKDN 51.20%"
+      },
+      {
+        "field": "tkdn_jasa",
+        "location": "Halaman 1 · Sub Jumlah II (Jasa)",
+        "quote": "Sub Jumlah II (Jasa): % TKDN 45.50%"
+      },
+      {
+        "field": "knb",
+        "location": "Halaman 1 · Komponen Bukan Biaya (KNB)",
+        "quote": "Komponen Bukan Biaya (KNB): 140,000,000"
+      }
+    ],
+    "warnings": [],
+    "groups": [],
+    "sha256": "b7417bfd4a92ba3e02f991dc368e76d6d344c5a4b4ea9f096a585d461a590964"
+  },
+  {
+    "id": "oe-pipa-penyalur",
+    "name": "OE-Penggantian-Pipa-Penyalur.xlsx",
+    "path": "/files/OE-Penggantian-Pipa-Penyalur.xlsx",
+    "kind": "OE",
+    "scenario": "normal",
+    "vendorName": null,
+    "warnings": [],
+    "groups": ["Harga satuan material dan jasa", "Ringkasan total"],
+    "sha256": "d810dda0d88ee48212b03421a4dfe3fefbe875771fb346780639ee11ef2e2aba"
+  },
+  {
+    "id": "bid-tanjung-arus",
+    "name": "Penawaran-Tanjung-Arus-Pipindo.xlsx",
+    "path": "/files/Penawaran-Tanjung-Arus-Pipindo.xlsx",
+    "kind": "OFFER",
+    "scenario": "normal",
+    "vendorName": "PT Tanjung Arus Pipindo",
+    "warnings": [],
+    "groups": ["Harga satuan material dan jasa", "Ringkasan total"],
+    "sha256": "3e8b228aa7c891b380fbfbc49971f5ea21fe5b716778f5b835421065b2eaefd3"
+  },
+  {
+    "id": "bid-selat-baruna",
+    "name": "Penawaran-Selat-Baruna-Konstruksi.xlsx",
+    "path": "/files/Penawaran-Selat-Baruna-Konstruksi.xlsx",
+    "kind": "OFFER",
+    "scenario": "normal",
+    "vendorName": "PT Selat Baruna Konstruksi",
+    "warnings": [],
+    "groups": ["Harga satuan material dan jasa", "Ringkasan total"],
+    "sha256": "955f1dfb01ac437d84f6ed497c81d6a441b8d9a3fc9dd797c345cfcbf56ee783"
+  },
+  {
+    "id": "bid-lintang-pesisir",
+    "name": "Penawaran-Lintang-Pesisir-Mekanikal.xlsx",
+    "path": "/files/Penawaran-Lintang-Pesisir-Mekanikal.xlsx",
+    "kind": "OFFER",
+    "scenario": "normal",
+    "vendorName": "CV Lintang Pesisir Mekanikal",
+    "warnings": [],
+    "groups": ["Harga satuan material dan jasa", "Ringkasan total"],
+    "sha256": "3b9f7eef4cf54f228562a6f682860dc7d0af302eb4bf72403e8d54b3507b5ccd"
+  },
+  {
+    "id": "bid-bumi-kenanga",
+    "name": "Penawaran-Bumi-Kenanga-Rekayasa.xlsx",
+    "path": "/files/Penawaran-Bumi-Kenanga-Rekayasa.xlsx",
+    "kind": "OFFER",
+    "scenario": "normal",
+    "vendorName": "PT Bumi Kenanga Rekayasa",
+    "warnings": [],
+    "groups": ["Harga satuan material dan jasa", "Ringkasan total"],
+    "sha256": "3f7b9815eccf6b424820e32f5b2a11dad49e2ef6266be60399b64599b42aae4f"
   }
 ]

@@ -38,6 +38,7 @@ const showcase = "Penggantian Jalur Pipa";
 const storage = "Pemeliharaan Tangki Timbun";
 const genset = "Pengadaan dan Pemasangan Genset";
 const fire = "Perbaikan Sistem Proteksi Kebakaran";
+const pipeline = "Penggantian Pipa Penyalur BBM Terminal";
 
 afterEach(cleanup);
 
@@ -46,7 +47,7 @@ describe("Kontrol tabel pengadaan", () => {
     const user = userEvent.setup();
     const application = renderTable();
     await act(() => application.procurement.commands.addVendor("proc-terminal", "Vendor tambahan"));
-    expect(names()).toEqual([storage, genset, tank, showcase, terminal, fire]);
+    expect(names()).toEqual([storage, genset, tank, showcase, terminal, pipeline, fire]);
     expect(screen.getByRole("columnheader", { name: "Pengadaan" })).toHaveAttribute(
       "aria-sort",
       "ascending",
@@ -54,9 +55,9 @@ describe("Kontrol tabel pengadaan", () => {
 
     // Equal vendor counts keep the name order.
     await user.click(screen.getByRole("button", { name: "Vendor" }));
-    expect(names()).toEqual([tank, genset, showcase, storage, terminal, fire]);
+    expect(names()).toEqual([tank, genset, showcase, storage, terminal, pipeline, fire]);
     await user.click(screen.getByRole("button", { name: "Vendor" }));
-    expect(names()).toEqual([fire, storage, terminal, genset, showcase, tank]);
+    expect(names()).toEqual([fire, pipeline, storage, terminal, genset, showcase, tank]);
     expect(screen.getByRole("columnheader", { name: "Vendor" })).toHaveAttribute(
       "aria-sort",
       "descending",
@@ -67,7 +68,7 @@ describe("Kontrol tabel pengadaan", () => {
 
     await user.click(screen.getByRole("button", { name: "Pengadaan" }));
     await user.click(screen.getByRole("button", { name: "Pengadaan" }));
-    expect(names()).toEqual([fire, terminal, showcase, tank, genset, storage]);
+    expect(names()).toEqual([fire, pipeline, terminal, showcase, tank, genset, storage]);
     const header = within(screen.getByRole("table")).getAllByRole("row")[0];
     expect(header.querySelectorAll(".table-sort svg")).toHaveLength(1);
     expect(header.querySelectorAll("[aria-sort]")).toHaveLength(1);
@@ -85,7 +86,7 @@ describe("Kontrol tabel pengadaan", () => {
     expect(within(menu).getByRole("radio", { name: "Nama pengadaan" })).toHaveFocus();
     await user.click(within(menu).getByRole("radio", { name: "Jumlah vendor" }));
     await user.click(within(menu).getByRole("radio", { name: "Menurun" }));
-    expect(names()).toEqual([fire, storage, genset, showcase, terminal, tank]);
+    expect(names()).toEqual([fire, pipeline, storage, genset, showcase, terminal, tank]);
     expect(within(menu).queryByRole("radio", { name: "Perlu ditinjau" })).toBeNull();
     expect(within(menu).queryByRole("radio", { name: "Terkonfirmasi" })).toBeNull();
     await user.keyboard("{Escape}");
@@ -119,7 +120,7 @@ describe("Kontrol tabel pengadaan", () => {
     expect(names()).toHaveLength(10);
     await user.click(screen.getByRole("button", { name: "Selanjutnya" }));
     expect(screen.getByLabelText("Halaman 2 dari 2")).toBeInTheDocument();
-    expect(names()).toHaveLength(4);
+    expect(names()).toHaveLength(5);
     await user.click(screen.getByRole("button", { name: "Vendor" }));
     expect(screen.getByLabelText("Halaman 1 dari 2")).toBeInTheDocument();
     await user.type(

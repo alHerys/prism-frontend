@@ -5,9 +5,9 @@ import {
   reviewedPairs,
   confirmedPairs,
 } from "../../../modules/price-deviation/domain/review";
-import registry from "../fixtures/file-registry.json";
+import { registry } from "../fixtures/registry";
 import type { PricePair } from "../../../modules/price-deviation/domain/models";
-import { PAIR_FIXTURES } from "../fixtures/prepared";
+import { pairFixtures } from "../fixtures/prepared";
 import { snapshot } from "./snapshots";
 import { calculatePriceDeviation } from "./price-calculation";
 import type { PriceLine } from "./price-calculation";
@@ -55,7 +55,7 @@ export async function reviewPairs(
   const reviewed = reviewedPairs(
     toDocument(d),
     pairs,
-    PAIR_FIXTURES.map((pair) => pair.id),
+    pairFixtures(d.fixtureId).map((pair) => pair.id),
   );
   if (!reviewed) return copy(d);
   Object.assign(d, toLocalDocument(reviewed));

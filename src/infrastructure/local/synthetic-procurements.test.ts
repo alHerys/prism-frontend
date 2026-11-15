@@ -32,18 +32,21 @@ describe("synthetic standard-mode Pengadaan", () => {
     const state = session.getState();
     const listed = ids.map((id) => state.procurements.find((p) => p.id === id)!);
     expect(listed.map((p) => [p.name, p.number, p.functionName])).toEqual([
+      ["Penggantian Pipa Penyalur BBM Terminal", "PRC-2026-009", "Project"],
       ["Pemeliharaan Tangki Timbun", "PRC-2026-014", "Maintenance"],
       ["Pengadaan dan Pemasangan Genset", "PRC-2026-021", "Engineering"],
       ["Perbaikan Sistem Proteksi Kebakaran", "PRC-2026-027", "HSSE"],
     ]);
     expect(listed.map((p) => state.vendors.filter((v) => v.procurementId === p.id).length)).toEqual(
-      [3, 2, 6],
+      [4, 3, 2, 6],
     );
     expect(listed.every((p) => p.preferenceConfirmed)).toBe(true);
     // Preferensi is an input per Pengadaan.
-    expect(new Set(listed.map((p) => JSON.stringify(p.preferences))).size).toBe(3);
-    const documents = state.documents.filter((d) => ids.includes(d.procurementId));
-    expect(documents).toHaveLength(11);
+    expect(new Set(listed.map((p) => JSON.stringify(p.preferences))).size).toBe(4);
+    const documents = state.documents.filter(
+      (d) => ids.includes(d.procurementId) && d.kind === "FORM_A5",
+    );
+    expect(documents).toHaveLength(15);
     for (const document of documents) {
       expect(document.status).toBe("CONFIRMED");
       const { hpb, hpj, knb, tkdn_barang, tkdn_jasa } = document.reviewed!;
@@ -60,6 +63,12 @@ describe("synthetic standard-mode Pengadaan", () => {
     const { latestHEA } = openSession();
     const rows = (id: string) => latestHEA(id).rows.map((r) => [r.vendorName, r.rank, r.hea]);
     // Expected values from scripts/hea-oracle.py (Python Decimal, precision 50; trailing zeros dropped).
+    expect(rows("proc-pipa-penyalur")).toEqual([
+      ["CV Lintang Pesisir Mekanikal", 1, "5756453829.0358473223356393014367955106187412316772"],
+      ["PT Tanjung Arus Pipindo", 2, "5784728896.9260045564662973488776589527837003892087"],
+      ["PT Bumi Kenanga Rekayasa", 3, "6145076415.7952872621662279952139914754159099626311"],
+      ["PT Selat Baruna Konstruksi", 4, "6245764621.0756503316594830370066250156339387194739"],
+    ]);
     expect(rows("proc-tangki-timbun")).toEqual([
       ["PT Sungai Lebar Rekatama", 1, "5735000000"],
       ["PT Kayu Ara Teknindo", 1, "5735000000"],
@@ -185,6 +194,7 @@ describe("synthetic standard-mode Pengadaan", () => {
     const { session, whatIf, open } = openSession();
     const entries = whatIf.entries(session.getState().procurements, session.getState().snapshots);
     expect(ids.map((id) => entries.find((e) => e.procurement.id === id)!.status)).toEqual([
+      "ready",
       "ready",
       "ready",
       "ready",

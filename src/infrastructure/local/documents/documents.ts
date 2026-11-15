@@ -8,7 +8,7 @@ import {
   ensureCurrentDocument,
   validateOwnerEstimateReplacement,
 } from "../../../modules/documents/domain/replacement";
-import registry from "../fixtures/file-registry.json";
+import { registry } from "../fixtures/registry";
 import offerReview from "../fixtures/offer-review.json";
 import oeReview from "../fixtures/oe-review.json";
 import type { OESheet } from "../../../modules/documents/domain/owner-estimate";
@@ -18,7 +18,8 @@ import type {
   LocalDocumentRecord as DocumentRecord,
   LocalUploadInput as UploadInput,
 } from "../state/state";
-import { A5_FIXTURES, PAIR_FIXTURES } from "../fixtures/prepared";
+import { A5_FIXTURES, pairFixtures } from "../fixtures/prepared";
+import { syntheticReading } from "../fixtures/synthetic/price-sheets";
 import type { LocalStore } from "../state/store";
 import { DomainError, copy } from "../../../shared/kernel/validation";
 export function makeDocument(store: LocalStore, input: UploadInput): DocumentRecord {
@@ -26,6 +27,10 @@ export function makeDocument(store: LocalStore, input: UploadInput): DocumentRec
   delete metadata.replacement;
   const candidate = A5_FIXTURES[input.fixtureId];
   const file = registry.find((f) => f.id === input.fixtureId);
+  // A synthetic OE or Penawaran has a prepared reading of its detail table.
+  const reading = ["OE", "OFFER"].includes(input.kind)
+    ? syntheticReading(input.fixtureId)
+    : undefined;
   const id = store.id("doc");
   return {
     ...metadata,
@@ -38,14 +43,26 @@ export function makeDocument(store: LocalStore, input: UploadInput): DocumentRec
             id: row.id,
             description: row.description,
             category: row.category === "MATERIAL" ? ("MATERIAL" as const) : ("SERVICE" as const),
-            unit: row.unit,
-            oe: row.oe,
-            offer: row.offer,
-            source: row.source,
+            unit: row.unit ?? "",
+            oe: row.oe ?? "",
+            offer: row.offer ?? "",
+            source: row.source ?? "",
           }))
       : undefined,
     ...(input.kind === "OE" && input.fixtureId === "oe-terminal"
       ? { ownerEstimate: { candidate: identifyOESheet(oeReview as OESheet, id) } }
+      : {}),
+    ...(input.kind === "OE" && reading
+      ? { ownerEstimate: { candidate: identifyOESheet(reading, id) } }
+      : {}),
+    ...(input.kind === "OFFER" && reading
+      ? {
+          offerSpreadsheet: {
+            candidate: identifyOESheet(reading, id),
+            status: "REVIEW_REQUIRED" as const,
+            acknowledged: false,
+          },
+        }
       : {}),
     ...(input.kind === "OFFER" && Object.hasOwn(offerReview, input.fixtureId)
       ? {
@@ -68,9 +85,9 @@ export function makeDocument(store: LocalStore, input: UploadInput): DocumentRec
             description: row.description,
             functionName: input.functionName ?? "",
             period: file.period ?? "",
-            unit: row.unit,
-            price: row.oe,
-            source: row.source,
+            unit: row.unit ?? "",
+            price: row.oe ?? "",
+            source: row.source ?? "",
             comparable: false,
           }))
         : undefined,
@@ -95,7 +112,7 @@ export function makeDocument(store: LocalStore, input: UploadInput): DocumentRec
     groups: candidate ? [] : ["Harga satuan material dan jasa", "Ringkasan total"],
     pairs:
       input.kind === "OFFER"
-        ? copy(PAIR_FIXTURES).map((pair) => ({
+        ? copy(pairFixtures(input.fixtureId)).map((pair) => ({
             ...pair,
             source: file?.rows?.find((row) => row.id === pair.id)?.source ?? pair.source,
           }))
@@ -107,7 +124,7 @@ export async function uploadRegisteredDocument(store: LocalStore, input: UploadI
   store.proc(input.procurementId);
   const expected = input.fixtureId.startsWith("a5-")
     ? "FORM_A5"
-    : input.fixtureId === "oe-terminal"
+    : input.fixtureId.startsWith("oe-")
       ? "OE"
       : input.fixtureId.startsWith("bid-")
         ? "OFFER"
