@@ -38,7 +38,7 @@ function setup(url: string) {
 }
 
 it("redirects the retired document stage while preserving parameters and all workspace actions", async () => {
-  const { runtime, router } = setup("/pengadaan/proc-showcase?tab=dokumen&hasil=kept");
+  const { runtime, router } = setup("/pengadaan/proc-pipa-penyalur?tab=dokumen&hasil=kept");
   await waitFor(() => expect(router.state.location.search).toBe("?tab=ringkasan&hasil=kept"));
   expect(screen.queryByRole("heading", { name: "Identitas pengadaan" })).not.toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Owner Estimate (OE)" })).toBeInTheDocument();
@@ -73,8 +73,8 @@ it("redirects the retired document stage while preserving parameters and all wor
 });
 
 it("shows the OE, vendors and evaluation together on one page", async () => {
-  const { router } = setup("/pengadaan/proc-showcase?tab=ringkasan");
-  fireEvent.click(screen.getByRole("link", { name: "PT Nusa Teknik Mandiri · Buka dokumen" }));
+  const { router } = setup("/pengadaan/proc-pipa-penyalur?tab=ringkasan");
+  fireEvent.click(screen.getByRole("link", { name: "PT Tanjung Arus Pipindo · Buka dokumen" }));
   expect(await screen.findByRole("dialog", { name: "Pilih Dokumen" })).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Tutup dokumen vendor" }));
   await waitFor(() => expect(router.state.location.search).toBe("?tab=ringkasan"));
@@ -89,9 +89,12 @@ it("shows the OE, vendors and evaluation together on one page", async () => {
 });
 
 it("redirects the retired results stage to evaluation without losing the selected snapshot", async () => {
-  const { router, runtime } = setup("/pengadaan/proc-showcase?tab=riwayat&hasil=result-33");
+  const result = createLocalRuntime(true, true)
+    .evaluations.queries.getSnapshot()
+    .snapshots.find((s) => s.procurementId === "proc-pipa-penyalur" && s.module === "HEA")!.id;
+  const { router, runtime } = setup(`/pengadaan/proc-pipa-penyalur?tab=riwayat&hasil=${result}`);
   const before = runtime.evaluations.queries.getSnapshot().snapshots;
-  await waitFor(() => expect(router.state.location.search).toBe("?tab=hea&hasil=result-33"));
+  await waitFor(() => expect(router.state.location.search).toBe(`?tab=hea&hasil=${result}`));
   expect(screen.getByRole("button", { name: "HEA" })).toHaveAttribute("aria-pressed", "true");
   expect(screen.queryByText("Hasil & jejak sumber")).not.toBeInTheDocument();
   expect(screen.queryByText("Hasil evaluasi tersimpan")).not.toBeInTheDocument();
@@ -99,7 +102,7 @@ it("redirects the retired results stage to evaluation without losing the selecte
 });
 
 it("keeps the Harga Timpang vendor out of the vendor document dialog", async () => {
-  setup("/pengadaan/proc-showcase?tab=harga&vendor=showcase-nusa");
+  setup("/pengadaan/proc-pipa-penyalur?tab=harga&vendor=vendor-tanjung-arus");
   expect(await screen.findByRole("button", { name: "Harga Timpang" })).toHaveAttribute(
     "aria-pressed",
     "true",
@@ -110,10 +113,10 @@ it("keeps the Harga Timpang vendor out of the vendor document dialog", async () 
 it("scrolls to the evaluation when a link asks for it, and not otherwise", async () => {
   const scroll = vi.fn();
   HTMLElement.prototype.scrollIntoView = scroll;
-  setup("/pengadaan/proc-showcase?tab=ringkasan");
+  setup("/pengadaan/proc-pipa-penyalur?tab=ringkasan");
   await new Promise((resolve) => setTimeout(resolve, 40));
   expect(scroll).not.toHaveBeenCalled();
   cleanup();
-  setup("/pengadaan/proc-showcase?tab=harga");
+  setup("/pengadaan/proc-pipa-penyalur?tab=harga");
   await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1));
 });

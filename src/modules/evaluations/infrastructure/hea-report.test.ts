@@ -12,7 +12,7 @@ function savedResult() {
   const runtime = createLocalRuntime(true, true);
   const snapshot = runtime.evaluations.queries
     .getSnapshot()
-    .snapshots.find((s) => s.module === "HEA" && s.procurementId === "proc-showcase")!;
+    .snapshots.find((s) => s.module === "HEA" && s.procurementId === "proc-pipa-penyalur")!;
   const procurement = runtime.procurement.queries
     .getSnapshot()
     .procurements.find((p) => p.id === snapshot.procurementId)!;
@@ -24,8 +24,9 @@ it("uses one report layout and formatted values for the HEA worksheet and PDF", 
   const before = JSON.stringify(snapshot);
   const report = buildHEAReport(snapshot, procurement);
   expect(report.cells.some((cell) => cell.value === "Harga Penawaran")).toBe(false);
+  // TKDN Gabungan of the first-ranked Vendor, from scripts/hea-oracle.py.
   expect(report.cells.find((cell) => cell.row === 5 && cell.column === 8)?.value).toBe(
-    "0.37692307692307692307692307692307692307692307692308",
+    "0.30211550006417360270605591797923535427278887436741",
   );
   const workbook = await buildSnapshotWorkbook(snapshot, procurement);
   expect(workbook.worksheets[0].name).toBe("Perhitungan HEA");
@@ -76,16 +77,24 @@ it("reads only saved confirmed A5 values and the saved procurement title", () =>
   const { snapshot, procurement } = savedResult();
   const inputs = structuredClone(snapshot.inputs) as {
     procurement: { name: string };
-    documents: { status: string; reviewed: { hpb: string }; candidate: { hpb: string } }[];
+    documents: {
+      vendorId: string;
+      status: string;
+      reviewed: { hpb: string };
+      candidate: { hpb: string };
+    }[];
   };
+  const [first, second] = snapshot.rows.map((row) =>
+    inputs.documents.find((d) => d.vendorId === row.vendorId)!,
+  );
   inputs.procurement.name = "Judul saat evaluasi";
-  inputs.documents[0].status = "REVIEW_REQUIRED";
-  inputs.documents[1].candidate.hpb = "999";
+  first.status = "REVIEW_REQUIRED";
+  second.candidate.hpb = "999";
   const report = buildHEAReport({ ...snapshot, inputs }, { ...procurement, name: "Judul diubah" });
   expect(report.title).toBe("Judul saat evaluasi");
   expect(report.cells.find((cell) => cell.row === 5 && cell.column === 3)?.value).toBeUndefined();
   expect(report.cells.find((cell) => cell.row === 6 && cell.column === 3)?.value).toBe(
-    inputs.documents[1].reviewed.hpb,
+    second.reviewed.hpb,
   );
 });
 

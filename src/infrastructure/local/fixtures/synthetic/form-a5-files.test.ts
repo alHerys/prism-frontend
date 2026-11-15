@@ -137,15 +137,15 @@ describe("synthetic Form A5 files", () => {
   });
 
   it("gives the same reading again when a synthetic Form A5 is uploaded", async () => {
-    const session = createTestSession();
-    for (const { vendor, form } of forms) {
+    const session = createTestSession(true, true);
+    for (const { procurement, vendor, form } of forms) {
       const bytes = onDisk(`/files/${form.fileName}`);
       const recognized = await recognizeFile(new File([bytes], "unggah-ulang.pdf"), "FORM_A5");
       expect(recognized.id).toBe(form.fixtureId);
       expect(recognized.vendorName).toBe(vendor.name);
       const uploaded = await session.uploadRegisteredDocument({
-        procurementId: "proc-terminal",
-        vendorId: "vendor-nusa",
+        procurementId: procurement.id,
+        vendorId: vendor.id,
         kind: "FORM_A5",
         fixtureId: recognized.id,
         name: form.fileName,

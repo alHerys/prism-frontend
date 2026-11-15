@@ -1,10 +1,10 @@
 import { expect, it } from "vitest";
 import type { OERow } from "../../domain/owner-estimate";
-import fixture from "../../../../infrastructure/local/fixtures/oe-review.json";
+import { syntheticReading } from "../../../../infrastructure/local/fixtures/synthetic/price-sheets";
 import { oeRowLayout } from "./oe-row-layout";
 
 const row = (changes: Partial<OERow> = {}): OERow => ({
-  ...(fixture.rows[1] as OERow),
+  ...(syntheticReading("oe-dermaga")!.rows[1] as OERow),
   ...changes,
 });
 
