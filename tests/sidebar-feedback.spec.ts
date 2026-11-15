@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { JETTY, PIPELINE, reviewPath } from "./helpers/synthetic";
 
 test("edge toggle and organization footer remain reachable at breakpoint and short-height boundaries", async ({
   page,
@@ -272,16 +273,17 @@ const firstLevelUrls = [
   "/pengaturan",
   "/bantuan",
 ];
-const secondLevelUrls = [
-  "/pengadaan/proc-terminal?tab=ringkasan",
-  "/pengadaan/proc-terminal?tab=hea",
-  "/pengadaan/proc-terminal?tab=harga",
+const lumut = JETTY.vendors.lumut;
+const secondLevelUrls = (review: string) => [
+  `/pengadaan/${JETTY.id}?tab=ringkasan`,
+  `/pengadaan/${JETTY.id}?tab=hea`,
+  `/pengadaan/${JETTY.id}?tab=harga`,
   "/pengadaan/tidak-ada",
-  "/pengadaan/proc-terminal/review/doc-21",
-  "/pengadaan/proc-terminal/review/tidak-ada",
-  "/pengadaan/proc-terminal/impor-a5/tidak-ada",
-  "/what-if/proc-showcase",
-  "/what-if/proc-terminal",
+  review,
+  `/pengadaan/${JETTY.id}/review/tidak-ada`,
+  `/pengadaan/${JETTY.id}/impor-a5/tidak-ada`,
+  `/what-if/${PIPELINE.id}`,
+  `/what-if/${JETTY.id}`,
   "/what-if/tidak-ada",
 ];
 
@@ -291,7 +293,10 @@ for (const [device, width, height] of [
 ] as const) {
   test(`the sidebar belongs to first-level pages and the way back is fixed on ${device}`, async ({
     page,
+    context,
   }) => {
+    // Seventeen routes, then the ways back.
+    test.slow();
     await page.setViewportSize({ width, height });
     const shellEntry =
       device === "desktop"
@@ -302,7 +307,7 @@ for (const [device, width, height] of [
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       await expect(shellEntry).toBeVisible();
     }
-    for (const url of secondLevelUrls) {
+    for (const url of secondLevelUrls(await reviewPath(context, JETTY.id, lumut.a5, lumut.id))) {
       await page.goto(url);
       await expect(page.getByRole("heading").first()).toBeVisible();
       await expect(page.locator(".sidebar, .topbar, .navigation-drawer")).toHaveCount(0);
@@ -314,20 +319,23 @@ for (const [device, width, height] of [
     // The same exit, wherever the Evaluator came from, and the browser's own back still works.
     const back = page.getByRole("link", { name: "Semua pengadaan", exact: true });
     await page.goto("/");
-    await page
-      .getByRole("link", { name: "Lanjutkan Penggantian Jalur Pipa Terminal", exact: true })
-      .click();
+    const continuation = page
+      .getByRole("region", { name: "Lanjutkan pengadaan", exact: true })
+      .getByRole("link", { name: /^Lanjutkan / })
+      .first();
+    const work = new RegExp(`${await continuation.getAttribute("href")}\\?tab=hea$`);
+    await continuation.click();
     await page.getByRole("button", { name: "HEA", exact: true }).click();
-    await expect(page).toHaveURL(/\/pengadaan\/proc-terminal\?tab=hea$/);
+    await expect(page).toHaveURL(work);
     await back.click();
     await expect(page).toHaveURL(/\/pengadaan$/);
     await expect(shellEntry).toBeVisible();
     await page.goBack();
-    await expect(page).toHaveURL(/\/pengadaan\/proc-terminal\?tab=hea$/);
+    await expect(page).toHaveURL(work);
     await expect(shellEntry).toHaveCount(0);
 
     await page.goto("/riwayat");
-    await page.goto("/pengadaan/proc-terminal");
+    await page.goto(`/pengadaan/${JETTY.id}`);
     await back.click();
     await expect(page).toHaveURL(/\/pengadaan$/);
     await expect(shellEntry).toBeVisible();
@@ -345,7 +353,7 @@ for (const [device, width, height] of [
     page,
   }) => {
     await page.setViewportSize({ width, height });
-    await page.goto("/pengadaan/proc-terminal?tab=ringkasan");
+    await page.goto(`/pengadaan/${JETTY.id}?tab=ringkasan`);
     const header = page.locator(".work-header");
     const back = header.getByRole("link", { name: "Semua pengadaan", exact: true });
     await expect(page.getByRole("navigation", { name: "Tahap pengadaan" })).toHaveCount(0);
@@ -353,7 +361,7 @@ for (const [device, width, height] of [
     await expect(
       header.getByRole("heading", {
         level: 1,
-        name: "Penggantian Jalur Pipa Terminal",
+        name: JETTY.name,
         exact: true,
       }),
     ).toBeVisible();
@@ -402,10 +410,12 @@ for (const [device, width, height] of [
 
 test("the review work header names the document without a status and returns to the procurement", async ({
   page,
+  context,
 }) => {
-  await page.goto("/pengadaan/proc-terminal/review/doc-21");
+  const review = await reviewPath(context, JETTY.id, lumut.a5, lumut.id);
+  await page.goto(review);
   const header = page.locator(".a5-review-header");
-  await expect(header.getByRole("heading", { level: 1, name: "Form_A5_Nusa.pdf" })).toBeVisible();
+  await expect(header.getByRole("heading", { level: 1, name: lumut.a5 })).toBeVisible();
   await expect(header.locator(".badge")).toHaveCount(0);
   await expect(page.getByRole("main")).toHaveCount(1);
   await page.reload();
@@ -414,7 +424,7 @@ test("the review work header names the document without a status and returns to 
   await expect(page.getByRole("link", { name: "Lewati ke konten", exact: true })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("main")).toBeFocused();
-  await expect(page).toHaveURL(/\/review\/doc-21$/);
+  await expect(page).toHaveURL(new RegExp(`${review}$`));
   await page.getByRole("button", { name: "Kembali ke pengadaan", exact: true }).click();
-  await expect(page).toHaveURL(/\/pengadaan\/proc-terminal/);
+  await expect(page).toHaveURL(new RegExp(`/pengadaan/${JETTY.id}`));
 });

@@ -1,33 +1,45 @@
 import { test, expect } from "@playwright/test";
+import type { BrowserContext } from "@playwright/test";
+import { JETTY, PIPELINE, reviewPath } from "./helpers/synthetic";
 
-const vendorDocumentRoute = "/pengadaan/proc-terminal/vendor/vendor-nusa";
-const routes = [
-  "/",
-  "/pengadaan",
-  "/pengadaan/proc-terminal",
-  "/pengadaan/proc-terminal?tab=hea",
-  "/pengadaan/proc-terminal?tab=harga",
-  "/pengadaan/proc-showcase?tab=hea",
-  "/pengadaan/proc-showcase?tab=harga",
-  "/pengadaan/proc-terminal?tab=riwayat",
-  vendorDocumentRoute,
-  "/pengadaan/proc-terminal/review/doc-21",
-  "/pengadaan/proc-terminal/review/doc-23",
-  "/pengadaan/proc-terminal/review/doc-24",
-  "/pengadaan/missing",
-  "/pengadaan/proc-terminal/vendor/missing",
-  "/pengadaan/proc-terminal/review/missing",
-  "/bank",
-  "/riwayat",
-  "/missing-page",
-];
+const { karang } = JETTY.vendors;
+const vendorDocumentRoute = `/pengadaan/${JETTY.id}/vendor/${karang.id}`;
+/** Every route, with the review routes of the running Pengadaan read from the app. */
+async function routes(context: BrowserContext) {
+  return [
+    "/",
+    "/pengadaan",
+    `/pengadaan/${JETTY.id}`,
+    `/pengadaan/${JETTY.id}?tab=hea`,
+    `/pengadaan/${JETTY.id}?tab=harga`,
+    `/pengadaan/${PIPELINE.id}?tab=hea`,
+    `/pengadaan/${PIPELINE.id}?tab=harga`,
+    `/pengadaan/${JETTY.id}?tab=riwayat`,
+    vendorDocumentRoute,
+    await reviewPath(context, JETTY.id, karang.a5, karang.id),
+    await reviewPath(context, JETTY.id, JETTY.oe),
+    await reviewPath(context, JETTY.id, karang.offer, karang.id),
+    "/pengadaan/missing",
+    `/pengadaan/${JETTY.id}/vendor/missing`,
+    `/pengadaan/${JETTY.id}/review/missing`,
+    "/bank",
+    "/riwayat",
+    "/missing-page",
+  ];
+}
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-10-02T02:00:00Z"));
 });
-test("every route and tab remains readable without document overflow", async ({ page }, info) => {
+test("every route and tab remains readable without document overflow", async ({
+  page,
+  context,
+}, info) => {
+  // Eighteen full-page captures, three of them reading review routes, outgrow the default timeout.
+  test.setTimeout(240_000);
   const errors: string[] = [];
+  const list = await routes(context);
   page.on("pageerror", (error) => errors.push(error.message));
-  for (const route of routes) {
+  for (const route of list) {
     await page.goto(route);
     if (route === vendorDocumentRoute) {
       await expect(page.getByRole("dialog", { name: "Pilih Dokumen" })).toBeVisible();
@@ -51,7 +63,7 @@ test("every route and tab remains readable without document overflow", async ({ 
       }
     }
     await page.screenshot({
-      path: info.outputPath(`route-${routes.indexOf(route)}.png`),
+      path: info.outputPath(`route-${list.indexOf(route)}.png`),
       fullPage: true,
       animations: "disabled",
     });
@@ -61,8 +73,9 @@ test("every route and tab remains readable without document overflow", async ({ 
 
 test("review editing and dirty-exit protection remain usable above the action bar", async ({
   page,
+  context,
 }, info) => {
-  await page.goto("/pengadaan/proc-terminal/review/doc-21");
+  await page.goto(await reviewPath(context, JETTY.id, karang.a5, karang.id));
   await expect(page.locator(".a5-review-header")).toBeVisible();
   const opener = page.getByRole("button", { name: "Periksa nilai", exact: true });
   if (await opener.count()) await opener.click();
@@ -131,9 +144,9 @@ test("navigation, search and creation dialog preserve focus at breakpoint bounda
     );
   }
   await page.goto("/");
-  await page.getByRole("search").getByRole("textbox").fill("Terminal");
+  await page.getByRole("search").getByRole("textbox").fill("Dermaga");
   await page.getByRole("search").getByRole("textbox").press("Enter");
-  await expect(page).toHaveURL(/\/pengadaan\?cari=Terminal$/);
+  await expect(page).toHaveURL(/\/pengadaan\?cari=Dermaga$/);
   await page.getByRole("button", { name: "Tambah pengadaan", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Tambah pengadaan", exact: true });
   await expect(dialog).toBeVisible();

@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import path from "node:path";
+import { JETTY, PIPELINE, reviewPath } from "./helpers/synthetic";
 async function ready(page: Page, route: string) {
   await page.goto(route);
   await expect(page.getByText("Menyiapkan ruang kerja", { exact: true })).toHaveCount(0);
@@ -97,6 +98,7 @@ test("profile validates, saves, discards, protects drafts and persists UI only",
 
 test("notification controls affect actual creation while safety errors remain visible", async ({
   page,
+  context,
 }, info) => {
   await ready(page, "/pengaturan");
   await page.getByRole("tab", { name: "Notifikasi", exact: true }).click();
@@ -124,7 +126,10 @@ test("notification controls affect actual creation while safety errors remain vi
   await expect(
     page.getByRole("link", { name: "Uji preferensi notifikasi", exact: true }),
   ).toBeVisible();
-  await ready(page, "/pengadaan/proc-terminal/review/doc-21");
+  await ready(
+    page,
+    await reviewPath(context, JETTY.id, JETTY.vendors.lumut.a5, JETTY.vendors.lumut.id),
+  );
   const reviewDrawer = page.getByRole("button", { name: "Periksa nilai", exact: true });
   if (await reviewDrawer.isVisible()) await reviewDrawer.click();
   await page.getByLabel("TKDN jasa (%)").fill("101");
@@ -222,8 +227,11 @@ test("muted evaluation, export and publication still perform real business actio
   for (const control of await page.getByRole("switch").all()) await control.click();
   await ready(page, "/riwayat");
   const count = await page.locator(".history-event").count();
-  await ready(page, "/pengadaan/proc-showcase?tab=hea");
-  for (const checkbox of await page.getByRole("checkbox").all()) await checkbox.check();
+  await ready(page, `/pengadaan/${PIPELINE.id}?tab=hea`);
+  // A changed Preferensi makes Simpan evaluate again; unchanged input is not recalculated.
+  const goods = page.getByLabel("Preferensi barang (%)");
+  await expect(goods).toHaveValue("11");
+  await goods.fill("12");
   const evaluate = page.getByRole("button", { name: "Simpan", exact: true });
   await expect(evaluate).toBeEnabled();
   await evaluate.click();
@@ -234,13 +242,20 @@ test("muted evaluation, export and publication still perform real business actio
   await page.getByRole("button", { name: "Ekspor Excel", exact: true }).click();
   expect((await download).suggestedFilename()).toMatch(/^PRISM-.*\.xlsx$/);
   await expect(page.locator(".toast")).toHaveCount(0);
-  await page.getByRole("heading", { name: /Penggantian Jalur Pipa/, level: 1 }).click();
+  await page.getByRole("heading", { name: PIPELINE.name, level: 1 }).click();
   await page.keyboard.press("g");
   await page.keyboard.press("r");
-  // Evaluation and successful export each publish their own audit event.
-  await expect(page.locator(".history-event")).toHaveCount(count + 2);
+  // The Preferensi change, the evaluation and the successful export each publish their own audit
+  // event.
+  await expect(page.locator(".history-event")).toHaveCount(count + 4);
   await expect(page.locator(".history-event").nth(0)).toContainText("Laporan Excel dibuat");
   await expect(page.locator(".history-event").nth(1)).toContainText("Evaluasi HEA selesai");
+  await expect(page.locator(".history-event").nth(2)).toContainText(
+    "Preferensi pengadaan dikonfirmasi",
+  );
+  await expect(page.locator(".history-event").nth(3)).toContainText(
+    "Preferensi pengadaan diperbarui",
+  );
   await ready(page, "/bank");
   await page.getByRole("button", { name: "Tambah dokumen historis", exact: true }).click();
   await page

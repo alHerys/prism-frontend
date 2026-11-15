@@ -2,9 +2,11 @@ import { test, expect } from "@playwright/test";
 import type { Page, TestInfo } from "@playwright/test";
 import path from "node:path";
 import ExcelJS from "exceljs";
+import { JETTY } from "./helpers/synthetic";
 
 const file = (name: string) => path.resolve("public/files", name);
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+const { karang, lumut } = JETTY.vendors;
 /** Saves any correction, then leaves the review screen, which confirms the document. */
 async function leaveReview(page: Page) {
   const save = button(page, "Simpan");
@@ -80,7 +82,7 @@ test("workflow lengkap: unggah PDF/Excel, koreksi, HEA, Harga Timpang, snapshot 
   });
   await page.goto("/pengadaan");
   await button(page, "Tambah pengadaan").click();
-  await page.getByLabel("Nama pengadaan", { exact: true }).fill("Penggantian Jalur Pipa");
+  await page.getByLabel("Nama pengadaan", { exact: true }).fill("Perbaikan Dermaga Uji Regresi");
   await page.getByLabel("Nomor pengadaan", { exact: true }).fill("REG-2026-001");
   await page.getByLabel("Fungsi / unit kerja").fill("Maintenance");
   await button(page, "Buat pengadaan").click();
@@ -93,13 +95,13 @@ test("workflow lengkap: unggah PDF/Excel, koreksi, HEA, Harga Timpang, snapshot 
   const heaLock = page.getByRole("region", { name: "Evaluasi HEA belum tersedia" });
   await expect(heaLock).toContainText("Unggah Form A5 vendor");
   await expect(page.getByLabel("Preferensi barang (%)")).toHaveCount(0);
-  for (const name of ["PT Nusa Teknik Mandiri", "PT Borneo Teknik Nusantara"]) {
+  for (const name of [karang.name, lumut.name]) {
     await button(page, "Tambah vendor").click();
     await page.getByRole("button", { name: "Isi nama vendor secara manual", exact: true }).click();
     await page.getByLabel("Nama badan usaha").fill(name);
     await page.getByRole("dialog").getByRole("button", { name: "Tambah vendor" }).click();
   }
-  await page.getByRole("link", { name: /PT Nusa Teknik Mandiri.*Buka dokumen/ }).click();
+  await page.getByRole("link", { name: `${karang.name} · Buka dokumen`, exact: true }).click();
   await expect(page.getByRole("heading", { name: "Pilih Dokumen", exact: true })).toBeVisible();
   await expect(page.getByRole("dialog", { name: "Pilih Dokumen" })).toBeVisible();
   await expect(page.getByLabel("Pemilik dokumen")).toHaveCount(0);
@@ -110,11 +112,11 @@ test("workflow lengkap: unggah PDF/Excel, koreksi, HEA, Harga Timpang, snapshot 
     buffer: Buffer.from("unknown bytes"),
   });
   await expect(page.getByRole("alert")).toContainText("belum didukung");
-  await upload(page, "Form-A5-Nusa.pdf", "Unggah Form A5");
-  await expect(page.getByLabel("Harga Penawaran Barang")).toHaveValue("1.000.000.000");
+  await upload(page, karang.a5, "Unggah Form A5");
+  await expect(page.getByLabel("Harga Penawaran Barang")).toHaveValue("2.526.485.000");
   await expect(page.locator("embed.review-pdf-preview")).toHaveAttribute(
     "src",
-    "/files/Form-A5-Nusa.pdf",
+    `/files/${karang.a5}`,
   );
   await expect(page.getByRole("navigation", { name: "Progres evaluasi" })).toHaveCount(0);
   await page.screenshot({ path: info.outputPath("review-pdf.png"), fullPage: true });
@@ -122,25 +124,28 @@ test("workflow lengkap: unggah PDF/Excel, koreksi, HEA, Harga Timpang, snapshot 
   await closeVendorDocuments(page);
   await expect(heaLock).toHaveCount(0);
   await expect(page.getByLabel("Preferensi barang (%)")).toBeVisible();
-  await page.getByRole("link", { name: /PT Borneo Teknik Nusantara.*Buka dokumen/ }).click();
+  await page.getByRole("link", { name: `${lumut.name} · Buka dokumen`, exact: true }).click();
   await expect(page.getByRole("heading", { name: "Pilih Dokumen", exact: true })).toBeVisible();
-  await upload(page, "Form-A5-Borneo.pdf", "Unggah Form A5");
-  await expect(page.getByLabel("TKDN jasa (%)")).toHaveValue("30");
-  await expect(page.getByRole("note")).toContainText("Periksa kembali TKDN jasa");
-  await page.getByLabel("TKDN jasa (%)").fill("35");
+  await upload(page, lumut.a5, "Unggah Form A5");
+  // The reading gives TKDN Jasa 21,6%; the Form A5 prints 31,6%.
+  await expect(page.getByLabel("TKDN jasa (%)")).toHaveValue("21.6");
+  await page.getByLabel("TKDN jasa (%)").fill("31.6");
   await leaveReview(page);
   await closeVendorDocuments(page);
   await page.getByLabel("Preferensi barang (%)").fill("15");
   await page.getByLabel("Preferensi jasa (%)").fill("7,5");
   await button(page, "Simpan").click();
   await expect(page.getByRole("heading", { name: "Leaderboard HEA" })).toBeVisible();
-  expect(await exportRows(page, info, "hea")).toContain(
-    "1261794759.4224293029478248835170918485030216358352",
-  );
-  await upload(page, "OE-Terminal.xlsx");
+  // scripts/hea-oracle.py (Python Decimal, precision 50): the corrected Lumut ranks first.
+  const board = page.getByRole("table", { name: "Leaderboard HEA", exact: true });
+  await expect(board.locator("tbody tr").first()).toContainText(lumut.name);
+  const rows = await exportRows(page, info, "hea");
+  expect(rows).toContain("4121217587.9198015661097479848443603459697102702025");
+  expect(rows).toContain("4177475925.8227694920040068804630002237783192423423");
+  await upload(page, JETTY.oe);
   await button(page, "Kembali ke pengadaan").click();
-  await page.getByRole("link", { name: /PT Nusa Teknik Mandiri.*Buka dokumen/ }).click();
-  await upload(page, "Penawaran-Nusa.xlsx", "Unggah Penawaran Harga");
+  await page.getByRole("link", { name: `${karang.name} · Buka dokumen`, exact: true }).click();
+  await upload(page, karang.offer, "Unggah Penawaran Harga");
   await button(page, "Kembali ke pengadaan").click();
   await closeVendorDocuments(page);
   await button(page, "Harga Timpang").click();
