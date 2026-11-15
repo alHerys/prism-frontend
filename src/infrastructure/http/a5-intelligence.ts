@@ -1,7 +1,9 @@
 import type { A5Candidate } from "../../modules/documents/domain/intake";
+import type { CostComponents, Source } from "../../modules/documents/domain/models";
 import type { A5ExtractionPort } from "../../modules/documents/application/intake-ports";
 import type { BinarySource } from "../../shared/kernel/binary-source";
 import { DomainError } from "../../shared/kernel/validation";
+import { validateCostComponents } from "../../modules/documents/domain/cost-components";
 
 const messages: Record<string, string> = {
   PROVIDER_NOT_CONFIGURED:
@@ -15,6 +17,76 @@ function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw new Error("Invalid response");
   return value as Record<string, unknown>;
+}
+/** One figure as the backend reports it: decimal string, quote and page, each possibly null. */
+function evidence(value: unknown, ratio = false) {
+  const field = object(value);
+  if (
+    field.value !== null &&
+    (typeof field.value !== "string" ||
+      !/^[0-9]{1,24}(\.[0-9]{1,12})?$/.test(field.value) ||
+      (ratio && Number(field.value) > 1))
+  )
+    throw new Error("Invalid value");
+  if (field.quote !== null && (typeof field.quote !== "string" || field.quote.length > 500))
+    throw new Error("Invalid evidence");
+  if (
+    field.page !== null &&
+    (!Number.isInteger(field.page) || Number(field.page) < 1 || Number(field.page) > 500)
+  )
+    throw new Error("Invalid page");
+  return {
+    value: field.value as string | null,
+    quote: (field.quote as string | null) ?? "",
+    location: field.page ? `Halaman ${field.page}` : "Lokasi perlu diperiksa",
+  };
+}
+/** Reads the Komponen Biaya table; a figure without a value makes the table unreadable. */
+function readCostComponents(data: unknown): { table: CostComponents; sources: Source[] } {
+  const raw = object(data),
+    printed = object(raw.printed),
+    sources: Source[] = [];
+  const figure = (value: unknown, path: string) => {
+    const read = evidence(value);
+    if (read.value === null) throw new Error("Missing figure");
+    sources.push({ field: `komponen_biaya.${path}`, location: read.location, quote: read.quote });
+    return read.value;
+  };
+  const figures = (value: unknown, path: string) => {
+    const line = object(value);
+    return {
+      domestic: figure(line.domestic, `${path}.domestic`),
+      foreign: figure(line.foreign, `${path}.foreign`),
+      total: figure(line.total, `${path}.total`),
+    };
+  };
+  const lines = (value: unknown, group: string) => {
+    if (!Array.isArray(value)) throw new Error("Invalid lines");
+    return value.map((line, index) => {
+      const name = object(line).name;
+      // Line breaks may come from a printed cell; other control characters break exports.
+      if (
+        typeof name !== "string" ||
+        name.length > 200 ||
+        /[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(name)
+      )
+        throw new Error("Invalid name");
+      return { name, ...figures(line, `${group}.${index}`) };
+    });
+  };
+  const table: CostComponents = {
+    goods: lines(raw.goods, "goods"),
+    services: lines(raw.services, "services"),
+    printed: {
+      goods: figures(printed.goods, "printed.goods"),
+      services: figures(printed.services, "printed.services"),
+      combined: figures(printed.combined, "printed.combined"),
+      offerTotal: figure(printed.offer_total, "printed.offerTotal"),
+    },
+  };
+  if (!table.goods.length && !table.services.length) throw new Error("No lines");
+  validateCostComponents(table);
+  return { table, sources };
 }
 export function readCandidate(data: unknown): A5Candidate {
   const root = object(data),
@@ -31,27 +103,9 @@ export function readCandidate(data: unknown): A5Candidate {
   const values = {} as A5Candidate["values"];
   const sources: A5Candidate["sources"] = [];
   for (const key of ["hpb", "hpj", "knb", "tkdn_barang", "tkdn_jasa"] as const) {
-    const field = object(c[key]);
-    if (
-      field.value !== null &&
-      (typeof field.value !== "string" ||
-        !/^[0-9]{1,24}(\.[0-9]{1,12})?$/.test(field.value) ||
-        (key.startsWith("tkdn") && Number(field.value) > 1))
-    )
-      throw new Error("Invalid value");
-    if (field.quote !== null && (typeof field.quote !== "string" || field.quote.length > 500))
-      throw new Error("Invalid evidence");
-    if (
-      field.page !== null &&
-      (!Number.isInteger(field.page) || Number(field.page) < 1 || Number(field.page) > 500)
-    )
-      throw new Error("Invalid page");
-    values[key] = (field.value as string | null) ?? "";
-    sources.push({
-      field: key,
-      location: field.page ? `Halaman ${field.page}` : "Lokasi perlu diperiksa",
-      quote: (field.quote as string | null) ?? "",
-    });
+    const read = evidence(c[key], key.startsWith("tkdn"));
+    values[key] = read.value ?? "";
+    sources.push({ field: key, location: read.location, quote: read.quote });
   }
   if (!Array.isArray(root.warnings) || root.warnings.some((w) => typeof w !== "string"))
     throw new Error("Invalid warnings");
@@ -60,12 +114,22 @@ export function readCandidate(data: unknown): A5Candidate {
     location: "Identitas vendor pada Form A5",
     quote: (c.vendor_quote as string | null) ?? "",
   });
+  const warnings = [...root.warnings];
+  // A table not shaped like Form A5 is dropped; review continues with the five figures.
+  if (c.komponen_biaya !== undefined && c.komponen_biaya !== null)
+    try {
+      const read = readCostComponents(c.komponen_biaya);
+      values.komponen_biaya = read.table;
+      sources.push(...read.sources);
+    } catch {
+      warnings.push("Tabel Komponen Biaya belum dapat dibaca; periksa Form A5.");
+    }
   return {
     sha256: root.sha256,
     vendorName: (c.vendor_name as string | null) ?? "",
     values,
     sources,
-    warnings: root.warnings,
+    warnings,
   };
 }
 export function createA5Intelligence(baseUrl = "/api", request = fetch): A5ExtractionPort {
