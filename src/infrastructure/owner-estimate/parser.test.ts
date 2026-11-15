@@ -4,45 +4,79 @@ import { expect, it } from "vitest";
 import JSZip from "jszip";
 import { parseOwnerEstimate } from "./parser";
 import { decimalLexeme } from "../spreadsheet/ooxml";
-import fixture from "../local/fixtures/oe-review.json";
+import { registry } from "../local/fixtures/registry";
+import { syntheticReading } from "../local/fixtures/synthetic/price-sheets";
 
-const file = () => new Uint8Array(readFileSync("public/files/OE-Terminal.xlsx")).buffer;
+const FIXTURE = "oe-dermaga";
+const file = () =>
+  new Uint8Array(readFileSync(`public${registry.find((f) => f.id === FIXTURE)!.path}`)).buffer;
+const DETAIL = "xl/worksheets/sheet2.xml";
+const MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 
-it("reads the synthetic detail sheet without changing legacy unit-price cells", async () => {
+/** The detail sheet as a DOM, with a setter for the inline text of a cell. */
+async function detailSheet() {
+  const zip = await JSZip.loadAsync(file());
+  const xml = new DOMParser().parseFromString(
+    await zip.file(DETAIL)!.async("string"),
+    "application/xml",
+  );
+  const cells = [...xml.getElementsByTagNameNS(MAIN, "c")];
+  const text = (address: string, value: string) => {
+    const cell = cells.find((cell) => cell.getAttribute("r") === address)!;
+    const is = xml.createElementNS(MAIN, "is");
+    is.appendChild(xml.createElementNS(MAIN, "t")).textContent = value;
+    cell.setAttribute("t", "inlineStr");
+    cell.replaceChildren(is);
+  };
+  const parse = async () => {
+    zip.file(DETAIL, new XMLSerializer().serializeToString(xml));
+    return parseOwnerEstimate(await zip.generateAsync({ type: "arraybuffer" }));
+  };
+  return { xml, text, parse };
+}
+
+it("reads the synthetic detail sheet without changing unit-price cells", async () => {
   const sheets = await parseOwnerEstimate(file());
   expect(sheets).toHaveLength(1);
-  expect(sheets[0]).toEqual(fixture);
+  expect(sheets[0]).toEqual(syntheticReading(FIXTURE));
   const rows = sheets[0].rows;
-  expect(rows.filter((row) => row.number === "1.1")).toHaveLength(2);
-  expect(rows.find((row) => row.sourceRow === 15)?.parentId).toBe("Rincian OE:r14");
-  expect(rows.find((row) => row.sourceRow === 13)?.material.state).toBe("BLANK");
-  expect(rows.find((row) => row.sourceRow === 21)?.services.value).toBe("0");
-  expect(rows.find((row) => row.sourceRow === 24)?.scope).toBe("COMBINED");
-  expect(rows.find((row) => row.sourceRow === 14)?.numberSource).toEqual({
-    cell: "A14",
+  expect(rows.find((row) => row.sourceRow === 14)?.parentId).toBe("Rincian OE:r13");
+  expect(rows.find((row) => row.sourceRow === 12)?.material.state).toBe("BLANK");
+  expect(rows.find((row) => row.sourceRow === 76)?.material).toMatchObject({
+    state: "VALUE",
+    value: "0",
+  });
+  expect(rows.find((row) => row.sourceRow === 13)?.numberSource).toEqual({
+    cell: "A13",
     position: "NO",
   });
-  expect(rows.find((row) => row.sourceRow === 15)?.bullet).toEqual({ cell: "B15", value: "-" });
+});
+
+it("keeps repeated numbers, bullets and a combined total as printed", async () => {
+  const { text, parse } = await detailSheet();
+  text("A16", "1.1.3");
+  text("B14", "-");
+  text("I77", "");
+  const [{ rows }] = await parse();
+  expect(rows.filter((row) => row.number === "1.1.3")).toHaveLength(2);
+  expect(rows.find((row) => row.sourceRow === 14)?.bullet).toEqual({ cell: "B14", value: "-" });
+  expect(rows.find((row) => row.sourceRow === 77)).toMatchObject({
+    kind: "TOTAL",
+    scope: "COMBINED",
+    combined: { state: "VALUE", value: "1781435700" },
+  });
 });
 
 it("preserves numbering and bullets by source column rather than numeric depth", async () => {
-  const zip = await JSZip.loadAsync(file());
-  const xml = new DOMParser().parseFromString(
-    await zip.file("xl/worksheets/sheet2.xml")!.async("string"),
-    "application/xml",
-  );
-  const cells = [...xml.getElementsByTagNameNS("*", "c")];
-  function text(address: string, value: string) {
-    const cell = cells.find((cell) => cell.getAttribute("r") === address)!;
-    cell.setAttribute("t", "inlineStr");
-    cell.innerHTML = `<x:is><x:t>${value}</x:t></x:is>`;
-  }
+  const { text, parse } = await detailSheet();
   text("A13", "2.1.3.1");
   text("A20", "A");
+  // Numbering in the child column, with the No. column left blank.
+  text("A15", "");
   text("B15", "1.2.1");
+  text("A17", "");
   text("B17", "2.1.3.1");
-  zip.file("xl/worksheets/sheet2.xml", new XMLSerializer().serializeToString(xml));
-  const [sheet] = await parseOwnerEstimate(await zip.generateAsync({ type: "arraybuffer" }));
+  const [sheet] = await parse();
   for (const [sourceRow, number, position, cell] of [
     [13, "2.1.3.1", "NO", "A13"],
     [20, "A", "NO", "A20"],
@@ -54,37 +88,30 @@ it("preserves numbering and bullets by source column rather than numeric depth",
       numberSource: { position, cell },
     });
   }
-  expect(sheet.rows.find((row) => row.sourceRow === 15)?.description).toBe(
-    fixture.rows[3].description,
-  );
+  const printed = syntheticReading(FIXTURE)!.rows.find((row) => row.sourceRow === 15)!;
+  expect(sheet.rows.find((row) => row.sourceRow === 15)?.description).toBe(printed.description);
   text("B15", "");
-  zip.file("xl/worksheets/sheet2.xml", new XMLSerializer().serializeToString(xml));
-  const [unmarked] = await parseOwnerEstimate(await zip.generateAsync({ type: "arraybuffer" }));
+  const [unmarked] = await parse();
   expect(unmarked.rows.find((row) => row.sourceRow === 15)?.bullet).toBeUndefined();
   expect(unmarked.rows.find((row) => row.sourceRow === 15)?.number).toBe("");
 });
 
 it("keeps cached blanks, unavailable formulas, exact decimals and renamed sheets distinct", async () => {
   const zip = await JSZip.loadAsync(file());
-  let xml = await zip.file("xl/worksheets/sheet2.xml")!.async("string");
-  xml = xml.replace(
-    /<x:c\b[^>]*r="P14"[^>]*>[\s\S]*?<\/x:c>/,
-    '<x:c r="P14"><x:f t="shared" si="1"/></x:c>',
-  );
-  xml = xml.replace(
-    /<x:c\b[^>]*r="Q13"[^>]*>[\s\S]*?<\/x:c>/,
-    '<x:c r="Q13" t="str"><x:f>IF(A1="","",A1)</x:f><x:v></x:v></x:c>',
-  );
-  xml = xml.replace(
-    /<x:c\b[^>]*r="P18"[^>]*>[\s\S]*?<\/x:c>/,
-    '<x:c r="P18"><x:v>1234567890123456.123456789</x:v></x:c>',
-  );
-  zip.file("xl/worksheets/sheet2.xml", xml);
+  let xml = await zip.file(DETAIL)!.async("string");
+  /** Replaces one cell, written as `<c r="A1" .../>` or `<c r="A1" ...>…</c>`. */
+  const replace = (address: string, content: string) => {
+    xml = xml.replace(new RegExp(`<c r="${address}"(?:\\s[^>]*?)?(?:/>|>[\\s\\S]*?</c>)`), content);
+  };
+  replace("I15", '<c r="I15"><f t="shared" si="1"/></c>');
+  replace("J13", '<c r="J13" t="str"><f>IF(A1="","",A1)</f><v></v></c>');
+  replace("I18", '<c r="I18"><v>1234567890123456.123456789</v></c>');
+  zip.file(DETAIL, xml);
   const wb = await zip.file("xl/workbook.xml")!.async("string");
   zip.file("xl/workbook.xml", wb.replace('name="Rincian OE"', 'name="Detail pengadaan"'));
   const [sheet] = await parseOwnerEstimate(await zip.generateAsync({ type: "arraybuffer" }));
   expect(sheet.name).toBe("Detail pengadaan");
-  expect(sheet.rows.find((row) => row.sourceRow === 14)?.material.state).toBe("UNAVAILABLE");
+  expect(sheet.rows.find((row) => row.sourceRow === 15)?.material.state).toBe("UNAVAILABLE");
   expect(sheet.rows.find((row) => row.sourceRow === 13)?.services.state).toBe("BLANK");
   expect(sheet.rows.find((row) => row.sourceRow === 18)?.material.value).toBe(
     "1234567890123456.123456789",
@@ -97,10 +124,7 @@ it("exposes multiple detail sheets for explicit selection and rejects malformed 
   const relationships = await zip.file("xl/_rels/workbook.xml.rels")!.async("string");
   zip.file(
     "xl/workbook.xml",
-    wb.replace(
-      "</x:sheets>",
-      '<x:sheet name="Pilihan kedua" sheetId="3" r:id="rIdExtra" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"/></x:sheets>',
-    ),
+    wb.replace("</sheets>", '<sheet name="Pilihan kedua" sheetId="3" r:id="rIdExtra"/></sheets>'),
   );
   zip.file(
     "xl/_rels/workbook.xml.rels",
@@ -109,15 +133,12 @@ it("exposes multiple detail sheets for explicit selection and rejects malformed 
       '<Relationship Id="rIdExtra" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet3.xml"/></Relationships>',
     ),
   );
-  zip.file("xl/worksheets/sheet3.xml", await zip.file("xl/worksheets/sheet2.xml")!.async("string"));
+  zip.file("xl/worksheets/sheet3.xml", await zip.file(DETAIL)!.async("string"));
   expect(await parseOwnerEstimate(await zip.generateAsync({ type: "arraybuffer" }))).toHaveLength(
     2,
   );
   await expect(parseOwnerEstimate(new Uint8Array([1, 2, 3]).buffer)).rejects.toThrow("XLSX");
-  zip.file(
-    "xl/worksheets/sheet2.xml",
-    '<!DOCTYPE test [<!ENTITY data SYSTEM "file:///private">]><worksheet/>',
-  );
+  zip.file(DETAIL, '<!DOCTYPE test [<!ENTITY data SYSTEM "file:///private">]><worksheet/>');
   await expect(
     parseOwnerEstimate(await zip.generateAsync({ type: "arraybuffer" })),
   ).rejects.toThrow("XML");
@@ -137,22 +158,18 @@ it("bounds XML decompression and workbook row counts", async () => {
     parseOwnerEstimate(await zip.generateAsync({ type: "arraybuffer", compression: "DEFLATE" })),
   ).rejects.toThrow("50 MiB");
   const rows = await JSZip.loadAsync(file());
-  const xml = await rows.file("xl/worksheets/sheet2.xml")!.async("string");
-  rows.file("xl/worksheets/sheet2.xml", xml.replace('<x:row r="12"', '<x:row r="10001"'));
+  const xml = await rows.file(DETAIL)!.async("string");
+  rows.file(DETAIL, xml.replace('<row r="12"', '<row r="10001"'));
   await expect(
     parseOwnerEstimate(await rows.generateAsync({ type: "arraybuffer" })),
   ).rejects.toThrow("10.000");
 });
 
 it("detects separate detail tables in the same sheet, including headers below row 40", async () => {
-  const zip = await JSZip.loadAsync(file());
-  const xml = new DOMParser().parseFromString(
-    await zip.file("xl/worksheets/sheet2.xml")!.async("string"),
-    "application/xml",
-  );
+  const { xml, parse } = await detailSheet();
   const data = xml.getElementsByTagNameNS("*", "sheetData")[0];
   for (const original of [...data.children]) {
-    if (Number(original.getAttribute("r")) < 9) continue;
+    if (Number(original.getAttribute("r")) < 8) continue;
     const row = original.cloneNode(true) as Element;
     row.setAttribute("r", String(Number(row.getAttribute("r")) + 70));
     for (const cell of [...row.children])
@@ -171,12 +188,12 @@ it("detects separate detail tables in the same sheet, including headers below ro
     );
     merges.appendChild(merge);
   }
-  zip.file("xl/worksheets/sheet2.xml", new XMLSerializer().serializeToString(xml));
-  const sheets = await parseOwnerEstimate(await zip.generateAsync({ type: "arraybuffer" }));
-  expect(sheets.map((sheet) => sheet.id)).toEqual(["Rincian OE:table9", "Rincian OE:table79"]);
-  expect(sheets[0].rows).toHaveLength(14);
-  expect(sheets[1].rows).toHaveLength(14);
-  expect(sheets[1].rows[2].id).toBe("Rincian OE:r84");
+  const sheets = await parse();
+  const rows = syntheticReading(FIXTURE)!.rows.length;
+  expect(sheets.map((sheet) => sheet.id)).toEqual(["Rincian OE:table8", "Rincian OE:table78"]);
+  expect(sheets[0].rows).toHaveLength(rows);
+  expect(sheets[1].rows).toHaveLength(rows);
+  expect(sheets[1].rows[2].id).toBe("Rincian OE:r82");
   expect(sheets[1].sourceSheet).toBe("Rincian OE");
 });
 

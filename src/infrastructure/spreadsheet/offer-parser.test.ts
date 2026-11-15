@@ -4,46 +4,89 @@ import JSZip from "jszip";
 import { expect, it } from "vitest";
 import { parseOfferSpreadsheet } from "./offer-parser";
 import { spreadsheetIssues } from "../../modules/documents/domain/spreadsheet";
-import fixture from "../local/fixtures/offer-review.json";
-const bytes = () => new Uint8Array(readFileSync("public/files/Penawaran-Nusa.xlsx")).buffer;
+import { registry } from "../local/fixtures/registry";
+import { SYNTHETIC_PROCUREMENTS } from "../local/fixtures/synthetic/data";
+import { syntheticReading } from "../local/fixtures/synthetic/price-sheets";
+
+const FIXTURE = "bid-tanjung-arus";
+const vendor = SYNTHETIC_PROCUREMENTS.flatMap((p) => p.vendors).find(
+  (v) => v.offer?.fixtureId === FIXTURE,
+)!;
+const bytes = () =>
+  new Uint8Array(readFileSync(`public${registry.find((f) => f.id === FIXTURE)!.path}`)).buffer;
+const DETAIL = "xl/worksheets/sheet2.xml";
+/** Replaces one cell of the sheet XML, written as `<c r="A1" .../>` or `<c r="A1" ...>…</c>`. */
+const replaceCell = (xml: string, address: string, content: string) =>
+  xml.replace(new RegExp(`<c r="${address}"(?:\\s[^>]*?)?(?:/>|>[\\s\\S]*?</c>)`), content);
+const text = (address: string, value: string) =>
+  `<c r="${address}" t="inlineStr"><is><t>${value}</t></is></c>`;
+async function edited(edit: (xml: string) => string) {
+  const zip = await JSZip.loadAsync(bytes());
+  zip.file(DETAIL, edit(await zip.file(DETAIL)!.async("string")));
+  const [table] = await parseOfferSpreadsheet(await zip.generateAsync({ type: "arraybuffer" }));
+  return table;
+}
 
 it("preserves source styles, blank separators, numbering and totals while excluding signatures", async () => {
   const [table] = await parseOfferSpreadsheet(bytes());
-  expect(table).toEqual(fixture["bid-nusa"]);
-  expect(table.headerBackground).toBe("#99dff3");
-  expect(table.rows).toHaveLength(17);
-  expect(table.rows.find((r) => r.sourceRow === 19)?.kind).toBe("EMPTY");
-  expect(table.rows.find((r) => r.sourceRow === 11)?.appearance).toMatchObject({
-    background: "#d1d1d1",
-    underline: true,
+  expect(table).toEqual(syntheticReading(FIXTURE));
+  expect(table.headerBackground).toBe("#bdd7ee");
+  expect(table.rows).toHaveLength(264);
+  expect(table.rows.find((r) => r.sourceRow === 264)?.kind).toBe("EMPTY");
+  expect(table.rows.find((r) => r.sourceRow === 10)?.appearance).toMatchObject({
+    background: "#d9d9d9",
+    bold: true,
   });
-  expect(table.rows.find((r) => r.sourceRow === 20)?.appearance?.background).toBe("#ffff00");
-  expect(table.rows.find((r) => r.sourceRow === 15)?.numberSource).toEqual({
-    cell: "B15",
-    position: "CHILD",
+  expect(table.rows.find((r) => r.sourceRow === 38)?.appearance?.background).toBe("#ffff00");
+  expect(table.rows.find((r) => r.sourceRow === 12)?.numberSource).toEqual({
+    cell: "A12",
+    position: "NO",
   });
-  expect(table.rows.find((r) => r.sourceRow === 14)?.bullet).toEqual({ cell: "B14", value: "-" });
-  expect(table.rows.find((r) => r.sourceRow === 23)?.services).toMatchObject({
+  expect(table.rows.find((r) => r.sourceRow === 260)?.services).toMatchObject({
     state: "VALUE",
     value: "0",
     format: { zeroAsDash: true, decimalPlaces: 0 },
   });
-  expect(table.rows.find((r) => r.sourceRow === 26)?.scope).toBe("COMBINED");
-  expect(table.rows.at(-1)?.sourceRow).toBe(27);
+  expect(table.rows.find((r) => r.sourceRow === 263)).toMatchObject({
+    kind: "TOTAL",
+    scope: "SPLIT",
+  });
+  // The signature block prints beside the table, outside Uraian Pekerjaan.
+  expect(table.rows.at(-1)?.sourceRow).toBe(273);
+  expect(table.rows.some((r) => r.description.includes(vendor.signer))).toBe(false);
   expect(spreadsheetIssues(table)).toEqual([]);
 });
 
+it("keeps underline, numbering in the child column, bullets and a combined total", async () => {
+  const table = await edited((xml) => {
+    // Style 13 is the bold, underlined font of the signer's name.
+    xml = xml.replace(/<c r="D12" s="\d+"/, '<c r="D12" s="13"');
+    xml = replaceCell(xml, "A15", '<c r="A15"/>');
+    xml = replaceCell(xml, "B15", text("B15", "1.1.3"));
+    xml = replaceCell(xml, "B14", text("B14", "-"));
+    return replaceCell(xml, "I263", '<c r="I263"/>');
+  });
+  expect(table.rows.find((r) => r.sourceRow === 12)?.appearance).toMatchObject({
+    bold: true,
+    underline: true,
+  });
+  expect(table.rows.find((r) => r.sourceRow === 15)).toMatchObject({
+    number: "1.1.3",
+    numberSource: { cell: "B15", position: "CHILD" },
+  });
+  expect(table.rows.find((r) => r.sourceRow === 14)?.bullet).toEqual({ cell: "B14", value: "-" });
+  expect(table.rows.find((r) => r.sourceRow === 263)).toMatchObject({
+    scope: "COMBINED",
+    combined: { state: "VALUE", value: "2156541000" },
+  });
+});
+
 it("keeps exact decimals, formula-empty and unavailable caches distinct", async () => {
-  const zip = await JSZip.loadAsync(bytes());
-  let xml = await zip.file("xl/worksheets/sheet2.xml")!.async("string");
-  const replace = (address: string, content: string) => {
-    xml = xml.replace(new RegExp(`<x:c\\b[^>]*r="${address}"[^>]*>[\\s\\S]*?<\\/x:c>`), content);
-  };
-  replace("P13", '<x:c r="P13"><x:v>1234567890123456.123456789</x:v></x:c>');
-  replace("Q12", '<x:c r="Q12" t="str"><x:f>IF(A1="","",A1)</x:f><x:v></x:v></x:c>');
-  replace("Q16", '<x:c r="Q16"><x:f>SUM(A1:A2)</x:f></x:c>');
-  zip.file("xl/worksheets/sheet2.xml", xml);
-  const [table] = await parseOfferSpreadsheet(await zip.generateAsync({ type: "arraybuffer" }));
+  const table = await edited((xml) => {
+    xml = replaceCell(xml, "I13", '<c r="I13"><v>1234567890123456.123456789</v></c>');
+    xml = replaceCell(xml, "J12", '<c r="J12" t="str"><f>IF(A1="","",A1)</f><v></v></c>');
+    return replaceCell(xml, "J16", '<c r="J16"><f>SUM(A1:A2)</f></c>');
+  });
   expect(table.rows.find((r) => r.sourceRow === 13)?.material.value).toBe(
     "1234567890123456.123456789",
   );
@@ -57,10 +100,7 @@ it("offers multiple actual detail sheets and rejects corrupt input without a dem
   const rel = await zip.file("xl/_rels/workbook.xml.rels")!.async("string");
   zip.file(
     "xl/workbook.xml",
-    wb.replace(
-      "</x:sheets>",
-      '<x:sheet name="Pilihan kedua" sheetId="3" r:id="rIdExtra" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"/></x:sheets>',
-    ),
+    wb.replace("</sheets>", '<sheet name="Pilihan kedua" sheetId="3" r:id="rIdExtra"/></sheets>'),
   );
   zip.file(
     "xl/_rels/workbook.xml.rels",
@@ -69,16 +109,13 @@ it("offers multiple actual detail sheets and rejects corrupt input without a dem
       '<Relationship Id="rIdExtra" Target="worksheets/sheet3.xml"/></Relationships>',
     ),
   );
-  zip.file("xl/worksheets/sheet3.xml", await zip.file("xl/worksheets/sheet2.xml")!.async("string"));
+  zip.file("xl/worksheets/sheet3.xml", await zip.file(DETAIL)!.async("string"));
   expect(
     await parseOfferSpreadsheet(await zip.generateAsync({ type: "arraybuffer" })),
   ).toHaveLength(2);
   await expect(parseOfferSpreadsheet(new Uint8Array([1, 2]).buffer)).rejects.toThrow("XLSX");
-  for (const path of ["xl/worksheets/sheet2.xml", "xl/worksheets/sheet3.xml"]) {
-    zip.file(
-      path,
-      (await zip.file(path)!.async("string")).replace("<x:v>NO.</x:v>", "<x:v>KODE</x:v>"),
-    );
+  for (const path of [DETAIL, "xl/worksheets/sheet3.xml"]) {
+    zip.file(path, replaceCell(await zip.file(path)!.async("string"), "A8", text("A8", "KODE")));
   }
   await expect(
     parseOfferSpreadsheet(await zip.generateAsync({ type: "arraybuffer" })),

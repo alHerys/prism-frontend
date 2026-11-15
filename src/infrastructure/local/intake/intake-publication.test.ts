@@ -1,8 +1,8 @@
 import { it, expect } from "vitest";
-import { FIXTURE_PREFERENCES } from "../fixtures/prepared";
 import { createLocalRuntime } from "../runtime";
 import type { IntakeItem } from "../../../modules/documents/domain/intake";
 
+const PREFERENCES = { preferensi_barang: "0.15", preferensi_jasa: "0.075" };
 const values = { hpb: "1000", hpj: "300", knb: "25", tkdn_barang: "0.4", tkdn_jasa: "0.3" };
 function entry(name: string, hash: string): IntakeItem {
   return {
@@ -48,33 +48,35 @@ it("atomically publishes vendor plus confirmed document with original candidate/
 it("replaces only the chosen A5, preserving offer and rejecting stale or invalid requests without mutation", async () => {
   const runtime = createLocalRuntime(true, true);
   const target = runtime.intake.publication
-    .existing("proc-terminal")
-    .find((v) => v.name === "PT Nusa Teknik Mandiri")!;
+    .existing("proc-pipa-penyalur")
+    .find((v) => v.name === "PT Tanjung Arus Pipindo")!;
   const before = runtime.documents.queries.getSnapshot();
   const offer = before.documents.find((d) => d.vendorId === target.id && d.kind === "OFFER")!;
   const item = entry(target.name, "replacement-hash");
   item.target = target;
   const bad = { ...item, target: { ...target, document: { ...target.document!, revision: 999 } } };
-  await expect(runtime.intake.publication.publish("proc-terminal", bad)).rejects.toThrow("berubah");
+  await expect(runtime.intake.publication.publish("proc-pipa-penyalur", bad)).rejects.toThrow(
+    "berubah",
+  );
   expect(runtime.documents.queries.getSnapshot()).toEqual(before);
-  const result = await runtime.intake.publication.publish("proc-terminal", item);
+  const result = await runtime.intake.publication.publish("proc-pipa-penyalur", item);
   const docs = runtime.documents.queries.getSnapshot().documents;
   expect(docs.find((d) => d.id === target.document!.id)?.supersededBy).toBe(result.documentId);
   expect(docs.find((d) => d.id === offer.id)).toEqual(offer);
   expect(runtime.procurement.queries.getSnapshot().vendors).toHaveLength(before.vendors.length);
   const p = runtime.procurement.queries
     .getSnapshot()
-    .procurements.find((p) => p.id === "proc-terminal")!;
+    .procurements.find((p) => p.id === "proc-pipa-penyalur")!;
   const reviewed = await runtime.hea.gateway.setPreferences(
     p.id,
-    FIXTURE_PREFERENCES,
+    PREFERENCES,
     p.preferenceRevision,
   );
   await runtime.hea.gateway.confirmPreferences(p.id, reviewed.preferenceRevision);
-  const evaluated = await runtime.hea.gateway.evaluateHEA("proc-terminal", [result.documentId]);
+  const evaluated = await runtime.hea.gateway.evaluateHEA(p.id, [result.documentId]);
   // Expected value from scripts/hea-oracle.py (Python Decimal, precision 50).
   expect(evaluated.rows.map((r) => [r.vendorName, r.hea])).toEqual([
-    ["PT Nusa Teknik Mandiri", "1261.7947594224293029478248835170918485030216358352"],
+    ["PT Tanjung Arus Pipindo", "1261.7947594224293029478248835170918485030216358352"],
   ]);
 });
 it("recalculates HEA when a published Form A5 joins a Pengadaan with confirmed Preferensi", async () => {
@@ -84,7 +86,7 @@ it("recalculates HEA when a published Form A5 joins a Pengadaan with confirmed P
     number: "N",
     functionName: "F",
   });
-  const reviewed = await runtime.hea.gateway.setPreferences(p.id, FIXTURE_PREFERENCES, 0);
+  const reviewed = await runtime.hea.gateway.setPreferences(p.id, PREFERENCES, 0);
   await runtime.hea.gateway.confirmPreferences(p.id, reviewed.preferenceRevision);
   const item = entry("PT Baru", "hash");
   item.values = { ...values, hpj: "456" };

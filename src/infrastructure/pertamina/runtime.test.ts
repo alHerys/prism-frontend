@@ -10,6 +10,7 @@ import { parseOwnerEstimate } from "../owner-estimate/parser";
 import { parseOfferSpreadsheet } from "../spreadsheet/offer-parser";
 import { createLocalRuntime } from "../local/runtime";
 import { LocalStore } from "../local/state/store";
+import { registry } from "../local/fixtures/registry";
 import { createPreparedA5Extraction } from "./sources";
 import { copy } from "../../shared/kernel/validation";
 
@@ -30,6 +31,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 const complete = "proc-pertamina-complete";
+const offerFile = registry.find((f) => f.id === "bid-tanjung-arus")!;
+const offerBytes = () =>
+  new Uint8Array(readFileSync(path.resolve(`public${offerFile.path}`))).buffer;
 const setup = () => createPertaminaRuntime(syntheticCatalog(), syntheticSheets());
 type Runtime = ReturnType<typeof setup>;
 const latestHEA = (r: Runtime, procurementId = complete) =>
@@ -314,8 +318,7 @@ it("keeps price results tied to their offer owner and does not reuse them for an
   const owner = data.vendors.find((v) => v.id === original.vendorId)!;
   const other = data.vendors.find((v) => v.procurementId === complete && v.id !== owner.id)!;
   expect(original.vendorName).toBe(owner.name);
-  const bytes = new Uint8Array(readFileSync(path.resolve("public/files/Penawaran-Nusa.xlsx")))
-    .buffer;
+  const bytes = offerBytes();
   const pending = await runtime.offerSpreadsheet.prepare(
     { name: "Renamed.xlsx", size: bytes.byteLength, arrayBuffer: async () => bytes },
     () => {},
@@ -351,8 +354,7 @@ it("invalidates only the replaced offer until saved and preserves archived snaps
       .getSnapshot()
       .snapshots.find((s) => s.module === "PRICE_DEVIATION")!,
   );
-  const bytes = new Uint8Array(readFileSync(path.resolve("public/files/Penawaran-Nusa.xlsx")))
-    .buffer;
+  const bytes = offerBytes();
   const pending = await runtime.offerSpreadsheet.prepare(
     { name: "Replacement.xlsx", size: bytes.byteLength, arrayBuffer: async () => bytes },
     () => {},

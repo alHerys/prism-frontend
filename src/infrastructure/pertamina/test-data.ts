@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
-import oe from "../local/fixtures/oe-review.json";
-import offers from "../local/fixtures/offer-review.json";
-import registry from "../local/fixtures/file-registry.json";
-import type { SpreadsheetSheet } from "../../modules/documents/domain/spreadsheet";
+import { registry } from "../local/fixtures/registry";
+import { syntheticReading } from "../local/fixtures/synthetic/price-sheets";
 import type { PertaminaCatalog } from "./catalog";
+
+// The standard-mode synthetic OE and one of its Penawaran stand in for the Pertamina price files.
+const PRICE_FILES = { OE: "oe-pipa-penyalur", OFFER: "bid-tanjung-arus" } as const;
 
 // Independently authored data. No original document data belongs in this helper.
 export const syntheticCostComponents = () => ({
@@ -59,7 +60,7 @@ export function syntheticCatalog(): PertaminaCatalog {
       ...(["OE", "OFFER"] as const).map((kind, index) => ({
         id: `PD-00${index + 1}`,
         name: `${kind}.xlsx`,
-        sha256: registry.find((s) => s.id === (kind === "OE" ? "oe-terminal" : "bid-nusa"))!.sha256,
+        sha256: registry.find((s) => s.id === PRICE_FILES[kind])!.sha256,
         path: `/_pertamina/source/PD-00${index + 1}`,
         kind,
       })),
@@ -86,6 +87,6 @@ export function syntheticCatalog(): PertaminaCatalog {
   };
 }
 export const syntheticSheets = () => ({
-  oe: structuredClone(oe) as SpreadsheetSheet,
-  offer: structuredClone(offers["bid-nusa"]) as SpreadsheetSheet,
+  oe: structuredClone(syntheticReading(PRICE_FILES.OE)!),
+  offer: structuredClone(syntheticReading(PRICE_FILES.OFFER)!),
 });

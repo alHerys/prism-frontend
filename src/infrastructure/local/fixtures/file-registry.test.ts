@@ -14,8 +14,8 @@ describe("registered source files", () => {
     }
   });
   it("uses contract decimal strings and individually identified historical periods", () => {
-    expect(registry.find((d) => d.id === "a5-nusa")!.values!.hpb).toBe("1000000000");
-    expect(registry.find((d) => d.id === "a5-borneo")!.values!.tkdn_jasa).toBe(".35");
+    expect(registry.find((d) => d.id === "a5-rimba-arus")!.values!.hpb).toBe("3720000000");
+    expect(registry.find((d) => d.id === "a5-sungai-lebar")!.values!.tkdn_barang).toBe("0.249");
     expect(registry.filter((d) => d.kind === "HISTORICAL_OE").map((d) => d.period)).toEqual([
       "2024",
       "2025",

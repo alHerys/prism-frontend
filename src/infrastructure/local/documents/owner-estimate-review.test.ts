@@ -3,26 +3,34 @@ import { readFileSync } from "node:fs";
 import { webcrypto } from "node:crypto";
 import JSZip from "jszip";
 import { createLocalRuntime } from "../runtime";
+import { syntheticReading } from "../fixtures/synthetic/price-sheets";
+import { currentOwnerEstimate } from "../../../modules/documents/application/queries";
+
+const workbook = "public/files/OE-Perbaikan-Dermaga.xlsx";
+const ownerEstimate = (runtime: ReturnType<typeof createLocalRuntime>, procurementId: string) =>
+  currentOwnerEstimate(runtime.documents.queries.getSnapshot().documents, procurementId)!;
+const row = <R extends { sourceRow: number }>(
+  sheet: { rows: R[] } | undefined,
+  sourceRow: number,
+) => sheet!.rows.find((r) => r.sourceRow === sourceRow)!;
 
 it("atomically saves confirmed reviewed cells without changing source, totals or financial snapshots", async () => {
   const runtime = createLocalRuntime(true, true);
-  const before = runtime.documents.queries.getSnapshot();
-  const original = before.documents.find((d) => d.id === "doc-27")!;
+  const original = ownerEstimate(runtime, "proc-pipa-penyalur");
+  const rowId = `${original.id}/Rincian OE:r22`;
   const snapshots = JSON.stringify(runtime.evaluations.queries.getSnapshot().snapshots);
   await runtime.ownerEstimate.saveAndConfirm({
     documentId: original.id,
     expectedRevision: original.revision,
     acknowledged: true,
-    edits: [
-      { rowId: "doc-27/Rincian OE:r14", field: "material", value: "1234567890123456.123456789" },
-    ],
+    edits: [{ rowId, field: "material", value: "1234567890123456.123456789" }],
   });
   const updated = runtime.documents.queries
     .getSnapshot()
     .documents.find((d) => d.id === original.id)!;
   expect(updated.status).toBe("CONFIRMED");
   expect(updated.revision).toBe(original.revision + 1);
-  expect(updated.ownerEstimate!.reviewed!.rows[2].material.value).toBe(
+  expect(row(updated.ownerEstimate!.reviewed, 22).material.value).toBe(
     "1234567890123456.123456789",
   );
   expect(updated.ownerEstimate!.candidate).toEqual(original.ownerEstimate!.candidate);
@@ -42,7 +50,7 @@ it("atomically saves confirmed reviewed cells without changing source, totals or
       documentId: updated.id,
       expectedRevision: updated.revision,
       acknowledged: true,
-      edits: [{ rowId: "doc-27/Rincian OE:r14", field: "material", value: "-1" }],
+      edits: [{ rowId, field: "material", value: "-1" }],
     }),
   ).rejects.toMatchObject({ code: "INVALID_VALUE" });
   expect(runtime.documents.queries.getSnapshot()).toBe(stable);
@@ -51,16 +59,17 @@ it("atomically saves confirmed reviewed cells without changing source, totals or
 it("reads and publishes an actual XLSX only after selecting a parsed sheet", async () => {
   vi.stubGlobal("crypto", webcrypto);
   try {
-    const runtime = createLocalRuntime();
-    const current = runtime.documents.queries.getSnapshot().documents.find((d) => d.kind === "OE")!;
-    const bytes = new Uint8Array(readFileSync("public/files/OE-Terminal.xlsx")).buffer;
+    const runtime = createLocalRuntime(true, true);
+    const current = ownerEstimate(runtime, "proc-dermaga");
+    const rows = syntheticReading("oe-dermaga")!.rows.length;
+    const bytes = new Uint8Array(readFileSync(workbook)).buffer;
     const file = {
       name: "Renamed OE.xlsx",
       size: bytes.byteLength,
       arrayBuffer: async () => bytes,
     };
     const prepared = await runtime.ownerEstimate.prepare(file, vi.fn());
-    expect(prepared.sheets[0].rows).toBe(14);
+    expect(prepared.sheets[0].rows).toBe(rows);
     expect(runtime.documents.queries.getSnapshot().documents).not.toContainEqual(
       expect.objectContaining({ name: file.name }),
     );
@@ -80,7 +89,7 @@ it("reads and publishes an actual XLSX only after selecting a parsed sheet", asy
     });
     expect(published.status).toBe("REVIEW_REQUIRED");
     expect(published.name).toBe(file.name);
-    expect(published.ownerEstimate?.candidate.rows).toHaveLength(14);
+    expect(published.ownerEstimate?.candidate.rows).toHaveLength(rows);
     expect(published.sha256).toHaveLength(64);
     expect(
       runtime.documents.queries.getSnapshot().documents.find((d) => d.id === current.id)
@@ -105,15 +114,15 @@ it("requires unresolved cells and source warnings to be reviewed without substit
     Object.assign(class extends URL {}, { createObjectURL: vi.fn(() => "blob:oe-source") }),
   );
   try {
-    const runtime = createLocalRuntime();
-    const current = runtime.documents.queries.getSnapshot().documents.find((d) => d.kind === "OE")!;
-    const zip = await JSZip.loadAsync(readFileSync("public/files/OE-Terminal.xlsx"));
+    const runtime = createLocalRuntime(true, true);
+    const current = ownerEstimate(runtime, "proc-dermaga");
+    const zip = await JSZip.loadAsync(readFileSync(workbook));
     const xml = await zip.file("xl/worksheets/sheet2.xml")!.async("string");
     zip.file(
       "xl/worksheets/sheet2.xml",
       xml.replace(
-        /<x:c\b[^>]*r="P14"[^>]*>[\s\S]*?<\/x:c>/,
-        '<x:c r="P14"><x:f>[external.xlsx]Values!A1</x:f></x:c>',
+        /<c\b[^>]*r="I15"[^>]*>[\s\S]*?<\/c>/,
+        '<c r="I15"><f>[external.xlsx]Values!A1</f></c>',
       ),
     );
     const bytes = await zip.generateAsync({ type: "arraybuffer" });
@@ -140,7 +149,7 @@ it("requires unresolved cells and source warnings to be reviewed without substit
       code: "OE_UNRESOLVED",
     });
     const edits = [
-      { rowId: `${document.id}/Rincian OE:r14`, field: "material" as const, value: null },
+      { rowId: `${document.id}/Rincian OE:r15`, field: "material" as const, value: null },
     ];
     await expect(
       runtime.ownerEstimate.saveAndConfirm({ ...input, acknowledged: false, edits }),
@@ -148,13 +157,13 @@ it("requires unresolved cells and source warnings to be reviewed without substit
     await expect(
       runtime.ownerEstimate.saveAndConfirm({
         ...input,
-        edits: [{ ...edits[0], rowId: `${current.id}/Rincian OE:r14` }],
+        edits: [{ ...edits[0], rowId: `${current.id}/Rincian OE:r15` }],
       }),
     ).rejects.toMatchObject({ code: "INVALID_CELL" });
     expect(runtime.documents.queries.getSnapshot()).toBe(baseline);
     const result = await runtime.ownerEstimate.saveAndConfirm({ ...input, edits });
-    expect(result.ownerEstimate?.reviewed?.rows[2].material.state).toBe("BLANK");
-    expect(result.ownerEstimate?.candidate.rows[2].material.state).toBe("UNAVAILABLE");
+    expect(row(result.ownerEstimate?.reviewed, 15).material.state).toBe("BLANK");
+    expect(row(result.ownerEstimate?.candidate, 15).material.state).toBe("UNAVAILABLE");
     await runtime.documents.gateway.removeOwnerEstimate(
       result.procurementId,
       result.id,
@@ -171,7 +180,7 @@ it("requires unresolved cells and source warnings to be reviewed without substit
 it("rejects oversize files before reading bytes and releases unpublished imports", async () => {
   vi.stubGlobal("crypto", webcrypto);
   try {
-    const runtime = createLocalRuntime();
+    const runtime = createLocalRuntime(true, true);
     const arrayBuffer = vi.fn();
     await expect(
       runtime.ownerEstimate.prepare(
@@ -180,7 +189,7 @@ it("rejects oversize files before reading bytes and releases unpublished imports
       ),
     ).rejects.toThrow("10 MiB");
     expect(arrayBuffer).not.toHaveBeenCalled();
-    const bytes = new Uint8Array(readFileSync("public/files/OE-Terminal.xlsx")).buffer;
+    const bytes = new Uint8Array(readFileSync(workbook)).buffer;
     const parsed = await runtime.ownerEstimate.prepare(
       { name: "OE.xlsx", size: bytes.byteLength, arrayBuffer: async () => bytes },
       vi.fn(),
@@ -190,7 +199,7 @@ it("rejects oversize files before reading bytes and releases unpublished imports
       runtime.ownerEstimate.publish({
         pendingId: parsed.id,
         sheetId: parsed.sheets[0].id,
-        procurementId: "proc-terminal",
+        procurementId: "proc-dermaga",
       }),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
   } finally {

@@ -8,7 +8,7 @@ it.each(["FORM_A5", "OFFER"])(
     const runtime = createLocalRuntime(true, true);
     const before = runtime.documents.queries.getSnapshot();
     const document = before.documents.find(
-      (d) => d.procurementId === "proc-showcase" && d.kind === kind,
+      (d) => d.procurementId === "proc-pipa-penyalur" && d.kind === kind,
     )!;
     const counterpart = before.documents.find(
       (d) => d.vendorId === document.vendorId && d.kind !== kind,
@@ -76,12 +76,12 @@ it("rejects stale revisions, wrong procurement and non-vendor kinds without muta
   const runtime = createLocalRuntime(true, true);
   const before = runtime.documents.queries.getSnapshot();
   const a5 = before.documents.find(
-    (d) => d.procurementId === "proc-showcase" && d.kind === "FORM_A5",
+    (d) => d.procurementId === "proc-pipa-penyalur" && d.kind === "FORM_A5",
   )!;
   const oe = before.documents.find((d) => d.procurementId === a5.procurementId && d.kind === "OE")!;
   for (const [procurementId, id, revision, code] of [
     [a5.procurementId, a5.id, a5.revision + 1, "STALE_REVISION"],
-    ["proc-terminal", a5.id, a5.revision, "WRONG_SCOPE"],
+    ["proc-dermaga", a5.id, a5.revision, "WRONG_SCOPE"],
     [oe.procurementId, oe.id, oe.revision, "WRONG_SCOPE"],
   ] as const) {
     await expect(

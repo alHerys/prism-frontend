@@ -1,18 +1,25 @@
 import { readFileSync } from "node:fs";
 import { expect, it, vi } from "vitest";
 import { createLocalRuntime } from "../runtime";
-const get = (runtime: ReturnType<typeof createLocalRuntime>, id = "doc-28") =>
-  runtime.documents.queries.getSnapshot().documents.find((d) => d.id === id)!;
+import { registry } from "../fixtures/registry";
+const get = (runtime: ReturnType<typeof createLocalRuntime>, sourceId = "bid-tanjung-arus") =>
+  runtime.documents.queries.getSnapshot().documents.find((d) => d.sourceId === sourceId)!;
 const file = () => {
-  const bytes = new Uint8Array(readFileSync("public/files/Penawaran-Nusa.xlsx"));
+  const source = registry.find((f) => f.id === "bid-karang-bahari")!;
+  const bytes = new Uint8Array(readFileSync(`public${source.path}`));
   return { name: "Penawaran.xlsx", size: bytes.byteLength, arrayBuffer: async () => bytes.buffer };
 };
+const pricedRow = (document: ReturnType<typeof get>) =>
+  document.offerSpreadsheet!.candidate.rows.find(
+    (r) => r.kind === "ITEM" && r.material.state === "VALUE",
+  )!;
 
 it("saves and confirms only the spreadsheet atomically, retaining source, pairs and snapshots", async () => {
   const runtime = createLocalRuntime(true, true);
   const before = structuredClone(get(runtime));
   const snapshots = runtime.evaluations.queries.getSnapshot();
-  const row = before.offerSpreadsheet!.candidate.rows.find((r) => r.sourceRow === 13)!;
+  const row = pricedRow(before);
+  const subtotal = before.offerSpreadsheet!.candidate.rows.find((r) => r.kind === "SUBTOTAL")!;
   const saved = await runtime.offerSpreadsheet.saveAndConfirm({
     documentId: before.id,
     expectedRevision: before.revision,
@@ -25,12 +32,12 @@ it("saves and confirms only the spreadsheet atomically, retaining source, pairs 
   expect(saved.pairs).toEqual(before.pairs);
   expect(saved.priceItems).toEqual(before.priceItems);
   expect(saved.status).toBe("CONFIRMED");
+  expect(saved.offerSpreadsheet?.reviewed?.rows.find((r) => r.id === row.id)?.material.value).toBe(
+    "300000.123456789",
+  );
   expect(
-    saved.offerSpreadsheet?.reviewed?.rows.find((r) => r.sourceRow === 13)?.material.value,
-  ).toBe("300000.123456789");
-  expect(
-    saved.offerSpreadsheet?.reviewed?.rows.find((r) => r.sourceRow === 26)?.combined?.value,
-  ).toBe("1095000");
+    saved.offerSpreadsheet?.reviewed?.rows.find((r) => r.id === subtotal.id)?.material,
+  ).toEqual(subtotal.material);
   expect(runtime.evaluations.queries.getSnapshot().snapshots).toEqual(snapshots.snapshots);
 });
 
@@ -46,7 +53,7 @@ it("rejects conflicts, invalid edits, empty-row edits and archived saves without
   await expect(
     runtime.offerSpreadsheet.saveAndConfirm({ ...input, expectedRevision: 99 }),
   ).rejects.toMatchObject({ code: "STALE_REVISION" });
-  const row = before.offerSpreadsheet!.candidate.rows.find((r) => r.sourceRow === 13)!;
+  const row = pricedRow(before);
   await expect(
     runtime.offerSpreadsheet.saveAndConfirm({
       ...input,
@@ -72,21 +79,21 @@ it("rejects conflicts, invalid edits, empty-row edits and archived saves without
 });
 
 it("validates ownership before publication and keeps price pairs out of spreadsheet confirmation on new uploads", async () => {
-  const runtime = createLocalRuntime();
+  const runtime = createLocalRuntime(true, true);
   const pending = await runtime.offerSpreadsheet.prepare(file(), vi.fn());
   await expect(
     runtime.offerSpreadsheet.publish({
       pendingId: pending.id,
       sheetId: pending.sheets[0].id,
-      procurementId: "proc-terminal",
-      vendorId: "showcase-nusa",
+      procurementId: "proc-dermaga",
+      vendorId: "vendor-tanjung-arus",
     }),
   ).rejects.toMatchObject({ code: "VENDOR_REQUIRED" });
   const document = await runtime.offerSpreadsheet.publish({
     pendingId: pending.id,
     sheetId: pending.sheets[0].id,
-    procurementId: "proc-terminal",
-    vendorId: "vendor-nusa",
+    procurementId: "proc-dermaga",
+    vendorId: "vendor-karang-bahari",
   });
   const confirmed = await runtime.offerSpreadsheet.saveAndConfirm({
     documentId: document.id,

@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import registry from "../fixtures/file-registry.json";
 import { recognizeFile } from "./file-registry";
-const source = registry.find((f) => f.kind === "FORM_A5")!;
+const source = registry.find((f) => f.id === "a5-karang-bahari")!;
 describe("Pengenalan berkas lokal", () => {
   it("mengenali isi meski nama diubah dan menolak nama sama dengan isi lain", async () => {
     const bytes = await readFile(`public${source.path}`);
