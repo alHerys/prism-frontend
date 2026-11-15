@@ -2,6 +2,7 @@ import { ClockCounterClockwise } from "@phosphor-icons/react/dist/csr/ClockCount
 import { Database } from "@phosphor-icons/react/dist/csr/Database";
 import { Folder } from "@phosphor-icons/react/dist/csr/Folder";
 import { SquaresFour } from "@phosphor-icons/react/dist/csr/SquaresFour";
+import { SlidersHorizontal } from "@phosphor-icons/react/dist/csr/SlidersHorizontal";
 import { Gear } from "@phosphor-icons/react/dist/csr/Gear";
 import { Question } from "@phosphor-icons/react/dist/csr/Question";
 import { SignOut } from "@phosphor-icons/react/dist/csr/SignOut";
@@ -10,6 +11,7 @@ import { Hint } from "../../shared/ui/hint";
 export const links = [
   ["/", "Dashboard", SquaresFour],
   ["/pengadaan", "Pengadaan", Folder],
+  ["/what-if", "What-if", SlidersHorizontal],
   ["/bank", "Bank Data OE", Database],
   ["/riwayat", "Riwayat & Statistik", ClockCounterClockwise],
 ] as const;

@@ -74,9 +74,15 @@ it("atomically saves edited A5 values, recalculates all vendors, and keeps the c
     original = copy(d.candidate);
   const emitted = vi.fn();
   r.documents.queries.subscribe(emitted);
+  // Penyedia A prints a Komponen Biaya table, so HPB moves with its first line: 300 → 8300.
+  const table = d.reviewed!.komponen_biaya!;
+  const [first, ...rest] = table.goods;
   const saved = await r.documents.gateway.reviewDocument(
     d.id,
-    { ...d.reviewed!, hpb: "9000" },
+    {
+      ...d.reviewed!,
+      komponen_biaya: { ...table, goods: [{ ...first, domestic: "8300" }, ...rest] },
+    },
     d.revision,
   );
   expect(saved.status).toBe("CONFIRMED");

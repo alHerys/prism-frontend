@@ -1,6 +1,29 @@
 import { describe, expect, it } from "vitest";
 import { validateCatalog } from "./catalog";
-import { syntheticCatalog } from "./test-data";
+import { syntheticCatalog, syntheticCostComponents } from "./test-data";
+
+describe("Komponen Biaya tables in the Pertamina catalog", () => {
+  it("accepts a Form A5 with a printed table next to one without", () => {
+    const catalog = validateCatalog(syntheticCatalog());
+    expect(catalog.a5[0].candidate.values.komponen_biaya).toEqual(syntheticCostComponents());
+    expect(catalog.a5[1].candidate.values).not.toHaveProperty("komponen_biaya");
+  });
+
+  it("rejects a table that is not shaped like the printed Form A5 table", () => {
+    const broken = [
+      (t: Record<string, unknown>) => delete t.services,
+      (t: { goods: { name: string }[] }) => (t.goods[0].name = " "),
+      (t: { goods: { domestic: string }[] }) => (t.goods[1].domestic = "-1"),
+      (t: { printed: { combined: { total: string } } }) => (t.printed.combined.total = "1,400"),
+      (t: Record<string, unknown>) => delete t.printed,
+    ];
+    for (const breakTable of broken) {
+      const catalog = syntheticCatalog();
+      breakTable(catalog.a5[0].candidate.values.komponen_biaya as never);
+      expect(() => validateCatalog(catalog)).toThrow();
+    }
+  });
+});
 
 describe("price rows in the Pertamina catalog", () => {
   it("accepts title lines that carry only numbering and depth", () => {

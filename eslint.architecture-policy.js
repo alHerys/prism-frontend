@@ -9,6 +9,8 @@ export const publicViews = new Set([
   "src/modules/documents/presentation/DocumentTable",
   "src/modules/documents/presentation/UploadPanel",
   "src/modules/hea/presentation/HEAPanel",
+  "src/modules/hea/presentation/WhatIfList",
+  "src/modules/hea/presentation/WhatIfWorkspace",
   "src/modules/price-deviation/presentation/PDPanel",
   "src/modules/historical-prices/presentation/BankPage",
   "src/modules/evaluations/presentation/ResultPanel",

@@ -1,0 +1,95 @@
+// Display only: values arrive as exact decimal strings and are rounded half up for people.
+const MINUS = "−";
+const grouped = (digits: string) => digits.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+
+/** Rounds a decimal string half up (away from zero) to `places` decimals. */
+function rounded(value: string, places: number) {
+  const negative = value.trim().startsWith("-");
+  const [whole, decimals = ""] = value.trim().replace(/^-/, "").split(".");
+  const kept = BigInt((whole || "0") + decimals.slice(0, places).padEnd(places, "0"));
+  const next = (decimals[places] ?? "0") >= "5" ? 1n : 0n;
+  const digits = (kept + next).toString().padStart(places + 1, "0");
+  return {
+    negative: negative && kept + next > 0n,
+    whole: digits.slice(0, digits.length - places),
+    decimals: digits.slice(digits.length - places),
+  };
+}
+
+/** A table amount: "300.000.000", or "–" for zero. */
+export function amount(value: string) {
+  const { negative, whole } = rounded(value, 0);
+  return whole === "0" ? "–" : (negative ? MINUS : "") + grouped(whole);
+}
+
+/** "Rp1.261.794.759". */
+export function rupiah(value: string) {
+  const { negative, whole } = rounded(value, 0);
+  return `${negative ? MINUS : ""}Rp${grouped(whole)}`;
+}
+
+/** "+Rp35.461.961", "−Rp2.000" or "Rp0". */
+export function signedRupiah(value: string) {
+  const { negative, whole } = rounded(value, 0);
+  if (whole === "0") return "Rp0";
+  return `${negative ? MINUS : "+"}Rp${grouped(whole)}`;
+}
+
+/** Sign of a decimal string once rounded to whole rupiah: −1, 0 or 1. */
+export function rupiahSign(value: string) {
+  const { negative, whole } = rounded(value, 0);
+  return whole === "0" ? 0 : negative ? -1 : 1;
+}
+
+/** A ratio as a percentage with two decimals: "0.4" → "40,00%". */
+export function percent(ratio: string) {
+  const [whole, decimals = ""] = ratio.trim().split(".");
+  const shifted = `${whole}${decimals.slice(0, 2).padEnd(2, "0")}.${decimals.slice(2)}`;
+  const { whole: integer, decimals: fraction } = rounded(shifted, 2);
+  return `${integer.replace(/^0+(?=\d)/, "")},${fraction}%`;
+}
+
+/** Whole rupiah as a number of millions, for chart scales only. */
+export function millions(value: string) {
+  return Number(rounded(value, 0).whole) / 1_000_000;
+}
+
+/** A non-negative decimal string as a whole number of 10^-digits. */
+function scaledTo(value: string, digits: number) {
+  const [whole, decimals = ""] = value.trim().split(".");
+  return BigInt((whole || "0") + decimals.padEnd(digits, "0"));
+}
+
+/**
+ * How far a cell moved from its Titik Awal value, in 1/`steps` of a percent, rounded half away
+ * from zero. A zero Titik Awal has no percent.
+ */
+function percentSteps(titikAwal: string, value: string, steps: bigint) {
+  const digits = Math.max(...[titikAwal, value].map((item) => item.split(".")[1]?.length ?? 0));
+  const base = scaledTo(titikAwal, digits);
+  if (base === 0n) return undefined;
+  const moved = scaledTo(value, digits) - base;
+  const size = ((moved < 0n ? -moved : moved) * 200n * steps + base) / (base * 2n);
+  return moved < 0n ? -size : size;
+}
+
+/** The change from the Titik Awal value for the percent field: "−10,53", "+5,00" or "0,00". */
+export function percentChange(titikAwal: string, value: string) {
+  const hundredths = percentSteps(titikAwal, value, 100n);
+  if (hundredths === undefined) return undefined;
+  const digits = (hundredths < 0n ? -hundredths : hundredths).toString().padStart(3, "0");
+  const text = `${digits.slice(0, -2)},${digits.slice(-2)}`;
+  return hundredths === 0n ? text : `${hundredths < 0n ? MINUS : "+"}${text}`;
+}
+
+/** The slider position for a value: its percent change to the nearest 0,5%, within ±50%. */
+export function sliderPercent(titikAwal: string, value: string) {
+  const halves = percentSteps(titikAwal, value, 2n) ?? 0n;
+  return Number(halves < -100n ? -100n : halves > 100n ? 100n : halves) / 2;
+}
+
+/** Whole rupiah for an input field: "390.000.000", or "0". */
+export function rupiahDigits(value: string) {
+  const { negative, whole } = rounded(value, 0);
+  return (negative ? MINUS : "") + grouped(whole);
+}

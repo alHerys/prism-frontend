@@ -189,3 +189,21 @@ it("keeps missing fields empty, requires acknowledgement and clears it after cor
   await s.commands.confirm(id, entry.id);
   expect(s.publish).toHaveBeenCalledTimes(1);
 });
+
+describe("Form A5 with a Komponen Biaya table", () => {
+  it("does not publish an extracted table that is not shaped like the printed table", async () => {
+    const s = setup();
+    const id = await s.commands.start("proc", [file("a.pdf")]);
+    s.waiting[0].resolve({
+      sha256: "a.pdf",
+      vendorName: "Vendor tabel",
+      values: { ...values, komponen_biaya: { goods: [], services: [] } as never },
+      sources: [],
+      warnings: [],
+    });
+    await flush();
+    const item = s.store.getSnapshot().batches[0].items[0];
+    await expect(s.commands.confirm(id, item.id)).rejects.toThrow("Tabel Komponen Biaya");
+    expect(s.publish).not.toHaveBeenCalled();
+  });
+});

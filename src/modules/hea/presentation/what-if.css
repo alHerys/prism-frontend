@@ -1,0 +1,36 @@
+/* Shared by the What-if list and the simulation page. */
+.what-if-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--prism-radius-pill);
+  background: var(--prism-color-pending-soft);
+  color: var(--prism-color-pending);
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
+  font-weight: var(--prism-text-panel-weight);
+  white-space: nowrap;
+}
+
+.what-if-muted {
+  color: var(--prism-color-muted);
+}
+
+.what-if-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--prism-color-brand);
+  font: inherit;
+  font-weight: var(--prism-text-panel-weight);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.what-if-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

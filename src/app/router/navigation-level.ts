@@ -5,6 +5,7 @@ export const secondLevelRoutes = {
   vendorDocuments: "/pengadaan/:id/vendor/:vendorId",
   documentReview: "/pengadaan/:id/review/:documentId",
   a5IntakeReview: "/pengadaan/:id/impor-a5/:batchId",
+  whatIf: "/what-if/:procurementId",
 } as const;
 
 /** The route alone decides this, so a procurement that does not exist still gets its way out. */

@@ -11,6 +11,7 @@ import {
 } from "../domain/intake";
 import type { IntakeBatch, IntakeItem } from "../domain/intake";
 import type { A5Values } from "../domain/models";
+import { reconciledA5Values } from "../domain/cost-components";
 import type {
   A5ExtractionPort,
   A5PublicationPort,
@@ -195,9 +196,9 @@ export function createA5IntakeUseCases({
         )
       )
         throw new Error("Selesaikan konflik dokumen sebelum konfirmasi.");
-      const reviewed =
-        reviewWorkflow === "SAVE_CONFIRMS" ? { ...entry, acknowledged: true } : entry;
-      validateIntakeDraft(reviewed);
+      const draft = reviewWorkflow === "SAVE_CONFIRMS" ? { ...entry, acknowledged: true } : entry;
+      validateIntakeDraft(draft);
+      const reviewed = { ...draft, values: reconciledA5Values(draft.values) };
       change(id, itemId, { publishing: true, error: undefined });
       try {
         const result = await publication.publish(batch.procurementId, copy(reviewed));

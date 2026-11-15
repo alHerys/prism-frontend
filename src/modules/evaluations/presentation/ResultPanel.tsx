@@ -3,5 +3,5 @@ import { ResultPanelView } from "./ResultPanelView";
 import { useResultPanel } from "./useResultPanel";
 export function ResultPanel(props: ResultPanelProps) {
   const model = useResultPanel(props);
-  return <ResultPanelView {...model} />;
+  return <ResultPanelView {...model} actions={props.actions} />;
 }

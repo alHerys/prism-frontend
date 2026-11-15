@@ -30,6 +30,8 @@ const Bank = lazy(() => import("../../modules/historical-prices/presentation/Ban
 const HistoryPage = lazy(() => import("../../pages/history/HistoryPage"));
 const SettingsPage = lazy(() => import("../../pages/settings/SettingsPage"));
 const HelpPage = lazy(() => import("../../pages/help/HelpPage"));
+const WhatIfListPage = lazy(() => import("../../pages/what-if/WhatIfListPage"));
+const WhatIfPage = lazy(() => import("../../pages/what-if/WhatIfPage"));
 
 export function AppRoutes() {
   const location = useLocation();
@@ -60,6 +62,8 @@ export function AppRoutes() {
           path={secondLevelRoutes.a5IntakeReview}
           element={<A5IntakeReview key={location.pathname} />}
         />
+        <Route path="/what-if" element={<WhatIfListPage />} />
+        <Route path={secondLevelRoutes.whatIf} element={<WhatIfPage key={location.pathname} />} />
         <Route path="/bank" element={<Bank />} />
         <Route path="/pengaturan" element={<SettingsPage />} />
         <Route path="/bantuan" element={<HelpPage />} />

@@ -3,6 +3,7 @@ import type { DocumentSource } from "../../modules/documents/application/ports";
 import type { Preferences } from "../../modules/hea/domain/models";
 import type { PriceSummary, ResultRow } from "../../modules/evaluations/domain/models";
 import { decimal } from "../../shared/kernel/validation";
+import { validateA5Values } from "../../modules/documents/domain/cost-components";
 
 export interface RegisteredSource extends DocumentSource {
   sha256: string;
@@ -60,8 +61,7 @@ export function validateCatalog(value: unknown): PertaminaCatalog {
       !Array.isArray(entry.candidate.warnings)
     )
       throw new Error("Kandidat A5 tidak sesuai sumber.");
-    for (const key of ["hpb", "hpj", "knb", "tkdn_barang", "tkdn_jasa"] as const)
-      decimal(entry.candidate.values[key], key.startsWith("tkdn"));
+    validateA5Values(entry.candidate.values);
   }
   for (const row of catalog.priceRows) {
     if (row.group) {

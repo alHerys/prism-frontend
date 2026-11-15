@@ -16,6 +16,44 @@ export const A5_FIXTURES: Record<string, A5Values> = {
     knb: "18000000",
     tkdn_barang: "0.5",
     tkdn_jasa: "0.35",
+    // Invented table whose totals match the five figures above.
+    komponen_biaya: {
+      goods: [
+        {
+          name: "Biaya Material Langsung (Bahan Baku)",
+          domestic: "430000000",
+          foreign: "390000000",
+          total: "820000000",
+        },
+        {
+          name: "Biaya Peralatan (Barang Jadi)",
+          domestic: "90000000",
+          foreign: "130000000",
+          total: "220000000",
+        },
+      ],
+      services: [
+        { name: "Biaya Manajemen Proyek", domestic: "60000000", foreign: "0", total: "60000000" },
+        {
+          name: "Biaya Alat Kerja / Fasilitas Kerja",
+          domestic: "22000000",
+          foreign: "118000000",
+          total: "140000000",
+        },
+        {
+          name: "Biaya Konstruksi / Fabrikasi",
+          domestic: "30000000",
+          foreign: "90000000",
+          total: "120000000",
+        },
+      ],
+      printed: {
+        goods: { domestic: "520000000", foreign: "520000000", total: "1040000000" },
+        services: { domestic: "112000000", foreign: "208000000", total: "320000000" },
+        combined: { domestic: "632000000", foreign: "728000000", total: "1360000000" },
+        offerTotal: "1378000000",
+      },
+    },
   },
 };
 export const FIXTURE_PREFERENCES = {

@@ -1,0 +1,846 @@
+/* ---------- Frame: blue topbar, Form A5 on the left, results on the right ---------- */
+.what-if {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-rows: 56px minmax(0, 1fr);
+  background: var(--prism-color-canvas);
+  color: var(--prism-color-ink);
+}
+
+.what-if-topbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  padding: 0 20px;
+  background: var(--prism-color-brand);
+  color: var(--prism-color-on-brand);
+}
+
+.what-if-back {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--prism-radius-control);
+  background: transparent;
+  color: var(--prism-color-on-brand);
+  cursor: pointer;
+}
+
+.what-if-back:hover {
+  background: var(--prism-color-brand-lifted);
+}
+
+.what-if-back:focus-visible {
+  outline: 2px solid var(--prism-color-on-brand);
+  outline-offset: 2px;
+}
+
+.what-if-title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: 520px;
+}
+
+.what-if-title h1 {
+  margin: 0;
+  font-size: var(--prism-text-panel-size);
+  line-height: var(--prism-text-panel-line);
+  font-weight: var(--prism-text-panel-weight);
+  letter-spacing: var(--prism-text-panel-tracking);
+}
+
+.what-if-title span {
+  overflow: hidden;
+  color: var(--prism-color-summary);
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.what-if-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.what-if-body {
+  display: grid;
+  grid-template-columns: minmax(540px, 40%) minmax(0, 1fr);
+  min-height: 0;
+}
+
+.what-if-body:focus,
+.what-if-unavailable:focus {
+  outline: none;
+}
+
+.what-if-unavailable {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+}
+
+.what-if-unavailable strong {
+  font-size: var(--prism-text-panel-size);
+  line-height: var(--prism-text-panel-line);
+}
+
+/* ---------- Form A5 panel ---------- */
+.what-if-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 20px 32px;
+  border-right: 1px solid var(--prism-color-line);
+  background: var(--prism-color-surface);
+}
+
+.what-if-form-title {
+  margin: 0;
+  font-size: var(--prism-text-title-size);
+  line-height: var(--prism-text-title-line);
+  font-weight: var(--prism-text-title-weight);
+  letter-spacing: var(--prism-text-title-tracking);
+}
+
+.what-if-field {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+
+.what-if-field-label {
+  font-weight: var(--prism-text-panel-weight);
+}
+
+.what-if-readonly {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 1px solid var(--prism-color-line);
+  border-radius: var(--prism-radius-control);
+  background: var(--prism-color-canvas);
+  color: var(--prism-color-muted);
+}
+
+.what-if-readonly > span {
+  display: flex;
+  flex-direction: column;
+}
+
+.what-if-readonly strong {
+  color: var(--prism-color-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.what-if-readonly small {
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
+}
+
+.what-if-flag {
+  align-self: flex-start;
+}
+
+/* ---------- Searchable picker ---------- */
+.what-if-picker {
+  position: relative;
+  min-width: 0;
+}
+
+.what-if-picker-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--prism-color-line-strong);
+  border-radius: var(--prism-radius-control);
+  background: var(--prism-color-surface);
+  color: var(--prism-color-ink);
+  font: inherit;
+  font-weight: var(--prism-text-panel-weight);
+  text-align: left;
+  cursor: pointer;
+}
+
+.what-if-picker-trigger:hover,
+.what-if-picker-trigger[data-state="open"] {
+  border-color: var(--prism-color-brand);
+}
+
+.what-if-picker-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.what-if-picker-panel {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  left: 0;
+  z-index: 30;
+  max-height: 340px;
+  overflow: auto;
+  border: 1px solid var(--prism-color-line);
+  border-radius: var(--prism-radius-control);
+  background: var(--prism-color-surface);
+  box-shadow: var(--prism-shadow-floating);
+}
+
+.what-if-picker-search {
+  position: relative;
+  padding: 8px;
+  border-bottom: 1px solid var(--prism-color-line);
+}
+
+.what-if-picker-search > svg {
+  position: absolute;
+  top: 50%;
+  left: 18px;
+  transform: translateY(-50%);
+  color: var(--prism-color-muted);
+  pointer-events: none;
+}
+
+.what-if-picker-search input {
+  width: 100%;
+  padding-left: 32px;
+}
+
+.what-if-picker-panel ul {
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+}
+
+.what-if-picker-panel li > button {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--prism-color-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.what-if-picker-panel li > button:is(:hover, :focus-visible),
+.what-if-picker-panel li > button[aria-selected="true"] {
+  background: var(--prism-color-selected);
+}
+
+.what-if-picker-panel li > button[aria-selected="true"] {
+  color: var(--prism-color-brand);
+  font-weight: var(--prism-text-panel-weight);
+}
+
+.what-if-picker-panel li > button:disabled {
+  background: transparent;
+  color: var(--prism-color-muted);
+  cursor: not-allowed;
+}
+
+.what-if-picker-panel small {
+  color: var(--prism-color-pending);
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
+}
+
+.what-if-picker-empty {
+  padding: 8px 12px;
+  color: var(--prism-color-muted);
+}
+
+/* ---------- Form A5 table: the printed form in PRISM colours ---------- */
+.what-if-table-a5 {
+  width: 100%;
+  border: 2px solid var(--prism-color-ink);
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.what-if-table-a5 th,
+.what-if-table-a5 td {
+  padding: 0;
+  border: 1px solid var(--prism-color-line-strong);
+}
+
+.what-if-table-a5 thead th {
+  padding: 8px;
+  border-bottom: 2px solid var(--prism-color-ink);
+  background: var(--prism-color-brand);
+  color: var(--prism-color-on-brand);
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
+  font-weight: var(--prism-text-panel-weight);
+  text-align: center;
+}
+
+.what-if-table-a5 thead th:first-child {
+  width: 28%;
+}
+
+.what-if-table-a5 tbody th {
+  padding: 4px 8px;
+  font-weight: var(--prism-text-body-weight);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.what-if-table-a5 .what-if-indent {
+  padding-left: 18px;
+}
+
+.what-if-group th {
+  padding-top: 8px;
+  font-weight: var(--prism-text-panel-weight);
+}
+
+.what-if-table-a5 .what-if-subtotal :is(th, td) {
+  background: var(--prism-color-summary);
+}
+
+.what-if-table-a5 .what-if-subtotal th,
+.what-if-table-a5 .what-if-offer-total th {
+  font-weight: var(--prism-text-panel-weight);
+}
+
+.what-if-table-a5 .what-if-combined :is(th, td),
+.what-if-table-a5 .what-if-offer-total :is(th, td) {
+  border-top: 2px solid var(--prism-color-ink);
+}
+
+.what-if-table-a5 td.what-if-cell {
+  height: 30px;
+  padding: 4px 6px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+.what-if-table-a5 td.what-if-cell.is-strong {
+  font-weight: var(--prism-text-panel-weight);
+}
+
+.what-if-table-a5 td.what-if-cell.is-locked {
+  background: var(--prism-color-canvas);
+  color: var(--prism-color-muted);
+}
+
+.what-if-table-a5 td.what-if-cell.is-void {
+  background: var(--prism-color-line-strong);
+}
+
+/* ---------- TKDN barang and jasa ---------- */
+.what-if-tkdn-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.what-if-tkdn {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--prism-color-line);
+  border-radius: var(--prism-radius-card);
+}
+
+.what-if-tkdn-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.what-if-tkdn-head h3 {
+  margin: 0;
+  font-size: var(--prism-text-body-size);
+  line-height: var(--prism-text-body-line);
+  font-weight: var(--prism-text-panel-weight);
+}
+
+.what-if-tkdn-value {
+  margin-top: 4px;
+  font-size: var(--prism-text-title-size);
+  line-height: var(--prism-text-title-line);
+  font-variant-numeric: tabular-nums;
+}
+
+.what-if-tkdn-was {
+  color: var(--prism-color-muted);
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
+  font-variant-numeric: tabular-nums;
+}
+
+.what-if-tkdn-rule {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--prism-color-line);
+  color: var(--prism-color-muted);
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
+}
+
+.what-if-status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--prism-radius-pill);
+  background: var(--prism-color-canvas);
+  color: var(--prism-color-muted);
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
+  font-weight: var(--prism-text-panel-weight);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.what-if-status-chip.is-good {
+  background: var(--prism-color-confirmed-soft);
+  color: var(--prism-color-confirmed);
+}
+
+.what-if-status-chip.is-bad {
+  background: var(--prism-color-error-soft);
+  color: var(--prism-color-error);
+}
+
+.what-if-status-chip.is-warn {
+  background: var(--prism-color-pending-soft);
+  color: var(--prism-color-pending);
+}
+
+/* ---------- Results: tab and whiteboard ---------- */
+.what-if-results {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
+
+.what-if-tabs {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 6px 16px 0;
+  border-bottom: 1px solid var(--prism-color-line);
+  background: var(--prism-color-surface);
+}
+
+.what-if-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--prism-color-muted);
+  font: inherit;
+  font-weight: var(--prism-text-panel-weight);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.what-if-tab[aria-selected="true"] {
+  border-bottom-color: var(--prism-color-brand);
+  color: var(--prism-color-brand);
+}
+
+.what-if-board {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--prism-color-canvas);
+}
+
+.what-if-card {
+  padding: 20px 24px;
+  border: 1px solid var(--prism-color-line);
+  border-radius: var(--prism-radius-card);
+  background: var(--prism-color-surface);
+}
+
+.what-if-card-title {
+  margin: 0 0 14px;
+  font-size: var(--prism-text-panel-size);
+  line-height: var(--prism-text-panel-line);
+  font-weight: var(--prism-text-panel-weight);
+}
+
+.what-if-card-empty {
+  margin: 0;
+  color: var(--prism-color-muted);
+}
+
+.what-if-label {
+  display: block;
+  color: var(--prism-color-muted);
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
+}
+
+.what-if-card .is-good {
+  color: var(--prism-color-confirmed);
+}
+
+.what-if-card .is-bad {
+  color: var(--prism-color-error);
+}
+
+/* Ringkasan Vendor terpilih */
+.what-if-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) auto auto auto;
+  padding: 16px 0;
+}
+
+.what-if-summary > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 0 24px;
+  border-left: 1px solid var(--prism-color-line);
+}
+
+.what-if-summary > div:first-child {
+  border-left: 0;
+}
+
+.what-if-summary-name,
+.what-if-summary-number,
+.what-if-summary-none {
+  font-size: var(--prism-text-panel-size);
+  line-height: var(--prism-text-panel-line);
+  font-variant-numeric: tabular-nums;
+}
+
+.what-if-summary-none {
+  color: var(--prism-color-muted);
+}
+
+.what-if-summary-rank {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--prism-text-title-size);
+  line-height: var(--prism-text-title-line);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Komposisi Biaya */
+.what-if-composition {
+  display: grid;
+  gap: 14px;
+}
+
+.what-if-composition-row {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+}
+
+.what-if-composition-label strong {
+  display: block;
+}
+
+.what-if-composition-label span {
+  color: var(--prism-color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.what-if-composition-bar {
+  display: flex;
+  height: 40px;
+  overflow: hidden;
+  border-radius: var(--prism-radius-control);
+}
+
+.what-if-composition-bar > span {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.what-if-composition .is-domestic {
+  background: var(--prism-color-brand);
+  color: var(--prism-color-on-brand);
+}
+
+.what-if-composition .is-foreign {
+  background: var(--prism-color-summary);
+  color: var(--prism-color-ink);
+}
+
+.what-if-composition-empty {
+  flex: 1;
+  background: var(--prism-color-canvas);
+  color: var(--prism-color-muted);
+}
+
+.what-if-legend {
+  display: flex;
+  gap: 24px;
+}
+
+.what-if-legend i {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 6px;
+  border-radius: var(--prism-radius-control);
+  vertical-align: middle;
+}
+
+/* Peringkat Vendor */
+.what-if-ranking {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 90px minmax(0, 1fr) max-content;
+}
+
+.what-if-ranking-head {
+  margin-bottom: 8px;
+  padding: 6px 8px;
+  background: var(--prism-color-selected);
+  color: var(--prism-color-brand);
+  font-weight: var(--prism-text-panel-weight);
+}
+
+.what-if-ranking-head.is-change {
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-body-line);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.what-if-rank-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.what-if-rank-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 0 8px;
+  border-radius: var(--prism-radius-control);
+}
+
+.what-if-rank-list li.is-selected {
+  background: var(--prism-color-selected);
+}
+
+.what-if-rank-list.is-change li {
+  justify-content: flex-end;
+  font-weight: var(--prism-text-panel-weight);
+  font-variant-numeric: tabular-nums;
+}
+
+.what-if-rank-box {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  border: 1px solid var(--prism-color-line-strong);
+  border-radius: var(--prism-radius-control);
+  background: var(--prism-color-surface);
+  font-weight: var(--prism-text-panel-weight);
+  font-variant-numeric: tabular-nums;
+}
+
+.what-if-rank-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Two lines at most, so the HEA below stays inside the 60 px row. */
+.what-if-rank-text strong {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.what-if-rank-text span {
+  font-variant-numeric: tabular-nums;
+}
+
+.what-if-rank-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.what-if-rank-move {
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
+  font-weight: var(--prism-text-panel-weight);
+}
+
+.what-if-preference-icon {
+  display: inline-grid;
+  place-items: center;
+}
+
+.what-if-rank-lines {
+  width: 100%;
+  overflow: visible;
+}
+
+.what-if-rank-lines line {
+  stroke: var(--prism-color-line-strong);
+  stroke-width: 2;
+}
+
+.what-if-rank-lines circle {
+  fill: var(--prism-color-line-strong);
+}
+
+.what-if-rank-lines .is-selected line {
+  stroke: var(--prism-color-brand);
+  stroke-width: 3;
+}
+
+.what-if-rank-lines .is-selected circle {
+  fill: var(--prism-color-brand);
+}
+
+/* Jarak HEA ke peringkat 1 */
+.what-if-gap-head,
+.what-if-gap-row,
+.what-if-gap-axis {
+  display: grid;
+  grid-template-columns: 80px minmax(120px, 220px) minmax(0, 1fr);
+  align-items: center;
+  padding: 0 8px;
+}
+
+.what-if-gap-head {
+  padding-top: 6px;
+  padding-bottom: 6px;
+  background: var(--prism-color-selected);
+  color: var(--prism-color-brand);
+  font-weight: var(--prism-text-panel-weight);
+}
+
+.what-if-gap-row {
+  min-height: 56px;
+}
+
+.what-if-gap-row .what-if-rank-box {
+  justify-self: start;
+}
+
+.what-if-gap-name {
+  padding-right: 12px;
+  overflow-wrap: anywhere;
+}
+
+.what-if-gap-track,
+.what-if-gap-ticks {
+  position: relative;
+  margin-right: 150px;
+}
+
+.what-if-gap-track {
+  height: 28px;
+}
+
+.what-if-gap-grid {
+  position: absolute;
+  top: -14px;
+  bottom: -14px;
+  width: 1px;
+  background: var(--prism-color-line);
+}
+
+.what-if-gap-bar {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  height: 20px;
+  background: var(--prism-color-brand);
+}
+
+.what-if-gap-dot {
+  position: absolute;
+  top: 10px;
+  left: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--prism-radius-control);
+  background: var(--prism-color-brand);
+}
+
+.what-if-gap-value {
+  position: absolute;
+  top: 4px;
+  padding-left: 8px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.what-if-gap-ticks {
+  height: 40px;
+}
+
+.what-if-gap-ticks span {
+  position: absolute;
+  top: 4px;
+  transform: translateX(-50%);
+  color: var(--prism-color-muted);
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
+}
+
+.what-if-gap-ticks em {
+  position: absolute;
+  top: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--prism-color-muted);
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
+  font-style: normal;
+}

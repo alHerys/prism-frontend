@@ -15,14 +15,16 @@ it("preserves all seeded values, IDs, event order and prepared snapshots from th
     expect(
       states[2].procurements.find((procurement) => procurement.id === "proc-showcase")?.name,
     ).toBe("Penggantian Jalur Pipa");
-    // The report adds optional intermediate values; protect every original field
-    // with the original fingerprint rather than replacing its baseline.
+    // The report adds optional intermediate values and Form A5 gains an optional
+    // Komponen Biaya table; protect every original field with the original
+    // fingerprint rather than replacing its baseline.
+    const added = new Set(["ownerEstimate", "offerSpreadsheet", "komponen_biaya"]);
     const withoutOE = (value: unknown): unknown => {
       if (Array.isArray(value)) return value.map(withoutOE);
       if (value && typeof value === "object")
         return Object.fromEntries(
           Object.entries(value)
-            .filter(([key]) => key !== "ownerEstimate" && key !== "offerSpreadsheet")
+            .filter(([key]) => !added.has(key))
             .map(([key, child]) => [key, withoutOE(child)]),
         );
       return value;

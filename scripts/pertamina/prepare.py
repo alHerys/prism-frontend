@@ -47,8 +47,23 @@ def workbook_cells(path, sheet_name):
     raise ValueError("Sheet sumber tidak tersedia.")
 
 
+def cost_components(sources):
+    """Komponen Biaya tables transcribed locally from the registered Form A5; optional."""
+    path = DATA / "verification/komponen-biaya/komponen-biaya.json"
+    if not path.exists():
+        return {}
+    tables = {}
+    for entry in json.loads(path.read_text())["sources"]:
+        source = sources.get(entry["source_id"])
+        if not source or entry["source_sha256"] != source["sha256"]:
+            raise ValueError("Tabel Komponen Biaya tidak sesuai versi sumber.")
+        tables[entry["source_id"]] = entry["komponen_biaya"]
+    return tables
+
+
 def a5_candidates(sources):
     evidence = json.loads((DATA / "verification/hea-package6a/verification.json").read_text())
+    tables = cost_components(sources)
     results = []
     for original in evidence["sources"]:
         ident = original["source_id"]
@@ -63,8 +78,10 @@ def a5_candidates(sources):
             vendor = review["candidate"]["vendor_name"].replace("PT ", "PT. ", 1)
         fields = [{"field": key, "location": f"Halaman {payload[key]['source']['page']}", "quote": payload[key]["source"]["raw_text"]} for key in original["values"]]
         fields.append({"field": "vendor_name", "location": "Halaman 1", "quote": vendor})
-        warnings = ["Subtotal pada dokumen berbeda dari penjumlahan komponennya. Periksa nilai sumber sebelum menyimpan."] if original["notes"] else []
-        results.append({"sourceId": ident, "candidate": {"sha256": source["sha256"], "vendorName": vendor, "values": original["values"], "sources": fields, "warnings": warnings}})
+        # With a table PRISM compares the printed totals itself and keeps a gap up to Rp5 silent.
+        warnings = ["Subtotal pada dokumen berbeda dari penjumlahan komponennya. Periksa nilai sumber sebelum menyimpan."] if original["notes"] and ident not in tables else []
+        values = {**original["values"], **({"komponen_biaya": tables[ident]} if ident in tables else {})}
+        results.append({"sourceId": ident, "candidate": {"sha256": source["sha256"], "vendorName": vendor, "values": values, "sources": fields, "warnings": warnings}})
     return results, evidence["preferences"]
 
 

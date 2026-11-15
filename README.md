@@ -71,6 +71,19 @@ tetap immutable; penyimpanan identik tidak membuat hasil duplikat. Harga Timpang
 memakai hasil referensi yang disiapkan; koreksi tabel OE/penawaran tidak mengubah
 evaluasi. Data sesi hilang setelah reload.
 
+Bila `../data-pertamina/verification/komponen-biaya/komponen-biaya.json` tersedia,
+katalog memuat tabel Komponen Biaya setiap Form A5 yang hash sumbernya cocok.
+Review Form A5 menampilkan tabel itu di samping PDF. Evaluator mengoreksi Biaya
+Dalam Negeri dan Biaya Luar Negeri; Biaya Total, sub jumlah, HPB, HPJ, jumlah
+barang dan jasa, serta Jumlah Nilai Penawaran dihitung dari angka baris dan KNB.
+HPB dan HPJ hasil hitung itulah yang dipakai HEA, sedangkan angka tercetak tetap
+tersimpan di tabel. Total tercetak yang berbeda lebih dari Rp5 dari hasil hitung
+menjadi peringatan Form A5 yang diakui seperti peringatan lain; selisih sampai Rp5
+tidak diperingatkan. Catatan selisih subtotal dari bukti katalog hanya dipakai
+untuk Form A5 tanpa tabel. Tabel ikut tersimpan pada Form A5 terkonfirmasi serta
+Hasil Evaluasi. Form A5 tanpa tabel tetap memakai lima angka yang diketik. Data
+sintetis memberi tabel hanya untuk Vendor Borneo.
+
 Harga Timpang meminta pilihan vendor terlebih dahulu dan menyimpannya pada URL
 `vendor`. Seluruh vendor tersedia pada pilihan; grafik dan ekspor hanya muncul
 untuk hasil aktif milik vendor tersebut dengan OE/penawaran yang sudah tersimpan.
@@ -213,6 +226,14 @@ setiap field numerik memuat decimal string/null `value`, string/null `quote`,
 dan nomor halaman/null `page`. TKDN berupa rasio 0–1. Frontend memvalidasi respons
 serta hash sumber dan tidak mengganti kegagalan backend dengan hasil palsu.
 Kredensial/model/provider dikonfigurasi di backend pada tahap integrasi berikutnya.
+
+Kandidat boleh memuat `komponen_biaya`; bila tidak ada atau `null`, review memakai
+lima angka. `goods` dan `services` berisi baris `name` (teks tercetak, maksimal 200
+karakter) dengan `domestic`, `foreign`, dan `total`. `printed` memuat `goods`,
+`services`, dan `combined` (masing-masing `domestic`, `foreign`, `total`) serta
+`offer_total`. Setiap angka tabel berbentuk sama dengan field numerik di atas.
+Tabel tanpa baris, tabel yang salah satu angkanya `null`, atau tabel yang tidak
+sesuai bentuk itu dibuang dengan peringatan; lima angka tetap dibaca.
 
 Ekstraksi dipisahkan dari publikasi vendor melalui port application. Sumber asli,
 kandidat, koreksi dan bukti sumber dipertahankan dalam sesi. Nilai impor tidak

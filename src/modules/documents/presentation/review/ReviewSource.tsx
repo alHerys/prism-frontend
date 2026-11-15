@@ -1,7 +1,8 @@
 import { DataTable } from "../../../../shared/ui/data-table";
 import { FileText } from "@phosphor-icons/react/dist/csr/FileText";
 import { money, pct } from "../../../../shared/formatting/display";
-import type { A5Values, DocumentRecord } from "../../domain/models";
+import type { DocumentRecord } from "../../domain/models";
+import { a5Keys } from "../../domain/models";
 import "../../../../shared/styles/focus.css";
 import { SourcePanel } from "../../../../shared/ui/source-panel";
 import { fields } from "../common/review-fields";
@@ -51,13 +52,13 @@ export function ReviewSource({
         </div>
         {d.candidate ? (
           <dl>
-            {Object.entries(d.candidate).map(([key, value]) => (
+            {a5Keys.map((key) => (
               <div key={key} className={`review-source-value${focused === key ? " selected" : ""}`}>
-                <dt>{fields[key as keyof A5Values]}</dt>
+                <dt>{fields[key]}</dt>
                 <dd>
                   {key.startsWith("tkdn")
-                    ? d.sources.find((s) => s.field === key)?.quote || pct(value)
-                    : money(value)}
+                    ? d.sources.find((s) => s.field === key)?.quote || pct(d.candidate![key])
+                    : money(d.candidate![key])}
                 </dd>
               </div>
             ))}

@@ -1,6 +1,8 @@
 // @vitest-environment node
 import { expect, it, vi } from "vitest";
 import { createHEAUseCases } from "./use-cases";
+import { decimalHEACalculator } from "../infrastructure/decimal-calculator";
+import { createSessionScenarios } from "../infrastructure/session-scenarios";
 import type { HEAGateway } from "./ports";
 import type { Procurement } from "../../procurement/domain/models";
 import type { Snapshot } from "../../evaluations/domain/models";
@@ -18,7 +20,15 @@ function setup() {
     confirmPreferences: vi.fn(async () => saved),
     evaluateHEA: vi.fn(async () => ({ id: "result" }) as Snapshot),
   };
-  return { gateway, commands: createHEAUseCases(gateway, async () => {}) };
+  return {
+    gateway,
+    commands: createHEAUseCases(
+      gateway,
+      async () => {},
+      decimalHEACalculator,
+      createSessionScenarios(),
+    ),
+  };
 }
 it("saves and confirms the returned revision before evaluation", async () => {
   const { gateway, commands } = setup();

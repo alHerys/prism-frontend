@@ -1,9 +1,12 @@
 import type { IntakeItem } from "../../domain/intake";
-import type { A5Values } from "../../domain/models";
+import { intakeWarnings } from "../../domain/intake";
+import type { A5Field } from "../../domain/models";
 import type { A5IntakeUseCases } from "../../application/intake-commands";
 import { toPercent, toRatio } from "../../../../shared/formatting/review-input";
 import { CheckCircle } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import { A5ValueFields } from "../common/A5ValueFields";
+import { CostComponentsTable } from "../common/CostComponentsTable";
+import { editedWarnings } from "../common/cost-totals";
 
 export function A5IntakeEditor({
   item,
@@ -33,7 +36,7 @@ export function A5IntakeEditor({
     tkdn_jasa: item.values.tkdn_jasa ? toPercent(item.values.tkdn_jasa) : "",
   };
   const displayed = { ...item.values, ...percent };
-  function changeValue(key: keyof A5Values, value: string) {
+  function changeValue(key: A5Field, value: string) {
     if (key === "tkdn_barang" || key === "tkdn_jasa") {
       let ratio: string;
       try {
@@ -48,6 +51,9 @@ export function A5IntakeEditor({
     } else onEdit({ values: { ...item.values, [key]: value } });
   }
   const fixed = item.phase === "confirmed" || item.phase === "skipped";
+  const warnings = item.candidate
+    ? editedWarnings(() => intakeWarnings(item), item.candidate.warnings)
+    : [];
   return (
     <section className="panel review-editor a5-intake-editor">
       <div className="panel-header">
@@ -105,10 +111,20 @@ export function A5IntakeEditor({
               onChange={changeValue}
               idPrefix="intake-"
             />
-            {item.candidate.warnings.length > 0 && (
+            {item.values.komponen_biaya && (
+              <CostComponentsTable
+                table={item.values.komponen_biaya}
+                extracted={item.candidate.values.komponen_biaya}
+                knb={item.values.knb}
+                onChange={(komponen_biaya) =>
+                  onEdit({ values: { ...item.values, komponen_biaya } })
+                }
+              />
+            )}
+            {warnings.length > 0 && (
               <div className="alert review-warning">
                 <strong>Perlu diperiksa</strong>
-                {item.candidate.warnings.map((w, i) => (
+                {warnings.map((w, i) => (
                   <p key={i}>{w}</p>
                 ))}
                 {!saveConfirms && (
@@ -156,7 +172,7 @@ export function A5IntakeEditor({
                   disabled={
                     pending ||
                     item.publishing ||
-                    (!saveConfirms && item.candidate.warnings.length > 0 && !item.acknowledged)
+                    (!saveConfirms && warnings.length > 0 && !item.acknowledged)
                   }
                   onClick={onConfirm}
                 >

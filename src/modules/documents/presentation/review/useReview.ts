@@ -5,7 +5,7 @@ import { useLocation, useNavigate, useParams } from "react-router";
 import { useDocumentsCommands, useDocumentsData } from "../binding";
 
 import { toPercent, toRatio } from "../../../../shared/formatting/review-input";
-import type { A5Values, DocumentRecord } from "../../domain/models";
+import type { A5Field, A5Values, CostComponents, DocumentRecord } from "../../domain/models";
 import type { PricePair } from "../../../price-deviation/domain/models";
 import { useToast } from "../../../../shared/ui/toast-provider";
 import { useConfirmOnExit } from "../common/useConfirmOnExit";
@@ -66,8 +66,13 @@ export function useReview(): ReviewModel {
           : `/pengadaan/${id}?tab=ringkasan`),
     );
   };
-  function changeValue(key: keyof A5Values, value: string) {
+  function changeValue(key: A5Field, value: string) {
     setValues((v) => (v ? { ...v, [key]: value } : v));
+    setDirty(true);
+    setAck(false);
+  }
+  function changeCostComponents(table: CostComponents) {
+    setValues((v) => (v ? { ...v, komponen_biaya: table } : v));
     setDirty(true);
     setAck(false);
   }
@@ -163,6 +168,7 @@ export function useReview(): ReviewModel {
       setDirty,
       failure,
       changeValue,
+      changeCostComponents,
       save,
       editPair,
     },

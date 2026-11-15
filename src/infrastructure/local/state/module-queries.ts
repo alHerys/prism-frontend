@@ -30,7 +30,8 @@ function selectDocuments(state: LocalState): DocumentsData {
     vendors: state.vendors,
   };
 }
-function selectHea(state: LocalState): HEAData {
+/** Skenario Tersimpan live in their own session store and are joined in by the runtime. */
+function selectHea(state: LocalState): Omit<HEAData, "scenarios"> {
   return {
     documents: Object.freeze(
       state.documents.map((document) => Object.freeze(toDocument(document))),

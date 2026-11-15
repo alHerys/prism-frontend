@@ -1,5 +1,5 @@
 import type { A5PublicationPort } from "../../../modules/documents/application/intake-ports";
-import { validateIntakeDraft } from "../../../modules/documents/domain/intake";
+import { intakeWarnings, validateIntakeDraft } from "../../../modules/documents/domain/intake";
 import { vendorNameKey } from "../../../shared/kernel/vendor-name";
 import { DomainError, copy } from "../../../shared/kernel/validation";
 import { toLocalDocument } from "../documents/document-mapping";
@@ -99,7 +99,7 @@ export function createA5Publication(
           candidateVendorName: entry.candidate.vendorName,
           candidate: copy(entry.candidate.values),
           reviewed: copy(entry.values),
-          warnings: copy(entry.candidate.warnings),
+          warnings: intakeWarnings(entry),
           acknowledged: entry.acknowledged,
           sources: copy(entry.candidate.sources),
           groups: [],

@@ -89,8 +89,19 @@ test("local HEA follows saved A5/preferences and reports the saved values", asyn
   expect(initial.getWorksheet("Perhitungan HEA")).toBeDefined();
   await oldRow.getByRole("link").click();
   await openFields(page);
-  const edited = (BigInt(catalog!.a5[0].candidate.values.hpb) * 2n).toString();
-  await page.getByLabel("Harga Penawaran Barang", { exact: true }).fill(edited);
+  // With a Komponen Biaya table, HPB and HPJ are the sums of its lines, corrected through them.
+  const values = catalog!.a5[0].candidate.values;
+  const lines = values.komponen_biaya;
+  const sum = (group: { domestic: string; foreign: string }[]) =>
+    group.reduce((total, line) => total + BigInt(line.domestic) + BigInt(line.foreign), 0n);
+  if (lines)
+    await page
+      .getByLabel(`Biaya Dalam Negeri ${lines.goods[0].name}`, { exact: true })
+      .fill((BigInt(lines.goods[0].domestic) + 1000000n).toString());
+  else
+    await page
+      .getByLabel("Harga Penawaran Barang", { exact: true })
+      .fill((BigInt(values.hpb) * 2n).toString());
   await page.getByRole("button", { name: "Simpan", exact: true }).click();
   await expect(page.getByRole("dialog", { name: /Konfirmasi/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Kembali ke pengadaan", exact: true }).click();
@@ -100,11 +111,9 @@ test("local HEA follows saved A5/preferences and reports the saved values", asyn
   await page.getByLabel("Preferensi barang (%)").fill("0");
   await page.getByLabel("Preferensi jasa (%)").fill("0");
   await page.getByRole("button", { name: "Simpan", exact: true }).click();
-  const expected = (
-    BigInt(edited) +
-    BigInt(catalog!.a5[0].candidate.values.hpj) +
-    BigInt(catalog!.a5[0].candidate.values.knb)
-  ).toString();
+  const hpb = lines ? sum(lines.goods) + 1000000n : BigInt(values.hpb) * 2n;
+  const hpj = lines ? sum(lines.services) : BigInt(values.hpj);
+  const expected = (hpb + hpj + BigInt(values.knb)).toString();
   await expect(
     table.getByRole("row").filter({ hasText: vendor }).locator("td.numeric"),
   ).toHaveAttribute("title", expected);
@@ -254,3 +263,155 @@ test("price vendor selection prevents another supplier inheriting the prepared r
   await expect(page.getByRole("figure")).toHaveCount(3);
   await expect(page).not.toHaveURL(/hasil=/);
 });
+
+// What-if reads the latest Hasil Evaluasi HEA, which reads the reviewed Komponen Biaya table.
+const whatIfSizes = [
+  { width: 1366, height: 768 },
+  { width: 1920, height: 1080 },
+];
+const fitsWidth = (page: Page) =>
+  expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    .toBe(true);
+const grouped = (whole: bigint) => whole.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+async function openWhatIfList(page: Page) {
+  await page.getByRole("link", { name: "Semua pengadaan", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Pengadaan" })).toBeVisible();
+  const link = page.getByRole("link", { name: "What-if", exact: true });
+  if (!(await link.isVisible()))
+    await page.getByRole("button", { name: "Buka navigasi", exact: true }).click();
+  await link.click();
+  await expect(page).toHaveURL(/\/what-if$/);
+}
+
+for (const viewport of whatIfSizes)
+  test.describe(`What-if ${viewport.width}×${viewport.height}`, () => {
+    test.use({ viewport });
+    test("reviewed Komponen Biaya flows through HEA into a saved What-if scenario", async ({
+      page,
+    }, info) => {
+      test.skip(info.project.name === "pertamina-phone", "What-if has no phone layout.");
+      await page.goto(`${complete}?tab=hea`);
+      const board = page.getByRole("table", { name: "Leaderboard HEA", exact: true });
+      const rows = board.locator("tbody tr");
+      await expect(rows).toHaveCount(2);
+      await expect(rows.nth(0).getByRole("cell").first()).toHaveText("1");
+      const leader = (await rows.nth(0).locator("strong").innerText()).trim();
+      const runnerUp = (await rows.nth(1).locator("strong").innerText()).trim();
+      const hea = (vendor: string) =>
+        board.getByRole("row").filter({ hasText: vendor }).locator("td.numeric");
+      const heaBefore = (await hea(runnerUp).getAttribute("title"))!;
+      const table = (vendor: string) =>
+        catalog!.a5.find((a5) => a5.candidate.vendorName === vendor)?.candidate.values
+          .komponen_biaya;
+      expect(table(leader), "Komponen Biaya missing from the local catalog").toBeDefined();
+      expect(table(runnerUp), "Komponen Biaya missing from the local catalog").toBeDefined();
+
+      // Review: correct one Komponen Biaya line of the runner-up, so its HEA goes up.
+      const line = table(runnerUp)!.goods[0];
+      const corrected = BigInt(line.domestic) + 1_000_000n;
+      await board.getByRole("row").filter({ hasText: runnerUp }).getByRole("link").click();
+      await openFields(page);
+      const review = page.getByRole("table", { name: "Komponen Biaya", exact: true });
+      await expect(review).toBeVisible();
+      await review
+        .getByLabel(`Biaya Dalam Negeri ${line.name}`, { exact: true })
+        .fill(corrected.toString());
+      await page.getByRole("button", { name: "Simpan", exact: true }).click();
+      await expect(page.getByRole("dialog", { name: /Konfirmasi/ })).toHaveCount(0);
+      await fitsWidth(page);
+      await page.screenshot({ path: info.outputPath("what-if-review.png") });
+      await page.getByRole("button", { name: "Kembali ke pengadaan", exact: true }).click();
+
+      // HEA: the leaderboard follows the corrected table; the ranking stays.
+      await expect(hea(runnerUp)).not.toHaveAttribute("title", heaBefore);
+      const heaAfter = (await hea(runnerUp).getAttribute("title"))!;
+      expect(Number(heaAfter)).toBeGreaterThan(Number(heaBefore));
+      await expect(rows.nth(0)).toContainText(leader);
+
+      // What-if from the Pengadaan page starts from that Hasil Evaluasi HEA.
+      await page.getByRole("link", { name: "What-if", exact: true }).click();
+      await expect(page).toHaveURL(/\/what-if\/proc-pertamina-complete\?dari=pengadaan$/);
+      const pickVendor = async (vendor: string) => {
+        await page.getByRole("button", { name: "Pilih Vendor", exact: true }).click();
+        await page.getByRole("option", { name: vendor, exact: true }).click();
+        await expect(page.getByRole("table", { name: `Form A5 ${vendor}` })).toBeVisible();
+      };
+      const lineCells = (vendor: string, name: string) =>
+        page
+          .getByRole("table", { name: `Form A5 ${vendor}` })
+          .getByRole("row")
+          .filter({ has: page.getByRole("rowheader", { name, exact: true }) })
+          .first()
+          .locator("td.what-if-cell");
+      await pickVendor(runnerUp);
+      await expect(lineCells(runnerUp, line.name).first()).toHaveText(grouped(corrected));
+
+      // Change one cell: the leader's first Barang line grows past the runner-up's HEA.
+      const summary = page.getByRole("region", { name: "Ringkasan Vendor terpilih" });
+      const ranking = page.getByRole("region", { name: "Peringkat Vendor" });
+      const [startOrder, simulatedOrder] = [0, 1].map((n) =>
+        ranking.getByRole("list").nth(n).getByRole("listitem"),
+      );
+      await pickVendor(leader);
+      await expect(summary).toContainText("Tidak ada");
+      await expect(simulatedOrder.first()).toContainText(leader);
+      const pushed = 2n * BigInt(heaAfter.split(".")[0]) + 1_000_000n;
+      await lineCells(leader, table(leader)!.goods[0].name).first().getByRole("button").click();
+      await page.getByRole("textbox", { name: /^Nilai baru/ }).fill(pushed.toString());
+      await expect(simulatedOrder.first()).toContainText(runnerUp);
+      await expect(startOrder.first()).toContainText(leader);
+      await expect(ranking.getByLabel("turun", { exact: true })).toHaveCount(1);
+      await expect(ranking.getByLabel("naik", { exact: true })).toHaveCount(1);
+      await expect(summary).not.toContainText("Tidak ada");
+      await fitsWidth(page);
+      await page.screenshot({ path: info.outputPath("what-if-simulation.png") });
+
+      // Save it: the scenario becomes a read-only tab on this page.
+      const name = "Alur review HEA";
+      const note = "Uji alur browser";
+      await page.getByRole("button", { name: "Simpan skenario", exact: true }).click();
+      const dialog = page.getByRole("dialog", { name: "Simpan skenario" });
+      await dialog.getByLabel("Nama").fill(name);
+      await dialog.getByLabel("Catatan (opsional)").fill(note);
+      await dialog.getByRole("button", { name: "Simpan", exact: true }).click();
+      await expect(dialog).toBeHidden();
+      await expect(
+        page.getByRole("status").filter({ hasText: "Skenario tersimpan" }),
+      ).toBeVisible();
+      const tab = page.getByRole("tab", { name });
+      await expect(tab).toBeVisible();
+      await tab.click();
+      await expect(tab).toHaveAttribute("aria-selected", "true");
+      await expect(page.getByRole("button", { name: "Lanjutkan dari sini" })).toBeVisible();
+      await expect(simulatedOrder.first()).toContainText(runnerUp);
+      await fitsWidth(page);
+      await page.screenshot({ path: info.outputPath("what-if-scenario-tab.png") });
+
+      // Saved, so Kembali returns to the Pengadaan page without asking.
+      await page.getByRole("button", { name: "Kembali", exact: true }).click();
+      await expect(page).toHaveURL(/\/pengadaan\/proc-pertamina-complete\?tab=hea$/);
+      await expect(board).toBeVisible();
+
+      // The What-if list finds it by name, grouped under its Pengadaan.
+      await openWhatIfList(page);
+      const list = page.getByRole("region", { name: "Daftar What-if" });
+      await list.getByLabel("Cari Pengadaan atau Skenario Tersimpan").fill(name);
+      await expect(list.locator(".what-if-count")).toHaveText("1 pengadaan · 1 Skenario Tersimpan");
+      const listed = list.locator("tbody tr");
+      await expect(listed).toHaveCount(2);
+      await expect(listed.nth(0)).toContainText("PGD-003");
+      await expect(listed.nth(1)).toHaveClass(/what-if-scenario-row/);
+      await expect(listed.nth(1)).toContainText(name);
+      await expect(listed.nth(1)).toContainText(note);
+      await expect(listed.nth(1)).toContainText(`Peringkat 1: ${runnerUp}`);
+      await expect(listed.nth(1)).not.toContainText("Dibuat dari Hasil Evaluasi lama");
+      await fitsWidth(page);
+      await page.screenshot({ path: info.outputPath("what-if-list.png") });
+      await listed
+        .nth(1)
+        .getByRole("link", { name: `Buka ${name}` })
+        .click();
+      await expect(page.getByRole("tab", { name })).toHaveAttribute("aria-selected", "true");
+    });
+  });

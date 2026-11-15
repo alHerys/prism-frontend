@@ -1,0 +1,252 @@
+/* ---------- Skenario Tersimpan: topbar actions, tabs, "Lainnya" menu, dialogs ---------- */
+.what-if-primary {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--prism-color-surface);
+  border-radius: var(--prism-radius-control);
+  background: var(--prism-color-surface);
+  color: var(--prism-color-brand);
+  font: inherit;
+  font-weight: var(--prism-text-panel-weight);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.what-if-primary:hover:not(:disabled) {
+  background: var(--prism-color-selected);
+}
+
+.what-if-primary:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.what-if-primary:focus-visible {
+  outline: 2px solid var(--prism-color-on-brand);
+  outline-offset: 2px;
+}
+
+.what-if-old-status {
+  padding: 4px 10px;
+  border-radius: var(--prism-radius-pill);
+  background: var(--prism-color-pending-soft);
+  color: var(--prism-color-pending);
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
+  font-weight: var(--prism-text-panel-weight);
+  white-space: nowrap;
+}
+
+/* The tabs shown must not hold the panel wider than the window, or they would never refit. */
+.what-if-results {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.what-if-tabs {
+  position: relative;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.what-if-tablist {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  gap: 4px;
+  min-width: 0;
+}
+
+.what-if-tab.is-scenario {
+  min-width: 0;
+  padding: 0;
+}
+
+.what-if-tab.is-scenario.is-active {
+  border-bottom-color: var(--prism-color-brand);
+  color: var(--prism-color-brand);
+}
+
+.what-if-tab.is-scenario > [role="tab"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 260px;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--prism-text-panel-weight);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.what-if-tab.is-scenario.is-active > [role="tab"] {
+  padding-right: 4px;
+}
+
+.what-if-tab-lock {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+}
+
+.what-if-tab-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.what-if-tab-remove,
+.what-if-scenario-remove {
+  display: grid;
+  flex: none;
+  place-items: center;
+  padding: 4px;
+  border: 0;
+  border-radius: var(--prism-radius-control);
+  background: transparent;
+  color: var(--prism-color-muted);
+  cursor: pointer;
+}
+
+.what-if-tab-remove {
+  margin-right: 6px;
+}
+
+.what-if-scenario-remove {
+  margin-top: 4px;
+  padding: 6px;
+}
+
+.what-if-tab-remove:hover,
+.what-if-scenario-remove:hover {
+  background: var(--prism-color-error-soft);
+  color: var(--prism-color-error);
+}
+
+.what-if-more {
+  position: relative;
+  flex: none;
+  padding-bottom: 6px;
+}
+
+.what-if-more-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--prism-color-line);
+  border-radius: var(--prism-radius-control);
+  background: var(--prism-color-surface);
+  color: var(--prism-color-ink);
+  font: inherit;
+  font-weight: var(--prism-text-panel-weight);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.what-if-more-trigger:hover,
+.what-if-more-trigger[data-state="open"] {
+  background: var(--prism-color-selected);
+}
+
+.what-if-more-menu {
+  position: absolute;
+  top: calc(100% - 2px);
+  right: 0;
+  z-index: 40;
+  width: 340px;
+  max-height: 420px;
+  overflow: auto;
+  padding: 4px 0;
+  border: 1px solid var(--prism-color-line);
+  border-radius: var(--prism-radius-control);
+  background: var(--prism-color-surface);
+  box-shadow: var(--prism-shadow-floating);
+}
+
+.what-if-more-menu ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.what-if-more-menu li {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 2px 6px;
+}
+
+.what-if-more-open {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px;
+  border: 0;
+  border-radius: var(--prism-radius-control);
+  background: transparent;
+  color: var(--prism-color-ink);
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.what-if-more-open:is(:hover, :focus-visible) {
+  background: var(--prism-color-selected);
+}
+
+.what-if-more-open strong {
+  font-weight: var(--prism-text-panel-weight);
+}
+
+.what-if-more-open .what-if-status {
+  align-self: flex-start;
+}
+
+.what-if-scenario-when {
+  color: var(--prism-color-muted);
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
+}
+
+.what-if-scenario-note {
+  color: var(--prism-color-ink);
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
+}
+
+/* Every tab drawn once more out of sight, to measure how many fit; it takes no room. */
+.what-if-tabs-ruler {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.what-if-tabs-ruler > div {
+  display: flex;
+  width: max-content;
+}
+
+.what-if-tabs-ruler > div > * {
+  flex: none;
+}
+
+.what-if-save-form {
+  display: grid;
+  gap: 12px;
+}
+
+.what-if-save-form .modal-actions {
+  margin-top: 4px;
+}
