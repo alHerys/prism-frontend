@@ -1,13 +1,24 @@
 import { test, expect } from "@playwright/test";
+import { JETTY, reviewPath } from "./helpers/synthetic";
 
 test("simplified review and vendor headers fit all layout boundaries with readable icon returns", async ({
   page,
+  context,
 }, info) => {
+  // Nine widths of four to six page loads each.
+  test.slow();
+  // An unreviewed Form A5 and Penawaran of the running Pengadaan, and its Vendor's documents.
+  const { lumut } = JETTY.vendors;
+  const routes = {
+    vendor: `/pengadaan/${JETTY.id}/vendor/${lumut.id}`,
+    "review-a5": await reviewPath(context, JETTY.id, lumut.a5, lumut.id),
+    "review-offer": await reviewPath(context, JETTY.id, lumut.offer, lumut.id),
+  };
   await page.clock.setFixedTime(new Date("2026-10-11T02:00:00Z"));
   for (const width of [390, 639, 640, 1023, 1024, 1090, 1199, 1200, 1521]) {
     await page.setViewportSize({ width, height: 842 });
-    for (const route of ["vendor/vendor-nusa", "review/doc-21", "review/doc-24"]) {
-      await page.goto("/pengadaan/proc-terminal/" + route);
+    for (const [route, url] of Object.entries(routes)) {
+      await page.goto(url);
       const back = route.startsWith("review")
         ? page.locator(".review-back")
         : page.getByRole("button", { name: "Tutup dokumen vendor", exact: true });
@@ -26,7 +37,7 @@ test("simplified review and vendor headers fit all layout boundaries with readab
           page.locator(".review-source .evidence,.review-save-state,.review-document-identity p"),
         ).toHaveCount(0);
         await expect(page.getByText("Periksa pasangan", { exact: true })).toHaveCount(0);
-        if (route === "review/doc-21") {
+        if (route === "review-a5") {
           await expect(page.locator(".review-source")).toBeVisible();
           const openValues = page.getByRole("button", { name: "Periksa nilai", exact: true });
           if (await openValues.count()) await openValues.click();
@@ -44,18 +55,18 @@ test("simplified review and vendor headers fit all layout boundaries with readab
       await page.evaluate(() => document.fonts.ready);
       if (width === 390 || width === 1521)
         await page.screenshot({
-          path: info.outputPath(`${route.replaceAll("/", "-")}-${width}.png`),
+          path: info.outputPath(`${route}-${width}.png`),
           fullPage: true,
           animations: "disabled",
           mask: [page.locator("iframe")],
         });
-      if (route === "review/doc-21" && width === 390) {
+      if (route === "review-a5" && width === 390) {
         await page.screenshot({
           path: info.outputPath("review-editor-390.png"),
           animations: "disabled",
         });
       }
-      if (route === "vendor/vendor-nusa") {
+      if (route === "vendor") {
         await back.click();
         await expect(page).toHaveURL(/\?tab=ringkasan$/);
       }
@@ -81,7 +92,7 @@ test("simplified review and vendor headers fit all layout boundaries with readab
       await page.keyboard.press("Escape");
       await expect(trigger).toBeFocused();
     }
-    await page.goto("/pengadaan/proc-terminal?tab=dokumen");
+    await page.goto(`/pengadaan/${JETTY.id}?tab=dokumen`);
     await expect(page).toHaveURL(/\?tab=ringkasan$/);
     const overview = page.locator(".procurement-summary-layout");
     await expect(overview.locator("> section").first()).toContainText("Owner Estimate (OE)");

@@ -1,7 +1,8 @@
 import { test, expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import path from "node:path";
-const vendorDocumentRoute = "/pengadaan/proc-terminal/vendor/vendor-nusa";
+import { JETTY } from "./helpers/synthetic";
+const vendorDocumentRoute = `/pengadaan/${JETTY.id}/vendor/${JETTY.vendors.karang.id}`;
 async function exercise(page: Page, table: Locator) {
   const body = await table.locator("tbody").innerText();
   const buttons = table.locator("th .table-sort");
@@ -46,7 +47,7 @@ test("all production table surfaces expose working sorting and bounded filter me
   await expect
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     .toBe(true);
-  await page.goto("/pengadaan/proc-terminal?tab=ringkasan");
+  await page.goto(`/pengadaan/${JETTY.id}?tab=ringkasan`);
   await page.getByRole("button", { name: "Tabel", exact: true }).click();
   const vendors = page.getByRole("table", { name: "vendor", exact: true });
   await expect(vendors).toBeVisible();

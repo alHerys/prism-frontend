@@ -73,6 +73,12 @@ warning acknowledgement, explicit price groups, partial results, real upload
 failure/recovery, dirty navigation save/discard, Radix keyboard focus trapping,
 reduced and active motion, and real procurement search/sort/pagination.
 
+`synthetic-flows.spec.ts` (run by `npm run test:desktop`) walks the synthetic Pengadaan:
+the list search and sort, HEA with two Vendors Seri, What-if from a zero-change Titik Awal
+to an unreachable Harga Target and Preferensi at the TKDN Barang threshold, and Harga
+Timpang per Bab with the exact 110% and Rp0 items. Tests read document routes from the
+app's links (`tests/helpers/synthetic.ts`) instead of fixed document IDs.
+
 For final verification prefer the built Vite preview, so development hot reload
 cannot reset the prepared in-memory state during a flow. After starting Storybook
 at port 6006, `npm run test:storybook:browser` runs a separate smoke suite over all

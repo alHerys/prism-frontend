@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { FIRE, JETTY, SYNTHETIC } from "./helpers/synthetic";
 
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-10-11T02:00:00Z"));
@@ -6,6 +7,12 @@ test.beforeEach(async ({ page }) => {
 test("requested composition and honest metric states fit desktop and breakpoint boundaries", async ({
   page,
 }, info) => {
+  // The active count is the number of Pengadaan the list shows: the synthetic ones and Bank Data OE.
+  await page.goto("/pengadaan");
+  const listed = page.locator(".procurement-list-count");
+  await expect(listed).toHaveText(/^\d+ pengadaan$/);
+  const total = parseInt(await listed.innerText());
+  expect(total).toBeGreaterThan(SYNTHETIC.length);
   await page.goto("/");
   await expect(
     page.getByRole("region", { name: "Lanjutkan pengadaan", exact: true }),
@@ -16,7 +23,7 @@ test("requested composition and honest metric states fit desktop and breakpoint 
   await expect(page.locator(".dashboard-metric")).toHaveCount(3);
   await expect(page.getByText("Pengadaan Selesai", { exact: true })).toHaveCount(0);
   const metric = page.locator(".dashboard-metric").filter({ hasText: "Pengadaan aktif" });
-  await expect(metric.locator("dd")).toHaveText("3");
+  await expect(metric.locator("dd")).toHaveText(String(total));
   await expect(page.locator(".dashboard-metric dt")).toHaveText([
     "Pengadaan aktif",
     "Perlu ditinjau",
@@ -58,7 +65,13 @@ test("requested composition and honest metric states fit desktop and breakpoint 
   const icons = await page
     .locator(".dashboard-activity-icon svg")
     .evaluateAll((elements) => elements.map((e) => e.innerHTML));
-  expect(new Set(icons).size).toBe(4);
+  // The newest activity is the running Pengadaan's uploads: one kind of event, so one icon. The
+  // history page checks that different kinds of event get different icons.
+  await expect(page.locator(".dashboard-activity li a")).toHaveText(
+    Array.from({ length: 4 }, () => /selesai dibaca$/),
+  );
+  expect(icons).toHaveLength(4);
+  expect(new Set(icons).size).toBe(1);
   for (const width of [1256, 1538, 1071, 1024, 1023, 985, 640, 639, 390]) {
     await page.setViewportSize({ width, height: 842 });
     const activity = await page.locator(".dashboard-activity").boundingBox();
@@ -102,6 +115,8 @@ test("adding a real procurement increments the workspace count and preserves dri
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
   const metric = page.locator(".dashboard-metric").filter({ hasText: "Pengadaan aktif" });
+  await expect(metric.locator("dd")).toHaveText(/^\d+$/);
+  const before = Number(await metric.locator("dd").innerText());
   await page
     .locator("#page-header-actions")
     .getByRole("link", { name: "Tambah pengadaan", exact: true })
@@ -115,7 +130,7 @@ test("adding a real procurement increments the workspace count and preserves dri
   ).toBeVisible();
   await page.keyboard.press("g");
   await page.keyboard.press("d");
-  await expect(metric.locator("dd")).toHaveText("4");
+  await expect(metric.locator("dd")).toHaveText(String(before + 1));
   await page.locator(".dashboard-activity li").first().getByRole("link").click();
   await expect(
     page.getByRole("heading", { name: "Pengadaan statistik nyata", exact: true }),
@@ -144,7 +159,9 @@ test("the procurement list keeps its filter above the table with compact rows", 
   expect(triggerBox!.y + triggerBox!.height).toBeLessThanOrEqual(tableBox!.y);
   expect(searchBox!.y + searchBox!.height).toBeLessThanOrEqual(tableBox!.y);
   const rows = table.locator("tbody tr");
-  await expect(rows).toHaveCount(3);
+  const total = parseInt(await panel.locator(".procurement-list-count").innerText());
+  expect(total).toBeGreaterThan(SYNTHETIC.length);
+  await expect(rows).toHaveCount(Math.min(total, 10));
   for (const row of await rows.all()) {
     const height = (await row.boundingBox())!.height;
     expect(height).toBeGreaterThanOrEqual(44);
@@ -182,7 +199,12 @@ test("the procurement list relies on its table search, counts honestly and opens
   const table = panel.getByRole("table");
   const search = panel.getByRole("textbox", { name: "Cari pengadaan", exact: true });
   const count = panel.locator(".procurement-list-count");
-  await expect(table.locator("tbody tr")).toHaveCount(3);
+  await expect(count).toHaveText(/^\d+ pengadaan$/);
+  const total = parseInt(await count.innerText());
+  // The synthetic Pengadaan and the Bank Data OE Pengadaan, on the first page of ten.
+  expect(total).toBeGreaterThan(SYNTHETIC.length);
+  const shown = Math.min(total, 10);
+  await expect(table.locator("tbody tr")).toHaveCount(shown);
   await expect(page.getByRole("search")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Buka profil ruang kerja" })).toBeVisible();
 
@@ -192,16 +214,19 @@ test("the procurement list relies on its table search, counts honestly and opens
   await page.keyboard.press("/");
   await expect(search).toBeFocused();
 
-  await expect(count).toHaveText("3 pengadaan");
-  await search.fill("Penggantian Jalur Pipa");
+  await expect(count).toHaveText(`${total} pengadaan`);
+  // Two synthetic Pengadaan are repairs.
+  await search.fill("Perbaikan");
   await expect(table.locator("tbody tr")).toHaveCount(2);
   await expect(count).toHaveText("2 pengadaan");
+  for (const name of [FIRE.name, JETTY.name])
+    await expect(table.getByRole("link", { name, exact: true })).toBeVisible();
   await search.fill("tidak ada yang cocok");
   await expect(panel.getByText("Pengadaan tidak ditemukan", { exact: true })).toBeVisible();
   await expect(count).toHaveCount(0);
   await expect(panel.getByText(/\d+ pengadaan$/)).toHaveCount(0);
   await search.fill("");
-  await expect(table.locator("tbody tr")).toHaveCount(3);
+  await expect(table.locator("tbody tr")).toHaveCount(shown);
 
   // A click anywhere on the row and Enter on its link reach the same page, with no new Tab stop.
   const row = table.locator("tbody tr").first();
@@ -222,7 +247,9 @@ test("the pagination row wraps so the next page stays reachable on a phone with 
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/pengadaan");
   const panel = page.getByRole("region", { name: "Daftar pengadaan", exact: true });
-  await expect(panel.getByRole("table").locator("tbody tr")).toHaveCount(3);
+  await expect(panel.getByRole("table").locator("tbody tr").first()).toBeVisible();
+  const total = parseInt(await panel.locator(".procurement-list-count").innerText());
+  await expect(panel.getByRole("table").locator("tbody tr")).toHaveCount(Math.min(total, 10));
   await page.addStyleTag({ content: "html { font-size: 200%; }" });
   const next = panel.getByRole("button", { name: "Selanjutnya", exact: true });
   await next.scrollIntoViewIfNeeded();

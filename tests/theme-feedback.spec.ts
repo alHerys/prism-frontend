@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
-const vendorDocumentRoute = "/pengadaan/proc-terminal/vendor/vendor-nusa";
+import { JETTY, PIPELINE, reviewPath } from "./helpers/synthetic";
+const vendorDocumentRoute = `/pengadaan/${JETTY.id}/vendor/${JETTY.vendors.lumut.id}`;
 async function ready(page: Page, route: string) {
   await page.goto(route);
   if (route === vendorDocumentRoute) {
@@ -87,7 +88,14 @@ test("one fixed palette applies and an older saved Forest colour is ignored", as
 });
 test("every route keeps one palette under any older saved colour with fixed semantic badges", async ({
   page,
+  context,
 }, info) => {
+  const review = await reviewPath(
+    context,
+    JETTY.id,
+    JETTY.vendors.lumut.a5,
+    JETTY.vendors.lumut.id,
+  );
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   let statuses: unknown;
@@ -144,11 +152,11 @@ test("every route keeps one palette under any older saved colour with fixed sema
       await expect(label).toHaveCSS("background-color", tokens.selected);
     await page.keyboard.press("Escape");
     for (const route of [
-      "/pengadaan/proc-showcase?tab=hea",
-      "/pengadaan/proc-showcase?tab=harga",
-      "/pengadaan/proc-terminal?tab=riwayat",
-      "/pengadaan/proc-terminal/vendor/vendor-nusa",
-      "/pengadaan/proc-terminal/review/doc-21",
+      `/pengadaan/${PIPELINE.id}?tab=hea`,
+      `/pengadaan/${PIPELINE.id}?tab=harga`,
+      `/pengadaan/${JETTY.id}?tab=riwayat`,
+      vendorDocumentRoute,
+      review,
       "/bank",
       "/riwayat",
       "/pengaturan",

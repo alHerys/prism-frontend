@@ -2,9 +2,12 @@ import { test, expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
+import { PIPELINE } from "./helpers/synthetic";
+
+const { tanjung } = PIPELINE.vendors;
 
 async function pdfs(names: string[]) {
-  const bytes = await readFile("public/files/Form-A5-Nusa.pdf");
+  const bytes = await readFile(`public/files/${tanjung.a5}`);
   return names.map((name, index) => ({
     name,
     mimeType: "application/pdf",
@@ -86,7 +89,7 @@ test("one primary add action opens a multi-PDF drop dialog and cancellation pres
   page,
 }, info) => {
   const calls = await backend(page);
-  await page.goto("/pengadaan/proc-showcase?tab=ringkasan");
+  await page.goto(`/pengadaan/${PIPELINE.id}?tab=ringkasan`);
   const panel = page.getByRole("region", { name: "Identitas dan vendor", exact: true });
   const add = panel.getByRole("button", { name: "Tambah vendor", exact: true });
   await expect(add).toHaveCount(1);
@@ -106,7 +109,7 @@ test("one primary add action opens a multi-PDF drop dialog and cancellation pres
   await page.screenshot({ path: info.outputPath("add-vendor-upload.png") });
   await popup.getByRole("button", { name: "Tutup unggahan vendor", exact: true }).click();
   await expect(add).toBeFocused();
-  await expect(page.locator(".procurement-vendor-card")).toHaveCount(2);
+  await expect(page.locator(".procurement-vendor-card")).toHaveCount(4);
   expect(calls).toEqual([]);
   await add.click();
   await page.keyboard.press("Escape");
@@ -186,46 +189,44 @@ test("conflicts require a choice, replacing an A5 preserves the vendor offer, re
   const calls = await backend(
     page,
     {
-      "New-Nusa.pdf": "PT Nusa Teknik Mandiri",
-      "Other-Nusa.pdf": "PT Nusa Teknik Mandiri",
+      "New-Tanjung.pdf": tanjung.name,
+      "Other-Tanjung.pdf": tanjung.name,
       "Retry-2.pdf": "PT Vendor 2",
     },
     "Retry-2.pdf",
   );
-  await page.goto("/pengadaan/proc-showcase?tab=ringkasan");
-  await selectPdfs(page, await pdfs(["New-Nusa.pdf", "Other-Nusa.pdf", "Retry-2.pdf"]));
+  await page.goto(`/pengadaan/${PIPELINE.id}?tab=ringkasan`);
+  await selectPdfs(page, await pdfs(["New-Tanjung.pdf", "Other-Tanjung.pdf", "Retry-2.pdf"]));
   const conflict = page.getByRole("dialog", { name: "Pilih Form A5 yang digunakan" });
   await expect(conflict).toBeVisible();
   await expect(conflict.getByRole("button", { name: "Gunakan pilihan" })).toBeDisabled();
-  await conflict.getByText("New-Nusa.pdf", { exact: true }).click();
+  await conflict.getByText("New-Tanjung.pdf", { exact: true }).click();
   await page.screenshot({ path: info.outputPath("conflict-selection.png"), fullPage: false });
   await conflict.getByRole("button", { name: "Gunakan pilihan" }).click();
   await drawer(page);
-  await expect(page.getByText(/Mengganti Form-A5-Nusa.pdf/)).toBeVisible();
+  await expect(page.getByText(`Mengganti ${tanjung.a5}`, { exact: false })).toBeVisible();
   await page.getByRole("tab").filter({ hasText: "Gagal" }).click();
   await page.getByRole("button", { name: "Coba lagi", exact: true }).click();
   await expect(page.getByLabel("Nama vendor", { exact: true })).toHaveValue("PT Vendor 2");
   await confirm(page);
   await page
     .getByRole("tab")
-    .filter({ hasText: "PT Nusa Teknik Mandiri" })
+    .filter({ hasText: tanjung.name })
     .filter({ hasText: "Perlu diperiksa" })
     .click();
   await confirm(page);
   await page.getByRole("button", { name: "Selesai", exact: true }).click();
-  await expect(page.locator(".procurement-vendor-card")).toHaveCount(3);
-  await page
-    .getByRole("link", { name: "PT Nusa Teknik Mandiri · Buka dokumen", exact: true })
-    .click();
-  await expect(
-    page.getByRole("dialog", { name: "Pilih Dokumen" }).getByText("New-Nusa.pdf", { exact: true }),
-  ).toBeVisible();
+  await expect(page.locator(".procurement-vendor-card")).toHaveCount(5);
+  await page.getByRole("link", { name: `${tanjung.name} · Buka dokumen`, exact: true }).click();
   await expect(
     page
       .getByRole("dialog", { name: "Pilih Dokumen" })
-      .getByText("Penawaran-Nusa.xlsx", { exact: true }),
+      .getByText("New-Tanjung.pdf", { exact: true }),
   ).toBeVisible();
-  expect(calls.filter((name) => name === "New-Nusa.pdf")).toHaveLength(1);
+  await expect(
+    page.getByRole("dialog", { name: "Pilih Dokumen" }).getByText(tanjung.offer, { exact: true }),
+  ).toBeVisible();
+  expect(calls.filter((name) => name === "New-Tanjung.pdf")).toHaveLength(1);
   expect(calls.filter((name) => name === "Retry-2.pdf")).toHaveLength(2);
 });
 
