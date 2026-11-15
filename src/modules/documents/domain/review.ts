@@ -1,17 +1,39 @@
 import { reviewDataState } from "./models";
 import type { A5Values, DocumentRecord } from "./models";
-import { copy, decimal, DomainError, equalValues } from "../../../shared/kernel/validation";
+import { copy, DomainError } from "../../../shared/kernel/validation";
 import { oeIssues } from "./owner-estimate";
+import {
+  costDifferenceWarnings,
+  ensurePrintedCostComponents,
+  formA5Warnings,
+  reconciledA5Values,
+  sameA5Values,
+  validateA5Values,
+} from "./cost-components";
+/**
+ * The warnings a Form A5 carries once reviewed with these values: those from extraction, then
+ * each printed total more than Rp5 off the computed one.
+ */
+export function reviewWarnings(current: DocumentRecord, values: A5Values) {
+  const previous = costDifferenceWarnings(current.reviewed);
+  return formA5Warnings(
+    current.warnings.filter((warning) => !previous.includes(warning)),
+    values,
+  );
+}
 export function reviewedDocument(
   current: DocumentRecord,
   values: A5Values,
 ): DocumentRecord | undefined {
   if (!current.candidate) throw new DomainError("WRONG_KIND", "Dokumen ini bukan Form A5.");
-  Object.entries(values).forEach(([key, value]) => decimal(value, key.startsWith("tkdn")));
-  if (current.reviewed && equalValues(values, current.reviewed)) return undefined;
+  validateA5Values(values);
+  ensurePrintedCostComponents(current.candidate, values);
+  const reviewed = reconciledA5Values(values);
+  if (current.reviewed && sameA5Values(reviewed, current.reviewed)) return undefined;
   return {
     ...copy(current),
-    reviewed: copy(values),
+    reviewed: copy(reviewed),
+    warnings: reviewWarnings(current, reviewed),
     revision: current.revision + 1,
     status: "REVIEW_REQUIRED",
     acknowledged: false,

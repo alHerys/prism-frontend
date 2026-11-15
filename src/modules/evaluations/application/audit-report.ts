@@ -32,6 +32,7 @@ const labels: Record<string, string> = {
   status: "Status",
   candidate: "Nilai awal",
   reviewed: "Nilai review",
+  komponen_biaya: "Komponen Biaya",
   warnings: "Peringatan",
   acknowledged: "Peringatan ditinjau",
   sources: "Bukti sumber",
@@ -63,6 +64,18 @@ const labels: Record<string, string> = {
   createdAt: "Waktu",
   referenceIds: "Identitas referensi",
   references: "Referensi historis",
+};
+// Inside a Form A5 Komponen Biaya table; `total` means Biaya Total only there.
+const costLabels: Record<string, string> = {
+  name: "Nama",
+  goods: "Barang",
+  services: "Jasa",
+  printed: "Total tercetak",
+  combined: "Jumlah barang dan jasa",
+  offerTotal: "Jumlah Nilai Penawaran (Rp)",
+  domestic: "Biaya Dalam Negeri (Rp)",
+  foreign: "Biaya Luar Negeri (Rp)",
+  total: "Biaya Total (Rp)",
 };
 const displayValues: Record<string, string> = {
   MATERIAL: "Material",
@@ -105,13 +118,13 @@ function scalar(value: unknown, field = ""): string {
   if (percentageFields.has(field)) return percentageText(text);
   return displayValues[text] || text;
 }
-function flatten(value: unknown, prefix = ""): [string, string][] {
+function flatten(value: unknown, prefix = "", names = labels): [string, string][] {
   if (value === null || typeof value !== "object") return [[prefix, scalar(value)]];
   return Object.entries(value).flatMap(([key, child]) => {
-    const label = Array.isArray(value) ? String(Number(key) + 1) : labels[key] || key;
+    const label = Array.isArray(value) ? String(Number(key) + 1) : names[key] || key;
     const path = prefix ? `${prefix} / ${label}` : label;
     return child !== null && typeof child === "object"
-      ? flatten(child, path)
+      ? flatten(child, path, key === "komponen_biaya" ? costLabels : names)
       : [[path, scalar(child, key)]];
   });
 }

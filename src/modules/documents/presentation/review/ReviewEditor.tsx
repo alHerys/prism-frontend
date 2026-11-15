@@ -1,6 +1,7 @@
 import { DataTable } from "../../../../shared/ui/data-table";
 import { CheckCircle as CheckCircle2 } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import { A5ValueFields } from "../common/A5ValueFields";
+import { CostComponentsTable } from "../common/CostComponentsTable";
 import type { DocumentRecord } from "../../domain/models";
 import "../../../../shared/styles/focus.css";
 import type { ReviewFields } from "./models";
@@ -20,6 +21,7 @@ export function ReviewEditor({
   setDirty,
   failure,
   changeValue,
+  changeCostComponents,
   editPair,
   save,
 }: Pick<
@@ -38,6 +40,7 @@ export function ReviewEditor({
   | "setDirty"
   | "failure"
   | "changeValue"
+  | "changeCostComponents"
   | "editPair"
   | "save"
 > & { d: DocumentRecord }) {
@@ -55,12 +58,22 @@ export function ReviewEditor({
         </div>
       </div>
       {values ? (
-        <A5ValueFields
-          values={values}
-          candidate={d.candidate!}
-          onChange={changeValue}
-          onFocus={setFocused}
-        />
+        <>
+          <A5ValueFields
+            values={values}
+            candidate={d.candidate!}
+            onChange={changeValue}
+            onFocus={setFocused}
+          />
+          {values.komponen_biaya && (
+            <CostComponentsTable
+              table={values.komponen_biaya}
+              extracted={d.candidate!.komponen_biaya}
+              knb={values.knb}
+              onChange={changeCostComponents}
+            />
+          )}
+        </>
       ) : (
         <>
           <div className="field">

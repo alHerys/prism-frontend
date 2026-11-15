@@ -9,6 +9,7 @@ import {
 import { snapshot } from "./snapshots";
 import type { LocalStore } from "../state/store";
 import { ensureCurrentDocument } from "../../../modules/documents/domain/replacement";
+import { sameA5Values } from "../../../modules/documents/domain/cost-components";
 import { DomainError, copy, equalValues } from "../../../shared/kernel/validation";
 export async function setPreferences(
   store: LocalStore,
@@ -75,7 +76,7 @@ export function buildHEA(store: LocalStore, procurementId: string, documentIds: 
       (d) =>
         !d.reviewed ||
         !A5_FIXTURES[d.fixtureId] ||
-        !equalValues(d.reviewed, A5_FIXTURES[d.fixtureId]),
+        !sameA5Values(d.reviewed, A5_FIXTURES[d.fixtureId]),
     )
   )
     throw new DomainError(

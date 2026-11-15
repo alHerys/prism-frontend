@@ -1,8 +1,8 @@
 import type { A5Values, Source } from "./models";
-import { decimal, requireText } from "../../../shared/kernel/validation";
+import { requireText } from "../../../shared/kernel/validation";
+import { ensurePrintedCostComponents, formA5Warnings, validateA5Values } from "./cost-components";
 import { vendorNameKey } from "../../../shared/kernel/vendor-name";
 
-export const a5Keys = ["hpb", "hpj", "knb", "tkdn_barang", "tkdn_jasa"] as const;
 export type IntakePhase = "queued" | "reading" | "ready" | "failed" | "skipped" | "confirmed";
 export interface A5Candidate {
   sha256: string;
@@ -82,12 +82,17 @@ export function intakeConflicts(
       : [];
   });
 }
+/** The warnings of an imported Form A5 with its current values. */
+export const intakeWarnings = (item: IntakeItem) =>
+  item.candidate ? formA5Warnings(item.candidate.warnings, item.values) : [];
+
 export function validateIntakeDraft(item: IntakeItem) {
   requireText(item.vendorName, "Nama vendor");
   if (item.vendorName.trim().length > 200 || /[\x00-\x1f]/.test(item.vendorName))
     throw new Error("Nama vendor tidak valid.");
-  for (const key of a5Keys) decimal(item.values[key], key.startsWith("tkdn"));
-  if (item.candidate?.warnings.length && !item.acknowledged)
+  validateA5Values(item.values);
+  if (item.candidate) ensurePrintedCostComponents(item.candidate.values, item.values);
+  if (intakeWarnings(item).length && !item.acknowledged)
     throw new Error("Periksa dan akui peringatan sebelum konfirmasi.");
 }
 
