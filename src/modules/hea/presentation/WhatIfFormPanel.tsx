@@ -1,0 +1,491 @@
+import { ArrowCounterClockwise } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
+import { Check } from "@phosphor-icons/react/dist/csr/Check";
+import { ClockCounterClockwise } from "@phosphor-icons/react/dist/csr/ClockCounterClockwise";
+import { useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import { pct } from "../../../shared/formatting/display";
+import { useWorkspaceTimeParts } from "../../../shared/ui/workspace-time";
+import type {
+  WhatIfEntry,
+  WhatIfResult,
+  WhatIfVendor,
+  WhatIfWorkspace,
+} from "../application/what-if";
+import { cellKey, cellValue, compareDecimals } from "../domain/what-if";
+import type {
+  AmountColumn,
+  CostAmounts,
+  CostSection,
+  WhatIfCell,
+  WhatIfForm,
+} from "../domain/what-if";
+import { WhatIfEditPanel } from "./WhatIfEditPanel";
+import { WhatIfPicker } from "./WhatIfPicker";
+import { amount, percent } from "./what-if-format";
+import "./what-if-edit.css";
+
+/** The selected cell, and the typed and locked cells of the Vendor shown, by cellKey. */
+interface TableState {
+  /** A Skenario Tersimpan is shown: no cell can be selected. */
+  readOnly: boolean;
+  typed: ReadonlySet<string>;
+  locked: ReadonlySet<string>;
+  active?: string;
+  select: (cell: WhatIfCell) => void;
+}
+
+/** The three cells of a row: Biaya Dalam Negeri, Biaya Luar Negeri and Biaya Total. */
+type RowCells = (column: AmountColumn) => WhatIfCell;
+
+/**
+ * One amount. A figure added up from parts that are all zero is locked: only its parts can change.
+ * A changed figure keeps its Titik Awal value under it, struck through; a typed one is tinted.
+ */
+function Cell({
+  value,
+  was,
+  strong,
+  cell,
+  table,
+}: {
+  value: string;
+  was: string;
+  strong?: boolean;
+  /** Set when the Evaluator can type in this cell, unless it is locked. */
+  cell?: WhatIfCell;
+  table: TableState;
+}) {
+  const key = cell && cellKey(cell);
+  const locked = !!key && table.locked.has(key);
+  const editable = !!cell && !locked && !table.readOnly;
+  const active = !!key && key === table.active;
+  const className = [
+    "what-if-cell",
+    strong && "is-strong",
+    locked && "is-locked",
+    editable && "is-editable",
+    key && table.typed.has(key) && "is-typed",
+    active && "is-active",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const content = (
+    <>
+      <span>{locked ? "–" : amount(value)}</span>
+      {compareDecimals(value, was) !== 0 && (
+        <s className="what-if-was">
+          <span className="sr-only">Titik Awal </span>
+          {amount(was)}
+        </s>
+      )}
+    </>
+  );
+  return (
+    <td className={className}>
+      {editable ? (
+        <button type="button" aria-pressed={active} onClick={() => table.select(cell)}>
+          {content}
+        </button>
+      ) : (
+        content
+      )}
+    </td>
+  );
+}
+
+/** Biaya Dalam Negeri, Biaya Luar Negeri, then Biaya Total. */
+function Amounts({
+  values,
+  was,
+  strong,
+  cells,
+  table,
+}: {
+  values: CostAmounts;
+  was: CostAmounts;
+  strong?: boolean;
+  cells: RowCells;
+  table: TableState;
+}) {
+  return (
+    <>
+      {(["domestic", "foreign", "total"] as const).map((column) => (
+        <Cell
+          key={column}
+          value={values[column]}
+          was={was[column]}
+          strong={strong}
+          cell={cells(column)}
+          table={table}
+        />
+      ))}
+    </>
+  );
+}
+
+const subtotal =
+  (section: CostSection): RowCells =>
+  (column) => ({ kind: "subtotal", section, column });
+
+function Group({
+  label,
+  section,
+  form,
+  start,
+  totalLabel,
+  table,
+}: {
+  label: string;
+  section: CostSection;
+  form: WhatIfForm;
+  start: WhatIfForm;
+  totalLabel: string;
+  table: TableState;
+}) {
+  const total = section === "goods" ? "goodsTotal" : "servicesTotal";
+  return (
+    <>
+      <tr className="what-if-group">
+        <th scope="rowgroup" colSpan={4}>
+          {label}
+        </th>
+      </tr>
+      {form[section].map((item, index) => (
+        <tr key={`${index}-${item.name}`}>
+          <th scope="row" className="what-if-indent">
+            {item.name}
+          </th>
+          <Amounts
+            values={item}
+            was={start[section][index]}
+            cells={(column) => ({ kind: "line", section, index, column })}
+            table={table}
+          />
+        </tr>
+      ))}
+      <tr className="what-if-subtotal">
+        <th scope="row">{totalLabel}</th>
+        <Amounts
+          values={form[total]}
+          was={start[total]}
+          strong
+          cells={subtotal(section)}
+          table={table}
+        />
+      </tr>
+    </>
+  );
+}
+
+function FormTable({ vendor, table }: { vendor: WhatIfVendor; table: TableState }) {
+  const { form, titikAwalForm: start } = vendor;
+  return (
+    <table className="what-if-table-a5" aria-label={`Form A5 ${vendor.name}`}>
+      <thead>
+        <tr>
+          <th scope="col">Komponen Biaya</th>
+          <th scope="col">Biaya Dalam Negeri</th>
+          <th scope="col">Biaya Luar Negeri</th>
+          <th scope="col">Biaya Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        {form.withoutComponents ? (
+          <>
+            <tr className="what-if-subtotal">
+              <th scope="row">Barang (HPB)</th>
+              <Amounts
+                values={form.goodsTotal}
+                was={start.goodsTotal}
+                strong
+                cells={subtotal("goods")}
+                table={table}
+              />
+            </tr>
+            <tr className="what-if-subtotal">
+              <th scope="row">Jasa (HPJ)</th>
+              <Amounts
+                values={form.servicesTotal}
+                was={start.servicesTotal}
+                strong
+                cells={subtotal("services")}
+                table={table}
+              />
+            </tr>
+          </>
+        ) : (
+          <>
+            <Group
+              label="Barang"
+              section="goods"
+              form={form}
+              start={start}
+              totalLabel="Sub jumlah barang (HPB)"
+              table={table}
+            />
+            <Group
+              label="Jasa"
+              section="services"
+              form={form}
+              start={start}
+              totalLabel="Sub jumlah jasa (HPJ)"
+              table={table}
+            />
+          </>
+        )}
+        <tr className="what-if-subtotal what-if-combined">
+          <th scope="row">Jumlah barang dan jasa</th>
+          <Amounts
+            values={form.combined}
+            was={start.combined}
+            strong
+            cells={(column) => ({ kind: "combined", column })}
+            table={table}
+          />
+        </tr>
+        <tr>
+          <th scope="row">Komponen Bukan Biaya (KNB)</th>
+          <td className="what-if-cell is-void" />
+          <td className="what-if-cell is-void" />
+          <Cell value={form.knb} was={start.knb} cell={{ kind: "knb" }} table={table} />
+        </tr>
+        <tr className="what-if-offer-total">
+          <th scope="row">Jumlah Nilai Penawaran</th>
+          <td className="what-if-cell is-void" />
+          <td className="what-if-cell is-void" />
+          <Cell value={form.offerTotal} was={start.offerTotal} strong table={table} />
+        </tr>
+      </tbody>
+    </table>
+  );
+}
+
+const columnNames: Record<AmountColumn, string> = {
+  domestic: "Biaya Dalam Negeri",
+  foreign: "Biaya Luar Negeri",
+  total: "Biaya Total",
+};
+
+/** What a cell is, for the label of the rupiah field: "Biaya Total sub jumlah barang (HPB)". */
+function cellLabel(form: WhatIfForm, cell: WhatIfCell) {
+  if (cell.kind === "knb") return "Komponen Bukan Biaya (KNB)";
+  const row =
+    cell.kind === "combined"
+      ? "jumlah barang dan jasa"
+      : cell.kind === "subtotal"
+        ? `${form.withoutComponents ? "" : "sub jumlah "}${cell.section === "goods" ? "barang (HPB)" : "jasa (HPJ)"}`
+        : (form[cell.section][cell.index]?.name ?? "");
+  return `${columnNames[cell.column]} ${row}`.trim();
+}
+
+function TkdnCard({
+  kind,
+  now,
+  was,
+  threshold,
+  preference,
+}: {
+  kind: "goods" | "services";
+  now: WhatIfResult;
+  was: WhatIfResult;
+  threshold: string;
+  preference: string;
+}) {
+  const word = kind === "goods" ? "barang" : "jasa";
+  const reached = now.preference[kind];
+  const flipped = reached !== was.preference[kind];
+  return (
+    <section className="what-if-tkdn" aria-label={`TKDN ${word}`}>
+      <div className="what-if-tkdn-head">
+        <h3>TKDN {kind === "goods" ? "Barang" : "Jasa"}</h3>
+        {flipped ? (
+          <span className={`what-if-status-chip ${reached ? "is-good" : "is-bad"}`}>
+            Preferensi {word} {reached ? "didapat" : "hilang"}
+          </span>
+        ) : reached ? (
+          <span className="what-if-status-chip is-good">
+            <Check size={12} weight="bold" aria-hidden="true" /> ≥ {pct(threshold)}
+          </span>
+        ) : (
+          <span className="what-if-status-chip is-warn">&lt; {pct(threshold)}</span>
+        )}
+      </div>
+      <strong className="what-if-tkdn-value">{percent(now.tkdn[kind])}</strong>
+      <span className="what-if-tkdn-was">Titik Awal {percent(was.tkdn[kind])}</span>
+      <span className="what-if-tkdn-rule">
+        Ambang {pct(threshold)} · Preferensi {pct(preference)}
+      </span>
+    </section>
+  );
+}
+
+export function WhatIfFormPanel({
+  workspace,
+  vendor,
+  entries,
+  readOnly,
+  activeCell,
+  onProcurement,
+  onVendor,
+  onSelectCell,
+  onEdit,
+  onResetCell,
+  onResetVendor,
+  onInvalid,
+  children,
+}: {
+  workspace: WhatIfWorkspace;
+  vendor: WhatIfVendor;
+  entries: readonly WhatIfEntry[];
+  /** A Skenario Tersimpan is shown: only the Vendor and the Harga Target rank can be chosen. */
+  readOnly: boolean;
+  activeCell?: WhatIfCell;
+  onProcurement: (procurementId: string) => void;
+  onVendor: (vendorId: string) => void;
+  onSelectCell: (cell: WhatIfCell) => void;
+  /** Returns why the amount was refused. */
+  onEdit: (text: string) => string | undefined;
+  onResetCell: () => void;
+  onResetVendor: () => void;
+  /** Whether the rupiah field holds an amount that was refused. */
+  onInvalid: (invalid: boolean) => void;
+  /** Shown under the TKDN cards: the Harga Target box. */
+  children?: ReactNode;
+}) {
+  const timeParts = useWorkspaceTimeParts();
+  const titikAwal = timeParts(workspace.titikAwal.createdAt);
+  const was = workspace.titikAwal.results.find((row) => row.vendorId === vendor.id)!;
+  const now = workspace.results.find((row) => row.vendorId === vendor.id)!;
+  const edited = new Set(workspace.edits.map((edit) => edit.vendorId));
+  const typed = new Set(vendor.typed);
+  const activeKey = activeCell && cellKey(activeCell);
+  const table: TableState = {
+    readOnly,
+    typed,
+    locked: new Set(vendor.locked),
+    active: activeKey,
+    select: onSelectCell,
+  };
+
+  // The edit panel sticks to the top of the Form A5 panel; once the table scrolls under it, a line
+  // and a shadow mark the edge. The marker sits where the panel would be without sticking.
+  const panel = useRef<HTMLElement>(null);
+  const marker = useRef<HTMLDivElement>(null);
+  const dock = useRef<HTMLDivElement>(null);
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    const scroller = panel.current;
+    if (!scroller) return;
+    const measure = () =>
+      setStuck(
+        !!marker.current &&
+          !!dock.current &&
+          marker.current.getBoundingClientRect().top <
+            dock.current.getBoundingClientRect().top - 0.5,
+      );
+    measure();
+    scroller.addEventListener("scroll", measure, { passive: true });
+    return () => scroller.removeEventListener("scroll", measure);
+  }, [vendor.id]);
+
+  return (
+    <aside className="what-if-form" aria-label="Form A5" ref={panel}>
+      <h2 className="what-if-form-title">Form A5</h2>
+      <div className="what-if-field">
+        <span className="what-if-field-label">Pengadaan</span>
+        <WhatIfPicker
+          label="Pilih Pengadaan"
+          searchLabel="Cari Pengadaan"
+          disabled={readOnly}
+          value={workspace.procurementId}
+          onChange={onProcurement}
+          items={entries.map(({ procurement, status }) => ({
+            value: procurement.id,
+            label: `${procurement.name} · ${procurement.number}`,
+            note: status === "none" ? "Belum ada Hasil Evaluasi HEA" : undefined,
+            disabled: status !== "ready",
+          }))}
+        />
+      </div>
+      <div className="what-if-field">
+        <span className="what-if-field-label">Titik Awal</span>
+        <div className="what-if-readonly">
+          <ClockCounterClockwise size={18} aria-hidden="true" />
+          <span>
+            <strong>
+              {titikAwal.date}, {titikAwal.time}
+            </strong>
+            <small>Hasil Evaluasi HEA</small>
+          </span>
+        </div>
+      </div>
+      <div className={`what-if-field${readOnly ? "" : " has-action"}`}>
+        <span className="what-if-field-label">Vendor</span>
+        <WhatIfPicker
+          label="Pilih Vendor"
+          searchLabel="Cari Vendor"
+          value={vendor.id}
+          onChange={onVendor}
+          items={workspace.titikAwal.results.map((row) => ({
+            value: row.vendorId,
+            label: row.vendorName,
+            marked: edited.has(row.vendorId),
+          }))}
+        />
+        {!readOnly && (
+          <button
+            type="button"
+            className="what-if-reset-vendor"
+            disabled={!typed.size}
+            onClick={() => {
+              onResetVendor();
+              // The button turns disabled; keep focus on the Vendor.
+              requestAnimationFrame(() =>
+                panel.current?.querySelector<HTMLElement>('[aria-label="Pilih Vendor"]')?.focus(),
+              );
+            }}
+          >
+            <ArrowCounterClockwise size={16} aria-hidden="true" /> Reset Vendor
+          </button>
+        )}
+      </div>
+      {vendor.form.withoutComponents && (
+        <span className="what-if-status what-if-flag">Tanpa Komponen Biaya</span>
+      )}
+      <div ref={marker} className="what-if-dock-marker" aria-hidden="true" />
+      <div ref={dock} className={`what-if-dock${stuck ? " is-stuck" : ""}`}>
+        <WhatIfEditPanel
+          cell={activeCell}
+          label={activeCell && cellLabel(vendor.form, activeCell)}
+          value={activeCell && cellValue(vendor.form, activeCell)}
+          titikAwal={activeCell && cellValue(vendor.titikAwalForm, activeCell)}
+          typed={!!activeKey && typed.has(activeKey)}
+          onEdit={onEdit}
+          onReset={onResetCell}
+          onInvalid={onInvalid}
+          onDone={() =>
+            panel.current?.querySelector<HTMLElement>(".what-if-cell.is-active > button")?.focus()
+          }
+        />
+      </div>
+      <FormTable vendor={vendor} table={table} />
+      <div className="what-if-tkdn-row">
+        <TkdnCard
+          kind="goods"
+          now={now}
+          was={was}
+          threshold={workspace.thresholds.goods}
+          preference={workspace.preferences.goods}
+        />
+        <TkdnCard
+          kind="services"
+          now={now}
+          was={was}
+          threshold={workspace.thresholds.services}
+          preference={workspace.preferences.services}
+        />
+      </div>
+      {children}
+    </aside>
+  );
+}

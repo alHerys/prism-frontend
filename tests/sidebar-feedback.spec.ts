@@ -126,6 +126,7 @@ test("edge toggle and organization footer remain reachable at breakpoint and sho
 const firstLevelPages = [
   ["/", "Dashboard"],
   ["/pengadaan", "Pengadaan"],
+  ["/what-if", "What-if"],
   ["/bank", "Bank Data OE"],
   ["/riwayat", "Riwayat & Statistik"],
   ["/pengaturan", "Pengaturan"],
@@ -135,6 +136,7 @@ const firstLevelPages = [
 const primaryAction: Record<(typeof firstLevelPages)[number][0], string[]> = {
   "/": ["Tambah pengadaan"],
   "/pengadaan": ["Tambah pengadaan"],
+  "/what-if": [],
   "/bank": ["Buat estimasi"],
   "/riwayat": [],
   "/pengaturan": ["Simpan perubahan"],
@@ -171,7 +173,7 @@ test("first-level pages share the solid sidebar, white topbar and one primary ac
     const profile = (await page
       .getByRole("link", { name: "Buka profil ruang kerja" })
       .boundingBox())!;
-    if (url === "/pengadaan") {
+    if (url === "/pengadaan" || url === "/what-if") {
       await expect(page.getByRole("search")).toHaveCount(0);
     } else {
       const search = (await page.getByRole("search").boundingBox())!;
@@ -261,7 +263,15 @@ test("the skip link appears on keyboard focus and moves to the main content", as
   await expect(page.getByRole("main")).toBeFocused();
 });
 
-const firstLevelUrls = ["/", "/pengadaan", "/bank", "/riwayat", "/pengaturan", "/bantuan"];
+const firstLevelUrls = [
+  "/",
+  "/pengadaan",
+  "/what-if",
+  "/bank",
+  "/riwayat",
+  "/pengaturan",
+  "/bantuan",
+];
 const secondLevelUrls = [
   "/pengadaan/proc-terminal?tab=ringkasan",
   "/pengadaan/proc-terminal?tab=hea",
@@ -270,6 +280,9 @@ const secondLevelUrls = [
   "/pengadaan/proc-terminal/review/doc-21",
   "/pengadaan/proc-terminal/review/tidak-ada",
   "/pengadaan/proc-terminal/impor-a5/tidak-ada",
+  "/what-if/proc-showcase",
+  "/what-if/proc-terminal",
+  "/what-if/tidak-ada",
 ];
 
 for (const [device, width, height] of [

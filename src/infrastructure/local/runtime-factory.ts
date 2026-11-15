@@ -1,4 +1,9 @@
 import { createModuleQueries } from "./state/module-queries";
+import { decimalHEACalculator } from "../../modules/hea/infrastructure/decimal-calculator";
+import {
+  createSessionScenarios,
+  withSavedScenarios,
+} from "../../modules/hea/infrastructure/session-scenarios";
 import type { A5ExtractionPort } from "../../modules/documents/application/intake-ports";
 import { LocalStore } from "./state/store";
 import { initializeSession } from "./fixtures/seed";
@@ -28,6 +33,7 @@ export function createLocalRuntime(
     evaluationsGateway,
   } = services;
   const queries = createModuleQueries({ getState: store.getState, subscribe: store.subscribe });
+  const scenarios = createSessionScenarios();
   return {
     ownerEstimate,
     offerSpreadsheet,
@@ -46,7 +52,9 @@ export function createLocalRuntime(
     },
     hea: {
       gateway: heaGateway,
-      queries: queries.hea,
+      queries: withSavedScenarios(queries.hea, scenarios),
+      calculator: decimalHEACalculator,
+      scenarios,
     },
     priceDeviation: {
       gateway: priceDeviationGateway,
