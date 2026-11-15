@@ -32,9 +32,9 @@ merupakan skenario pengamatan tunggal/data tidak memadai.
 ## Data sintetis
 
 `synthetic/data.ts` adalah satu sumber untuk Pengadaan Penggantian Pipa Penyalur BBM Terminal,
-Pemeliharaan Tangki Timbun, Pengadaan dan Pemasangan Genset, serta Perbaikan Sistem Proteksi
-Kebakaran: Vendor, Form A5 dengan Komponen Biaya, Preferensi yang sudah dikonfirmasi, gaya dokumen
-tiap Vendor, serta OE dan Penawaran. Semua nama, alamat, penanda tangan, uraian pekerjaan, dan
+Pemeliharaan Tangki Timbun, Pengadaan dan Pemasangan Genset, Perbaikan Sistem Proteksi Kebakaran,
+serta Perbaikan Dermaga dan Pengecatan: Vendor, Form A5 dengan Komponen Biaya, Preferensi yang
+sudah dikonfirmasi, gaya dokumen tiap Vendor, serta OE dan Penawaran. Semua nama, alamat, penanda tangan, uraian pekerjaan, dan
 angka dikarang; hanya bentuk Form A5, OE, dan Penawaran yang meniru dokumen yang diterima
 Evaluator. Pernyataan dan kop OE memakai pemilik pekerjaan netral "PT Contoh Energi Niaga".
 
@@ -43,7 +43,10 @@ Evaluator. Pernyataan dan kop OE memakai pemilik pekerjaan netral "PT Contoh Ene
   satuan dibuat dari angka dasar dengan sebaran tetap (pembangkit acak ber-seed), jadi selalu sama.
   Harga satuan tiap Vendor dibuat dengan cara yang sama terhadap OE; kasus khusus ditetapkan
   langsung: Komponen Item tepat 110% OE, Rp1.000 di atasnya, dan penawaran Rp0 yang sah.
-- HPB dan HPJ Form A5 keempat Vendor adalah Jumlah Harga Material dan Jasa Penawarannya.
+- Baris OE Pengadaan dermaga ada di `synthetic/works-jetty.ts`: OE yang lebih kecil dengan susunan
+  yang sama.
+- HPB dan HPJ Form A5 Vendor yang punya Penawaran adalah Jumlah Harga Material dan Jasa
+  Penawarannya.
 - `synthetic/price-files.ts` menentukan letak tiap baris di lembar rincian, baris dan sumber yang
   dicatat untuk tiap berkas, serta Pasangan Item berdasarkan nomor Item Pekerjaan yang sama.
   `file-registry.json` hanya menyimpan nama dan SHA-256 workbook; baris dan sumbernya digabungkan
@@ -53,6 +56,10 @@ Evaluator. Pernyataan dan kop OE memakai pemilik pekerjaan netral "PT Contoh Ene
 
 - Seed (`synthetic/seed.ts`) memakai data ini untuk runtime yang disiapkan dan menghitung HEA
   dengan kalkulator; tidak ada angka hasil yang disimpan.
+- Pengadaan dermaga masih berjalan: Form A5, OE, dan Penawaran sudah diunggah tetapi belum
+  direview, tanpa Preferensi dan tanpa Hasil Evaluasi. Hasil baca Form A5 CV Lumut Samudra Catindo
+  memberi TKDN Jasa 21,6% padahal berkasnya mencetak 31,6% (`misread` di modul data), jadi
+  Evaluator harus mengoreksinya.
 - Kasus khusus: Seri di Pengadaan tangki (dua Vendor tanpa Preferensi dengan HPB + HPJ + KNB
   sama), TKDN Barang 24,9%, TKDN Jasa tepat 30%, HPJ Rp0, satu Form A5 tanpa tabel Komponen
   Biaya, satu Form A5 dengan selisih total cetak Rp10.000 yang sudah diakui, dan dua nama Vendor

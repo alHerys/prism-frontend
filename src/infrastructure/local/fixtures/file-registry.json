@@ -1079,5 +1079,128 @@
     "warnings": [],
     "groups": ["Harga satuan material dan jasa", "Ringkasan total"],
     "sha256": "3f7b9815eccf6b424820e32f5b2a11dad49e2ef6266be60399b64599b42aae4f"
+  },
+  {
+    "id": "a5-karang-bahari",
+    "name": "Form-A5-Karang-Bahari-Wiratama.pdf",
+    "path": "/files/Form-A5-Karang-Bahari-Wiratama.pdf",
+    "kind": "FORM_A5",
+    "scenario": "normal",
+    "vendorName": "PT Karang Bahari Wiratama",
+    "values": {
+      "hpb": "2526485000",
+      "hpj": "1759969000",
+      "knb": "65000000",
+      "tkdn_barang": "0.336",
+      "tkdn_jasa": "0.412"
+    },
+    "sources": [
+      {
+        "field": "hpb",
+        "location": "Halaman 1 · Sub Jumlah I (Barang)",
+        "quote": "Sub Jumlah I (Barang): Biaya Total 2,526,485,000"
+      },
+      {
+        "field": "hpj",
+        "location": "Halaman 1 · Sub Jumlah II (Jasa)",
+        "quote": "Sub Jumlah II (Jasa): Biaya Total 1,759,969,000"
+      },
+      {
+        "field": "tkdn_barang",
+        "location": "Halaman 1 · Sub Jumlah I (Barang)",
+        "quote": "Sub Jumlah I (Barang): % TKDN 33.60%"
+      },
+      {
+        "field": "tkdn_jasa",
+        "location": "Halaman 1 · Sub Jumlah II (Jasa)",
+        "quote": "Sub Jumlah II (Jasa): % TKDN 41.20%"
+      },
+      {
+        "field": "knb",
+        "location": "Halaman 1 · Komponen Bukan Biaya (KNB)",
+        "quote": "Komponen Bukan Biaya (KNB): 65,000,000"
+      }
+    ],
+    "warnings": [],
+    "groups": [],
+    "sha256": "12079cd0dffcf7217928ea4fca3fdc369adcda768f8bc25e972197dc36b524d7"
+  },
+  {
+    "id": "a5-lumut-samudra",
+    "name": "Form-A5-Lumut-Samudra-Catindo.pdf",
+    "path": "/files/Form-A5-Lumut-Samudra-Catindo.pdf",
+    "kind": "FORM_A5",
+    "scenario": "correction",
+    "vendorName": "CV Lumut Samudra Catindo",
+    "values": {
+      "hpb": "2529301000",
+      "hpj": "1643307000",
+      "knb": "90000000",
+      "tkdn_barang": "0.284",
+      "tkdn_jasa": "0.316"
+    },
+    "sources": [
+      {
+        "field": "hpb",
+        "location": "Halaman 1 · Sub Jumlah I (Barang)",
+        "quote": "Sub Jumlah I (Barang): Biaya Total 2.529.301.000"
+      },
+      {
+        "field": "hpj",
+        "location": "Halaman 1 · Sub Jumlah II (Jasa)",
+        "quote": "Sub Jumlah II (Jasa): Biaya Total 1.643.307.000"
+      },
+      {
+        "field": "tkdn_barang",
+        "location": "Halaman 1 · Sub Jumlah I (Barang)",
+        "quote": "Sub Jumlah I (Barang): % TKDN 28,40%"
+      },
+      {
+        "field": "tkdn_jasa",
+        "location": "Halaman 1 · Sub Jumlah II (Jasa)",
+        "quote": "Sub Jumlah II (Jasa): % TKDN 31,60%"
+      },
+      {
+        "field": "knb",
+        "location": "Halaman 1 · Komponen Bukan Biaya (KNB)",
+        "quote": "Komponen Bukan Biaya (KNB): 90.000.000"
+      }
+    ],
+    "warnings": [],
+    "groups": [],
+    "sha256": "cf14982909da607f2b0f26b6ed65e59c5a389fbe1aa7c2a9daf4b08c6ff7aa06"
+  },
+  {
+    "id": "oe-dermaga",
+    "name": "OE-Perbaikan-Dermaga.xlsx",
+    "path": "/files/OE-Perbaikan-Dermaga.xlsx",
+    "kind": "OE",
+    "scenario": "normal",
+    "vendorName": null,
+    "warnings": [],
+    "groups": ["Harga satuan material dan jasa", "Ringkasan total"],
+    "sha256": "d9eb7b71c4d5283a26ad9372367d0957aaee0e8dddb8a76d4d88a5c980a9a82a"
+  },
+  {
+    "id": "bid-karang-bahari",
+    "name": "Penawaran-Karang-Bahari-Wiratama.xlsx",
+    "path": "/files/Penawaran-Karang-Bahari-Wiratama.xlsx",
+    "kind": "OFFER",
+    "scenario": "normal",
+    "vendorName": "PT Karang Bahari Wiratama",
+    "warnings": [],
+    "groups": ["Harga satuan material dan jasa", "Ringkasan total"],
+    "sha256": "1706134481c2cf3874b74c6e14c12e41e5ec3e139d87a0f8906fcc5c15e18b36"
+  },
+  {
+    "id": "bid-lumut-samudra",
+    "name": "Penawaran-Lumut-Samudra-Catindo.xlsx",
+    "path": "/files/Penawaran-Lumut-Samudra-Catindo.xlsx",
+    "kind": "OFFER",
+    "scenario": "normal",
+    "vendorName": "CV Lumut Samudra Catindo",
+    "warnings": [],
+    "groups": ["Harga satuan material dan jasa", "Ringkasan total"],
+    "sha256": "7adefe8434a751b786d925125bb8a5f2d78c1303fd44aef7fd78222cca7782ca"
   }
 ]

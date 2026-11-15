@@ -7,6 +7,7 @@
  * jumlah; the tests check that it matches the lines exactly.
  */
 import { offerPrices, PIPELINE_OE_LINES, workItems } from "./works";
+import { JETTY_OE_LINES } from "./works-jetty";
 import type { PricingProfile, UnitPrices, WorkLine } from "./works";
 
 /** How a Vendor prints its Form A5; the generator alternates them. */
@@ -42,6 +43,8 @@ export interface SyntheticFormA5 {
   date: string;
   /** Printed TKDN as ratios, e.g. "0.249". */
   tkdn: { goods: string; services: string };
+  /** A TKDN the reading gets wrong, as the ratio it gives; the Evaluator corrects it. */
+  misread?: { goods?: string; services?: string };
   /** Komponen Bukan Biaya. */
   knb: number;
   /** The Komponen Biaya table: two Barang lines and four Jasa lines. */
@@ -101,8 +104,11 @@ export interface SyntheticProcurement {
   createdAt: string;
   /** Lokasi printed on Form A5. */
   location: string;
-  /** Confirmed by the Evaluator; different on every Pengadaan. */
-  preferences: { preferensi_barang: string; preferensi_jasa: string };
+  /**
+   * Confirmed by the Evaluator; different on every Pengadaan. A Pengadaan without Preferensi is
+   * still running: its documents are uploaded but not reviewed.
+   */
+  preferences?: { preferensi_barang: string; preferensi_jasa: string };
   vendors: SyntheticVendor[];
   ownerEstimate?: SyntheticOwnerEstimate;
 }
@@ -198,8 +204,9 @@ function componentsFor(
   };
 }
 
-interface PipelineVendor extends Omit<SyntheticVendor, "formA5" | "offer"> {
+interface PricedVendor extends Omit<SyntheticVendor, "formA5" | "offer"> {
   key: string;
+  misread?: SyntheticFormA5["misread"];
   style: FormA5Style;
   city: string;
   formDate: string;
@@ -209,31 +216,40 @@ interface PipelineVendor extends Omit<SyntheticVendor, "formA5" | "offer"> {
   pricing: PricingProfile;
 }
 const permille = (value: number) => (value / 1_000).toString();
-function pipelineVendor(vendor: PipelineVendor): SyntheticVendor {
-  const { key, style, city, formDate, offerDate, knb, shares, pricing, ...identity } = vendor;
-  const prices = offerPrices(`offer/${key}`, pricing, PIPELINE_OE_LINES);
-  const name = identity.name.replace(/^(PT|CV) /, "").replaceAll(" ", "-");
-  return {
-    ...identity,
-    formA5: {
-      fixtureId: `a5-${key}`,
-      fileName: `Form-A5-${name}.pdf`,
-      style,
-      city,
-      date: formDate,
-      tkdn: { goods: permille(shares.tkdn.goods), services: permille(shares.tkdn.services) },
-      knb,
-      components: componentsFor(offerTotals(PIPELINE_OE_LINES, prices), shares),
-    },
-    offer: {
-      fixtureId: `bid-${key}`,
-      fileName: `Penawaran-${name}.xlsx`,
-      city,
-      date: offerDate,
-      prices,
-    },
+/**
+ * A Vendor that prices the OE lines; its Form A5 carries the Material and Jasa totals of its
+ * Penawaran as HPB and HPJ.
+ */
+const pricedVendor =
+  (lines: readonly WorkLine[]) =>
+  (vendor: PricedVendor): SyntheticVendor => {
+    const { key, style, city, formDate, offerDate, knb, shares, pricing, misread, ...identity } =
+      vendor;
+    const prices = offerPrices(`offer/${key}`, pricing, lines);
+    const name = identity.name.replace(/^(PT|CV) /, "").replaceAll(" ", "-");
+    return {
+      ...identity,
+      formA5: {
+        fixtureId: `a5-${key}`,
+        fileName: `Form-A5-${name}.pdf`,
+        style,
+        city,
+        date: formDate,
+        tkdn: { goods: permille(shares.tkdn.goods), services: permille(shares.tkdn.services) },
+        ...(misread ? { misread } : {}),
+        knb,
+        components: componentsFor(offerTotals(lines, prices), shares),
+      },
+      offer: {
+        fixtureId: `bid-${key}`,
+        fileName: `Penawaran-${name}.xlsx`,
+        city,
+        date: offerDate,
+        prices,
+      },
+    };
   };
-}
+const pipelineVendor = pricedVendor(PIPELINE_OE_LINES);
 
 /**
  * Pengadaan 1: four Vendors price one OE of about 250 lines in Bab I–IV. The edge cases of Harga
@@ -663,10 +679,76 @@ const fireProtection: SyntheticProcurement = {
   ],
 };
 
-/** Pengadaan 1–4, in the order they were created. */
+/**
+ * Pengadaan 5, still running: both Form A5, the OE and both Penawaran are uploaded but not
+ * reviewed, and the Evaluator has not filled in Preferensi. The reading of Lumut Samudra's Form A5
+ * gives TKDN Jasa 21,6% where the form prints 31,6%, so the Evaluator has to correct it.
+ */
+const jettyVendor = pricedVendor(JETTY_OE_LINES);
+const jetty: SyntheticProcurement = {
+  id: "proc-dermaga",
+  name: "Perbaikan Dermaga dan Pengecatan",
+  number: "PRC-2026-033",
+  functionName: "Marine",
+  createdAt: "2026-10-28T13:20:00+07:00",
+  location: "Dermaga Terminal Pulau Kemiri",
+  ownerEstimate: {
+    fixtureId: "oe-dermaga",
+    fileName: "OE-Perbaikan-Dermaga.xlsx",
+    workUnit: "Unit Pemeliharaan Sarana Kelautan",
+    date: "2026-10-20",
+    revision: 0,
+    profitAndRisk: 10,
+    preparedBy: { name: "Bagas Wicaksana Lumbantoruan", title: "Perencana Teknik" },
+    checkedBy: { name: "Nadia Puspitarini Hasibuan", title: "Kepala Unit Pemeliharaan" },
+    lines: JETTY_OE_LINES,
+  },
+  vendors: [
+    jettyVendor({
+      key: "karang-bahari",
+      id: "vendor-karang-bahari",
+      name: "PT Karang Bahari Wiratama",
+      address: ["Jl. Kerapu Merah No. 19, Kel. Tanjung Sirih", "Balikpapan 76127"],
+      signer: "Gilang Purwadi Setiabudi",
+      style: "blue",
+      city: "Balikpapan",
+      formDate: "2026-11-03",
+      offerDate: "2026-11-03",
+      knb: 65_000_000,
+      shares: {
+        tkdn: { goods: 336, services: 412 },
+        goods: { total: [0.62, 0.38], domestic: [0.68, 0.32] },
+        services: { total: [0.14, 0.26, 0.45, 0.15], domestic: [0.18, 0.16, 0.5, 0.16] },
+      },
+      pricing: { mean: 0.97, spread: 0.08, high: 0.05, highPreparation: 0.1 },
+    }),
+    jettyVendor({
+      key: "lumut-samudra",
+      id: "vendor-lumut-samudra",
+      name: "CV Lumut Samudra Catindo",
+      address: ["Jl. Teripang Biru No. 8, Kel. Sungai Bandeng", "Samarinda 75131"],
+      signer: "Ratna Kemuning Situmorang",
+      style: "yellow",
+      city: "Samarinda",
+      formDate: "2026-11-04",
+      offerDate: "2026-11-04",
+      knb: 90_000_000,
+      shares: {
+        tkdn: { goods: 284, services: 316 },
+        goods: { total: [0.57, 0.43], domestic: [0.64, 0.36] },
+        services: { total: [0.16, 0.22, 0.47, 0.15], domestic: [0.2, 0.12, 0.52, 0.16] },
+      },
+      misread: { services: "0.216" },
+      pricing: { mean: 0.93, spread: 0.1, high: 0.08, highPreparation: 0.2 },
+    }),
+  ],
+};
+
+/** Pengadaan 1–5, in the order they were created. */
 export const SYNTHETIC_PROCUREMENTS: readonly SyntheticProcurement[] = [
   pipeline,
   tank,
   genset,
   fireProtection,
+  jetty,
 ];
