@@ -31,15 +31,18 @@ export function makeDocument(store: LocalStore, input: UploadInput): DocumentRec
     ...metadata,
     id,
     priceItems: ["OE", "OFFER"].includes(input.kind)
-      ? file?.rows?.map((row) => ({
-          id: row.id,
-          description: row.description,
-          category: row.category === "MATERIAL" ? ("MATERIAL" as const) : ("SERVICE" as const),
-          unit: row.unit,
-          oe: row.oe,
-          offer: row.offer,
-          source: row.source,
-        }))
+      ? // Bab, Kelompok Pekerjaan and Keterangan lines carry no Komponen Item.
+        file?.rows
+          ?.filter((row) => !(row as { group?: boolean }).group)
+          .map((row) => ({
+            id: row.id,
+            description: row.description,
+            category: row.category === "MATERIAL" ? ("MATERIAL" as const) : ("SERVICE" as const),
+            unit: row.unit,
+            oe: row.oe,
+            offer: row.offer,
+            source: row.source,
+          }))
       : undefined,
     ...(input.kind === "OE" && input.fixtureId === "oe-terminal"
       ? { ownerEstimate: { candidate: identifyOESheet(oeReview as OESheet, id) } }

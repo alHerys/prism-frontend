@@ -178,7 +178,7 @@ describe("price deviation", () => {
     });
     expect(s.getState().snapshots[0]).toEqual(result);
   });
-  it("requires source groups, separates unresolved rows, and rejects free edits", async () => {
+  it("requires source groups, separates unresolved rows, and evaluates corrected prices", async () => {
     const s = createTestSession();
     let oe = s.getState().documents.find((d) => d.kind === "OE")!;
     let offer = s.getState().documents.find((d) => d.kind === "OFFER")!;
@@ -200,9 +200,12 @@ describe("price deviation", () => {
       offer.revision,
     );
     await s.confirmPairs(offer.id, offer.revision, true);
-    await expect(s.evaluateDeviation("proc-terminal", oe.id, offer.id)).rejects.toMatchObject({
-      code: "UNAVAILABLE",
-    });
+    const corrected = await s.evaluateDeviation("proc-terminal", oe.id, offer.id);
+    expect(corrected.rows.map((r) => [r.offer, r.percentageAgainstOE, r.classification])).toEqual([
+      ["1", "0.00001", "TIDAK_TIMPANG"],
+      ["1", "0.00002", "TIDAK_TIMPANG"],
+    ]);
+    expect(s.getState().snapshots[1]).toEqual(result);
   });
 });
 describe("historical references", () => {
