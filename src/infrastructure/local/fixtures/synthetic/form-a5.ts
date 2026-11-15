@@ -64,8 +64,8 @@ export function printedTable(form: SyntheticFormA5): CostComponents | undefined 
   };
 }
 
-/** HPB, HPJ, TKDN and KNB as printed, plus the table: what reading the Form A5 gives. */
-export function formA5Values(form: SyntheticFormA5): A5Values {
+/** HPB, HPJ, TKDN and KNB as printed, plus the table. */
+export function printedA5Values(form: SyntheticFormA5): A5Values {
   const table = printedTable(form);
   const figures = table
     ? { hpb: table.printed.goods.total, hpj: table.printed.services.total }
@@ -79,6 +79,16 @@ export function formA5Values(form: SyntheticFormA5): A5Values {
     tkdn_barang: form.tkdn.goods,
     tkdn_jasa: form.tkdn.services,
     ...(table ? { komponen_biaya: table } : {}),
+  };
+}
+
+/** What reading the Form A5 gives: the printed figures, with a misread TKDN where there is one. */
+export function formA5Values(form: SyntheticFormA5): A5Values {
+  const printed = printedA5Values(form);
+  return {
+    ...printed,
+    tkdn_barang: form.misread?.goods ?? printed.tkdn_barang,
+    tkdn_jasa: form.misread?.services ?? printed.tkdn_jasa,
   };
 }
 
@@ -148,7 +158,7 @@ const page = "Halaman 1";
 
 /** Where each of the five figures is printed, in the Vendor's own number format. */
 export function formA5Sources(form: SyntheticFormA5): Source[] {
-  const values = formA5Values(form);
+  const values = printedA5Values(form);
   const money = (amount: string) => formatAmount(form.style, amount);
   const percent = (ratio: string) => formatTkdn(form.style, ratio);
   const L = FORM_A5_LABELS;
@@ -174,10 +184,13 @@ export function formA5Sources(form: SyntheticFormA5): Source[] {
   ];
 }
 
-/** One entry of `file-registry.json`; the generator adds the SHA-256 of the written PDF. */
+/**
+ * One entry of `file-registry.json`: the figures as printed; the generator adds the SHA-256 of the
+ * written PDF.
+ */
 export function formA5RegistryEntry(vendor: SyntheticVendor) {
   const form = vendor.formA5;
-  const { hpb, hpj, knb, tkdn_barang, tkdn_jasa } = formA5Values(form);
+  const { hpb, hpj, knb, tkdn_barang, tkdn_jasa } = printedA5Values(form);
   return {
     id: form.fixtureId,
     name: form.fileName,
@@ -187,7 +200,9 @@ export function formA5RegistryEntry(vendor: SyntheticVendor) {
       ? "without-components"
       : form.misprint
         ? "printed-difference"
-        : "normal",
+        : form.misread
+          ? "correction"
+          : "normal",
     vendorName: vendor.name,
     values: { hpb, hpj, knb, tkdn_barang, tkdn_jasa },
     sources: formA5Sources(form),

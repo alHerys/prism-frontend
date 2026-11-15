@@ -4,7 +4,7 @@ import { OWNER_NAME } from "./data";
 import type { FormA5Style, SyntheticProcurement, SyntheticVendor } from "./data";
 import {
   FORM_A5_LABELS as L,
-  formA5Values,
+  printedA5Values,
   formatAmount,
   formatDate,
   formatLineTkdn,
@@ -166,7 +166,7 @@ function componentTable(
 ) {
   const form = procurementVendor.formA5;
   const look = looks[form.style];
-  const table = formA5Values(form).komponen_biaya!;
+  const table = printedA5Values(form).komponen_biaya!;
   const money = (amount: string): Cell => ({
     text: formatAmount(form.style, amount),
     align: "right",
@@ -304,7 +304,7 @@ function componentTable(
 function summaryTable(page: PDFPage, fonts: Fonts, vendor: SyntheticVendor, top: number) {
   const form = vendor.formA5;
   const look = looks[form.style];
-  const values = formA5Values(form);
+  const values = printedA5Values(form);
   const widths = [26, 300, 173];
   const money = (amount: string): Cell => ({
     text: formatAmount(form.style, amount),

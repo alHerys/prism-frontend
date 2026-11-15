@@ -62,12 +62,75 @@ function seedPriceDeviation(store: LocalStore, procurement: SyntheticProcurement
 }
 
 /**
- * Adds the synthetic Pengadaan whose Form A5 and Preferensi the Evaluator has already confirmed.
- * HEA, Peringkat Vendor and Harga Timpang come from the calculators, never from figures kept here.
+ * A Pengadaan still running: its Form A5, OE and Penawaran are uploaded and read, and wait for the
+ * Evaluator's review, with no Preferensi and no Hasil Evaluasi yet.
+ */
+function seedRunningProcurement(store: LocalStore, procurement: SyntheticProcurement) {
+  const { id, name, number, functionName, createdAt, ownerEstimate } = procurement;
+  store.state.procurements.push({
+    id,
+    name,
+    number,
+    functionName,
+    createdAt,
+    preferenceRevision: 0,
+    preferenceConfirmed: false,
+  });
+  store.event({
+    procurementId: id,
+    module: "PROCUREMENT",
+    type: "CREATED",
+    summary: "Pengadaan dibuat",
+  });
+  const upload = (input: Parameters<typeof makeDocument>[1]) => {
+    store.state.documents.push(makeDocument(store, input));
+    store.event({
+      procurementId: id,
+      module: input.kind === "FORM_A5" ? "HEA" : "PRICE_DEVIATION",
+      type: "UPLOADED",
+      summary: `${input.name} selesai dibaca`,
+    });
+  };
+  for (const vendor of procurement.vendors) {
+    store.state.vendors.push({ id: vendor.id, procurementId: id, name: vendor.name });
+    upload({
+      procurementId: id,
+      vendorId: vendor.id,
+      kind: "FORM_A5",
+      fixtureId: vendor.formA5.fixtureId,
+      name: vendor.formA5.fileName,
+    });
+  }
+  if (ownerEstimate)
+    upload({
+      procurementId: id,
+      kind: "OE",
+      fixtureId: ownerEstimate.fixtureId,
+      name: ownerEstimate.fileName,
+    });
+  for (const vendor of procurement.vendors)
+    if (vendor.offer)
+      upload({
+        procurementId: id,
+        vendorId: vendor.id,
+        kind: "OFFER",
+        fixtureId: vendor.offer.fixtureId,
+        name: vendor.offer.fileName,
+      });
+}
+
+/**
+ * Adds the synthetic Pengadaan. On those with Preferensi the Evaluator has already confirmed the
+ * Form A5 and Preferensi; HEA, Peringkat Vendor and Harga Timpang come from the calculators, never
+ * from figures kept here. The others are still running.
  */
 export function seedSyntheticProcurements(store: LocalStore) {
   for (const procurement of SYNTHETIC_PROCUREMENTS) {
     const { id, name, number, functionName, createdAt, preferences } = procurement;
+    if (!preferences) {
+      seedRunningProcurement(store, procurement);
+      continue;
+    }
     store.state.procurements.push({
       id,
       name,

@@ -24,10 +24,14 @@ function openSession() {
   return { session, whatIf, open, latestHEA, formA5 };
 }
 
-const ids = SYNTHETIC_PROCUREMENTS.map((procurement) => procurement.id);
+// Pengadaan 1–4; Pengadaan 5 is still running and has its own tests.
+const ids = SYNTHETIC_PROCUREMENTS.filter((procurement) => procurement.preferences).map(
+  (procurement) => procurement.id,
+);
 
 describe("synthetic standard-mode Pengadaan", () => {
   it("are ready for evaluation with their Vendors, confirmed Form A5 and Preferensi", () => {
+    expect(ids).toHaveLength(4);
     const { session } = openSession();
     const state = session.getState();
     const listed = ids.map((id) => state.procurements.find((p) => p.id === id)!);

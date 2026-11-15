@@ -59,16 +59,16 @@ interface Spec {
   /** Keterangan Pekerjaan printed under the Item. */
   note?: string;
 }
-interface Group {
+export interface Group {
   description: string;
   items: Spec[];
 }
-interface Bab {
+export interface Bab {
   description: string;
   groups: Group[];
 }
 
-const item = (
+export const item = (
   description: string,
   unit: string,
   volume: number,
@@ -551,15 +551,18 @@ const finishing: Bab = {
 
 const ROMAN = ["I", "II", "III", "IV"];
 
-/** OE lines in printed order: Bab, Kelompok Pekerjaan, Item Pekerjaan and Keterangan. */
-function oeLines(babs: readonly Bab[]): WorkLine[] {
+/**
+ * OE lines in printed order: Bab, Kelompok Pekerjaan, Item Pekerjaan and Keterangan. `seed` keeps
+ * the price spread of one OE apart from another's with the same Item numbers.
+ */
+export function oeLines(babs: readonly Bab[], seed = "oe"): WorkLine[] {
   return babs.flatMap((bab, b): WorkLine[] => [
     { kind: "bab", number: ROMAN[b], description: bab.description },
     ...bab.groups.flatMap((group, g): WorkLine[] => [
       { kind: "group", number: `${b + 1}.${g + 1}`, description: group.description },
       ...group.items.flatMap((spec, i): WorkLine[] => {
         const number = `${b + 1}.${g + 1}.${i + 1}`;
-        const next = random(`oe/${number}`);
+        const next = random(`${seed}/${number}`);
         // An estimate rarely prints round figures: a small spread, rounded to Rp100.
         const price = (base: number | undefined) =>
           base === undefined

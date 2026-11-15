@@ -12,6 +12,7 @@ import {
   formA5Values,
   formatAmount,
   formatTkdn,
+  printedA5Values,
   printedOfferTotal,
   syntheticFormsA5,
 } from "./form-a5";
@@ -63,7 +64,7 @@ describe("synthetic Form A5 files", () => {
   it("prints the figures of the data module in the Vendor's own format", () => {
     for (const { procurement, vendor, form } of forms) {
       const text = printedText(onDisk(`/files/${form.fileName}`));
-      const values = formA5Values(form);
+      const values = printedA5Values(form);
       const money = (amount: string) => formatAmount(form.style, amount);
       expect(text).toEqual(
         expect.arrayContaining([
@@ -151,5 +152,20 @@ describe("synthetic Form A5 files", () => {
       });
       expect(uploaded.candidate).toEqual(formA5Values(form));
     }
+  });
+
+  it("reads one TKDN wrong, while the file and its source quote print the right one", () => {
+    const misread = forms.filter(({ form }) => form.misread);
+    expect(misread.map(({ form }) => form.fixtureId)).toEqual(["a5-lumut-samudra"]);
+    const { form } = misread[0];
+    expect(formA5Values(form)).toEqual({ ...printedA5Values(form), tkdn_jasa: "0.216" });
+    expect(printedA5Values(form).tkdn_jasa).toBe("0.316");
+    const registered = registry.find((file) => file.id === form.fixtureId)!;
+    expect(registered.scenario).toBe("correction");
+    expect(registered.values!.tkdn_jasa).toBe("0.316");
+    expect(registered.sources!.find((source) => source.field === "tkdn_jasa")!.quote).toBe(
+      "Sub Jumlah II (Jasa): % TKDN 31,60%",
+    );
+    expect(printedText(onDisk(`/files/${form.fileName}`))).toContain("31,60%");
   });
 });

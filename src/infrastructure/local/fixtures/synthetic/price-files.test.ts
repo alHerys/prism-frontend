@@ -82,13 +82,16 @@ function babOf(rows: SpreadsheetRow[], row: SpreadsheetRow) {
 const ROMAN = ["I", "II", "III", "IV"];
 
 describe("synthetic OE and Penawaran workbooks", () => {
-  it("are one OE and a Penawaran for each of the four Vendors of Pengadaan 1", () => {
+  it("are one OE and a Penawaran per Vendor for Pengadaan 1 and Pengadaan 5", () => {
     expect(files.map((file) => [file.procurement.id, (file.offer ?? file.oe).fileName])).toEqual([
       ["proc-pipa-penyalur", "OE-Penggantian-Pipa-Penyalur.xlsx"],
       ["proc-pipa-penyalur", "Penawaran-Tanjung-Arus-Pipindo.xlsx"],
       ["proc-pipa-penyalur", "Penawaran-Selat-Baruna-Konstruksi.xlsx"],
       ["proc-pipa-penyalur", "Penawaran-Lintang-Pesisir-Mekanikal.xlsx"],
       ["proc-pipa-penyalur", "Penawaran-Bumi-Kenanga-Rekayasa.xlsx"],
+      ["proc-dermaga", "OE-Perbaikan-Dermaga.xlsx"],
+      ["proc-dermaga", "Penawaran-Karang-Bahari-Wiratama.xlsx"],
+      ["proc-dermaga", "Penawaran-Lumut-Samudra-Catindo.xlsx"],
     ]);
     const lines = files[0].oe.lines;
     const table = detailRows(lines);
@@ -98,6 +101,11 @@ describe("synthetic OE and Penawaran workbooks", () => {
     expect(lines.filter((line) => line.kind === "bab").map((line) => line.number)).toEqual(ROMAN);
     for (const kind of ["group", "item", "note"])
       expect(lines.some((line) => line.kind === kind)).toBe(true);
+    // Pengadaan 5 has a smaller OE in the same layout.
+    const jetty = files.find((file) => file.procurement.id === "proc-dermaga")!.oe.lines;
+    expect(jetty.filter((line) => line.kind === "bab").map((line) => line.number)).toEqual(ROMAN);
+    for (const kind of ["group", "item", "note"])
+      expect(jetty.some((line) => line.kind === kind)).toBe(true);
   });
 
   it("registers each workbook with the SHA-256 of its file", () => {
@@ -214,8 +222,8 @@ describe("synthetic OE and Penawaran workbooks", () => {
   });
 
   it("pairs every Komponen Item of a Penawaran with the OE's by Item number", () => {
-    const oe = oeRegistryRows(files[0].oe).filter((row) => !row.group);
     for (const file of files.filter((f) => f.offer)) {
+      const oe = oeRegistryRows(file.oe).filter((row) => !row.group);
       const pairs = syntheticPairs(file.offer!.fixtureId)!;
       expect(pairs.map((pair) => pair.id)).toEqual(oe.map((row) => row.id));
       for (const pair of pairs) {
