@@ -2,6 +2,7 @@ import type { A5Values } from "../../../modules/documents/domain/models";
 import type { HistoricalItem } from "../../../modules/historical-prices/domain/models";
 import type { PricePair } from "../../../modules/price-deviation/domain/models";
 import { SYNTHETIC_A5_FIXTURES } from "./synthetic/form-a5";
+import { syntheticPairs } from "./synthetic/price-files";
 export const A5_FIXTURES: Record<string, A5Values> = {
   "a5-nusa": {
     hpb: "1000000000",
@@ -99,6 +100,9 @@ export const PAIR_FIXTURES: PricePair[] = [
     revision: 1,
   },
 ];
+/** Pasangan Item prepared for a registered Penawaran. */
+export const pairFixtures = (fixtureId: string): PricePair[] =>
+  syntheticPairs(fixtureId) ?? PAIR_FIXTURES;
 export const HISTORICAL_FIXTURES: HistoricalItem[] = ["2024", "2025", "2026"].map(
   (period, index) => ({
     id: `reference-${period}`,

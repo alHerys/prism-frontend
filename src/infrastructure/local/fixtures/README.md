@@ -31,11 +31,25 @@ merupakan skenario pengamatan tunggal/data tidak memadai.
 
 ## Data sintetis
 
-`synthetic/data.ts` adalah satu sumber untuk Pengadaan Pemeliharaan Tangki Timbun,
-Pengadaan dan Pemasangan Genset, serta Perbaikan Sistem Proteksi Kebakaran: Vendor, Form A5
-dengan Komponen Biaya, Preferensi yang sudah dikonfirmasi, dan gaya dokumen tiap Vendor. Semua
-nama, alamat, penanda tangan, dan angka dikarang; hanya bentuk Form A5 yang meniru dokumen yang
-diterima Evaluator. Pernyataan memakai pemilik pekerjaan netral "PT Contoh Energi Niaga".
+`synthetic/data.ts` adalah satu sumber untuk Pengadaan Penggantian Pipa Penyalur BBM Terminal,
+Pemeliharaan Tangki Timbun, Pengadaan dan Pemasangan Genset, serta Perbaikan Sistem Proteksi
+Kebakaran: Vendor, Form A5 dengan Komponen Biaya, Preferensi yang sudah dikonfirmasi, gaya dokumen
+tiap Vendor, serta OE dan Penawaran. Semua nama, alamat, penanda tangan, uraian pekerjaan, dan
+angka dikarang; hanya bentuk Form A5, OE, dan Penawaran yang meniru dokumen yang diterima
+Evaluator. Pernyataan dan kop OE memakai pemilik pekerjaan netral "PT Contoh Energi Niaga".
+
+- Baris OE Pengadaan pipa penyalur ada di `synthetic/works.ts`: sekitar 250 baris dalam Bab I–IV
+  dengan Kelompok Pekerjaan, Item Pekerjaan bernomor, dan Keterangan Pekerjaan tanpa harga. Harga
+  satuan dibuat dari angka dasar dengan sebaran tetap (pembangkit acak ber-seed), jadi selalu sama.
+  Harga satuan tiap Vendor dibuat dengan cara yang sama terhadap OE; kasus khusus ditetapkan
+  langsung: Komponen Item tepat 110% OE, Rp1.000 di atasnya, dan penawaran Rp0 yang sah.
+- HPB dan HPJ Form A5 keempat Vendor adalah Jumlah Harga Material dan Jasa Penawarannya.
+- `synthetic/price-files.ts` menentukan letak tiap baris di lembar rincian, baris dan sumber yang
+  dicatat untuk tiap berkas, serta Pasangan Item berdasarkan nomor Item Pekerjaan yang sama.
+  `file-registry.json` hanya menyimpan nama dan SHA-256 workbook; baris dan sumbernya digabungkan
+  dari modul data oleh `registry.ts`.
+- Seed mengonfirmasi OE, Penawaran, dan Pasangan Item, lalu menghitung Harga Timpang tiap
+  Penawaran dengan kalkulator yang sama.
 
 - Seed (`synthetic/seed.ts`) memakai data ini untuk runtime yang disiapkan dan menghitung HEA
   dengan kalkulator; tidak ada angka hasil yang disimpan.
@@ -43,9 +57,13 @@ diterima Evaluator. Pernyataan memakai pemilik pekerjaan netral "PT Contoh Energ
   sama), TKDN Barang 24,9%, TKDN Jasa tepat 30%, HPJ Rp0, satu Form A5 tanpa tabel Komponen
   Biaya, satu Form A5 dengan selisih total cetak Rp10.000 yang sudah diakui, dan dua nama Vendor
   panjang.
-- `npm run fixtures:synthetic` menulis ulang Form A5 PDF ke `public/files/` dengan pdf-lib dan
-  memperbarui entri serta SHA-256-nya di `file-registry.json`. Tanggal dan metadata tetap, jadi
-  data yang sama selalu memberi sidik yang sama.
+- `npm run fixtures:synthetic` menulis ulang Form A5 PDF (pdf-lib) serta OE dan Penawaran XLSX
+  (ExcelJS) ke `public/files/` dan memperbarui entri serta SHA-256-nya di `file-registry.json`.
+  Tanggal, metadata, dan cap waktu zip tetap, jadi data yang sama selalu memberi sidik yang sama.
+  Jumlah Harga, SUBTOTAL, dan Rekapitulasi ditulis sebagai rumus beserta nilai tersimpannya. Tidak
+  ada baris persentil.
+- `scripts/price-deviation-oracle.py` menghitung ringkasan per Bab dan jumlah Komponen Item
+  Timpang dengan Python Decimal; tes Harga Timpang memakai angkanya.
 
 ## Regenerasi
 

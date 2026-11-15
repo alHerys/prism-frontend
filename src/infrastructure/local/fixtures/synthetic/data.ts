@@ -6,6 +6,8 @@
  * Amounts are whole rupiah. TKDN is the printed ratio Biaya Dalam Negeri ÷ Biaya Total of a sub
  * jumlah; the tests check that it matches the lines exactly.
  */
+import { offerPrices, PIPELINE_OE_LINES, workItems } from "./works";
+import type { PricingProfile, UnitPrices, WorkLine } from "./works";
 
 /** How a Vendor prints its Form A5; the generator alternates them. */
 export type FormA5Style =
@@ -49,14 +51,46 @@ export interface SyntheticFormA5 {
   misprint?: Misprint;
 }
 
+/** A Vendor's Penawaran: a Bill of Quantity with the OE's lines and the Vendor's Harga Satuan. */
+export interface SyntheticOffer {
+  fixtureId: string;
+  fileName: string;
+  /** Place and date above the signature. */
+  city: string;
+  date: string;
+  /** Harga Satuan by Item Pekerjaan number, with the same Komponen Item as the OE. */
+  prices: Record<string, UnitPrices>;
+}
+
 export interface SyntheticVendor {
   id: string;
   name: string;
   /** Kop surat: street, then city and postal code. */
   address: [string, string];
-  /** Direktur who signs the Form A5. */
+  /** Direktur who signs the Form A5 and the Penawaran. */
   signer: string;
   formA5: SyntheticFormA5;
+  offer?: SyntheticOffer;
+}
+
+export interface Signatory {
+  name: string;
+  title: string;
+}
+
+/** The Owner Estimate of a Pengadaan: a Rekapitulasi and a detail sheet. */
+export interface SyntheticOwnerEstimate {
+  fixtureId: string;
+  fileName: string;
+  /** Unit kerja under the owner's name on the kop. */
+  workUnit: string;
+  date: string;
+  revision: number;
+  /** Keuntungan & Resiko on the Rekapitulasi, in whole percent of Total Sub Jumlah. */
+  profitAndRisk: number;
+  preparedBy: Signatory;
+  checkedBy: Signatory;
+  lines: readonly WorkLine[];
 }
 
 export interface SyntheticProcurement {
@@ -70,6 +104,7 @@ export interface SyntheticProcurement {
   /** Confirmed by the Evaluator; different on every Pengadaan. */
   preferences: { preferensi_barang: string; preferensi_jasa: string };
   vendors: SyntheticVendor[];
+  ownerEstimate?: SyntheticOwnerEstimate;
 }
 
 /** The owner named in every statement. */
@@ -90,6 +125,236 @@ const services = (
   { name: "Konstruksi dan Fabrikasi", domestic: construction[0], foreign: construction[1] },
   { name: "Jasa Umum", domestic: general[0], foreign: general[1] },
 ];
+
+/** Jumlah Harga Material and Jasa of a Penawaran: volume × Harga Satuan, summed. */
+export function offerTotals(lines: readonly WorkLine[], prices: Record<string, UnitPrices>) {
+  let material = 0,
+    services = 0;
+  for (const { number, volume } of workItems(lines)) {
+    material += volume * (prices[number].material ?? 0);
+    services += volume * (prices[number].services ?? 0);
+  }
+  return { material, services };
+}
+
+/**
+ * Splits whole thousands by shares, the last part taking the remainder; with `limits`, a part
+ * never exceeds its limit.
+ */
+function split(total: number, shares: number[], limits?: number[]) {
+  const parts = shares.map((share) => Math.round((total * share) / 1_000) * 1_000);
+  parts[parts.length - 1] = total - parts.slice(0, -1).reduce((sum, part) => sum + part, 0);
+  if (parts.some((part, index) => part < 0 || (limits && part > limits[index])))
+    throw new Error(`Pembagian ${total} tidak muat: ${parts.join(", ")}`);
+  return parts;
+}
+
+interface ComponentShares {
+  /** Per mille, e.g. 418 for TKDN 41,8%. */
+  tkdn: { goods: number; services: number };
+  goods: { total: number[]; domestic: number[] };
+  services: { total: number[]; domestic: number[] };
+}
+/**
+ * The Komponen Biaya table of a Vendor whose HPB and HPJ are the Material and Jasa totals of its
+ * Penawaran. Biaya Dalam Negeri is exactly TKDN × Biaya Total of each sub jumlah.
+ */
+function componentsFor(
+  totals: { material: number; services: number },
+  shares: ComponentShares,
+): NonNullable<SyntheticFormA5["components"]> {
+  const lines = (
+    names: readonly string[],
+    total: number,
+    tkdn: number,
+    part: { total: number[]; domestic: number[] },
+  ) => {
+    const totalParts = split(total, part.total);
+    const domestic = split((total / 1_000) * tkdn, part.domestic, totalParts);
+    return names.map((name, index) => ({
+      name,
+      domestic: domestic[index],
+      foreign: totalParts[index] - domestic[index],
+    }));
+  };
+  return {
+    goods: lines(
+      ["Bahan Baku / Material Langsung", "Barang Jadi / Peralatan"],
+      totals.material,
+      shares.tkdn.goods,
+      shares.goods,
+    ),
+    services: lines(
+      [
+        "Manajemen Proyek dan Perekayasaan",
+        "Alat Kerja dan Fasilitas Kerja",
+        "Konstruksi dan Fabrikasi",
+        "Jasa Umum",
+      ],
+      totals.services,
+      shares.tkdn.services,
+      shares.services,
+    ),
+  };
+}
+
+interface PipelineVendor extends Omit<SyntheticVendor, "formA5" | "offer"> {
+  key: string;
+  style: FormA5Style;
+  city: string;
+  formDate: string;
+  offerDate: string;
+  knb: number;
+  shares: ComponentShares;
+  pricing: PricingProfile;
+}
+const permille = (value: number) => (value / 1_000).toString();
+function pipelineVendor(vendor: PipelineVendor): SyntheticVendor {
+  const { key, style, city, formDate, offerDate, knb, shares, pricing, ...identity } = vendor;
+  const prices = offerPrices(`offer/${key}`, pricing, PIPELINE_OE_LINES);
+  const name = identity.name.replace(/^(PT|CV) /, "").replaceAll(" ", "-");
+  return {
+    ...identity,
+    formA5: {
+      fixtureId: `a5-${key}`,
+      fileName: `Form-A5-${name}.pdf`,
+      style,
+      city,
+      date: formDate,
+      tkdn: { goods: permille(shares.tkdn.goods), services: permille(shares.tkdn.services) },
+      knb,
+      components: componentsFor(offerTotals(PIPELINE_OE_LINES, prices), shares),
+    },
+    offer: {
+      fixtureId: `bid-${key}`,
+      fileName: `Penawaran-${name}.xlsx`,
+      city,
+      date: offerDate,
+      prices,
+    },
+  };
+}
+
+/**
+ * Pengadaan 1: four Vendors price one OE of about 250 lines in Bab I–IV. The edge cases of Harga
+ * Timpang sit on fixed Harga Satuan: Tanjung Arus offers the 8 inci gate valve at exactly 110% of
+ * OE and Selat Baruna Rp1.000 above it; Lintang Pesisir prices mobilisation of equipment at exactly
+ * 110% and demobilisation at a valid Rp0, as does Tanjung Arus for the valve training. Lintang
+ * Pesisir also prices Bab I high. Each Form A5 carries the Material and Jasa totals of its
+ * Penawaran as HPB and HPJ.
+ */
+const pipeline: SyntheticProcurement = {
+  id: "proc-pipa-penyalur",
+  name: "Penggantian Pipa Penyalur BBM Terminal",
+  number: "PRC-2026-009",
+  functionName: "Project",
+  createdAt: "2026-09-30T08:30:00+07:00",
+  location: "Terminal Tanjung Seruni",
+  preferences: { preferensi_barang: "0.11", preferensi_jasa: "0.07" },
+  ownerEstimate: {
+    fixtureId: "oe-pipa-penyalur",
+    fileName: "OE-Penggantian-Pipa-Penyalur.xlsx",
+    workUnit: "Unit Rekayasa Fasilitas Distribusi",
+    date: "2026-09-21",
+    revision: 1,
+    profitAndRisk: 10,
+    preparedBy: { name: "Yudistira Pramana Halim", title: "Perencana Teknik" },
+    checkedBy: { name: "Kartika Sekarwangi Utomo", title: "Kepala Unit Rekayasa" },
+    lines: PIPELINE_OE_LINES,
+  },
+  vendors: [
+    pipelineVendor({
+      key: "tanjung-arus",
+      id: "vendor-tanjung-arus",
+      name: "PT Tanjung Arus Pipindo",
+      address: ["Jl. Nangka Lima No. 23, Kel. Karang Melati", "Balikpapan 76121"],
+      signer: "Wahyu Adiprana Kusnadi",
+      style: "blue",
+      city: "Balikpapan",
+      formDate: "2026-10-06",
+      offerDate: "2026-10-06",
+      knb: 95_000_000,
+      shares: {
+        tkdn: { goods: 418, services: 364 },
+        goods: { total: [0.64, 0.36], domestic: [0.7, 0.3] },
+        services: { total: [0.16, 0.22, 0.47, 0.15], domestic: [0.22, 0.12, 0.5, 0.16] },
+      },
+      pricing: {
+        mean: 0.95,
+        spread: 0.08,
+        high: 0.03,
+        highPreparation: 0.05,
+        fixed: { "3.2.10": { material: 20_625_000 }, "4.3.5": { services: 0 } },
+      },
+    }),
+    pipelineVendor({
+      key: "selat-baruna",
+      id: "vendor-selat-baruna",
+      name: "PT Selat Baruna Konstruksi",
+      address: ["Jl. Rambutan Manis No. 7, Kel. Sungai Pinang Hulu", "Samarinda 75119"],
+      signer: "Theresia Mulyaningsih Rumapea",
+      style: "yellow",
+      city: "Samarinda",
+      formDate: "2026-10-07",
+      offerDate: "2026-10-07",
+      knb: 120_000_000,
+      shares: {
+        tkdn: { goods: 262, services: 318 },
+        goods: { total: [0.58, 0.42], domestic: [0.66, 0.34] },
+        services: { total: [0.18, 0.2, 0.46, 0.16], domestic: [0.24, 0.1, 0.48, 0.18] },
+      },
+      pricing: {
+        mean: 0.99,
+        spread: 0.1,
+        high: 0.1,
+        highPreparation: 0.25,
+        fixed: { "3.2.10": { material: 20_626_000 } },
+      },
+    }),
+    pipelineVendor({
+      key: "lintang-pesisir",
+      id: "vendor-lintang-pesisir",
+      name: "CV Lintang Pesisir Mekanikal",
+      address: ["Jl. Pinus Raya No. 45, Kel. Teluk Dalam Asri", "Banjarmasin 70119"],
+      signer: "Fajar Nugraha Simanjuntak",
+      style: "plain",
+      city: "Banjarmasin",
+      formDate: "2026-10-08",
+      offerDate: "2026-10-08",
+      knb: 80_000_000,
+      shares: {
+        tkdn: { goods: 305, services: 297 },
+        goods: { total: [0.61, 0.39], domestic: [0.62, 0.38] },
+        services: { total: [0.15, 0.24, 0.45, 0.16], domestic: [0.2, 0.14, 0.48, 0.18] },
+      },
+      pricing: {
+        mean: 0.9,
+        spread: 0.1,
+        high: 0.06,
+        highPreparation: 0.6,
+        fixed: { "1.2.1": { services: 53_350_000 }, "1.2.3": { services: 0 } },
+      },
+    }),
+    pipelineVendor({
+      key: "bumi-kenanga",
+      id: "vendor-bumi-kenanga",
+      name: "PT Bumi Kenanga Rekayasa",
+      address: ["Jl. Melinjo Indah No. 58, Kel. Gunung Sari Hilir", "Balikpapan 76122"],
+      signer: "Citra Anindya Pratiwi",
+      style: "blue",
+      city: "Balikpapan",
+      formDate: "2026-10-09",
+      offerDate: "2026-10-09",
+      knb: 140_000_000,
+      shares: {
+        tkdn: { goods: 512, services: 455 },
+        goods: { total: [0.66, 0.34], domestic: [0.68, 0.32] },
+        services: { total: [0.17, 0.21, 0.48, 0.14], domestic: [0.2, 0.15, 0.5, 0.15] },
+      },
+      pricing: { mean: 1.02, spread: 0.07, high: 0.08, highPreparation: 0.1 },
+    }),
+  ],
+};
 
 /**
  * Pengadaan 2: Seri at the Titik Awal. Sungai Lebar and Kayu Ara both stay below the TKDN
@@ -398,8 +663,9 @@ const fireProtection: SyntheticProcurement = {
   ],
 };
 
-/** Pengadaan 2–4, in the order they were created. */
+/** Pengadaan 1–4, in the order they were created. */
 export const SYNTHETIC_PROCUREMENTS: readonly SyntheticProcurement[] = [
+  pipeline,
   tank,
   genset,
   fireProtection,
