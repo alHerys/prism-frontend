@@ -329,6 +329,7 @@ export function WhatIfFormPanel({
   onVendor,
   onSelectCell,
   onEdit,
+  onPercent,
   onResetCell,
   onResetVendor,
   onInvalid,
@@ -345,9 +346,11 @@ export function WhatIfFormPanel({
   onSelectCell: (cell: WhatIfCell) => void;
   /** Returns why the amount was refused. */
   onEdit: (text: string) => string | undefined;
+  /** Returns why the percent was refused. */
+  onPercent: (percent: string) => string | undefined;
   onResetCell: () => void;
   onResetVendor: () => void;
-  /** Whether the rupiah field holds an amount that was refused. */
+  /** Whether the rupiah or percent field holds a refused value. */
   onInvalid: (invalid: boolean) => void;
   /** Shown under the TKDN cards: the Harga Target box. */
   children?: ReactNode;
@@ -461,6 +464,7 @@ export function WhatIfFormPanel({
           titikAwal={activeCell && cellValue(vendor.titikAwalForm, activeCell)}
           typed={!!activeKey && typed.has(activeKey)}
           onEdit={onEdit}
+          onPercent={onPercent}
           onReset={onResetCell}
           onInvalid={onInvalid}
           onDone={() =>

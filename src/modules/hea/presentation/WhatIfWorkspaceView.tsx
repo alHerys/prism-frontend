@@ -48,6 +48,7 @@ export function WhatIfWorkspaceView({
   showTab,
   selectCell,
   editCell,
+  editPercent,
   resetCell,
   resetVendor,
   resetAll,
@@ -157,6 +158,7 @@ export function WhatIfWorkspaceView({
             onVendor={selectVendor}
             onSelectCell={selectCell}
             onEdit={editCell}
+            onPercent={editPercent}
             onResetCell={resetCell}
             onResetVendor={resetVendor}
             onInvalid={setInvalid}

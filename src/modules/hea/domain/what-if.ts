@@ -199,6 +199,32 @@ export function readRupiah(text: string): { value: string } | { error: string } 
   return { value: BigInt(digits).toString() };
 }
 
+/**
+ * A percent change of the cell's Titik Awal value as whole rupiah: "-7,5" of 1.000.001 → "925001".
+ * Rounded to the nearest rupiah, an exact half up (DEC-022).
+ */
+export function percentAmount(
+  titikAwal: string,
+  text: string,
+): { value: string } | { error: string } {
+  // "-7,5", "−7.5", "+5" or "7,5%".
+  const body = text
+    .trim()
+    .replace(/^\u2212/, "-")
+    .replace(/%$/, "")
+    .trim()
+    .replace(",", ".");
+  if (!/^[+-]?\d+(\.\d+)?$/.test(body)) return { error: "Persen tidak valid" };
+  const base = exact(titikAwal),
+    change = exact(body.replace(/^\+/, ""));
+  // base × (100 + change) ÷ 100, both scaled to whole numbers. Below −100% the amount is negative.
+  const kept = 100n * 10n ** BigInt(change.digits) + change.value;
+  if (kept < 0n) return { error: "Tidak boleh negatif" };
+  const numerator = base.value * kept;
+  const denominator = 100n * 10n ** BigInt(base.digits + change.digits);
+  return { value: ((numerator * 2n + denominator) / (denominator * 2n)).toString() };
+}
+
 /** The amounts typed directly: Biaya Dalam Negeri and Biaya Luar Negeri of each line, and KNB. */
 interface Leaves {
   /** Without Komponen Biaya, each section holds one line: its HPB or HPJ. */

@@ -1001,6 +1001,85 @@ describe("refused amounts", () => {
   });
 });
 
+describe("changing a cell by percent", () => {
+  function percent(workspace: Workspace, vendorId: string, cell: Cell, text: string) {
+    const outcome = whatIf.edit(workspace, { vendorId, cell, percent: text });
+    if (!("workspace" in outcome)) throw new Error(`Persen ditolak: ${outcome.error}`);
+    return outcome.workspace;
+  }
+
+  it("takes the percent of the cell's Titik Awal value, not of its current value", () => {
+    let workspace = edit(open([hasilEvaluasi()]), "borneo", { kind: "knb" }, "8000000");
+    workspace = percent(workspace, "borneo", { kind: "knb" }, "+5");
+    expect(workspace.edits).toEqual([
+      { vendorId: "borneo", cell: { kind: "knb" }, value: "18900000" },
+    ]);
+    expect(vendor(workspace, "borneo").form.knb).toBe("18900000");
+  });
+
+  it("rounds the new value to the nearest whole rupiah, an exact half up", () => {
+    // An invented KNB of Rp1.000.001: down 7,5% is 925.000,925 and down 50% is 500.000,5.
+    const ganjil = offers.map((offer) =>
+      offer.vendorId === "borneo" ? { ...offer, values: { ...borneo, knb: "1000001" } } : offer,
+    );
+    const workspace = open([hasilEvaluasi({}, ganjil)]);
+    const knb = (text: string) =>
+      vendor(percent(workspace, "borneo", { kind: "knb" }, text), "borneo").form.knb;
+    expect(knb("-7,5")).toBe("925001");
+    expect(knb("-50")).toBe("500001");
+    expect(knb("-0,00005")).toBe("1000000");
+    expect(knb("-0,00004")).toBe("1000001");
+  });
+
+  it("reads a typed percent with a comma or a dot, either minus sign, a plus sign or a % sign", () => {
+    const workspace = open([hasilEvaluasi()]);
+    // Biaya Peralatan barang, Biaya Dalam Negeri: Rp90.000.000 at the Titik Awal.
+    const cell = line("goods", 1, "domestic");
+    const value = (text: string) =>
+      vendor(percent(workspace, "borneo", cell, text), "borneo").form.goods[1].domestic;
+    expect(value("-7,5")).toBe("83250000");
+    expect(value("\u22127.5")).toBe("83250000");
+    expect(value(" 7,5% ")).toBe("96750000");
+    expect(value("+5")).toBe("94500000");
+    expect(value("0")).toBe("90000000");
+  });
+
+  it("turns a slider position into rupiah of the Titik Awal value, split like a typed amount", () => {
+    let workspace = edit(open([hasilEvaluasi()]), "borneo", combined("total"), "1300000000");
+    workspace = percent(workspace, "borneo", combined("total"), "-5");
+    // 5% below the Titik Awal Rp1.360.000.000, the same as typing Rp1.292.000.000.
+    expect(workspace).toEqual(
+      edit(open([hasilEvaluasi()]), "borneo", combined("total"), "1292000000"),
+    );
+  });
+
+  it("refuses a percent that is not a number and leaves the simulation as it was", () => {
+    const workspace = edit(open([hasilEvaluasi()]), "borneo", { kind: "knb" }, "8000000");
+    for (const text of ["abc", "7,5,0", "1e3", "5 persen", "--5", "", "-"])
+      expect(
+        whatIf.edit(workspace, { vendorId: "borneo", cell: { kind: "knb" }, percent: text }),
+      ).toEqual({
+        error: "Persen tidak valid",
+      });
+    expect(workspace.edits).toEqual([
+      { vendorId: "borneo", cell: { kind: "knb" }, value: "8000000" },
+    ]);
+  });
+
+  it("refuses a percent below −100%, which would make the amount negative", () => {
+    const workspace = open([hasilEvaluasi()]);
+    for (const text of ["-100,5", "\u2212150", "-100.0001"])
+      expect(
+        whatIf.edit(workspace, { vendorId: "borneo", cell: { kind: "knb" }, percent: text }),
+      ).toEqual({
+        error: "Tidak boleh negatif",
+      });
+    expect(vendor(percent(workspace, "borneo", { kind: "knb" }, "-100"), "borneo").form.knb).toBe(
+      "0",
+    );
+  });
+});
+
 describe("reset to the Titik Awal", () => {
   function editedTwice() {
     let workspace = open([hasilEvaluasi()]);

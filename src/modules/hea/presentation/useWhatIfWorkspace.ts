@@ -50,7 +50,7 @@ export function useWhatIfWorkspace({
   const vendor = view?.vendors.find((item) => item.id === vendorId) ?? view?.vendors[0];
   const dirty = !whatIf.sameEdits(edits, savedEdits);
   const blocker = useLeaveGuard(dirty);
-  // A refused amount in the edit panel: nothing can be saved until it is fixed or left.
+  // A refused amount or percent in the edit panel: nothing can be saved until it is fixed or left.
   const [invalid, setInvalid] = useState(false);
   // Harga Target aims at peringkat 1 until the Evaluator picks another rank for this Vendor.
   const [rankPicked, setTargetRank] = useState(1);
@@ -94,7 +94,7 @@ export function useWhatIfWorkspace({
     blocker,
     /** The simulation has changes that are not in a Skenario Tersimpan it was saved as. */
     dirty,
-    /** Simpan skenario: only for a changed simulation without a refused amount. */
+    /** Simpan skenario: only for a changed simulation without a refused amount or percent. */
     canSave: !scenario && !!workspace?.edits.length && !invalid,
     setInvalid,
     selectVendor: (id: string) => selectVendor(id),
@@ -104,6 +104,13 @@ export function useWhatIfWorkspace({
     editCell(text: string): string | undefined {
       if (scenario || !workspace || !vendor || !activeCell || !text.trim()) return;
       const outcome = whatIf.edit(workspace, { vendorId: vendor.id, cell: activeCell, text });
+      if ("error" in outcome) return outcome.error;
+      setEdits(outcome.workspace.edits);
+    },
+    /** Applies a percent change of the selected cell's Titik Awal value; returns why it was refused. */
+    editPercent(percent: string): string | undefined {
+      if (scenario || !workspace || !vendor || !activeCell) return;
+      const outcome = whatIf.edit(workspace, { vendorId: vendor.id, cell: activeCell, percent });
       if ("error" in outcome) return outcome.error;
       setEdits(outcome.workspace.edits);
     },
