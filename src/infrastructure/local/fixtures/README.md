@@ -3,11 +3,12 @@
 Seluruh berkas dalam `public/files/` dibuat independen untuk pengujian frontend.
 Tidak ada data Pertamina, tanda tangan asli, atau dokumen internal yang digunakan.
 Nama penyedia, dokumen, serta nilai merupakan data sintetis. Hash berkas terdaftar
-memilih kandidat dan hasil skenario yang telah disiapkan; hasil finansial untuk
-berkas ini tidak dihitung dari isinya. Batas ini khusus fixture: aplikasi juga
-memiliki parser XLSX lokal, ekstraksi Form A5 eksperimental melalui backend, dan
-kalkulasi HEA lokal pada mode Pertamina. Keterangan ini merupakan dokumentasi
-pengembang, bukan label pada UI atau laporan.
+memilih kandidat dan hasil skenario yang telah disiapkan. HEA dan Peringkat Vendor
+dihitung dari Form A5 terkonfirmasi dan Preferensi dengan kalkulator decimal.js yang
+sama dengan mode Pertamina; Harga Timpang masih memakai hasil yang disiapkan. Batas
+ini khusus fixture: aplikasi juga memiliki parser XLSX lokal dan ekstraksi Form A5
+eksperimental melalui backend. Keterangan ini merupakan dokumentasi pengembang,
+bukan label pada UI atau laporan.
 
 ## Sumber
 

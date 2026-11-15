@@ -244,19 +244,24 @@ export async function confirmDocument(
   id: string,
   expectedRevision: number,
   acknowledged = false,
+  afterConfirm?: (document: DocumentRecord) => void,
 ) {
-  const d = store.doc(id);
-  ensureCurrentDocument(d);
-  store.check(d.revision, expectedRevision);
-  const confirmed = confirmedDocument(toDocument(d), acknowledged);
-  if (!confirmed) return copy(d);
-  Object.assign(d, toLocalDocument(confirmed));
-  store.event({
-    procurementId: d.procurementId,
-    module: d.kind === "FORM_A5" ? "HEA" : d.kind === "HISTORICAL_OE" ? "BANK" : "PRICE_DEVIATION",
-    type: "CONFIRMED",
-    summary: `${d.name} dikonfirmasi`,
+  return store.transaction(() => {
+    const d = store.doc(id);
+    ensureCurrentDocument(d);
+    store.check(d.revision, expectedRevision);
+    const confirmed = confirmedDocument(toDocument(d), acknowledged);
+    if (!confirmed) return copy(d);
+    Object.assign(d, toLocalDocument(confirmed));
+    store.event({
+      procurementId: d.procurementId,
+      module:
+        d.kind === "FORM_A5" ? "HEA" : d.kind === "HISTORICAL_OE" ? "BANK" : "PRICE_DEVIATION",
+      type: "CONFIRMED",
+      summary: `${d.name} dikonfirmasi`,
+    });
+    afterConfirm?.(d);
+    store.emit();
+    return copy(d);
   });
-  store.emit();
-  return copy(d);
 }

@@ -42,7 +42,7 @@ describe("review and evaluation boundaries", () => {
       code: "STALE_REVISION",
     });
   });
-  it("invalidates confirmation on corrections without altering earlier snapshots", async () => {
+  it("invalidates confirmation on corrections and recalculates without altering earlier snapshots", async () => {
     const s = await confirmedHEA();
     const docs = s.getState().documents.filter((d) => d.kind === "FORM_A5");
     const snap = await s.evaluateHEA(
@@ -54,13 +54,17 @@ describe("review and evaluation boundaries", () => {
     await s.reviewDocument(docs[0].id, { ...A5_FIXTURES["a5-nusa"], hpb: "1" }, 1);
     expect(s.getState().documents.find((d) => d.id === docs[0].id)?.status).toBe("REVIEW_REQUIRED");
     await s.confirmDocument(docs[0].id, 2, true);
-    await expect(
-      s.evaluateHEA(
-        "proc-terminal",
-        docs.map((d) => d.id),
-      ),
-    ).rejects.toMatchObject({ code: "UNAVAILABLE" });
-    expect(s.getState().snapshots[0]).toEqual(snap);
+    const recalculated = await s.evaluateHEA(
+      "proc-terminal",
+      docs.map((d) => d.id),
+    );
+    // Expected value from scripts/hea-oracle.py (Python Decimal, precision 50).
+    expect(recalculated.rows.map((r) => [r.vendorName, r.hea])).toEqual([
+      ["PT Nusa Teknik Mandiri", "318398533.95073118974027771370577109378604050375974"],
+      ["PT Borneo Teknik Nusantara", "1297256720.3920346712743959436875053111633572217659"],
+    ]);
+    expect(s.getState().snapshots[0]).toEqual(recalculated);
+    expect(s.getState().snapshots[1]).toEqual(snap);
   });
   it("supports explicit partial selection and refuses duplicate vendor documents", async () => {
     const s = await confirmedHEA();
