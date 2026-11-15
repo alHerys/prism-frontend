@@ -12,7 +12,7 @@ function savedResult() {
   const runtime = createLocalRuntime(true, true);
   const snapshot = runtime.evaluations.queries
     .getSnapshot()
-    .snapshots.find((s) => s.module === "HEA")!;
+    .snapshots.find((s) => s.module === "HEA" && s.procurementId === "proc-showcase")!;
   const procurement = runtime.procurement.queries
     .getSnapshot()
     .procurements.find((p) => p.id === snapshot.procurementId)!;

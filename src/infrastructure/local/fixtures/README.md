@@ -29,6 +29,24 @@ Fixture peringatan Borneo meminta pemeriksaan TKDN jasa; penawaran Borneo mempun
 dua kelompok harga untuk pengujian pemilihan eksplisit. Referensi 2024 sendiri
 merupakan skenario pengamatan tunggal/data tidak memadai.
 
+## Data sintetis
+
+`synthetic/data.ts` adalah satu sumber untuk Pengadaan Pemeliharaan Tangki Timbun,
+Pengadaan dan Pemasangan Genset, serta Perbaikan Sistem Proteksi Kebakaran: Vendor, Form A5
+dengan Komponen Biaya, Preferensi yang sudah dikonfirmasi, dan gaya dokumen tiap Vendor. Semua
+nama, alamat, penanda tangan, dan angka dikarang; hanya bentuk Form A5 yang meniru dokumen yang
+diterima Evaluator. Pernyataan memakai pemilik pekerjaan netral "PT Contoh Energi Niaga".
+
+- Seed (`synthetic/seed.ts`) memakai data ini untuk runtime yang disiapkan dan menghitung HEA
+  dengan kalkulator; tidak ada angka hasil yang disimpan.
+- Kasus khusus: Seri di Pengadaan tangki (dua Vendor tanpa Preferensi dengan HPB + HPJ + KNB
+  sama), TKDN Barang 24,9%, TKDN Jasa tepat 30%, HPJ Rp0, satu Form A5 tanpa tabel Komponen
+  Biaya, satu Form A5 dengan selisih total cetak Rp10.000 yang sudah diakui, dan dua nama Vendor
+  panjang.
+- `npm run fixtures:synthetic` menulis ulang Form A5 PDF ke `public/files/` dengan pdf-lib dan
+  memperbarui entri serta SHA-256-nya di `file-registry.json`. Tanggal dan metadata tetap, jadi
+  data yang sama selalu memberi sidik yang sama.
+
 ## Regenerasi
 
 Jalankan `scripts/generate-pdf-fixtures.py` dengan Python bundled yang menyediakan

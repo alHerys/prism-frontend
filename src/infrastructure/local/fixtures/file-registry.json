@@ -349,5 +349,500 @@
     "warnings": [],
     "groups": [],
     "sha256": "95babba8bb6b2c3a3465d45d1aadcdf9a9601916c9960ad809eeaff118c69c5f"
+  },
+  {
+    "id": "a5-sungai-lebar",
+    "name": "Form-A5-Sungai-Lebar-Rekatama.pdf",
+    "path": "/files/Form-A5-Sungai-Lebar-Rekatama.pdf",
+    "kind": "FORM_A5",
+    "scenario": "normal",
+    "vendorName": "PT Sungai Lebar Rekatama",
+    "values": {
+      "hpb": "2400000000",
+      "hpj": "3150000000",
+      "knb": "185000000",
+      "tkdn_barang": "0.249",
+      "tkdn_jasa": "0.275"
+    },
+    "sources": [
+      {
+        "field": "hpb",
+        "location": "Halaman 1 · Sub Jumlah I (Barang)",
+        "quote": "Sub Jumlah I (Barang): Biaya Total 2,400,000,000"
+      },
+      {
+        "field": "hpj",
+        "location": "Halaman 1 · Sub Jumlah II (Jasa)",
+        "quote": "Sub Jumlah II (Jasa): Biaya Total 3,150,000,000"
+      },
+      {
+        "field": "tkdn_barang",
+        "location": "Halaman 1 · Sub Jumlah I (Barang)",
+        "quote": "Sub Jumlah I (Barang): % TKDN 24.90%"
+      },
+      {
+        "field": "tkdn_jasa",
+        "location": "Halaman 1 · Sub Jumlah II (Jasa)",
+        "quote": "Sub Jumlah II (Jasa): % TKDN 27.50%"
+      },
+      {
+        "field": "knb",
+        "location": "Halaman 1 · Komponen Bukan Biaya (KNB)",
+        "quote": "Komponen Bukan Biaya (KNB): 185,000,000"
+      }
+    ],
+    "warnings": [],
+    "groups": [],
+    "sha256": "fe81993c9c7890cb4662b46bcc27d66ed600d84f9c7efac7a079a15acd036506"
+  },
+  {
+    "id": "a5-kayu-ara",
+    "name": "Form-A5-Kayu-Ara-Teknindo.pdf",
+    "path": "/files/Form-A5-Kayu-Ara-Teknindo.pdf",
+    "kind": "FORM_A5",
+    "scenario": "normal",
+    "vendorName": "PT Kayu Ara Teknindo",
+    "values": {
+      "hpb": "2650000000",
+      "hpj": "2940000000",
+      "knb": "145000000",
+      "tkdn_barang": "0.216",
+      "tkdn_jasa": "0.26"
+    },
+    "sources": [
+      {
+        "field": "hpb",
+        "location": "Halaman 1 · Sub Jumlah I (Barang)",
+        "quote": "Sub Jumlah I (Barang): Biaya Total 2.650.000.000"
+      },
+      {
+        "field": "hpj",
+        "location": "Halaman 1 · Sub Jumlah II (Jasa)",
+        "quote": "Sub Jumlah II (Jasa): Biaya Total 2.940.000.000"
+      },
+      {
+        "field": "tkdn_barang",
+        "location": "Halaman 1 · Sub Jumlah I (Barang)",
+        "quote": "Sub Jumlah I (Barang): % TKDN 21,60%"
+      },
+      {
+        "field": "tkdn_jasa",
+        "location": "Halaman 1 · Sub Jumlah II (Jasa)",
+        "quote": "Sub Jumlah II (Jasa): % TKDN 26,00%"
+      },
+      {
+        "field": "knb",
+        "location": "Halaman 1 · Komponen Bukan Biaya (KNB)",
+        "quote": "Komponen Bukan Biaya (KNB): 145.000.000"
+      }
+    ],
+    "warnings": [],
+    "groups": [],
+    "sha256": "5c453d67eca102dcd52ce57ea2471a94f705872a61d6f4470de07d70fcffb156"
+  },
+  {
+    "id": "a5-bukit-lumpang",
+    "name": "Form-A5-Bukit-Lumpang-Mandiri.pdf",
+    "path": "/files/Form-A5-Bukit-Lumpang-Mandiri.pdf",
+    "kind": "FORM_A5",
+    "scenario": "normal",
+    "vendorName": "CV Bukit Lumpang Mandiri",
+    "values": {
+      "hpb": "2800000000",
+      "hpj": "3300000000",
+      "knb": "120000000",
+      "tkdn_barang": "0.45",
+      "tkdn_jasa": "0.38"
+    },
+    "sources": [
+      {
+        "field": "hpb",
+        "location": "Halaman 1 · Sub Jumlah I (Barang)",
+        "quote": "Sub Jumlah I (Barang): Biaya Total 2.800.000.000"
+      },
+      {
+        "field": "hpj",
+        "location": "Halaman 1 · Sub Jumlah II (Jasa)",
+        "quote": "Sub Jumlah II (Jasa): Biaya Total 3.300.000.000"
+      },
+      {
+        "field": "tkdn_barang",
+        "location": "Halaman 1 · Sub Jumlah I (Barang)",
+        "quote": "Sub Jumlah I (Barang): % TKDN 45,00%"
+      },
+      {
+        "field": "tkdn_jasa",
+        "location": "Halaman 1 · Sub Jumlah II (Jasa)",
+        "quote": "Sub Jumlah II (Jasa): % TKDN 38,00%"
+      },
+      {
+        "field": "knb",
+        "location": "Halaman 1 · Komponen Bukan Biaya (KNB)",
+        "quote": "Komponen Bukan Biaya (KNB): 120.000.000"
+      }
+    ],
+    "warnings": [],
+    "groups": [],
+    "sha256": "c8ae2f0682ae90a78f2fc3d61623b4cb5ab33b4e473c1286b3a68df8b7682b53"
+  },
+  {
+    "id": "a5-daya-lentera",
+    "name": "Form-A5-Daya-Lentera-Kencana.pdf",
+    "path": "/files/Form-A5-Daya-Lentera-Kencana.pdf",
+    "kind": "FORM_A5",
+    "scenario": "normal",
+    "vendorName": "PT Daya Lentera Kencana",
+    "values": {
+      "hpb": "3860000000",
+      "hpj": "0",
+      "knb": "64000000",
+      "tkdn_barang": "0.32",
+      "tkdn_jasa": "0"
+    },
+    "sources": [
+      {
+        "field": "hpb",
+        "location": "Halaman 1 · Sub Jumlah I (Barang)",
+        "quote": "Sub Jumlah I (Barang): Biaya Total 3,860,000,000"
+      },
+      {
+        "field": "hpj",
+        "location": "Halaman 1 · Sub Jumlah II (Jasa)",
+        "quote": "Sub Jumlah II (Jasa): Biaya Total -"
+      },
+      {
+        "field": "tkdn_barang",
+        "location": "Halaman 1 · Sub Jumlah I (Barang)",
+        "quote": "Sub Jumlah I (Barang): % TKDN 32.00%"
+      },
+      {
+        "field": "tkdn_jasa",
+        "location": "Halaman 1 · Sub Jumlah II (Jasa)",
+        "quote": "Sub Jumlah II (Jasa): % TKDN -"
+      },
+      {
+        "field": "knb",
+        "location": "Halaman 1 · Komponen Bukan Biaya (KNB)",
+        "quote": "Komponen Bukan Biaya (KNB): 64,000,000"
+      }
+    ],
+    "warnings": [],
+    "groups": [],
+    "sha256": "435f5695317290fd2a87b090ecee93bb86515a1aca49eded876e63af24837842"
+  },
+  {
+    "id": "a5-rimba-arus",
+    "name": "Form-A5-Rimba-Arus-Elektrindo.pdf",
+    "path": "/files/Form-A5-Rimba-Arus-Elektrindo.pdf",
+    "kind": "FORM_A5",
+    "scenario": "without-components",
+    "vendorName": "PT Rimba Arus Elektrindo",
+    "values": {
+      "hpb": "3720000000",
+      "hpj": "210000000",
+      "knb": "58000000",
+      "tkdn_barang": "0.28",
+      "tkdn_jasa": "0.42"
+    },
+    "sources": [
+      {
+        "field": "hpb",
+        "location": "Halaman 1 · Harga Penawaran Barang (HPB)",
+        "quote": "Harga Penawaran Barang (HPB): 3.720.000.000"
+      },
+      {
+        "field": "hpj",
+        "location": "Halaman 1 · Harga Penawaran Jasa (HPJ)",
+        "quote": "Harga Penawaran Jasa (HPJ): 210.000.000"
+      },
+      {
+        "field": "tkdn_barang",
+        "location": "Halaman 1 · TKDN Barang",
+        "quote": "TKDN Barang: 28,00%"
+      },
+      {
+        "field": "tkdn_jasa",
+        "location": "Halaman 1 · TKDN Jasa",
+        "quote": "TKDN Jasa: 42,00%"
+      },
+      {
+        "field": "knb",
+        "location": "Halaman 1 · Komponen Bukan Biaya (KNB)",
+        "quote": "Komponen Bukan Biaya (KNB): 58.000.000"
+      }
+    ],
+    "warnings": [],
+    "groups": [],
+    "sha256": "05c40705e6bf3612fd73199a8c192598868c3c2c7f2ce2321db9a7b48859c5fd"
+  },
+  {
+    "id": "a5-sigap-rimbawan",
+    "name": "Form-A5-Sigap-Rimbawan.pdf",
+    "path": "/files/Form-A5-Sigap-Rimbawan.pdf",
+    "kind": "FORM_A5",
+    "scenario": "normal",
+    "vendorName": "PT Sigap Rimbawan Proteksi Kebakaran dan Rekayasa Keselamatan Industri",
+    "values": {
+      "hpb": "4200000000",
+      "hpj": "3100000000",
+      "knb": "140000000",
+      "tkdn_barang": "0.36",
+      "tkdn_jasa": "0.34"
+    },
+    "sources": [
+      {
+        "field": "hpb",
+        "location": "Halaman 1 · Sub Jumlah I (Barang)",
+        "quote": "Sub Jumlah I (Barang): Biaya Total 4,200,000,000"
+      },
+      {
+        "field": "hpj",
+        "location": "Halaman 1 · Sub Jumlah II (Jasa)",
+        "quote": "Sub Jumlah II (Jasa): Biaya Total 3,100,000,000"
+      },
+      {
+        "field": "tkdn_barang",
+        "location": "Halaman 1 · Sub Jumlah I (Barang)",
+        "quote": "Sub Jumlah I (Barang): % TKDN 36.00%"
+      },
+      {
+        "field": "tkdn_jasa",
+        "location": "Halaman 1 · Sub Jumlah II (Jasa)",
+        "quote": "Sub Jumlah II (Jasa): % TKDN 34.00%"
+      },
+      {
+        "field": "knb",
+        "location": "Halaman 1 · Komponen Bukan Biaya (KNB)",
+        "quote": "Komponen Bukan Biaya (KNB): 140,000,000"
+      }
+    ],
+    "warnings": [],
+    "groups": [],
+    "sha256": "d7ce9af6443c46c13e9bd4aed476c0c3a17bd3b0f5cf0d2d1dcbc58ffc3a2214"
+  },
+  {
+    "id": "a5-lembayung-saka",
+    "name": "Form-A5-Lembayung-Saka-Hidranindo.pdf",
+    "path": "/files/Form-A5-Lembayung-Saka-Hidranindo.pdf",
+    "kind": "FORM_A5",
+    "scenario": "normal",
+    "vendorName": "PT Lembayung Saka Hidranindo",
+    "values": {
+      "hpb": "3950000000",
+      "hpj": "3280000000",
+      "knb": "125000000",
+      "tkdn_barang": "0.41",
+      "tkdn_jasa": "0.3"
+    },
+    "sources": [
+      {
+        "field": "hpb",
+        "location": "Halaman 1 · Sub Jumlah I (Barang)",
+        "quote": "Sub Jumlah I (Barang): Biaya Total 3.950.000.000"
+      },
+      {
+        "field": "hpj",
+        "location": "Halaman 1 · Sub Jumlah II (Jasa)",
+        "quote": "Sub Jumlah II (Jasa): Biaya Total 3.280.000.000"
+      },
+      {
+        "field": "tkdn_barang",
+        "location": "Halaman 1 · Sub Jumlah I (Barang)",
+        "quote": "Sub Jumlah I (Barang): % TKDN 41,00%"
+      },
+      {
+        "field": "tkdn_jasa",
+        "location": "Halaman 1 · Sub Jumlah II (Jasa)",
+        "quote": "Sub Jumlah II (Jasa): % TKDN 30,00%"
+      },
+      {
+        "field": "knb",
+        "location": "Halaman 1 · Komponen Bukan Biaya (KNB)",
+        "quote": "Komponen Bukan Biaya (KNB): 125.000.000"
+      }
+    ],
+    "warnings": [],
+    "groups": [],
+    "sha256": "c61fb51f5fa41386fcffae60f13eda41409046965354feedae82c354c5cf4f21"
+  },
+  {
+    "id": "a5-tirta-pualam",
+    "name": "Form-A5-Tirta-Pualam-Sejati.pdf",
+    "path": "/files/Form-A5-Tirta-Pualam-Sejati.pdf",
+    "kind": "FORM_A5",
+    "scenario": "normal",
+    "vendorName": "CV Tirta Pualam Sejati",
+    "values": {
+      "hpb": "4480000000",
+      "hpj": "2900000000",
+      "knb": "160000000",
+      "tkdn_barang": "0.27",
+      "tkdn_jasa": "0.29"
+    },
+    "sources": [
+      {
+        "field": "hpb",
+        "location": "Halaman 1 · Sub Jumlah I (Barang)",
+        "quote": "Sub Jumlah I (Barang): Biaya Total 4.480.000.000"
+      },
+      {
+        "field": "hpj",
+        "location": "Halaman 1 · Sub Jumlah II (Jasa)",
+        "quote": "Sub Jumlah II (Jasa): Biaya Total 2.900.000.000"
+      },
+      {
+        "field": "tkdn_barang",
+        "location": "Halaman 1 · Sub Jumlah I (Barang)",
+        "quote": "Sub Jumlah I (Barang): % TKDN 27,00%"
+      },
+      {
+        "field": "tkdn_jasa",
+        "location": "Halaman 1 · Sub Jumlah II (Jasa)",
+        "quote": "Sub Jumlah II (Jasa): % TKDN 29,00%"
+      },
+      {
+        "field": "knb",
+        "location": "Halaman 1 · Komponen Bukan Biaya (KNB)",
+        "quote": "Komponen Bukan Biaya (KNB): 160.000.000"
+      }
+    ],
+    "warnings": [],
+    "groups": [],
+    "sha256": "0982a852b3eaa77e21ed0fcb52af5fb98cc63dcfd88e00ed1e6c5b769bfe37b8"
+  },
+  {
+    "id": "a5-cakra-embun",
+    "name": "Form-A5-Cakra-Embun.pdf",
+    "path": "/files/Form-A5-Cakra-Embun.pdf",
+    "kind": "FORM_A5",
+    "scenario": "normal",
+    "vendorName": "PT Cakra Embun Instalasi Pemadam Api dan Sistem Alarm Kebakaran Terpadu",
+    "values": {
+      "hpb": "3800000000",
+      "hpj": "3650000000",
+      "knb": "110000000",
+      "tkdn_barang": "0.52",
+      "tkdn_jasa": "0.47"
+    },
+    "sources": [
+      {
+        "field": "hpb",
+        "location": "Halaman 1 · Sub Jumlah I (Barang)",
+        "quote": "Sub Jumlah I (Barang): Biaya Total 3,800,000,000"
+      },
+      {
+        "field": "hpj",
+        "location": "Halaman 1 · Sub Jumlah II (Jasa)",
+        "quote": "Sub Jumlah II (Jasa): Biaya Total 3,650,000,000"
+      },
+      {
+        "field": "tkdn_barang",
+        "location": "Halaman 1 · Sub Jumlah I (Barang)",
+        "quote": "Sub Jumlah I (Barang): % TKDN 52.00%"
+      },
+      {
+        "field": "tkdn_jasa",
+        "location": "Halaman 1 · Sub Jumlah II (Jasa)",
+        "quote": "Sub Jumlah II (Jasa): % TKDN 47.00%"
+      },
+      {
+        "field": "knb",
+        "location": "Halaman 1 · Komponen Bukan Biaya (KNB)",
+        "quote": "Komponen Bukan Biaya (KNB): 110,000,000"
+      }
+    ],
+    "warnings": [],
+    "groups": [],
+    "sha256": "f3ec0c5ee7b173914c50cf97a0c05ceeae7c1cce904df12e0d73f775a35f96d0"
+  },
+  {
+    "id": "a5-arunika-pelita",
+    "name": "Form-A5-Arunika-Pelita-Safetindo.pdf",
+    "path": "/files/Form-A5-Arunika-Pelita-Safetindo.pdf",
+    "kind": "FORM_A5",
+    "scenario": "printed-difference",
+    "vendorName": "PT Arunika Pelita Safetindo",
+    "values": {
+      "hpb": "4050000000",
+      "hpj": "3020010000",
+      "knb": "150000000",
+      "tkdn_barang": "0.33",
+      "tkdn_jasa": "0.36"
+    },
+    "sources": [
+      {
+        "field": "hpb",
+        "location": "Halaman 1 · Sub Jumlah I (Barang)",
+        "quote": "Sub Jumlah I (Barang): Biaya Total 4.050.000.000"
+      },
+      {
+        "field": "hpj",
+        "location": "Halaman 1 · Sub Jumlah II (Jasa)",
+        "quote": "Sub Jumlah II (Jasa): Biaya Total 3.020.010.000"
+      },
+      {
+        "field": "tkdn_barang",
+        "location": "Halaman 1 · Sub Jumlah I (Barang)",
+        "quote": "Sub Jumlah I (Barang): % TKDN 33,00%"
+      },
+      {
+        "field": "tkdn_jasa",
+        "location": "Halaman 1 · Sub Jumlah II (Jasa)",
+        "quote": "Sub Jumlah II (Jasa): % TKDN 36,00%"
+      },
+      {
+        "field": "knb",
+        "location": "Halaman 1 · Komponen Bukan Biaya (KNB)",
+        "quote": "Komponen Bukan Biaya (KNB): 150.000.000"
+      }
+    ],
+    "warnings": [],
+    "groups": [],
+    "sha256": "4c40dda4dcef6aaf14c6054f10d549db9aa08f0ba98a2a76f7448e2b8bc9933e"
+  },
+  {
+    "id": "a5-gemintang-rasa",
+    "name": "Form-A5-Gemintang-Rasa-Teknik.pdf",
+    "path": "/files/Form-A5-Gemintang-Rasa-Teknik.pdf",
+    "kind": "FORM_A5",
+    "scenario": "normal",
+    "vendorName": "PT Gemintang Rasa Teknik Pemadam",
+    "values": {
+      "hpb": "4620000000",
+      "hpj": "3400000000",
+      "knb": "95000000",
+      "tkdn_barang": "0.22",
+      "tkdn_jasa": "0.25"
+    },
+    "sources": [
+      {
+        "field": "hpb",
+        "location": "Halaman 1 · Sub Jumlah I (Barang)",
+        "quote": "Sub Jumlah I (Barang): Biaya Total 4.620.000.000"
+      },
+      {
+        "field": "hpj",
+        "location": "Halaman 1 · Sub Jumlah II (Jasa)",
+        "quote": "Sub Jumlah II (Jasa): Biaya Total 3.400.000.000"
+      },
+      {
+        "field": "tkdn_barang",
+        "location": "Halaman 1 · Sub Jumlah I (Barang)",
+        "quote": "Sub Jumlah I (Barang): % TKDN 22,00%"
+      },
+      {
+        "field": "tkdn_jasa",
+        "location": "Halaman 1 · Sub Jumlah II (Jasa)",
+        "quote": "Sub Jumlah II (Jasa): % TKDN 25,00%"
+      },
+      {
+        "field": "knb",
+        "location": "Halaman 1 · Komponen Bukan Biaya (KNB)",
+        "quote": "Komponen Bukan Biaya (KNB): 95.000.000"
+      }
+    ],
+    "warnings": [],
+    "groups": [],
+    "sha256": "aa474f8c31829465ba8af8e44f6c2667c1b4fd02be4667c0135544fe8a0bac50"
   }
 ]

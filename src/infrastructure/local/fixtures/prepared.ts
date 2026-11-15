@@ -1,6 +1,7 @@
 import type { A5Values } from "../../../modules/documents/domain/models";
 import type { HistoricalItem } from "../../../modules/historical-prices/domain/models";
 import type { PricePair } from "../../../modules/price-deviation/domain/models";
+import { SYNTHETIC_A5_FIXTURES } from "./synthetic/form-a5";
 export const A5_FIXTURES: Record<string, A5Values> = {
   "a5-nusa": {
     hpb: "1000000000",
@@ -54,6 +55,7 @@ export const A5_FIXTURES: Record<string, A5Values> = {
       },
     },
   },
+  ...SYNTHETIC_A5_FIXTURES,
 };
 export const FIXTURE_PREFERENCES = {
   preferensi_barang: "0.15",
