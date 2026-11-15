@@ -12,24 +12,12 @@ import { WhatIfSaveDialog } from "./WhatIfSaveDialog";
 import { OLD_SCENARIO, WhatIfScenarioTabs, tabId } from "./WhatIfScenarioTabs";
 import { WhatIfSnackbar } from "./WhatIfSnackbar";
 import { WhatIfTargetBox } from "./WhatIfTargetBox";
+import { WhatIfWhiteboard } from "./WhatIfWhiteboard";
 import type { WhatIfWorkspaceModel } from "./useWhatIfWorkspace";
 import "../../../shared/styles/focus.css";
 import "./what-if.css";
 import "./what-if-workspace.css";
 import "./what-if-scenarios.css";
-
-function DotGrid() {
-  return (
-    <svg className="what-if-dots" aria-hidden="true">
-      <defs>
-        <pattern id="what-if-dot" width="20" height="20" patternUnits="userSpaceOnUse">
-          <circle cx="1" cy="1" r="1" />
-        </pattern>
-      </defs>
-      <rect width="100%" height="100%" fill="url(#what-if-dot)" />
-    </svg>
-  );
-}
 
 export function WhatIfWorkspaceView({
   procurement,
@@ -189,19 +177,16 @@ export function WhatIfWorkspaceView({
               role="tabpanel"
               aria-labelledby={tabId(scenario?.scenario.id)}
             >
-              <DotGrid />
-              <div className="what-if-board-scroll">
-                <div className="what-if-cards">
-                  <SummaryCard vendorName={vendor.name} before={before} after={after} />
-                  <CompositionCard form={vendor.form} />
-                  <RankingCard
-                    before={workspace.titikAwal.results}
-                    after={workspace.results}
-                    selectedId={vendor.id}
-                  />
-                  <GapCard after={workspace.results} selectedId={vendor.id} />
-                </div>
-              </div>
+              <WhatIfWhiteboard>
+                <SummaryCard vendorName={vendor.name} before={before} after={after} />
+                <CompositionCard form={vendor.form} />
+                <RankingCard
+                  before={workspace.titikAwal.results}
+                  after={workspace.results}
+                  selectedId={vendor.id}
+                />
+                <GapCard after={workspace.results} selectedId={vendor.id} />
+              </WhatIfWhiteboard>
             </div>
           </section>
         </main>
