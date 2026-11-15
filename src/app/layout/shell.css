@@ -66,9 +66,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 64px;
   margin-bottom: 8px;
-  padding: 0 20px;
+  padding: 24px;
 }
 
 .brand img {
@@ -77,10 +76,7 @@
 }
 
 .brand .logo-full {
-  width: 184px;
-  max-width: 100%;
-  /* Shows the mark and wordmark; the tagline stays in the file but is not legible at this size. */
-  clip-path: polygon(0 0, 100% 0, 100% 67.7%, 24% 67.7%, 24% 100%, 0 100%);
+  width: 100%;
 }
 
 .brand .logo-symbol {
@@ -89,7 +85,7 @@
 }
 
 .nav-collapsed .brand {
-  padding: 0;
+  padding: 24px 0;
 }
 
 .nav-collapsed .brand .logo-full {
@@ -203,21 +199,30 @@
 }
 
 /*
- * Collapse button of the wide sidebar: small, black, halfway down the right edge. It stays hidden
- * until the sidebar or the area around the button is hovered, and always shows on keyboard focus
- * and on devices that cannot hover. The drawer's close button (.drawer-close) is unchanged.
+ * Collapse button of the wide sidebar: a small translucent dark, rounded button with a white icon that
+ * straddles the sidebar edge, halfway down. It stays hidden until the sidebar or the area around
+ * the button is hovered, and always shows on keyboard focus and on devices that cannot hover.
+ * The drawer's close button (.drawer-close) is unchanged.
  */
 .sidebar > .sidebar-toggle {
   top: 50%;
-  right: -10px;
-  width: 20px;
-  height: 36px;
+  right: -9px;
+  width: 18px;
+  height: 32px;
   border: 0;
-  background: var(--prism-color-ink);
+  border-radius: var(--prism-radius-card);
+  background: var(--prism-color-scrim);
   color: var(--prism-color-on-brand);
   opacity: 0;
   transform: translateY(-50%);
-  transition: opacity 200ms var(--ease-out);
+  transition:
+    opacity 200ms var(--ease-out),
+    background-color 150ms var(--ease-out);
+}
+
+.sidebar > .sidebar-toggle svg {
+  width: 12px;
+  height: 12px;
 }
 
 /* A larger invisible hit area, so the button does not vanish while the pointer travels to it. */
