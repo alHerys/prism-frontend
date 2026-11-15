@@ -10,7 +10,8 @@ changes.
 
 ## Private Pertamina workflow
 
-Run `npm run demo:pertamina`, then select the private catalog explicitly:
+Run `PRISM_DEMO_PORT=5178 npm run demo:pertamina` (the config's default address;
+`PRISM_PREVIEW_URL` overrides it), then select the private catalog explicitly:
 
 ```sh
 PRISM_PERTAMINA_REFERENCE="/absolute/workspace/data-pertamina/demo/pertamina-v1/catalog.json" \
@@ -25,6 +26,13 @@ while the other vendor has no offer. URL conflicts, Back navigation, vendor repo
 identity and filename are checked on both sizes. All artifacts stay in
 the Git-ignored `test-results/pertamina-local/` directory. The suite skips when
 no private catalog is explicitly selected; original data is never a CI fixture.
+
+One What-if flow runs on the desktop project at 1366×768 and 1920×1080, not on
+phone: a Komponen Biaya correction in the Form A5 review raises that vendor's HEA,
+What-if opens from the Pengadaan page on that Hasil Evaluasi, one changed cell
+reverses the Peringkat Vendor card, and the saved scenario appears as a tab and in
+the grouped What-if list search. It needs the Komponen Biaya tables in the private
+catalog; the checks compare values with each other and hold no Pertamina figures.
 
 The same environment variable enables an optional local Vitest reference check.
 Default unit tests use independently authored data and Python Decimal oracle
