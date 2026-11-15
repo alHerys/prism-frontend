@@ -18,6 +18,10 @@ pengembang, bukan label pada UI atau laporan.
 - Volume (`volume` pada baris OE di `file-registry.json`): `pipe` 120 m, `install` 120 m, `valve` 4 unit.
   Hanya dipakai agar ekspor Excel Harga Timpang dapat menampilkan Volume dan Jumlah Harga;
   nilainya data sintetis dan tidak dibaca dari isi berkas.
+- Harga Timpang dihitung dari Pasangan Item yang dikonfirmasi, termasuk harga hasil koreksi
+  Evaluator. Urutan, `number`, `level`, dan `volume` diambil dari baris OE. Baris OE dengan
+  `group: true` adalah Bab (`level` 0), Kelompok Pekerjaan, atau Keterangan tanpa harga; baris itu
+  muncul di hasil dan bukan harga sumber. Subtotal per Bab dikunci dengan `number` Bab.
 - `history-2024`–`history-2026`: pengecatan tangki, m², harga 85.000/90.000/95.000.
 
 Fixture peringatan Borneo meminta pemeriksaan TKDN jasa; penawaran Borneo mempunyai
