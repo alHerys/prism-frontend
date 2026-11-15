@@ -6,6 +6,7 @@ import { buildDeviation } from "../evaluations/price-deviation";
 import type { LocalStore } from "../state/store";
 import { copy } from "../../../shared/kernel/validation";
 import { reconciledA5Values } from "../../../modules/documents/domain/cost-components";
+import { seedSyntheticProcurements } from "./synthetic/seed";
 // Prepared records only seed the fixture session; new uploads still require confirmation.
 export function prepareShowcase(store: LocalStore) {
   const procurementId = "proc-showcase";
@@ -215,6 +216,9 @@ export function initializeSession(store: LocalStore, seed: boolean, prepared: bo
       },
     ];
   }
-  if (seed && prepared) prepareShowcase(store);
+  if (seed && prepared) {
+    prepareShowcase(store);
+    seedSyntheticProcurements(store);
+  }
   store.updateView();
 }
