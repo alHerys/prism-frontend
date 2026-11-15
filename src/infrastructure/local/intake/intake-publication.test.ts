@@ -71,7 +71,29 @@ it("replaces only the chosen A5, preserving offer and rejecting stale or invalid
     p.preferenceRevision,
   );
   await runtime.hea.gateway.confirmPreferences(p.id, reviewed.preferenceRevision);
-  await expect(
-    runtime.hea.gateway.evaluateHEA("proc-terminal", [result.documentId]),
-  ).rejects.toThrow("belum tersedia");
+  const evaluated = await runtime.hea.gateway.evaluateHEA("proc-terminal", [result.documentId]);
+  // Expected value from scripts/hea-oracle.py (Python Decimal, precision 50).
+  expect(evaluated.rows.map((r) => [r.vendorName, r.hea])).toEqual([
+    ["PT Nusa Teknik Mandiri", "1261.7947594224293029478248835170918485030216358352"],
+  ]);
+});
+it("recalculates HEA when a published Form A5 joins a Pengadaan with confirmed Preferensi", async () => {
+  const runtime = createLocalRuntime(false);
+  const p = await runtime.procurement.gateway.createProcurement({
+    name: "P",
+    number: "N",
+    functionName: "F",
+  });
+  const reviewed = await runtime.hea.gateway.setPreferences(p.id, FIXTURE_PREFERENCES, 0);
+  await runtime.hea.gateway.confirmPreferences(p.id, reviewed.preferenceRevision);
+  const item = entry("PT Baru", "hash");
+  item.values = { ...values, hpj: "456" };
+  await runtime.intake.publication.publish(p.id, item);
+  const result = runtime.hea.queries
+    .getSnapshot()
+    .snapshots.find((s) => s.module === "HEA" && s.procurementId === p.id);
+  // Expected value from scripts/hea-oracle.py (Python Decimal, precision 50).
+  expect(result?.rows.map((r) => [r.vendorName, r.rank, r.hea])).toEqual([
+    ["PT Baru", 1, "1414.3619965862434838769202380403192323661023204318"],
+  ]);
 });

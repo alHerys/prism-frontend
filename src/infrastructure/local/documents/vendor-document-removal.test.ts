@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import { createLocalRuntime } from "../runtime";
 
 it.each(["FORM_A5", "OFFER"])(
-  "removes %s from active use, preserving vendor, counterpart, evidence and snapshots",
+  "removes %s from active use, preserving vendor, counterpart, evidence and earlier snapshots",
   async (kind) => {
     const runtime = createLocalRuntime(true, true);
     const before = runtime.documents.queries.getSnapshot();
@@ -30,7 +30,16 @@ it.each(["FORM_A5", "OFFER"])(
     expect(
       runtime.procurement.queries.getSnapshot().documents.some((d) => d.id === document.id),
     ).toBe(false);
-    expect(runtime.evaluations.queries.getSnapshot().snapshots).toEqual(snapshots);
+    const after = runtime.evaluations.queries.getSnapshot().snapshots;
+    if (kind === "FORM_A5") {
+      // HEA is recalculated without the removed Form A5; earlier results stay as they were.
+      expect(after.slice(1)).toEqual(snapshots);
+      expect(after[0]).toMatchObject({
+        module: "HEA",
+        status: "PARTIAL",
+        excluded: [before.vendors.find((v) => v.id === document.vendorId)!.name],
+      });
+    } else expect(after).toEqual(snapshots);
     expect(
       runtime.processing.availableSources().some((source) => source.id === document.sourceId),
     ).toBe(true);
