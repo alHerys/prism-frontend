@@ -94,11 +94,13 @@ test("local HEA follows saved A5/preferences and reports the saved values", asyn
   const lines = values.komponen_biaya;
   const sum = (group: { domestic: string; foreign: string }[]) =>
     group.reduce((total, line) => total + BigInt(line.domestic) + BigInt(line.foreign), 0n);
-  if (lines)
+  if (lines) {
+    // Komponen Biaya starts closed.
+    await page.getByRole("button", { name: /^Komponen Biaya/ }).click();
     await page
       .getByLabel(`Biaya Dalam Negeri ${lines.goods[0].name}`, { exact: true })
       .fill((BigInt(lines.goods[0].domestic) + 1000000n).toString());
-  else
+  } else
     await page
       .getByLabel("Harga Penawaran Barang", { exact: true })
       .fill((BigInt(values.hpb) * 2n).toString());
@@ -130,7 +132,7 @@ test("local HEA follows saved A5/preferences and reports the saved values", asyn
   await page.getByRole("button", { name: "Tutup detail HEA", exact: true }).click();
   await openHistory(page);
   await expect(page.getByRole("tab", { name: "Hasil Evaluasi", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("tab", { name: "Aktivitas", exact: true })).toBeVisible();
+  await expect(page.getByRole("table", { name: "Aktivitas", exact: true })).toBeVisible();
 });
 
 test("raw uploads save without confirmation and make HEA/price available", async ({
@@ -208,7 +210,7 @@ test("spreadsheet edits leave evaluation unchanged", async ({ page }, info) => {
   expect(after.worksheets[0].getSheetValues()).toEqual(original.worksheets[0].getSheetValues());
   await openHistory(page);
   await expect(page.getByRole("tab", { name: "Hasil Evaluasi", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("tab", { name: "Aktivitas", exact: true })).toBeVisible();
+  await expect(page.getByRole("table", { name: "Aktivitas", exact: true })).toBeVisible();
 });
 
 test("price vendor selection prevents another supplier inheriting the prepared result", async ({
@@ -400,6 +402,8 @@ for (const viewport of whatIfSizes)
       // The What-if list finds it by name, grouped under its Pengadaan.
       await openWhatIfList(page);
       const list = page.getByRole("region", { name: "Daftar What-if" });
+      // The table view lists each Skenario Tersimpan under its Pengadaan.
+      await list.getByRole("button", { name: "Tabel", exact: true }).click();
       await list.getByLabel("Cari Pengadaan atau Skenario Tersimpan").fill(name);
       await expect(list.locator(".what-if-count")).toHaveText("1 pengadaan · 1 Skenario Tersimpan");
       const listed = list.locator("tbody tr");
