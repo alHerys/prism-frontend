@@ -9,23 +9,21 @@ import {
   validateOwnerEstimateReplacement,
 } from "../../../modules/documents/domain/replacement";
 import { registry } from "../fixtures/registry";
-import offerReview from "../fixtures/offer-review.json";
-import oeReview from "../fixtures/oe-review.json";
-import type { OESheet } from "../../../modules/documents/domain/owner-estimate";
 import { identifyOESheet } from "../../../modules/documents/domain/owner-estimate";
 import type { A5Values } from "../../../modules/documents/domain/models";
 import type {
   LocalDocumentRecord as DocumentRecord,
   LocalUploadInput as UploadInput,
 } from "../state/state";
-import { A5_FIXTURES, pairFixtures } from "../fixtures/prepared";
+import { pairFixtures } from "../fixtures/prepared";
+import { SYNTHETIC_A5_FIXTURES } from "../fixtures/synthetic/form-a5";
 import { syntheticReading } from "../fixtures/synthetic/price-sheets";
 import type { LocalStore } from "../state/store";
 import { DomainError, copy } from "../../../shared/kernel/validation";
 export function makeDocument(store: LocalStore, input: UploadInput): DocumentRecord {
   const metadata = { ...input };
   delete metadata.replacement;
-  const candidate = A5_FIXTURES[input.fixtureId];
+  const candidate = SYNTHETIC_A5_FIXTURES[input.fixtureId];
   const file = registry.find((f) => f.id === input.fixtureId);
   // A synthetic OE or Penawaran has a prepared reading of its detail table.
   const reading = ["OE", "OFFER"].includes(input.kind)
@@ -49,9 +47,6 @@ export function makeDocument(store: LocalStore, input: UploadInput): DocumentRec
             source: row.source ?? "",
           }))
       : undefined,
-    ...(input.kind === "OE" && input.fixtureId === "oe-terminal"
-      ? { ownerEstimate: { candidate: identifyOESheet(oeReview as OESheet, id) } }
-      : {}),
     ...(input.kind === "OE" && reading
       ? { ownerEstimate: { candidate: identifyOESheet(reading, id) } }
       : {}),
@@ -59,18 +54,6 @@ export function makeDocument(store: LocalStore, input: UploadInput): DocumentRec
       ? {
           offerSpreadsheet: {
             candidate: identifyOESheet(reading, id),
-            status: "REVIEW_REQUIRED" as const,
-            acknowledged: false,
-          },
-        }
-      : {}),
-    ...(input.kind === "OFFER" && Object.hasOwn(offerReview, input.fixtureId)
-      ? {
-          offerSpreadsheet: {
-            candidate: identifyOESheet(
-              (offerReview as Record<string, OESheet>)[input.fixtureId],
-              id,
-            ),
             status: "REVIEW_REQUIRED" as const,
             acknowledged: false,
           },
@@ -94,18 +77,8 @@ export function makeDocument(store: LocalStore, input: UploadInput): DocumentRec
     uploadedAt: new Date().toISOString(),
     revision: 1,
     status: "REVIEW_REQUIRED",
-    candidate: candidate
-      ? {
-          ...copy(candidate),
-          ...(input.fixtureId === "a5-borneo" ? { tkdn_jasa: "0.3" } : {}),
-        }
-      : undefined,
-    reviewed: candidate
-      ? reconciledA5Values({
-          ...copy(candidate),
-          ...(input.fixtureId === "a5-borneo" ? { tkdn_jasa: "0.3" } : {}),
-        })
-      : undefined,
+    candidate: candidate ? copy(candidate) : undefined,
+    reviewed: candidate ? reconciledA5Values(copy(candidate)) : undefined,
     warnings: formA5Warnings(file?.warnings ?? [], candidate),
     acknowledged: false,
     sources: copy(file?.sources ?? []),

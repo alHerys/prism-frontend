@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 import { registry } from "./registry";
 describe("registered source files", () => {
   it("matches every downloadable file to its SHA-256 registry entry", () => {
-    expect(registry).toHaveLength(33);
-    expect(new Set(registry.map((d) => d.id)).size).toBe(33);
+    expect(registry).toHaveLength(28);
+    expect(new Set(registry.map((d) => d.id)).size).toBe(28);
     for (const file of registry) {
       const bytes = readFileSync(new URL("../../../../public" + file.path, import.meta.url));
       expect(createHash("sha256").update(bytes).digest("hex")).toBe(file.sha256);
