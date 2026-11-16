@@ -1,14 +1,20 @@
-.what-if-list-page .what-if-list-panel {
-  padding: 0;
-  overflow: hidden;
+/* What-if list: a toolbar, then the Pengadaan as cards (Galeri) or table rows (Tabel). */
+.what-if-list {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
 }
 
-.what-if-list-panel .table-toolbar {
+/* ---------- Toolbar ---------- */
+.what-if-list-toolbar {
+  display: flex;
   flex-wrap: wrap;
-  padding: 16px 20px;
+  align-items: center;
+  gap: 12px;
 }
 
-.what-if-list-panel .table-toolbar .search {
+.what-if-list-toolbar .search {
   flex: 1 1 280px;
   min-width: 0;
   max-width: 480px;
@@ -23,6 +29,11 @@
 
 .what-if-sort {
   position: relative;
+}
+
+.what-if-sort-trigger {
+  gap: 8px;
+  font-weight: var(--prism-text-body-weight);
 }
 
 .what-if-sort-trigger:hover,
@@ -66,13 +77,332 @@
   font-weight: var(--prism-text-panel-weight);
 }
 
+.what-if-list-view-switch {
+  display: flex;
+  flex-shrink: 0;
+  gap: 4px;
+}
+
+.what-if-list-view-switch .btn {
+  gap: 6px;
+  min-height: 36px;
+}
+
+.what-if-list-view-switch .btn[aria-pressed="true"] {
+  border-color: var(--prism-color-brand);
+  background: var(--prism-color-selected);
+  color: var(--prism-color-brand);
+}
+
+/* ---------- Groups ---------- */
+.what-if-list-group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.what-if-list-group-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--prism-color-ink);
+  font-size: var(--prism-text-panel-size);
+  line-height: var(--prism-text-panel-line);
+  font-weight: var(--prism-text-panel-weight);
+  letter-spacing: var(--prism-text-panel-tracking);
+}
+
+.what-if-list-group-title svg {
+  color: var(--prism-color-pending);
+}
+
+.what-if-list-group-title[data-ready="true"] svg {
+  color: var(--prism-color-confirmed);
+}
+
+.what-if-list-group-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--prism-radius-pill);
+  background: var(--prism-color-selected);
+  color: var(--prism-color-brand);
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
+  font-variant-numeric: tabular-nums;
+}
+
+.what-if-blocked-status {
+  gap: 6px;
+}
+
+.what-if-mark {
+  padding: 0;
+  background: var(--prism-color-pending-soft);
+  color: inherit;
+}
+
+.what-if-list-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 40px 16px;
+  border: 1px dashed var(--prism-color-line-strong);
+  border-radius: var(--prism-radius-card);
+  background: var(--prism-color-surface);
+}
+
+/* ---------- Galeri ---------- */
+.what-if-list-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(248px, 1fr));
+  gap: 16px;
+}
+
+.what-if-list-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--prism-color-line);
+  border-radius: var(--prism-radius-card);
+  background: var(--prism-color-surface);
+  color: var(--prism-color-ink);
+  transition: border-color 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.what-if-list-card[data-ready="true"]:hover {
+  border-color: var(--prism-color-brand);
+}
+
+.what-if-list-card[data-ready="true"]:hover .what-if-list-card-open {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.what-if-list-card:has(.what-if-list-card-open:focus-visible) {
+  outline: 2px solid var(--prism-color-brand);
+  outline-offset: 2px;
+}
+
+.what-if-list-card-band {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  height: 76px;
+  padding: 12px 14px;
+  overflow: hidden;
+}
+
+.what-if-list-card-mark {
+  position: absolute;
+  right: 12px;
+  bottom: -10px;
+  opacity: 0.55;
+}
+
+.what-if-list-card-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 16px 0;
+}
+
+.what-if-list-card-title {
+  display: -webkit-box;
+  min-height: 40px;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--prism-text-body-size);
+  line-height: var(--prism-text-body-line);
+  font-weight: var(--prism-text-panel-weight);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.what-if-list-card-number {
+  color: var(--prism-color-muted);
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
+  letter-spacing: var(--prism-text-caption-tracking);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.what-if-list-card-facts {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 1fr auto;
+  align-items: start;
+  gap: 12px;
+  margin: 14px 16px 0;
+  padding: 12px 0 14px;
+  border-top: 1px dashed var(--prism-color-line);
+}
+
+.what-if-list-card-facts > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.what-if-list-card-facts > div:last-child {
+  align-items: flex-end;
+}
+
+.what-if-list-card-facts dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--prism-color-muted);
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
+  white-space: nowrap;
+}
+
+.what-if-list-card-facts dd {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.what-if-list-card-facts b {
+  font-weight: var(--prism-text-panel-weight);
+  white-space: nowrap;
+}
+
+.what-if-list-card-facts small {
+  white-space: nowrap;
+  color: var(--prism-color-muted);
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
+}
+
+.what-if-list-card-facts .what-if-list-card-count {
+  font-size: var(--prism-text-title-size);
+  line-height: var(--prism-text-title-line);
+  font-weight: var(--prism-text-title-weight);
+}
+
+.what-if-list-card-reason {
+  flex: 1;
+  padding: 14px 16px 16px;
+}
+
+.what-if-list-card-foot {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border-top: 1px solid var(--prism-color-line);
+}
+
+.what-if-list-card-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  color: var(--prism-color-brand);
+  font-weight: var(--prism-text-panel-weight);
+  text-decoration: none;
+}
+
+/* The whole card opens the What-if. */
+.what-if-list-card-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.what-if-list-card-open:focus-visible {
+  outline: 0;
+}
+
+.what-if-list-card[data-ready="false"] {
+  background: var(--prism-color-canvas);
+}
+
+.what-if-list-card[data-ready="false"] .what-if-list-card-band {
+  background: var(--prism-color-accent-slate-soft);
+  color: var(--prism-color-accent-slate);
+}
+
+.what-if-list-card[data-ready="false"] .what-if-list-card-mark {
+  opacity: 0.25;
+}
+
+.what-if-list-card[data-ready="false"] .what-if-list-card-title {
+  color: var(--prism-color-muted);
+}
+
+.what-if-list-card-matches {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 16px 12px;
+  border-top: 1px solid var(--prism-color-line);
+  background: var(--prism-color-canvas);
+  list-style: none;
+}
+
+.what-if-list-card-matches .what-if-scenario {
+  margin: 0;
+  padding-left: 10px;
+}
+
+/* ---------- Tabel ---------- */
+.what-if-list-table-panel {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--prism-color-line);
+  border-radius: var(--prism-radius-card);
+  background: var(--prism-color-surface);
+}
+
+.what-if-list-table-head {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--prism-color-line);
+}
+
+/* Keeps the visually hidden "Aksi" heading inside the scrolling wrap. */
+.what-if-list-table-panel .table-wrap {
+  position: relative;
+}
+
 .what-if-table {
-  min-width: 480px;
+  min-width: 720px;
+  table-layout: fixed;
+}
+
+.what-if-col-name {
+  width: 44%;
+}
+
+.what-if-col-titik-awal {
+  width: 22%;
+}
+
+.what-if-col-count {
+  width: 16%;
+}
+
+.what-if-col-action {
+  width: 200px;
 }
 
 .what-if-table td {
-  padding-block: 4px;
-  vertical-align: middle;
+  height: 64px;
+  padding-block: 10px;
 }
 
 .what-if-table :is(th, td):first-child {
@@ -80,15 +410,16 @@
 }
 
 .what-if-table :is(th, td):last-child {
-  width: 1%;
   padding-right: 20px;
-  text-align: right;
-  white-space: nowrap;
 }
 
-.what-if-table td:nth-child(2) {
-  white-space: nowrap;
+.what-if-table .what-if-time {
   font-variant-numeric: tabular-nums;
+}
+
+.what-if-table .what-if-action {
+  text-align: right;
+  white-space: nowrap;
 }
 
 .what-if-table tbody tr {
@@ -97,7 +428,7 @@
 
 /* A ready row opens through its name link, so pointing anywhere on it marks it. */
 .what-if-table tbody tr[data-ready="true"]:is(:hover, :focus-within) {
-  background: var(--prism-color-selected);
+  background: var(--prism-color-row-hover);
 }
 
 .what-if-table tbody tr[data-ready="true"]:hover {
@@ -109,12 +440,15 @@
   text-underline-offset: 3px;
 }
 
+.what-if-table tbody tr[data-ready="false"]:hover {
+  background: transparent;
+}
+
 .what-if-name {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  min-width: 220px;
-  max-width: 640px;
+  min-width: 0;
 }
 
 .what-if-name a {
@@ -133,6 +467,7 @@
 }
 
 .what-if-name small {
+  margin: 0;
   color: var(--prism-color-muted);
   font-size: var(--prism-text-caption-size);
   line-height: var(--prism-text-caption-line);
@@ -140,24 +475,23 @@
   overflow-wrap: anywhere;
 }
 
-.what-if-table .table-open,
-.what-if-table .what-if-link {
+.what-if-table .what-if-open {
   position: relative;
   z-index: 1;
+  gap: 6px;
+  border-color: transparent;
+  background: var(--prism-color-selected);
+  color: var(--prism-color-brand);
 }
 
-.what-if-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 40px;
+.what-if-table .what-if-open:hover {
+  border-color: var(--prism-color-brand);
+  background: var(--prism-color-brand);
+  color: var(--prism-color-on-brand);
 }
 
-.what-if-table .what-if-count-cell {
-  text-align: right;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
+.what-if-table .what-if-action .btn:not(.what-if-open) {
+  gap: 6px;
 }
 
 /* Skenario Tersimpan found by the search sit indented under their Pengadaan. */
@@ -166,14 +500,24 @@
 }
 
 .what-if-table .what-if-scenario-row td {
-  padding-top: 6px;
-  padding-bottom: 10px;
+  height: auto;
+  padding: 6px 20px 12px;
   background: var(--prism-color-canvas);
+}
+
+.what-if-table tbody tr.what-if-scenario-row:is(:hover, :focus-within) td {
+  background: var(--prism-color-selected);
+}
+
+.what-if-table tbody tr.what-if-scenario-row:hover .what-if-scenario strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .what-if-scenario {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 2px;
   max-width: 640px;
   margin-left: 8px;
@@ -182,10 +526,13 @@
 }
 
 .what-if-scenario a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   color: var(--prism-color-brand);
 }
 
-.what-if-scenario a::after {
+.what-if-table .what-if-scenario a::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -204,24 +551,12 @@
 }
 
 .what-if-scenario small {
+  margin: 0;
   color: var(--prism-color-muted);
 }
 
-.what-if-scenario .what-if-status {
-  align-self: flex-start;
-}
-
-.what-if-table tbody tr.what-if-scenario-row:is(:hover, :focus-within) td {
-  background: var(--prism-color-selected);
-}
-
-.what-if-table tbody tr.what-if-scenario-row:hover .what-if-scenario strong {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.what-if-mark {
-  padding: 0;
-  background: var(--prism-color-pending-soft);
-  color: inherit;
+@media (max-width: 1023px) {
+  .what-if-count {
+    margin-left: 0;
+  }
 }

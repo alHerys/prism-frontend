@@ -5,6 +5,9 @@ export interface VendorRow {
   vendor: Vendor;
   hasA5: boolean;
   hasOffer: boolean;
+  /** The current Form A5 and Rincian Penawaran, opened directly from their chips. */
+  a5Id?: string;
+  offerId?: string;
 }
 
 export function vendorRows(
@@ -22,10 +25,8 @@ export function vendorRows(
     const owned = (byVendor.get(vendor.id) ?? []).filter(
       (document) => document.procurementId === vendor.procurementId,
     );
-    return {
-      vendor,
-      hasA5: owned.some((document) => document.kind === "FORM_A5"),
-      hasOffer: owned.some((document) => document.kind === "OFFER"),
-    };
+    const a5 = owned.find((document) => document.kind === "FORM_A5");
+    const offer = owned.find((document) => document.kind === "OFFER");
+    return { vendor, hasA5: !!a5, hasOffer: !!offer, a5Id: a5?.id, offerId: offer?.id };
   });
 }

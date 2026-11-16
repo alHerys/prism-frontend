@@ -83,7 +83,7 @@ test("profile validates, saves, discards, protects drafts and persists UI only",
   await page.reload();
   await expect(page.getByLabel("Nama lengkap")).toHaveValue("Rina Evaluator");
   await ready(page, "/riwayat");
-  await expect(page.locator(".history-timeline time").first()).toContainText(/GMT/);
+  await expect(page.locator(".history-table time").first()).toContainText(/GMT/);
   const stored = await page.evaluate(() =>
     JSON.parse(localStorage.getItem("prism.ui-preferences.v1")!),
   );
@@ -124,7 +124,7 @@ test("notification controls affect actual creation while safety errors remain vi
   await page.keyboard.press("g");
   await page.keyboard.press("p");
   await expect(
-    page.getByRole("link", { name: "Uji preferensi notifikasi", exact: true }),
+    page.locator(".procurement-row").filter({ hasText: "Uji preferensi notifikasi" }),
   ).toBeVisible();
   await ready(
     page,
@@ -226,7 +226,10 @@ test("muted evaluation, export and publication still perform real business actio
   await page.getByRole("tab", { name: "Notifikasi", exact: true }).click();
   for (const control of await page.getByRole("switch").all()) await control.click();
   await ready(page, "/riwayat");
-  const count = await page.locator(".history-event").count();
+  // The activity table shows ten rows per page; the count above it covers every activity.
+  const total = page.locator(".history-count");
+  await expect(total).toHaveText(/^\d+ aktivitas$/);
+  const count = parseInt(await total.innerText());
   await ready(page, `/pengadaan/${PIPELINE.id}?tab=hea`);
   // A changed Preferensi makes Simpan evaluate again; unchanged input is not recalculated.
   const goods = page.getByLabel("Preferensi barang (%)");
@@ -247,7 +250,7 @@ test("muted evaluation, export and publication still perform real business actio
   await page.keyboard.press("r");
   // The Preferensi change, the evaluation and the successful export each publish their own audit
   // event.
-  await expect(page.locator(".history-event")).toHaveCount(count + 4);
+  await expect(total).toHaveText(`${count + 4} aktivitas`);
   await expect(page.locator(".history-event").nth(0)).toContainText("Laporan Excel dibuat");
   await expect(page.locator(".history-event").nth(1)).toContainText("Evaluasi HEA selesai");
   await expect(page.locator(".history-event").nth(2)).toContainText(
@@ -336,15 +339,23 @@ test("General navigation, keyboard shortcuts and UI-only Logout preserve focus a
   page,
 }, info) => {
   await profile(page);
+  // Pengaturan has no search: the topbar search is only on Bantuan and the shortcut leaves focus.
+  await expect(page.locator(".shell-search")).toHaveCount(0);
   await page.getByLabel("Nama lengkap").focus();
   await page.keyboard.press("Control+k");
-  await expect(page.locator(".shell-search input")).toBeFocused();
+  await expect(page.getByLabel("Nama lengkap")).toBeFocused();
   await expect(page).toHaveURL(/\/pengaturan$/);
-  await page.getByRole("heading", { name: "Pengaturan", exact: true }).click();
+  // A page with its own search receives the shortcut; typed shortcuts stay text there.
+  await page.goto("/riwayat");
+  const activitySearch = page.getByRole("textbox", { name: "Cari aktivitas", exact: true });
+  await expect(activitySearch).toBeVisible();
+  await page.getByRole("heading", { name: "Riwayat & Statistik", exact: true }).click();
   await page.keyboard.press("Control+k");
-  await expect(page.locator(".shell-search input")).toBeFocused();
+  await expect(activitySearch).toBeFocused();
   await page.keyboard.type("g h /");
-  await expect(page).toHaveURL(/\/pengaturan$/);
+  await expect(page).toHaveURL(/\/riwayat$/);
+  await expect(activitySearch).toHaveValue("g h /");
+  await page.goto("/pengaturan");
   await page.getByRole("heading", { name: "Pengaturan", exact: true }).click();
   for (const [key, path] of [
     ["d", "/"],
@@ -359,8 +370,11 @@ test("General navigation, keyboard shortcuts and UI-only Logout preserve focus a
     await expect(page).toHaveURL(new RegExp(`${path === "/" ? "/$" : path + "$"}`));
     await expect(page.getByText("Menyiapkan ruang kerja", { exact: true })).toHaveCount(0);
   }
+  // The topbar search appears only on Bantuan, so wait for it before using the shortcut.
+  const helpSearch = page.getByRole("textbox", { name: "Cari artikel bantuan" });
+  await expect(helpSearch).toBeVisible();
   await page.keyboard.press("/");
-  await expect(page.getByRole("textbox", { name: "Cari artikel bantuan" })).toBeFocused();
+  await expect(helpSearch).toBeFocused();
   const narrow = info.project.use.viewport!.width < 1024;
   if (narrow) await page.getByRole("button", { name: "Buka navigasi", exact: true }).click();
   else {

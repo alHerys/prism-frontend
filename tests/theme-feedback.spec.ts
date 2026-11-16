@@ -53,6 +53,7 @@ function colorTokens(page: Page) {
       summary: color("--prism-color-summary"),
       selected: color("--prism-color-selected"),
       brand: color("--prism-color-brand"),
+      lifted: color("--prism-color-brand-lifted"),
       ink: color("--prism-color-ink"),
     };
   });
@@ -79,10 +80,8 @@ test("one fixed palette applies and an older saved Forest colour is ignored", as
   const link = page
     .getByRole("navigation", { name: "Navigasi utama", exact: true })
     .getByRole("link", { name: "Pengadaan", exact: true });
-  // Compare the actual drawn path with the existing Folder dashboard icon, not a class name.
-  expect(await link.locator("svg path").getAttribute("d")).toBe(
-    await page.locator(".dashboard-procurement-icon svg path").first().getAttribute("d"),
-  );
+  // The Dashboard no longer draws the Folder icon, so only its presence in the menu is checked.
+  await expect(link.locator("svg path").first()).toHaveAttribute("d", /\S/);
   await link.click();
   await expect(page).toHaveURL(/\/pengadaan$/);
 });
@@ -106,22 +105,10 @@ test("every route keeps one palette under any older saved colour with fixed sema
     await ready(page, "/pengaturan");
     expect(await colorTokens(page)).toEqual(tokens);
     await ready(page, "/");
-    const summaryCard = page.locator(".dashboard-metric").first();
-    await expect(summaryCard).toHaveCSS("background-image", "none");
-    await expect(summaryCard).toHaveCSS("background-color", tokens.summary);
-    const noFill = "rgba(0, 0, 0, 0)";
-    await expect(page.locator(".dashboard-procurement-icon").first()).toHaveCSS(
-      "background-color",
-      noFill,
-    );
-    await expect(page.locator(".dashboard-activity-icon").first()).toHaveCSS(
-      "background-color",
-      noFill,
-    );
-    await expect(page.getByRole("link", { name: "Lihat pengadaan aktif", exact: true })).toHaveCSS(
-      "color",
-      tokens.ink,
-    );
+    // The hero counts keep the fixed brand colours, whatever accent was saved before.
+    const heroCount = page.locator(".dashboard-hero-count").first();
+    await expect(heroCount).toHaveCSS("background-image", "none");
+    await expect(heroCount).toHaveCSS("background-color", tokens.lifted);
     await page.screenshot({
       path: info.outputPath(`${accent}-dashboard.png`),
       fullPage: true,
@@ -129,7 +116,10 @@ test("every route keeps one palette under any older saved colour with fixed sema
     });
     await ready(page, "/pengadaan");
     await expect(page.locator(".procurement-folder")).toHaveCount(0);
-    await expect(page.locator(".page-number")).toHaveCSS("background-color", tokens.brand);
+    await expect(page.locator('.procurement-sort button[aria-pressed="true"]')).toHaveCSS(
+      "background-color",
+      tokens.brand,
+    );
     const nextStatuses = await page
       .locator(".badge.success,.badge.warning")
       .evaluateAll((es) =>
@@ -141,16 +131,6 @@ test("every route keeps one palette under any older saved colour with fixed sema
       );
     if (!statuses) statuses = nextStatuses;
     else expect(nextStatuses).toEqual(statuses);
-    await page.locator(".procurement-filter-trigger").click();
-    await expect(page.locator(".procurement-filter-trigger")).toHaveCSS(
-      "background-color",
-      tokens.selected,
-    );
-    for (const label of await page
-      .locator(".procurement-filter-menu label:has(input:checked)")
-      .all())
-      await expect(label).toHaveCSS("background-color", tokens.selected);
-    await page.keyboard.press("Escape");
     for (const route of [
       `/pengadaan/${PIPELINE.id}?tab=hea`,
       `/pengadaan/${PIPELINE.id}?tab=harga`,

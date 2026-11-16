@@ -105,7 +105,7 @@ it("keeps invalid corrections on screen and never confirms a rejected save", asy
 });
 it("keeps old pairing URLs on the offer spreadsheet", async () => {
   openReview("OFFER", undefined, "?view=pairs");
-  expect(await screen.findByRole("heading", { name: "Penawaran Harga" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Rincian Penawaran" })).toBeInTheDocument();
   expect(screen.queryByLabelText("Kelompok harga yang digunakan")).not.toBeInTheDocument();
 });
 it("shows A5 warnings on the screen and records them when the Evaluator leaves", async () => {
@@ -206,7 +206,7 @@ it("shows loading during save and lets a failed save retry", async () => {
 
 it.each([
   ["Form A5", "FORM_A5"],
-  ["Penawaran Harga", "OFFER"],
+  ["Rincian Penawaran", "OFFER"],
 ] as const)(
   "keeps %s until explicit deletion and preserves the other vendor documents",
   async (label, kind) => {

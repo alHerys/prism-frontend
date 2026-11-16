@@ -46,10 +46,10 @@ test("OE card and vendor layouts keep review links, document availability and re
   await expect(page.locator(".owner-estimate-document .badge")).toHaveCount(0);
   await expect(page.locator(".owner-estimate-uploaded")).not.toContainText("Revisi");
   await expect(
-    page.locator(".procurement-vendor-card").first().getByLabel("Form A5: tersedia"),
+    page.locator(".procurement-vendor-card").first().getByLabel("Form A5: buka dokumen"),
   ).toHaveCSS("color", "rgb(27, 122, 67)");
   await expect(
-    page.locator(".procurement-vendor-card").last().getByLabel("Penawaran Harga: tersedia"),
+    page.locator(".procurement-vendor-card").last().getByLabel("Rincian Penawaran: buka dokumen"),
   ).toHaveCSS("color", "rgb(27, 122, 67)");
   await expect(page.getByRole("heading", { name: "Dokumen OE", exact: true })).toHaveCount(0);
   await expect(
@@ -65,8 +65,8 @@ test("OE card and vendor layouts keep review links, document availability and re
   );
   const table = page.getByRole("table", { name: "vendor", exact: true });
   const first = table.getByRole("row").filter({ hasText: tanjung.name });
-  await expect(first.getByLabel("Form A5: tersedia")).toHaveClass(/success/);
-  await expect(first.getByLabel("Penawaran Harga: tersedia")).toHaveClass(/success/);
+  await expect(first.getByLabel("Form A5: buka dokumen")).toHaveClass(/success/);
+  await expect(first.getByLabel("Rincian Penawaran: buka dokumen")).toHaveClass(/success/);
   const heading = await page.locator(".vendor-collection-header").boundingBox();
   const tableBounds = await table.boundingBox();
   expect(tableBounds!.y - heading!.y - heading!.height).toBeLessThanOrEqual(24);
@@ -97,10 +97,10 @@ test("OE card and vendor layouts keep review links, document availability and re
     .filter({ hasText: "Vendor Baru Review" });
   await expect(added.locator("time")).toHaveAttribute("datetime", /^\d{4}-\d{2}-\d{2}T/);
   await expect(added.getByLabel("Form A5: belum tersedia")).toHaveClass(/error/);
-  await expect(added.getByLabel("Penawaran Harga: belum tersedia")).toHaveClass(/error/);
+  await expect(added.getByLabel("Rincian Penawaran: belum tersedia")).toHaveClass(/error/);
   await page.getByRole("button", { name: "Petak", exact: true }).click();
   await expect(
-    page.locator(".procurement-vendor-card").last().getByLabel("Penawaran Harga: belum tersedia"),
+    page.locator(".procurement-vendor-card").last().getByLabel("Rincian Penawaran: belum tersedia"),
   ).toHaveCSS("color", "rgb(180, 35, 24)");
   expect(errors).toEqual([]);
 });
@@ -218,7 +218,7 @@ test("vendor document dialog supports available, mixed and empty slots and retur
   let dialog = page.getByRole("dialog", { name: "Pilih Dokumen", exact: true });
   await expect(dialog.getByRole("link", { name: "Buka Form A5", exact: true })).toBeVisible();
   await expect(
-    dialog.getByRole("link", { name: "Buka Penawaran Harga", exact: true }),
+    dialog.getByRole("link", { name: "Buka Rincian Penawaran", exact: true }),
   ).toBeVisible();
   await expect(dialog.locator('input[type="file"]')).toHaveCount(0);
   await expect(dialog).not.toHaveAttribute("aria-describedby");
@@ -254,7 +254,7 @@ test("vendor document dialog supports available, mixed and empty slots and retur
   await page.mouse.click(dateCell!.x + dateCell!.width / 2, dateCell!.y + dateCell!.height / 2);
   dialog = page.getByRole("dialog", { name: "Pilih Dokumen", exact: true });
   await expect(dialog.getByRole("link", { name: "Buka Form A5", exact: true })).toBeVisible();
-  await expect(dialog.getByLabel("Unggah Penawaran Harga", { exact: true })).toHaveAttribute(
+  await expect(dialog.getByLabel("Unggah Rincian Penawaran", { exact: true })).toHaveAttribute(
     "accept",
     ".xlsx",
   );
@@ -277,7 +277,7 @@ test("vendor document dialog supports available, mixed and empty slots and retur
     "accept",
     ".pdf",
   );
-  await expect(dialog.getByLabel("Unggah Penawaran Harga", { exact: true })).toHaveAttribute(
+  await expect(dialog.getByLabel("Unggah Rincian Penawaran", { exact: true })).toHaveAttribute(
     "accept",
     ".xlsx",
   );
@@ -295,12 +295,12 @@ test("vendor document dialog supports available, mixed and empty slots and retur
   await page.getByRole("button", { name: "Kembali ke pengadaan", exact: true }).click();
   await expect(dialog.getByRole("link", { name: "Buka Form A5", exact: true })).toBeVisible();
   await dialog
-    .getByLabel("Unggah Penawaran Harga", { exact: true })
+    .getByLabel("Unggah Rincian Penawaran", { exact: true })
     .setInputFiles(path.resolve(`public/files/${tanjung.offer}`));
   await expect(page.locator(".oe-review-title")).toContainText(tanjung.offer);
   await page.getByRole("button", { name: "Kembali ke pengadaan", exact: true }).click();
   await expect(
-    dialog.getByRole("link", { name: "Buka Penawaran Harga", exact: true }),
+    dialog.getByRole("link", { name: "Buka Rincian Penawaran", exact: true }),
   ).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);

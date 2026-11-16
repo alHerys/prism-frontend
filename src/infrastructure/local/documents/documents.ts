@@ -215,7 +215,7 @@ export async function removeVendorDocument(
     ) {
       throw new DomainError(
         "WRONG_SCOPE",
-        "Pilih Form A5 atau Penawaran Harga milik vendor pengadaan ini.",
+        "Pilih Form A5 atau Rincian Penawaran milik vendor pengadaan ini.",
       );
     }
     ensureCurrentDocument(document);

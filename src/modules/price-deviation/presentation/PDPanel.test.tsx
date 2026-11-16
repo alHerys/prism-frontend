@@ -80,7 +80,7 @@ it("starts without a result, changes compositions and exports only the chosen ve
   await userEvent.click(screen.getByRole("button", { name: "Ekspor Excel" }));
   expect(download.mock.calls[0][0]).toEqual(data.snapshots[1]);
   await choose("Supplier C");
-  expect(screen.getByText("Belum ada penawaran harga untuk vendor ini")).toBeInTheDocument();
+  expect(screen.getByText("Belum ada Rincian Penawaran untuk vendor ini")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Buka dokumen vendor" })).toHaveAttribute(
     "href",
     "/pengadaan/p?tab=ringkasan&vendor=c",

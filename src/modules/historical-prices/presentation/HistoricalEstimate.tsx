@@ -1,8 +1,10 @@
-import { Sparkle } from "@phosphor-icons/react/dist/csr/Sparkle";
+import { Calculator } from "@phosphor-icons/react/dist/csr/Calculator";
 import { bankMoney as money, exactMoney } from "../../../shared/formatting/display";
-import { useWorkspaceTime } from "../../../shared/ui/workspace-time";
+import { useWorkspaceTimeParts } from "../../../shared/ui/workspace-time";
+import type { Estimate, HistoricalItem } from "../domain/models";
 import "./bank.css";
 import type { BankPageModel } from "./view-models";
+
 export function HistoricalEstimate({
   busy,
   need,
@@ -12,7 +14,9 @@ export function HistoricalEstimate({
   setUnit,
   quantity,
   setQuantity,
+  quantityError,
   estimate,
+  estimateReferences,
   selected,
   createEstimate,
   draft,
@@ -26,138 +30,161 @@ export function HistoricalEstimate({
   | "setUnit"
   | "quantity"
   | "setQuantity"
+  | "quantityError"
   | "estimate"
+  | "estimateReferences"
   | "selected"
   | "createEstimate"
   | "draft"
 >) {
-  const bankDateTime = useWorkspaceTime();
   return (
-    <div className="bank-estimate-layout">
-      <section className="panel">
-        <div className="bank-section-heading">
-          <div>
-            <h2>Susun kebutuhan estimasi</h2>
-            <p className="muted">
-              Gunakan referensi yang telah diperiksa untuk membantu penyusunan OE.
-            </p>
-          </div>
-        </div>
-        <form
-          className="bank-details"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void createEstimate();
-          }}
-        >
-          <div className="bank-estimate-inputs">
-            <label className="field">
-              Uraian pekerjaan
-              <input
-                required
-                value={need}
-                onChange={(e) => setNeed(e.target.value)}
-                placeholder="Contoh: Pengecatan tangki"
-              />
-            </label>
-            <label className="field">
-              Satuan
-              <select value={unit} onChange={(e) => setUnit(e.target.value)}>
-                {units.map((value) => (
-                  <option key={value}>{value}</option>
-                ))}
-              </select>
-            </label>
+    <section className="panel bank-estimate" aria-labelledby="bank-estimate-title">
+      <form
+        className="bank-estimate-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void createEstimate();
+        }}
+      >
+        <h2 id="bank-estimate-title">
+          <Calculator size={20} aria-hidden="true" />
+          Buat estimasi
+        </h2>
+        <div className="bank-estimate-fields">
+          <label className="field">
+            Uraian pekerjaan
+            <input
+              required
+              value={need}
+              onChange={(e) => setNeed(e.target.value)}
+              placeholder="Pengecatan tangki"
+            />
+          </label>
+          <label className="field">
+            Satuan
+            <select value={unit} onChange={(e) => setUnit(e.target.value)}>
+              {units.map((value) => (
+                <option key={value}>{value}</option>
+              ))}
+            </select>
+          </label>
+          <div className="bank-quantity">
             <label className="field">
               Kuantitas
               <input
                 required
                 inputMode="decimal"
                 value={quantity}
+                aria-invalid={!!quantityError}
+                aria-describedby={quantityError ? "bank-quantity-error" : undefined}
                 onChange={(e) => setQuantity(e.target.value)}
-                placeholder="Masukkan jumlah"
               />
             </label>
-          </div>
-          <p className="muted bank-subtle">
-            {selected.length} referensi dengan satuan {unit} digunakan otomatis.
-          </p>
-          <div className="toolbar">
-            <button className={draft ? "btn" : "btn primary"} disabled={!!busy || !selected.length}>
-              <Sparkle size={16} />
-              Buat estimasi
-            </button>
-          </div>
-        </form>
-      </section>
-      {estimate ? (
-        <section className="panel">
-          <div className="bank-section-heading">
-            <div>
-              <h2>Hasil estimasi · {estimate.description}</h2>
-              <p className="muted">
-                {estimate.referenceIds.length} referensi · dibuat {bankDateTime(estimate.createdAt)}
-              </p>
-            </div>
-          </div>
-          <div className="bank-details">
-            <div className="bank-estimate-total">
-              <span className="muted">Estimasi total</span>
-              <strong title={exactMoney(estimate.total)}>{money(estimate.total)}</strong>
-            </div>
-            <dl>
-              <dt>Harga satuan</dt>
-              <dd>
-                <strong>
-                  {money(estimate.unitPrice)} / {estimate.unit}
-                </strong>
-              </dd>
-              <dt>Kuantitas</dt>
-              <dd>
-                {estimate.quantity} {estimate.unit}
-              </dd>
-              <dt>Rentang referensi</dt>
-              <dd>
-                {money(estimate.min)} – {money(estimate.max)} / {estimate.unit}
-              </dd>
-            </dl>
-            <p className="bank-notice">
-              Estimasi menggunakan median seluruh referensi dengan satuan yang sama. Tinjau kondisi
-              lokasi, spesifikasi, dan periode sebelum digunakan dalam penyusunan OE. Hasil ini
-              memerlukan keputusan evaluator.
-            </p>
-          </div>
-        </section>
-      ) : (
-        <aside className="panel" aria-label="Referensi estimasi otomatis">
-          <div className="bank-section-heading">
-            <h2>Referensi untuk estimasi</h2>
-            <span className="bank-count">{selected.length} referensi</span>
-          </div>
-          <div className="bank-estimate-summary">
-            <p className="muted">
-              Periksa kesebandingan lingkup, spesifikasi, dan satuan sebelum membuat estimasi.
-            </p>
-            {selected.length ? (
-              <ul>
-                {selected.map((item) => (
-                  <li key={item.id}>
-                    <strong>{item.documentName}</strong>
-                    <span>
-                      {item.period} · {item.unit}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="muted">
-                Belum ada referensi dengan satuan {unit}. Unggah dan publikasikan dokumen historis
-                untuk menambah referensi.
-              </p>
+            {quantityError && (
+              <span id="bank-quantity-error" role="alert" className="bank-field-error">
+                {quantityError}
+              </span>
             )}
           </div>
-        </aside>
+        </div>
+        <div className="bank-estimate-submit">
+          <span className="bank-reference-status" data-available={selected.length > 0}>
+            {selected.length} referensi · {unit}
+          </span>
+          <button className={draft ? "btn" : "btn primary"} disabled={!!busy || !selected.length}>
+            <Calculator size={16} />
+            Buat estimasi
+          </button>
+        </div>
+      </form>
+      <div className="bank-estimate-result" aria-live="polite" data-stale={!!quantityError}>
+        {estimate ? (
+          <EstimateResult estimate={estimate} references={estimateReferences} />
+        ) : (
+          <p className="bank-none">Belum ada estimasi</p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function EstimateResult({
+  estimate,
+  references,
+}: {
+  estimate: Estimate;
+  references: HistoricalItem[];
+}) {
+  const timeParts = useWorkspaceTimeParts();
+  return (
+    <>
+      <div className="bank-result-top">
+        <h3>
+          <span className="sr-only">Hasil estimasi · </span>
+          {estimate.description}
+        </h3>
+        <span>
+          {estimate.referenceIds.length} referensi · {timeParts(estimate.createdAt).date}
+        </span>
+      </div>
+      <strong className="bank-result-total" title={exactMoney(estimate.total)}>
+        {money(estimate.total)}
+      </strong>
+      <dl className="bank-result-facts">
+        <div>
+          <dt>Harga satuan</dt>
+          <dd>
+            {money(estimate.unitPrice)} / {estimate.unit}
+          </dd>
+        </div>
+        <div>
+          <dt>Kuantitas</dt>
+          <dd>
+            {estimate.quantity} {estimate.unit}
+          </dd>
+        </div>
+      </dl>
+      <ReferenceRange estimate={estimate} />
+      {references.length > 0 && (
+        <ul className="bank-result-references" aria-label="Referensi yang dipakai">
+          {references.map((item) => (
+            <li key={item.id}>
+              <span className="bank-result-reference-name">{item.documentName}</span>
+              <span>{[item.period, item.functionName].filter(Boolean).join(" · ")}</span>
+              <strong>
+                {money(item.price)} / {item.unit}
+              </strong>
+            </li>
+          ))}
+        </ul>
       )}
-    </div>
+    </>
+  );
+}
+
+/** Lowest to highest reference price, with the median marked. Geometry only, not a calculation. */
+function ReferenceRange({ estimate }: { estimate: Estimate }) {
+  const min = Number(estimate.min);
+  const max = Number(estimate.max);
+  const median = Number(estimate.median);
+  const at = max > min ? Math.min(100, Math.max(0, ((median - min) / (max - min)) * 100)) : 50;
+  return (
+    <figure
+      className="bank-range"
+      role="img"
+      aria-label={`Rentang referensi ${money(estimate.min)} – ${money(estimate.max)}, median ${money(estimate.median)}`}
+    >
+      <span className="bank-range-head" aria-hidden="true">
+        <span>Rentang referensi</span>
+        <span>Median {money(estimate.median)}</span>
+      </span>
+      <span className="bank-range-track">
+        <span className="bank-range-mark" style={{ left: `${at}%` }} />
+      </span>
+      <span className="bank-range-labels" aria-hidden="true">
+        <span>{money(estimate.min)}</span>
+        <span>{money(estimate.max)}</span>
+      </span>
+    </figure>
   );
 }

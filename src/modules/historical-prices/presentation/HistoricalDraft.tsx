@@ -1,6 +1,7 @@
 import { DataTable } from "../../../shared/ui/data-table";
 import { CheckCircle } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import { FileXls } from "@phosphor-icons/react/dist/csr/FileXls";
+import { useEffect, useRef } from "react";
 import { bankMoney as money } from "../../../shared/formatting/display";
 import "./bank.css";
 import type { BankPageModel } from "./view-models";
@@ -26,19 +27,27 @@ export function HistoricalDraft({
   | "confirmDraft"
   | "publishDraft"
 >) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const draftId = draft?.id;
+  // Opening a draft (after upload or from "Lanjutkan") moves focus to it, so it is seen and read.
+  useEffect(() => {
+    if (draftId) heading.current?.focus();
+  }, [draftId]);
   return (
     <>
       {draft && (
-        <section className="panel">
+        <section className="panel bank-draft" aria-labelledby="bank-draft-title">
           <div className="bank-section-heading">
             <div>
-              <h2>Review dokumen historis</h2>
+              <h2 id="bank-draft-title" ref={heading} tabIndex={-1}>
+                Review dokumen historis
+              </h2>
               <p className="muted">
                 {draft.name} · revisi {draft.revision}
               </p>
             </div>
             <span className={`badge ${draft.status === "CONFIRMED" ? "success" : "warning"}`}>
-              {draft.status === "CONFIRMED" ? "Terkonfirmasi" : "Perlu ditinjau"}
+              {draft.status === "CONFIRMED" ? "Terkonfirmasi" : "Draft"}
             </span>
           </div>
           <ol className="bank-publication-stages" aria-label="Tahap publikasi historis">

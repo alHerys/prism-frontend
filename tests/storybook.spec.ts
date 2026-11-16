@@ -19,7 +19,7 @@ test("ten production component stories render and interactive examples work", as
   await story("status");
   await expect(page.getByText("Terkonfirmasi", { exact: true })).toBeVisible();
   const tones = [];
-  for (const name of ["Terkonfirmasi", "Perlu ditinjau", "Pembacaan gagal", "Menunggu evaluasi"]) {
+  for (const name of ["Terkonfirmasi", "Draft", "Pembacaan gagal", "Menunggu evaluasi"]) {
     const tone = await page.getByText(name, { exact: true }).evaluate((element) => {
       const css = getComputedStyle(element);
       const luminance = (color: string) => {
@@ -164,7 +164,7 @@ test("base components use the PRISM shapes, density and interaction states", asy
   await expect(disabled).toHaveCSS("cursor", "not-allowed");
 
   await story("status");
-  for (const label of ["Terkonfirmasi", "Perlu ditinjau", "Pembacaan gagal", "Belum lengkap"]) {
+  for (const label of ["Terkonfirmasi", "Draft", "Pembacaan gagal", "Belum lengkap"]) {
     const badge = page.getByText(label, { exact: true });
     await expect(badge).toHaveCSS("border-radius", "999px");
     await expect(badge).toHaveCSS("font-size", "12px");

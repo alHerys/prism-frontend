@@ -10,13 +10,13 @@ bukan label pada UI atau laporan.
 Biaya, Preferensi yang sudah dikonfirmasi, gaya dokumen tiap Vendor, serta OE dan Penawaran. Seed
 mode standar dan pembuat berkas sama-sama membaca modul ini.
 
-| Pengadaan | Vendor | Keadaan dan kasus khusus |
-| --- | --- | --- |
-| `proc-pipa-penyalur` Penggantian Pipa Penyalur BBM Terminal | 4 | Hasil Evaluasi HEA; OE dan Penawaran sekitar 250 baris dalam Bab I–IV; Harga Timpang tiap Vendor dengan Komponen Item tepat 110% OE, Rp1.000 di atasnya, dan penawaran Rp0 yang sah. |
-| `proc-tangki-timbun` Pemeliharaan Tangki Timbun | 3 | Hasil Evaluasi HEA; dua Vendor Seri (HPB + HPJ + KNB sama, tanpa Preferensi); TKDN Barang 24,9%. |
-| `proc-genset` Pengadaan dan Pemasangan Genset | 2 | Hasil Evaluasi HEA; HPJ Rp0; satu Form A5 tanpa tabel Komponen Biaya. |
-| `proc-proteksi-kebakaran` Perbaikan Sistem Proteksi Kebakaran | 6 | Hasil Evaluasi HEA; dua nama Vendor panjang; TKDN Jasa tepat 30%; satu Form A5 dengan selisih total cetak Rp10.000 yang sudah diakui. |
-| `proc-dermaga` Perbaikan Dermaga dan Pengecatan | 2 | Masih berjalan: Form A5, OE, dan Penawaran sudah diunggah tetapi belum direview, tanpa Preferensi dan tanpa Hasil Evaluasi. |
+| Pengadaan                                                     | Vendor | Keadaan dan kasus khusus                                                                                                                                                             |
+| ------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `proc-pipa-penyalur` Penggantian Pipa Penyalur BBM Terminal   | 4      | Hasil Evaluasi HEA; OE dan Penawaran sekitar 250 baris dalam Bab I–IV; Harga Timpang tiap Vendor dengan Komponen Item tepat 110% OE, Rp1.000 di atasnya, dan penawaran Rp0 yang sah. |
+| `proc-tangki-timbun` Pemeliharaan Tangki Timbun               | 3      | Hasil Evaluasi HEA; dua Vendor Seri (HPB + HPJ + KNB sama, tanpa Preferensi); TKDN Barang 24,9%.                                                                                     |
+| `proc-genset` Pengadaan dan Pemasangan Genset                 | 2      | Hasil Evaluasi HEA; HPJ Rp0; satu Form A5 tanpa tabel Komponen Biaya.                                                                                                                |
+| `proc-proteksi-kebakaran` Perbaikan Sistem Proteksi Kebakaran | 6      | Hasil Evaluasi HEA; dua nama Vendor panjang; TKDN Jasa tepat 30%; satu Form A5 dengan selisih total cetak Rp10.000 yang sudah diakui.                                                |
+| `proc-dermaga` Perbaikan Dermaga dan Pengecatan               | 2      | Masih berjalan: Form A5, OE, dan Penawaran sudah diunggah tetapi belum direview, tanpa Preferensi dan tanpa Hasil Evaluasi.                                                          |
 
 - Hasil baca Form A5 CV Lumut Samudra Catindo memberi TKDN Jasa 21,6%, padahal berkasnya mencetak
   31,6% (`misread` di modul data), jadi Evaluator harus mengoreksinya.

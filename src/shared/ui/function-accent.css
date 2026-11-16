@@ -1,0 +1,102 @@
+/*
+ * Fungsi accents. Put data-accent on an element (from functionAccent()), then:
+ * .function-ink   takes the accent as text and icon colour,
+ * .function-tint  takes the soft accent as background and the accent as text colour,
+ * .function-chip  is the small labelled chip.
+ */
+
+[data-accent="orange"] .function-ink,
+.function-ink[data-accent="orange"],
+.function-chip[data-accent="orange"] {
+  color: var(--prism-color-accent-orange);
+}
+
+[data-accent="orange"] .function-tint,
+.function-tint[data-accent="orange"] {
+  background: var(--prism-color-accent-orange-soft);
+  color: var(--prism-color-accent-orange);
+}
+
+[data-accent="purple"] .function-ink,
+.function-ink[data-accent="purple"],
+.function-chip[data-accent="purple"] {
+  color: var(--prism-color-accent-purple);
+}
+
+[data-accent="purple"] .function-tint,
+.function-tint[data-accent="purple"] {
+  background: var(--prism-color-accent-purple-soft);
+  color: var(--prism-color-accent-purple);
+}
+
+[data-accent="blue"] .function-ink,
+.function-ink[data-accent="blue"],
+.function-chip[data-accent="blue"] {
+  color: var(--prism-color-accent-blue);
+}
+
+[data-accent="blue"] .function-tint,
+.function-tint[data-accent="blue"] {
+  background: var(--prism-color-accent-blue-soft);
+  color: var(--prism-color-accent-blue);
+}
+
+[data-accent="green"] .function-ink,
+.function-ink[data-accent="green"],
+.function-chip[data-accent="green"] {
+  color: var(--prism-color-accent-green);
+}
+
+[data-accent="green"] .function-tint,
+.function-tint[data-accent="green"] {
+  background: var(--prism-color-accent-green-soft);
+  color: var(--prism-color-accent-green);
+}
+
+[data-accent="teal"] .function-ink,
+.function-ink[data-accent="teal"],
+.function-chip[data-accent="teal"] {
+  color: var(--prism-color-accent-teal);
+}
+
+[data-accent="teal"] .function-tint,
+.function-tint[data-accent="teal"] {
+  background: var(--prism-color-accent-teal-soft);
+  color: var(--prism-color-accent-teal);
+}
+
+[data-accent="rose"] .function-ink,
+.function-ink[data-accent="rose"],
+.function-chip[data-accent="rose"] {
+  color: var(--prism-color-accent-rose);
+}
+
+[data-accent="rose"] .function-tint,
+.function-tint[data-accent="rose"] {
+  background: var(--prism-color-accent-rose-soft);
+  color: var(--prism-color-accent-rose);
+}
+
+[data-accent="slate"] .function-ink,
+.function-ink[data-accent="slate"],
+.function-chip[data-accent="slate"] {
+  color: var(--prism-color-accent-slate);
+}
+
+[data-accent="slate"] .function-tint,
+.function-tint[data-accent="slate"] {
+  background: var(--prism-color-accent-slate-soft);
+  color: var(--prism-color-accent-slate);
+}
+
+.function-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--prism-radius-control);
+  background: var(--prism-color-surface);
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
+  font-weight: var(--prism-text-panel-weight);
+}

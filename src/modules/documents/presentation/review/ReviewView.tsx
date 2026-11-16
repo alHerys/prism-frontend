@@ -92,7 +92,7 @@ export function ReviewView({
     ["FORM_A5", "OFFER"].includes(d.kind) && !d.removedAt && !d.supersededBy ? (
       <button
         className="icon-button review-remove"
-        aria-label={`Hapus ${d.kind === "FORM_A5" ? "Form A5" : "Penawaran Harga"}`}
+        aria-label={`Hapus ${d.kind === "FORM_A5" ? "Form A5" : "Rincian Penawaran"}`}
         title="Hapus dokumen"
         disabled={busy}
         onClick={requestRemoval}

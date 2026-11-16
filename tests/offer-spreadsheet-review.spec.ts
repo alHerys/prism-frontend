@@ -47,7 +47,7 @@ test("readonly offer uses source styling, merged headers, child markers and head
   await expect(page.locator(".oe-spreadsheet tbody tr")).toHaveCount(264);
   if (info.project.name.startsWith("phone")) {
     expect(
-      (await page.getByRole("heading", { name: "Penawaran Harga", exact: true }).boundingBox())!
+      (await page.getByRole("heading", { name: "Rincian Penawaran", exact: true }).boundingBox())!
         .height,
     ).toBeLessThan(40);
     expect((await page.locator(".oe-review-header").boundingBox())!.height).toBeLessThan(220);
@@ -139,7 +139,7 @@ test("actual upload requires detail choice, confirms only the sheet and preserve
 }) => {
   // A Vendor without a Penawaran yet.
   await page.goto(`/pengadaan/${TANK.id}/vendor/${TANK.vendors.sungai.id}`);
-  const upload = page.getByLabel("Unggah Penawaran Harga", { exact: true });
+  const upload = page.getByLabel("Unggah Rincian Penawaran", { exact: true });
   await upload.setInputFiles({
     name: "invalid.xlsx",
     mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -172,7 +172,7 @@ test("actual upload requires detail choice, confirms only the sheet and preserve
     buffer: await zip.generateAsync({ type: "nodebuffer" }),
   });
   await expect(page.getByLabel("Pilih tabel detail dari Pilihan Penawaran.xlsx")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Buka Penawaran Harga", exact: true })).toHaveCount(
+  await expect(page.getByRole("link", { name: "Buka Rincian Penawaran", exact: true })).toHaveCount(
     0,
   );
   await page

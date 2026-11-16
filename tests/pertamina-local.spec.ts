@@ -166,7 +166,7 @@ test("raw uploads save without confirmation and make HEA/price available", async
   });
   await card.getByRole("link", { name: /Buka dokumen/ }).click();
   await page
-    .getByLabel("Unggah Penawaran Harga", { exact: true })
+    .getByLabel("Unggah Rincian Penawaran", { exact: true })
     .setInputFiles(sourcePath("OFFER"));
   await expect(page.getByRole("treegrid")).toBeVisible();
   await expect(page.getByRole("button", { name: "Simpan Data", exact: true })).toHaveCount(0);
@@ -244,7 +244,10 @@ test("price vendor selection prevents another supplier inheriting the prepared r
   await page.screenshot({ path: info.outputPath("price-vendor-result.png"), fullPage: true });
   await selectPriceVendor(page, catalog!.a5[1].candidate.vendorName);
   await expect(
-    page.getByRole("heading", { name: "Belum ada penawaran harga untuk vendor ini", exact: true }),
+    page.getByRole("heading", {
+      name: "Belum ada Rincian Penawaran untuk vendor ini",
+      exact: true,
+    }),
   ).toBeVisible();
   await expect(page.getByRole("figure")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Ekspor Excel", exact: true })).toHaveCount(0);
@@ -312,6 +315,7 @@ for (const viewport of whatIfSizes)
       const corrected = BigInt(line.domestic) + 1_000_000n;
       await board.getByRole("row").filter({ hasText: runnerUp }).getByRole("link").click();
       await openFields(page);
+      await page.getByRole("button", { name: /^Komponen Biaya/ }).click();
       const review = page.getByRole("table", { name: "Komponen Biaya", exact: true });
       await expect(review).toBeVisible();
       await review

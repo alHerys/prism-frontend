@@ -19,3 +19,5 @@ export const eventLabel: Record<string, string> = {
   METADATA_UPDATED: "Metadata diperbarui",
   GROUP_SELECTED: "Kelompok harga dipilih",
 };
+
+export const activityTypeLabel = (type: string) => eventLabel[type] ?? "Perubahan data";

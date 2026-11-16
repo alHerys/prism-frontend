@@ -1,5 +1,7 @@
 import type { BankPageModel } from "./view-models";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import type { DocumentRecord } from "../../documents/domain/models";
+import { countReferences, historicalLibrary } from "./bank-overview";
 import { useHistoricalPricesCommands, useHistoricalPricesData } from "./binding";
 import { useWorkspacePreferences } from "../../../shared/ui/workspace-preferences";
 
@@ -18,15 +20,48 @@ export function useBankPage(): BankPageModel {
   const [error, setError] = useState("");
   const [need, setNeed] = useState(preparedEstimate?.description ?? "");
   const [unit, setUnit] = useState(preparedEstimate?.unit ?? "m²");
-  const [quantity, setQuantity] = useState(preparedEstimate?.quantity ?? "");
+  const [quantity, setQuantityValue] = useState(preparedEstimate?.quantity ?? "");
+  const [quantityError, setQuantityError] = useState("");
   const [estimateId, setEstimateId] = useState(preparedEstimate?.id ?? "");
   const draft = state.documents.find((d) => d.id === draftId);
   const estimate = state.estimates.find((e) => e.id === estimateId);
   const selected = state.historicalItems.filter((item) => item.unit === unit);
   const selectedIds = selected.map((item) => item.id);
+  const estimateReferences = useMemo(
+    () =>
+      estimate
+        ? state.historicalItems.filter((item) => estimate.referenceIds.includes(item.id))
+        : [],
+    [estimate, state.historicalItems],
+  );
+  const setQuantity: typeof setQuantityValue = (value) => {
+    setQuantityError("");
+    setQuantityValue(value);
+  };
   const units = [
     ...new Set(["m²", "m", "unit", ...state.historicalItems.map((item) => item.unit)]),
   ];
+  const library = useMemo(() => historicalLibrary(state.documents), [state.documents]);
+  const referencesByUnit = useMemo(
+    () => countReferences(state.historicalItems, (item) => item.unit),
+    [state.historicalItems],
+  );
+  const referencesByFunction = useMemo(
+    () => countReferences(state.historicalItems, (item) => item.functionName),
+    [state.historicalItems],
+  );
+  const toggleUpload = () => {
+    setShowUpload((open) => !open);
+    setDraftId("");
+    setError("");
+  };
+  const continueDraft = (document: DocumentRecord) => {
+    setShowUpload(false);
+    setFunctionName(document.functionName ?? "");
+    setPeriod(document.period ?? "");
+    setDraftId(document.id);
+    setError("");
+  };
   const run = async (label: string, fn: () => Promise<unknown>) => {
     setBusy(label);
     setError("");
@@ -72,8 +107,12 @@ export function useBankPage(): BankPageModel {
       setDraftId("");
     });
   };
-  const createEstimate = () =>
-    run("Menelaah referensi dan kebutuhan", async () => {
+  const createEstimate = async () => {
+    if (!/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(quantity.trim())) {
+      setQuantityError("Isi dengan angka, misalnya 10 atau 2.5");
+      return;
+    }
+    await run("Menelaah referensi dan kebutuhan", async () => {
       const result = await service.estimate({
         description: need,
         unit,
@@ -83,8 +122,14 @@ export function useBankPage(): BankPageModel {
       setEstimateId(result.id);
       setNotice("Estimasi selesai. Tinjau sumber dan batas penggunaannya.");
     });
+  };
   return {
     state,
+    library,
+    referencesByUnit,
+    referencesByFunction,
+    toggleUpload,
+    continueDraft,
     showUpload,
     setShowUpload,
     setDraftId,
@@ -104,8 +149,10 @@ export function useBankPage(): BankPageModel {
     setUnit,
     quantity,
     setQuantity,
+    quantityError,
     draft,
     estimate,
+    estimateReferences,
     selected,
     units,
     upload,

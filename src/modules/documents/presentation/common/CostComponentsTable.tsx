@@ -1,4 +1,5 @@
-import { useId } from "react";
+import { CaretDown } from "@phosphor-icons/react/dist/csr/CaretDown";
+import { useId, useState } from "react";
 import type { CostComponent, CostComponents, PrintedCostTotal } from "../../domain/models";
 import type { CostReconciliation } from "../../domain/cost-components";
 import { money } from "../../../../shared/formatting/display";
@@ -145,7 +146,7 @@ function SectionRows({
 
 /**
  * The Komponen Biaya table of Form A5. Biaya Dalam Negeri and Biaya Luar Negeri are corrected
- * here; every total is computed from them and KNB.
+ * here; every total is computed from them and KNB. Closed it shows only Jumlah Nilai Penawaran.
  */
 export function CostComponentsTable({
   table,
@@ -159,15 +160,49 @@ export function CostComponentsTable({
   knb: string;
   onChange: (table: CostComponents) => void;
 }) {
-  const heading = useId();
+  const body = useId();
+  const [open, setOpen] = useState(false);
   const knbValid = isAmount(knb);
   const computed = computedCostTotals(table, knbValid ? knb : "0");
   const sections = { table, extracted, computed, onChange };
+  const lines = (["goods", "services"] as const).flatMap((section) =>
+    table[section].map((line, index) => [line, extracted?.[section][index]] as const),
+  );
+  const corrected = lines.some(
+    ([line, source]) =>
+      !!source &&
+      (normalize(line.domestic) !== normalize(source.domestic) ||
+        normalize(line.foreign) !== normalize(source.foreign)),
+  );
+  const offerTotal = knbValid ? computed?.totals.offerTotal : undefined;
   return (
-    <div className="cost-components">
-      <h3 id={heading}>Komponen Biaya</h3>
-      <div className="cost-components-scroll" role="region" aria-labelledby={heading} tabIndex={0}>
-        <table aria-labelledby={heading}>
+    <div className="cost-components" data-open={open}>
+      <h3>
+        <button
+          type="button"
+          className="cost-components-toggle"
+          aria-expanded={open}
+          aria-controls={body}
+          onClick={() => setOpen((value) => !value)}
+        >
+          <CaretDown size={14} aria-hidden="true" />
+          Komponen Biaya
+          {corrected && <span className="badge info cost-components-badge">Dikoreksi</span>}
+          <span className="cost-components-summary">
+            <small>Jumlah Nilai Penawaran</small>
+            {offerTotal === undefined ? "–" : money(offerTotal)}
+          </span>
+        </button>
+      </h3>
+      <div
+        id={body}
+        className="cost-components-scroll"
+        role="region"
+        aria-label="Komponen Biaya"
+        tabIndex={0}
+        hidden={!open}
+      >
+        <table aria-label="Komponen Biaya">
           <thead>
             <tr>
               <th scope="col">Biaya Dalam Negeri</th>

@@ -10,7 +10,7 @@ export function Status({ value }: { value: string }) {
           : "Terkonfirmasi"
         : value === "PARTIAL"
           ? "Hasil parsial"
-          : "Perlu ditinjau"}
+          : "Draft"}
     </Badge>
   );
 }

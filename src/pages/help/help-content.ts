@@ -28,7 +28,7 @@ export const HELP_FAQS = [
     topic: "documents",
     title: "Bagaimana menambah vendor dan mengunggah dokumen?",
     answer:
-      "Pada halaman pengadaan, tambahkan vendor dan unggah Owner Estimate (OE) pengadaan. Pilih Buka dokumen pada vendor untuk mengunggah Form A5 atau penawaran harga. Buka setiap dokumen dan periksa hasil pembacaannya di halaman review sebelum evaluasi.",
+      "Pada halaman pengadaan, tambahkan vendor dan unggah Owner Estimate (OE) pengadaan. Pilih Buka dokumen pada vendor untuk mengunggah Form A5 atau Rincian Penawaran. Buka setiap dokumen dan periksa hasil pembacaannya di halaman review sebelum evaluasi.",
     link: "/pengadaan",
     action: "Pilih pengadaan",
   },

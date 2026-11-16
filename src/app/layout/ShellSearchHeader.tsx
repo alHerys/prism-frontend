@@ -2,22 +2,16 @@ import { MagnifyingGlass } from "@phosphor-icons/react/dist/csr/MagnifyingGlass"
 import type { RefObject } from "react";
 import { Link } from "react-router";
 export function ShellSearchHeader({
-  isHelp,
-  isDashboard,
   showSearch,
   query,
   onQueryChange,
-  onSubmit,
   searchInput,
   initials,
   profile,
 }: {
-  isHelp: boolean;
-  isDashboard: boolean;
   showSearch: boolean;
   query: string;
   onQueryChange: (query: string) => void;
-  onSubmit: () => void;
   searchInput: RefObject<HTMLInputElement | null>;
   initials: string;
   profile: { name: string; role: string };
@@ -25,26 +19,13 @@ export function ShellSearchHeader({
   return (
     <>
       {showSearch && (
-        <form
-          className="shell-search"
-          role="search"
-          onSubmit={(event) => {
-            event.preventDefault();
-            onSubmit();
-          }}
-        >
+        <form className="shell-search" role="search" onSubmit={(event) => event.preventDefault()}>
           <MagnifyingGlass size={20} aria-hidden="true" />
           <input
             ref={searchInput}
-            aria-label={
-              isHelp
-                ? "Cari artikel bantuan"
-                : isDashboard
-                  ? "Cari pengadaan"
-                  : "Cari pengadaan di ruang kerja"
-            }
+            aria-label="Cari artikel bantuan"
             name="cari"
-            placeholder={isHelp ? "Cari artikel bantuan…" : "Cari pengadaan…"}
+            placeholder="Cari artikel bantuan…"
             value={query}
             onChange={(event) => onQueryChange(event.target.value)}
           />

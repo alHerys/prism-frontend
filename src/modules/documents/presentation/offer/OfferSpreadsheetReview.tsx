@@ -64,7 +64,7 @@ export function OfferSpreadsheetReview({ document }: { document: DocumentRecord 
           !model.archived && (
             <button
               className="icon-button review-remove"
-              aria-label="Hapus Penawaran Harga"
+              aria-label="Hapus Rincian Penawaran"
               title="Hapus dokumen"
               disabled={model.busy || removing}
               onClick={() =>

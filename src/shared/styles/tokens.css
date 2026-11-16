@@ -33,6 +33,33 @@
   --prism-color-info: #1d5fa6;
   --prism-color-info-soft: #e7f0fa;
 
+  /* Accents: fungsi of a Pengadaan and chart series. Never a status. */
+  --prism-color-accent-blue: #2f51c5;
+  --prism-color-accent-blue-soft: #e6ebfb;
+  --prism-color-accent-orange: #a34a06;
+  --prism-color-accent-orange-soft: #fdeedd;
+  --prism-color-accent-purple: #6a46c0;
+  --prism-color-accent-purple-soft: #efeafb;
+  --prism-color-accent-green: #4a7310;
+  --prism-color-accent-green-soft: #ecf4dd;
+  --prism-color-accent-teal: #0b7480;
+  --prism-color-accent-teal-soft: #dcf1f3;
+  --prism-color-accent-rose: #b3305f;
+  --prism-color-accent-rose-soft: #fbe6ee;
+  --prism-color-accent-slate: #4a5566;
+  --prism-color-accent-slate-soft: #eaedf2;
+
+  --prism-color-chart-1: #2a6ad0;
+  --prism-color-chart-2: #eb6834;
+  --prism-color-chart-3: #0f9468;
+  --prism-color-chart-4: #b88000;
+  --prism-color-chart-5: #7d5bd6;
+  --prism-color-chart-grid: #e8ecf2;
+  --prism-color-chart-track: #edf0f5;
+  --prism-color-chart-track-strong: #c4ccd8;
+
+  --prism-color-row-hover: #f7f9fc;
+
   --prism-radius-card: 8px;
   --prism-radius-control: 4px;
   --prism-radius-pill: 999px;

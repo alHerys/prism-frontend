@@ -24,10 +24,7 @@ export function HistoricalUpload({
       {showUpload && (
         <section className="panel">
           <div className="bank-section-heading">
-            <div>
-              <h2>Unggah OE historis</h2>
-              <p className="muted">Periksa dokumen dan metadata sebelum menjadi referensi.</p>
-            </div>
+            <h2>Unggah OE historis</h2>
             <button className="btn" onClick={() => setShowUpload(false)}>
               Tutup
             </button>

@@ -216,7 +216,7 @@ test("vendor file removal requires confirmation and leaves the counterpart avail
 }, info) => {
   for (const [file, label] of [
     [tanjung.a5, "Form A5"],
-    [tanjung.offer, "Penawaran Harga"],
+    [tanjung.offer, "Rincian Penawaran"],
   ]) {
     await page.goto(await reviewPath(context, PIPELINE.id, file, tanjung.id));
     const remove = page
@@ -236,7 +236,7 @@ test("vendor file removal requires confirmation and leaves the counterpart avail
     await expect(documents.getByRole("link", { name: `Buka ${label}`, exact: true })).toHaveCount(
       0,
     );
-    const other = label === "Form A5" ? "Penawaran Harga" : "Form A5";
+    const other = label === "Form A5" ? "Rincian Penawaran" : "Form A5";
     await expect(documents.getByRole("link", { name: `Buka ${other}`, exact: true })).toBeVisible();
   }
 });

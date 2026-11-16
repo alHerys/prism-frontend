@@ -14,7 +14,7 @@ import { CaretRight } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { List } from "@phosphor-icons/react/dist/csr/List";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { useLocation, useNavigate } from "react-router";
+import { useLocation } from "react-router";
 import { Hint } from "../../shared/ui/hint";
 import { AppRoutes } from "../router/AppRoutes";
 import { isSecondLevelRoute } from "../router/navigation-level";
@@ -24,10 +24,6 @@ import { useToast } from "../../shared/ui/toast-provider";
 import { useWorkspaceShortcuts } from "./useWorkspaceShortcuts";
 
 const descriptions: Record<string, string> = {
-  "/": "Pantau pengadaan, pemeriksaan dokumen, dan pekerjaan yang perlu ditindaklanjuti.",
-  "/pengadaan": "Kelola vendor, dokumen, dan hasil evaluasi dalam satu ruang kerja.",
-  "/bank": "Susun estimasi dari seluruh referensi OE historis dengan satuan yang sama.",
-  "/riwayat": "Tinjau aktivitas dan jejak perubahan pengadaan.",
   "/pengaturan": "Atur profil dan pemberitahuan Anda.",
   "/bantuan": "Temukan panduan penggunaan PRISM dan pintasan untuk ruang kerja Anda.",
 };
@@ -39,10 +35,8 @@ function subscribeViewport(listener: () => void) {
 const narrowViewport = () => window.matchMedia("(max-width: 1023px)").matches;
 export function AppShell() {
   const location = useLocation();
-  const navigate = useNavigate();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [search, setSearch] = useState("");
   const [logoutOpen, setLogoutOpen] = useState(false);
   const { preferences } = useWorkspacePreferences();
   const helpSearch = useHelpSearch();
@@ -156,21 +150,18 @@ export function AppShell() {
             </Dialog.Root>
           )}
           <ShellSearchHeader
-            isHelp={isHelp}
-            isDashboard={location.pathname === "/"}
-            showSearch={!["/pengadaan", "/what-if"].includes(location.pathname)}
-            query={isHelp ? helpSearch.query : search}
-            onQueryChange={isHelp ? helpSearch.setQuery : setSearch}
-            onSubmit={() => {
-              if (!isHelp) navigate(`/pengadaan?cari=${encodeURIComponent(search)}`);
-            }}
+            showSearch={isHelp}
+            query={helpSearch.query}
+            onQueryChange={helpSearch.setQuery}
             searchInput={searchInput}
             initials={initials}
             profile={preferences.profile}
           />
         </header>
         <section className="shell-surface">
-          <ShellPageHeading title={title} description={description} />
+          {location.pathname !== "/" && (
+            <ShellPageHeading title={title} description={description} />
+          )}
           {content}
         </section>
       </main>

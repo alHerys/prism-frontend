@@ -114,12 +114,12 @@ it("guards browser Back and deletion, then deletes using the revision returned b
   const dialog = () => within(screen.getByRole("dialog", { name: "Perubahan belum disimpan" }));
   fireEvent.click(dialog().getByRole("button", { name: "Lanjut Mengedit" }));
   expect(cell()).toHaveTextContent("300.000");
-  click("Hapus Penawaran Harga");
+  click("Hapus Rincian Penawaran");
   fireEvent.click(dialog().getByRole("button", { name: "Simpan Perubahan" }));
-  await screen.findByRole("dialog", { name: "Hapus Penawaran Harga?" });
+  await screen.findByRole("dialog", { name: "Hapus Rincian Penawaran?" });
   fireEvent.click(
-    within(screen.getByRole("dialog", { name: "Hapus Penawaran Harga?" })).getByRole("button", {
-      name: "Hapus Penawaran Harga",
+    within(screen.getByRole("dialog", { name: "Hapus Rincian Penawaran?" })).getByRole("button", {
+      name: "Hapus Rincian Penawaran",
     }),
   );
   await screen.findByRole("heading", { name: "Dokumen vendor" });

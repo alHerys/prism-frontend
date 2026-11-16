@@ -145,7 +145,7 @@ test("workflow lengkap: unggah PDF/Excel, koreksi, HEA, Harga Timpang, snapshot 
   await upload(page, JETTY.oe);
   await button(page, "Kembali ke pengadaan").click();
   await page.getByRole("link", { name: `${karang.name} · Buka dokumen`, exact: true }).click();
-  await upload(page, karang.offer, "Unggah Penawaran Harga");
+  await upload(page, karang.offer, "Unggah Rincian Penawaran");
   await button(page, "Kembali ke pengadaan").click();
   await closeVendorDocuments(page);
   await button(page, "Harga Timpang").click();
@@ -179,28 +179,34 @@ test("Bank Data: Excel historis, publikasi dan estimasi otomatis", async ({ page
   await expect(page.getByText(/^Rp\s+875\.000$/)).toBeVisible();
 });
 
-test("annotation cleanup: procurement columns and history sections", async ({ page }, info) => {
+test("annotation cleanup: procurement list and one-page history", async ({ page }, info) => {
   for (const width of [1366, 390]) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/pengadaan");
-    const table = page.locator(".procurement-table");
-    await expect(table.getByRole("columnheader", { name: "Dokumen", exact: true })).toHaveCount(0);
-    await expect(table.getByRole("columnheader", { name: "Kesiapan", exact: true })).toHaveCount(0);
-    await expect(table.getByRole("columnheader")).toHaveCount(3);
+    // The list replaced the table: no table, columns or pagination remain.
+    const list = page.getByRole("region", { name: "Daftar pengadaan", exact: true });
+    await expect(list.locator(".procurement-row").first()).toBeVisible();
+    await expect(page.locator(".procurement-table")).toHaveCount(0);
+    await expect(list.getByRole("columnheader")).toHaveCount(0);
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
       .toBe(true);
     await page.screenshot({ path: info.outputPath(`procurement-${width}.png`), fullPage: true });
     await page.goto("/bank");
-    await expect(page.getByRole("heading", { name: "Susun kebutuhan estimasi" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Buat estimasi", exact: true })).toBeVisible();
     await expect(page.getByRole("tab")).toHaveCount(0);
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
       .toBe(true);
     await page.screenshot({ path: info.outputPath(`bank-${width}.png`), fullPage: true });
     await page.goto("/riwayat");
-    await expect(page.getByRole("tab")).toHaveCount(2);
-    await expect(page.getByRole("tab", { name: "Hasil Evaluasi", exact: true })).toHaveCount(0);
+    await expect(
+      page.getByRole("region", { name: "Ringkasan riwayat", exact: true }),
+    ).toBeVisible();
+    await expect(page.getByRole("tab")).toHaveCount(0);
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      .toBe(true);
     await page.screenshot({ path: info.outputPath(`history-${width}.png`), fullPage: true });
   }
 });

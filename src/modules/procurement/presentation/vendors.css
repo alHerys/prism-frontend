@@ -92,8 +92,22 @@
   min-width: 168px;
 }
 
+/* Above the row link that covers the table row, so each chip opens its own document. */
 .vendor-document-chip {
+  position: relative;
+  z-index: 1;
   white-space: nowrap;
+  cursor: pointer;
+}
+
+.vendor-document-chip:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.vendor-document-chip:focus-visible {
+  outline: 2px solid var(--prism-color-brand);
+  outline-offset: 2px;
 }
 
 .procurement-vendor-grid {

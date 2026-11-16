@@ -25,12 +25,12 @@ const guidance: Record<PriceEmptyReason, { title: string; text: string; action?:
     text: "Buka OE pengadaan, lalu kembali ke halaman ini.",
   },
   "no-offer": {
-    title: "Belum ada penawaran harga untuk vendor ini",
-    text: "Unggah dan simpan penawaran harga vendor yang dipilih.",
+    title: "Belum ada Rincian Penawaran untuk vendor ini",
+    text: "Unggah dan simpan Rincian Penawaran vendor yang dipilih.",
     action: "vendor",
   },
   "offer-review": {
-    title: "Penawaran harga belum dibuka",
+    title: "Rincian Penawaran belum dibuka",
     text: "Buka penawaran vendor ini, lalu kembali ke halaman ini.",
     action: "vendor",
   },

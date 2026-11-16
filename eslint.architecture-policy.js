@@ -1,6 +1,5 @@
 export const publicViews = new Set([
   "src/modules/procurement/presentation/ProcurementList",
-  "src/modules/procurement/presentation/ProcurementTable",
   "src/modules/procurement/presentation/VendorCollection",
   "src/modules/documents/presentation/A5IntakeReview",
   "src/modules/documents/presentation/A5DropArea",

@@ -4,7 +4,7 @@ import type { DocumentRecord } from "../domain/models";
 export function OwnerEstimateArchiveNotice({ document }: { document: DocumentRecord }) {
   const removed = !!document.removedAt;
   const label =
-    document.kind === "OE" ? "OE" : document.kind === "FORM_A5" ? "Form A5" : "Penawaran Harga";
+    document.kind === "OE" ? "OE" : document.kind === "FORM_A5" ? "Form A5" : "Rincian Penawaran";
   const uploadRoute = `/pengadaan/${document.procurementId}?tab=ringkasan${document.vendorId ? `&vendor=${encodeURIComponent(document.vendorId)}` : ""}`;
   return (
     <section className="panel">

@@ -35,10 +35,10 @@ async function capture(page: Page, name: string) {
   await expect(page.getByText("Menyiapkan ruang kerja", { exact: true })).toHaveCount(0);
   if (name === "review") await expect(page.getByLabel("TKDN jasa (%)")).toBeVisible();
   if (name === "dashboard") {
-    await expect(
-      page.getByRole("region", { name: "Lanjutkan pengadaan", exact: true }),
-    ).toBeVisible();
-    await expect(page.locator(".dashboard-distribution, .dashboard-procurements")).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    for (const region of ["Aksi cepat", "Terakhir diperbarui", "Aktivitas", "Dokumen"])
+      await expect(page.getByRole("region", { name: region, exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toHaveCount(0);
   }
   const close = page.getByRole("button", { name: "Tutup pemberitahuan" });
   if (await close.count()) await close.click();
@@ -70,7 +70,11 @@ async function capture(page: Page, name: string) {
 const { lumut } = JETTY.vendors;
 async function openProcurement(page: Page, name: string) {
   await page.getByRole("link", { name: "Semua pengadaan", exact: true }).click();
-  await page.locator(".procurement-table").getByRole("link", { name, exact: true }).click();
+  // A row selects its Pengadaan for the preview; the preview opens it.
+  await page.locator(".procurement-row").filter({ hasText: name }).click();
+  const preview = page.getByRole("region", { name: "Pratinjau pengadaan", exact: true });
+  await expect(preview.getByRole("heading", { name, exact: true })).toBeVisible();
+  await preview.getByRole("link", { name: "Buka Pengadaan", exact: true }).click();
 }
 async function openA5Review(page: Page) {
   await page.getByRole("link", { name: `${lumut.name} · Buka dokumen`, exact: true }).click();
@@ -247,7 +251,11 @@ test("confirmed HEA, read-only price results and Bank Data preserve XLSX traceab
   await expect(page.getByRole("heading", { name: /Hasil estimasi/ })).toBeVisible();
   await capture(page, "bank-estimate");
   await page.getByRole("link", { name: "Riwayat & Statistik", exact: true }).click();
-  await tab(page, "Statistik Aktivitas");
+  // Statistics and activity share one page without tabs.
+  await expect(page.getByRole("region", { name: "Ringkasan riwayat", exact: true })).toBeVisible();
+  await expect(page.getByRole("tab")).toHaveCount(0);
+  // The estimate just made must be counted before the figures are captured.
+  await expect(page.getByRole("cell", { name: /^Estimasi .* selesai$/ }).first()).toBeVisible();
   await capture(page, "history-statistics");
   expect(errors).toEqual([]);
   expect(outbound).toEqual([]);
@@ -318,7 +326,7 @@ test("motion preference removes nonessential movement and active motion preserve
     .getByRole("link", { name: "Bank Data OE" })
     .click();
   await expect(page.getByRole("heading", { name: "Bank Data OE", exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Susun kebutuhan estimasi" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Buat estimasi", exact: true })).toBeVisible();
   await expect(page.getByRole("tab")).toHaveCount(0);
 });
 
@@ -344,8 +352,11 @@ test("historical XLSX upload requires metadata and confirmation before publicati
   await expect(page.getByRole("button", { name: "Buat estimasi", exact: true })).toBeEnabled();
 });
 
-test("procurement search, sorting and pagination reflect created records", async ({ page }) => {
+test("procurement search and sorting reflect created records", async ({ page }) => {
   await page.goto("/pengadaan");
+  const rows = page.locator(".procurement-row");
+  await expect(rows.first()).toBeVisible();
+  const before = await rows.count();
   for (let index = 1; index <= 4; index++) {
     await click(page, "Tambah pengadaan");
     await page.getByLabel("Nama pengadaan", { exact: true }).fill(`Pengadaan acceptance ${index}`);
@@ -354,41 +365,24 @@ test("procurement search, sorting and pagination reflect created records", async
     await click(page, "Buat pengadaan");
     await page.getByRole("link", { name: "Semua pengadaan", exact: true }).click();
   }
-  const rows = page.locator(".procurement-table tbody tr");
-  const pageSize = async (size: string) => {
-    await page.getByRole("combobox", { name: "Jumlah pengadaan per halaman" }).click();
-    await page.getByRole("option", { name: size, exact: true }).click();
-  };
-  // The prepared Pengadaan plus the four new ones, read from the largest page.
-  await pageSize("25");
-  await expect(page.getByLabel("Halaman 1 dari 1", { exact: true })).toBeVisible();
-  const total = await rows.count();
-  const pages = Math.ceil(total / 5);
-  expect(pages).toBeGreaterThan(1);
-  await pageSize("5");
-  await expect(rows).toHaveCount(5);
-  await expect(page.getByLabel(`Halaman 1 dari ${pages}`, { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Sebelumnya", exact: true })).toBeDisabled();
-  for (let index = 1; index < pages; index++) await click(page, "Selanjutnya");
-  await expect(rows).toHaveCount(total - 5 * (pages - 1));
-  await expect(page.getByLabel(`Halaman ${pages} dari ${pages}`, { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Selanjutnya", exact: true })).toBeDisabled();
+  // Every Pengadaan is in the one list, without pages.
+  await expect(rows).toHaveCount(before + 4);
+  await expect(page.getByRole("button", { name: "Selanjutnya", exact: true })).toHaveCount(0);
+  await expect(rows.filter({ hasText: "Pengadaan acceptance" })).toHaveCount(4);
   await page
-    .locator(".table-toolbar")
+    .getByRole("group", { name: "Urutkan pengadaan", exact: true })
+    .getByRole("button", { name: "A–Z", exact: true })
+    .click();
+  await expect(page).toHaveURL(/urut=nama/);
+  const names = await rows.locator("strong").allInnerTexts();
+  expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, "id")));
+  await page
+    .getByRole("region", { name: "Daftar pengadaan", exact: true })
     .getByRole("textbox", { name: "Cari pengadaan", exact: true })
     .fill("acceptance");
-  await expect(page.locator(".procurement-table tbody tr")).toHaveCount(4);
-  await expect(page.getByLabel("Halaman 1 dari 1", { exact: true })).toBeVisible();
-  await page
-    .getByRole("columnheader")
-    .getByRole("button", { name: "Pengadaan", exact: true })
-    .click();
-  await expect(
-    page
-      .locator("tbody tr")
-      .first()
-      .getByRole("link", { name: "Pengadaan acceptance 4", exact: true }),
-  ).toBeVisible();
+  await expect(rows).toHaveCount(4);
+  await expect(rows.first()).toContainText("Pengadaan acceptance 1");
+  await expect(page).toHaveURL(/cari=acceptance/);
 });
 
 test("direct routes and navigation load the same styles and preserve tab drafts", async ({
@@ -426,10 +420,10 @@ test("direct routes and navigation load the same styles and preserve tab drafts"
     .getByRole("navigation", { name: "Navigasi utama" })
     .getByRole("link", { name: "Bank Data OE" })
     .click();
-  await compareStyles("/bank", "Susun kebutuhan estimasi", [
+  await compareStyles("/bank", "Buat estimasi", [
     ".topbar",
     ".bank-page .panel",
-    ".bank-estimate-layout",
+    ".bank-estimate-form",
   ]);
   await page.getByLabel("Kuantitas", { exact: true }).fill("100");
   await expect(page.getByLabel("Kuantitas", { exact: true })).toHaveValue("100");
@@ -437,10 +431,11 @@ test("direct routes and navigation load the same styles and preserve tab drafts"
     .getByRole("navigation", { name: "Navigasi utama" })
     .getByRole("link", { name: "Riwayat & Statistik" })
     .click();
-  await compareStyles("/riwayat", "Catatan aktivitas", [
+  await compareStyles("/riwayat", "Aktivitas per hari", [
     ".topbar",
-    ".bank-history .panel",
-    ".bank-history .history-timeline",
+    ".history-figures",
+    ".history-card",
+    ".history-table",
   ]);
   await page.getByRole("link", { name: "Dashboard", exact: true }).click();
   await openProcurement(page, PIPELINE.name);

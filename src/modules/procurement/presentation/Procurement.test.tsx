@@ -10,7 +10,6 @@ import { ApplicationProviders } from "../../../app/providers/ApplicationProvider
 import { ToastProvider } from "../../../shared/ui/toast-provider";
 
 import { HEAPanel } from "../../hea/presentation/HEAPanel";
-import { ProcurementTable } from "./ProcurementTable";
 afterEach(cleanup);
 describe("Preferensi evaluasi", () => {
   it("evaluates all current confirmed A5 files without a selection panel", async () => {
@@ -101,32 +100,5 @@ describe("Preferensi evaluasi", () => {
     );
     expect(screen.queryByLabelText("Preferensi barang (%)")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Simpan" })).not.toBeInTheDocument();
-  });
-});
-
-describe("Pencarian pengadaan", () => {
-  it("menemukan pengadaan melalui vendor dan dokumen tanpa menampilkan pengadaan lain", () => {
-    const runtime = createLocalRuntime(true, true);
-    const service = createTestSession(true, true, runtime);
-    const state = service.getState();
-    const genset = state.procurements.find((p) => p.id === "proc-genset")!;
-    const pipeline = state.procurements.find((p) => p.id === "proc-pipa-penyalur")!;
-    const vendor = state.vendors.find((v) => v.procurementId === genset.id)!;
-    const document = state.documents.find((d) => d.procurementId === genset.id)!;
-    render(
-      <MemoryRouter>
-        <ApplicationProviders application={createApplication(runtime)}>
-          <ProcurementTable items={state.procurements} />
-        </ApplicationProviders>
-      </MemoryRouter>,
-    );
-    const search = screen.getByRole("textbox", { name: "Cari pengadaan" });
-    for (const query of [vendor.name, document.name]) {
-      fireEvent.change(search, { target: { value: query } });
-      expect(screen.getByRole("link", { name: genset.name })).toBeInTheDocument();
-      expect(screen.queryByRole("link", { name: pipeline.name })).not.toBeInTheDocument();
-    }
-    fireEvent.change(search, { target: { value: "tidak-ada-hasil" } });
-    expect(screen.getByText("Pengadaan tidak ditemukan")).toBeInTheDocument();
   });
 });

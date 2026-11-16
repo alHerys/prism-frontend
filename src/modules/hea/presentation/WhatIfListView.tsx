@@ -1,16 +1,13 @@
-import { CaretRight } from "@phosphor-icons/react/dist/csr/CaretRight";
-import { FunnelSimple } from "@phosphor-icons/react/dist/csr/FunnelSimple";
+import { ArrowsDownUp } from "@phosphor-icons/react/dist/csr/ArrowsDownUp";
+import { ListBullets } from "@phosphor-icons/react/dist/csr/ListBullets";
 import { MagnifyingGlass } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
+import { SquaresFour } from "@phosphor-icons/react/dist/csr/SquaresFour";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Fragment, useState } from "react";
-import { Link } from "react-router";
-import { DataTablePagination } from "../../../shared/ui/data-table-pagination";
+import { useState } from "react";
 import { EmptyState } from "../../../shared/ui/empty-state";
-import { useWorkspaceTimeParts } from "../../../shared/ui/workspace-time";
-import type { ScenarioListing } from "../application/what-if";
-import { OLD_SCENARIO } from "./WhatIfScenarioTabs";
-import type { WhatIfListModel, WhatIfRow, WhatIfSort } from "./useWhatIfList";
-import "../../../shared/styles/focus.css";
+import { WhatIfListGallery } from "./WhatIfListGallery";
+import { WhatIfListTable } from "./WhatIfListTable";
+import type { WhatIfListModel, WhatIfSort, WhatIfView } from "./useWhatIfList";
 import "./what-if.css";
 import "./what-if-list.css";
 
@@ -21,13 +18,18 @@ const sortChoices: [WhatIfSort, string][] = [
 
 function SortMenu({ sort, setSort }: Pick<WhatIfListModel, "sort" | "setSort">) {
   const [open, setOpen] = useState(false);
+  const current = sortChoices.find(([key]) => key === sort)?.[1];
   return (
     <Dialog.Root open={open} onOpenChange={setOpen} modal={false}>
       <div className="what-if-sort">
         <Dialog.Trigger asChild>
-          <button type="button" className="btn what-if-sort-trigger">
-            <FunnelSimple size={17} aria-hidden="true" />
-            Urutkan
+          <button
+            type="button"
+            className="btn what-if-sort-trigger"
+            aria-label={`Urutkan: ${current}`}
+          >
+            <ArrowsDownUp size={16} aria-hidden="true" />
+            {current}
           </button>
         </Dialog.Trigger>
         <Dialog.Content className="what-if-sort-menu" aria-describedby={undefined}>
@@ -53,115 +55,37 @@ function SortMenu({ sort, setSort }: Pick<WhatIfListModel, "sort" | "setSort">) 
   );
 }
 
-/** The part of the text the search found, marked. */
-function Found({ text, query }: { text: string; query: string }) {
-  const at = query ? text.toLocaleLowerCase("id-ID").indexOf(query.toLocaleLowerCase("id-ID")) : -1;
-  if (at < 0) return text;
-  return (
-    <>
-      {text.slice(0, at)}
-      <mark className="what-if-mark">{text.slice(at, at + query.length)}</mark>
-      {text.slice(at + query.length)}
-    </>
-  );
-}
+const viewChoices: [WhatIfView, string, typeof SquaresFour][] = [
+  ["gallery", "Galeri", SquaresFour],
+  ["table", "Tabel", ListBullets],
+];
 
-/** A Skenario Tersimpan found by the search, under its Pengadaan; it opens on its own tab. */
-function ScenarioRow({
-  listing,
-  procurementId,
-  query,
-}: {
-  listing: ScenarioListing;
-  procurementId: string;
-  query: string;
-}) {
-  const timeParts = useWorkspaceTimeParts();
-  const { scenario, old, leaders } = listing;
-  const when = timeParts(scenario.savedAt);
-  const to = `/what-if/${procurementId}?skenario=${encodeURIComponent(scenario.id)}`;
+function ViewSwitch({ view, setView }: Pick<WhatIfListModel, "view" | "setView">) {
   return (
-    <tr className="what-if-scenario-row" data-ready="true">
-      <td colSpan={3}>
-        <div className="what-if-scenario">
-          <Link to={to}>
-            <strong>
-              <Found text={scenario.name} query={query} />
-            </strong>
-          </Link>
-          <small>
-            {when.date}, {when.time} · Peringkat 1: {leaders.join(", ")}
-          </small>
-          {scenario.note && <span className="what-if-scenario-note">{scenario.note}</span>}
-          {old && <span className="what-if-status">{OLD_SCENARIO}</span>}
-        </div>
-      </td>
-      <td>
-        <Link className="table-open" to={to} aria-label={`Buka ${scenario.name}`}>
-          <CaretRight size={20} />
-        </Link>
-      </td>
-    </tr>
-  );
-}
-
-function Row({ row, query }: { row: WhatIfRow; query: string }) {
-  const timeParts = useWorkspaceTimeParts();
-  const { procurement, status, titikAwal, count, matches } = row;
-  const ready = status === "ready";
-  const name = (
-    <strong>
-      <Found text={procurement.name} query={query} />
-    </strong>
-  );
-  const when = titikAwal && timeParts(titikAwal.createdAt);
-  return (
-    <tr data-ready={ready} className={matches.length ? "what-if-group-head" : undefined}>
-      <td>
-        <div className="what-if-name">
-          {ready ? <Link to={`/what-if/${procurement.id}`}>{name}</Link> : name}
-          <small>
-            <Found text={procurement.number} query={query} /> · {procurement.functionName}
-          </small>
-        </div>
-      </td>
-      <td>
-        {when ? (
-          `${when.date}, ${when.time}`
-        ) : status === "none" ? (
-          <span className="what-if-status">Belum ada Hasil Evaluasi HEA</span>
-        ) : (
-          <span className="what-if-muted">–</span>
-        )}
-      </td>
-      <td className="what-if-count-cell">
-        {ready ? count : <span className="what-if-muted">–</span>}
-      </td>
-      <td>
-        {ready ? (
-          <Link
-            className="table-open"
-            to={`/what-if/${procurement.id}`}
-            aria-label={`Buka What-if ${procurement.name}`}
-          >
-            <CaretRight size={20} />
-          </Link>
-        ) : (
-          <Link className="what-if-link" to={`/pengadaan/${procurement.id}`}>
-            Buka Pengadaan
-          </Link>
-        )}
-      </td>
-    </tr>
+    <div className="what-if-list-view-switch" role="group" aria-label="Tampilan">
+      {viewChoices.map(([key, label, Icon]) => (
+        <button
+          key={key}
+          type="button"
+          className="btn small"
+          aria-pressed={view === key}
+          onClick={() => setView(key)}
+        >
+          <Icon size={17} aria-hidden="true" />
+          {label}
+        </button>
+      ))}
+    </div>
   );
 }
 
 export function WhatIfListView(model: WhatIfListModel) {
-  const { total, query, search, setSearch, filtered, matched, shown } = model;
+  const { total, query, search, setSearch, filtered, matched, ready, blocked, view } = model;
+  const Results = view === "table" ? WhatIfListTable : WhatIfListGallery;
   return (
     <div className="page what-if-list-page">
-      <section className="panel what-if-list-panel" aria-label="Daftar What-if">
-        <div className="table-toolbar">
+      <section className="what-if-list" aria-label="Daftar What-if" data-view={view}>
+        <div className="what-if-list-toolbar">
           <div className="search">
             <MagnifyingGlass aria-hidden="true" />
             <input
@@ -173,61 +97,28 @@ export function WhatIfListView(model: WhatIfListModel) {
             />
           </div>
           <SortMenu sort={model.sort} setSort={model.setSort} />
+          <ViewSwitch view={view} setView={model.setView} />
           <span className="what-if-count">
             {filtered.length} pengadaan
             {query && ` · ${matched} Skenario Tersimpan`}
           </span>
         </div>
-        <div className="table-wrap">
-          <table className="table what-if-table">
-            <thead>
-              <tr>
-                <th scope="col">Pengadaan</th>
-                <th scope="col">Titik Awal</th>
-                <th scope="col" className="what-if-count-cell">
-                  Skenario Tersimpan
-                </th>
-                <th scope="col">
-                  <span className="sr-only">Buka</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((row) => (
-                <Fragment key={row.procurement.id}>
-                  <Row row={row} query={query} />
-                  {row.matches.map((listing) => (
-                    <ScenarioRow
-                      key={listing.scenario.id}
-                      listing={listing}
-                      procurementId={row.procurement.id}
-                      query={query}
-                    />
-                  ))}
-                </Fragment>
-              ))}
-            </tbody>
-          </table>
-          {!shown.length &&
-            (total ? (
-              <div className="what-if-empty">
+        {filtered.length ? (
+          <Results ready={ready} blocked={blocked} query={query} />
+        ) : (
+          <div className="what-if-list-empty">
+            {total ? (
+              <>
                 <strong>Tidak ditemukan</strong>
                 <button type="button" className="what-if-link" onClick={() => setSearch("")}>
                   Hapus pencarian
                 </button>
-              </div>
+              </>
             ) : (
               <EmptyState title="Belum ada pengadaan" />
-            ))}
-        </div>
-        <DataTablePagination
-          label="pengadaan"
-          size={model.size}
-          current={model.current}
-          pages={model.pages}
-          onSize={model.setSize}
-          onPage={model.setPage}
-        />
+            )}
+          </div>
+        )}
       </section>
     </div>
   );

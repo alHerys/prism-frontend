@@ -44,7 +44,7 @@ export const oeProfile: SpreadsheetProfile = {
   cellStyle: () => undefined,
 };
 export const offerProfile: SpreadsheetProfile = {
-  title: "Penawaran Harga",
+  title: "Rincian Penawaran",
   className: "offer-review",
   formatAmount: accountingAmount,
   tableStyle: () => ({ "--oe-header-text-transform": "uppercase" }) as CSSProperties,

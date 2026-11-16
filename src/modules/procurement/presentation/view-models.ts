@@ -1,35 +1,25 @@
 import type * as React from "react";
-
-export type ProcurementSortKey = "name" | "vendors";
-
-export interface ProcurementTableModel {
-  items: readonly import("../domain/models").Procurement[];
-  onSearchChange: ((s: string) => void) | undefined;
-  searchLabel: string;
-  state: import("../application/queries").ProcurementData;
-  setOwnSearch: React.Dispatch<React.SetStateAction<string>>;
-  search: string;
-  sortKey: ProcurementSortKey;
-  setSortKey: React.Dispatch<React.SetStateAction<ProcurementSortKey>>;
-  ascending: boolean;
-  setAscending: React.Dispatch<React.SetStateAction<boolean>>;
-  setPage: React.Dispatch<React.SetStateAction<number>>;
-  size: string;
-  setSize: React.Dispatch<React.SetStateAction<string>>;
-  filtered: readonly import("../domain/models").Procurement[];
-  count: number;
-  pages: number;
-  current: number;
-  shown: readonly import("../domain/models").Procurement[];
-}
+import type {
+  ProcurementListItem,
+  ProcurementOverview,
+  ProcurementSort,
+} from "./procurement-overview";
 
 export interface ProcurementListModel {
-  state: import("../application/queries").ProcurementData;
-  setParams: import("react-router").SetURLSearchParams;
-  open: boolean;
-  setOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  /** The rows after search and sort. */
+  items: readonly ProcurementListItem[];
+  /** Every Pengadaan in the session, to tell "none yet" from "none found". */
+  total: number;
   search: string;
   setSearch: (value: string) => void;
+  sort: ProcurementSort;
+  setSort: (value: ProcurementSort) => void;
+  selectedId: string | null;
+  select: (id: string) => void;
+  openProcurement: (id: string) => void;
+  preview: ProcurementOverview | undefined;
+  open: boolean;
+  setOpen: (value: boolean) => void;
   form: { name: string; number: string; functionName: string };
   setForm: React.Dispatch<
     React.SetStateAction<{ name: string; number: string; functionName: string }>

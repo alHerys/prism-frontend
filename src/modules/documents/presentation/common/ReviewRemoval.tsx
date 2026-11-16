@@ -12,7 +12,7 @@ export function ReviewRemoval({
   ReviewFields,
   "removalTarget" | "removalFailure" | "busy" | "cancelRemoval" | "removeDocument"
 >) {
-  const label = removalTarget?.kind === "FORM_A5" ? "Form A5" : "Penawaran Harga";
+  const label = removalTarget?.kind === "FORM_A5" ? "Form A5" : "Rincian Penawaran";
   return (
     <Modal
       open={!!removalTarget}

@@ -54,7 +54,7 @@ export const Status: Story = {
     <div className="toolbar">
       <Badge>Belum lengkap</Badge>
       <Badge tone="success">Terkonfirmasi</Badge>
-      <Badge tone="warning">Perlu ditinjau</Badge>
+      <Badge tone="warning">Draft</Badge>
       <Badge tone="error">Pembacaan gagal</Badge>
       <Badge tone="info">Menunggu evaluasi</Badge>
       <Badge tone="warning">2 pasangan item perlu ditinjau</Badge>
@@ -172,7 +172,7 @@ function TableExample() {
             onValueChange={setStatus}
             items={[
               { value: "all", label: "Semua status" },
-              { value: "review", label: "Perlu ditinjau" },
+              { value: "review", label: "Draft" },
               { value: "confirmed", label: "Terkonfirmasi" },
             ]}
           />
@@ -192,7 +192,7 @@ function TableExample() {
             {
               label: "Kesiapan",
               value: (row) => row.status,
-              filter: (row) => (row.status === "review" ? "Perlu ditinjau" : "Terkonfirmasi"),
+              filter: (row) => (row.status === "review" ? "Draft" : "Terkonfirmasi"),
             },
           ]}
         >
@@ -205,7 +205,7 @@ function TableExample() {
               <td>{row.count} dokumen</td>
               <td>
                 <Badge tone={row.status === "review" ? "warning" : "success"}>
-                  {row.status === "review" ? "Perlu ditinjau" : "Terkonfirmasi"}
+                  {row.status === "review" ? "Draft" : "Terkonfirmasi"}
                 </Badge>
               </td>
             </tr>

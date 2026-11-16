@@ -267,8 +267,8 @@ test("history keeps activity statistics without the removed evaluation browser",
   page,
 }) => {
   await page.goto("/riwayat");
-  await expect(page.getByRole("tab", { name: "Hasil Evaluasi", exact: true })).toHaveCount(0);
-  await page.getByRole("tab", { name: "Statistik Aktivitas", exact: true }).click();
+  // Statistics and activity share one page; there are no tabs at all.
+  await expect(page.getByRole("tab")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Aktivitas per hari" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Ekspor Excel" })).toHaveCount(0);
 });

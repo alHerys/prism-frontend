@@ -1,9 +1,12 @@
 import type { ProcurementListModel } from "./view-models";
-import { useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useProcurementCommands, useProcurementData } from "./binding";
 import { errorMessage } from "../../../shared/kernel/error-message";
 import { useToast } from "../../../shared/ui/toast-provider";
+import { procurementListItems, procurementOverview } from "./procurement-overview";
+import type { ProcurementSort } from "./procurement-overview";
+import { useArrowSelection } from "./useArrowSelection";
 
 export function useProcurementList(): ProcurementListModel {
   const service = useProcurementCommands();
@@ -11,9 +14,39 @@ export function useProcurementList(): ProcurementListModel {
   const toast = useToast();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const [open, setOpen] = useState(params.get("baru") === "1");
-  const search = params.get("cari") || "";
-  const setSearch = (value: string) => setParams(value ? { cari: value } : {}, { replace: true });
+  // The field reads local state: waiting for the URL round trip drops fast keystrokes.
+  const [search, setSearchState] = useState(() => params.get("cari") ?? "");
+  const sort: ProcurementSort = params.get("urut") === "nama" ? "nama" : "terbaru";
+  /** Changes one URL parameter and keeps the others, without a new history entry. */
+  const setParam = useCallback(
+    (key: string, value: string | null) =>
+      setParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          if (value) next.set(key, value);
+          else next.delete(key);
+          return next;
+        },
+        { replace: true },
+      ),
+    [setParams],
+  );
+  const items = useMemo(() => procurementListItems(state, search, sort), [state, search, sort]);
+  const ids = useMemo(() => items.map((item) => item.id), [items]);
+  const wanted = params.get("pilih");
+  const selectedId = wanted && ids.includes(wanted) ? wanted : (ids[0] ?? null);
+  const select = useCallback((id: string) => setParam("pilih", id), [setParam]);
+  useArrowSelection(ids, selectedId, select);
+  const preview = useMemo(
+    () => (selectedId ? procurementOverview(state, selectedId) : undefined),
+    [state, selectedId],
+  );
+
+  const [open, setOpenState] = useState(params.get("baru") === "1");
+  const setOpen = (value: boolean) => {
+    setOpenState(value);
+    if (!value) setParam("baru", null);
+  };
   const [form, setForm] = useState({ name: "", number: "", functionName: "" });
   const [busy, setBusy] = useState(false);
   async function create(e: React.FormEvent) {
@@ -29,5 +62,25 @@ export function useProcurementList(): ProcurementListModel {
       setBusy(false);
     }
   }
-  return { state, setParams, open, setOpen, search, setSearch, form, setForm, busy, create };
+  return {
+    items,
+    total: state.procurements.length,
+    search,
+    setSearch: (value) => {
+      setSearchState(value);
+      setParam("cari", value);
+    },
+    sort,
+    setSort: (value) => setParam("urut", value === "nama" ? "nama" : null),
+    selectedId,
+    select,
+    openProcurement: (id) => navigate(`/pengadaan/${id}`),
+    preview,
+    open,
+    setOpen,
+    form,
+    setForm,
+    busy,
+    create,
+  };
 }

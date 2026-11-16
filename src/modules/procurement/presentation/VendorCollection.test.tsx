@@ -32,10 +32,17 @@ it("switches layouts without losing vendor destinations and distinguishes availa
   ).toEqual(["Nama Vendor", "Tanggal Ditambahkan", "DokumenFilter"]);
   const priced = screen.getByRole("link", { name: linkName });
   expect(priced).toHaveAttribute("href", destination);
-  expect(within(priced.closest("tr")!).getByLabelText("Form A5: tersedia")).toBeInTheDocument();
+  // An available document opens straight from its chip, without the vendor dialog.
+  const a5 = state.documents.find(
+    (d) => d.vendorId === "vendor-tanjung-arus" && d.kind === "FORM_A5" && !d.supersededBy,
+  )!;
+  expect(within(priced.closest("tr")!).getByLabelText("Form A5: buka dokumen")).toHaveAttribute(
+    "href",
+    `/pengadaan/${a5.procurementId}/review/${a5.id}`,
+  );
   expect(
-    within(priced.closest("tr")!).getByLabelText("Penawaran Harga: tersedia"),
-  ).toBeInTheDocument();
+    within(priced.closest("tr")!).getByLabelText("Rincian Penawaran: buka dokumen"),
+  ).toHaveAttribute("href", expect.stringContaining("/review/"));
   expect(priced.closest("tr")!.querySelector("time")).toHaveAttribute(
     "dateTime",
     "2026-10-12T10:00:00Z",
@@ -43,7 +50,10 @@ it("switches layouts without losing vendor destinations and distinguishes availa
   const unpriced = screen
     .getByRole("link", { name: "PT Daya Lentera Kencana · Buka dokumen" })
     .closest("tr")!;
-  expect(within(unpriced).getByLabelText("Penawaran Harga: belum tersedia")).toBeInTheDocument();
+  // A missing document opens the vendor dialog, where it is uploaded.
+  expect(
+    within(unpriced).getByLabelText("Rincian Penawaran: belum tersedia, unggah"),
+  ).toHaveAttribute("href", expect.stringContaining("vendor=vendor-daya-lentera"));
   expect(within(unpriced).getByText("Tidak tercatat")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Petak" }));
   expect(screen.getByRole("link", { name: linkName })).toHaveAttribute("href", destination);

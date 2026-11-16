@@ -1,15 +1,21 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router";
 import { useHEACommands, useHEAData } from "./binding";
 import type { Procurement } from "../../procurement/domain/models";
 import type { ScenarioListing, WhatIfEntry } from "../application/what-if";
 
 export type WhatIfSort = "titikAwal" | "name";
+/** Cards (default) or table rows; kept in the URL as `?tampilan=tabel`. */
+export type WhatIfView = "gallery" | "table";
 
 /** A Pengadaan with its Skenario Tersimpan: all of them counted, those matching the search shown. */
 export interface WhatIfRow extends WhatIfEntry {
   count: number;
   matches: ScenarioListing[];
 }
+
+const VIEW_PARAM = "tampilan";
+const TABLE_VIEW = "tabel";
 
 const byName = (a: WhatIfRow, b: WhatIfRow) =>
   a.procurement.name.localeCompare(b.procurement.name, "id");
@@ -21,10 +27,10 @@ const byTitikAwal = (a: WhatIfRow, b: WhatIfRow) =>
 export function useWhatIfList(procurements: readonly Procurement[]) {
   const { whatIf } = useHEACommands();
   const { snapshots, scenarios: saved } = useHEAData();
+  const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<WhatIfSort>("titikAwal");
-  const [page, setPage] = useState(1);
-  const [size, setSize] = useState("10");
+  const view: WhatIfView = params.get(VIEW_PARAM) === TABLE_VIEW ? "table" : "gallery";
   const needle = search.trim().toLocaleLowerCase("id-ID");
   const found = (...texts: string[]) =>
     texts.some((text) => text.toLocaleLowerCase("id-ID").includes(needle));
@@ -43,35 +49,32 @@ export function useWhatIfList(procurements: readonly Procurement[]) {
     })
     .filter((row) => found(row.procurement.name, row.procurement.number) || row.matches.length > 0)
     .sort(sort === "name" ? byName : byTitikAwal);
-  const count = Number(size);
-  const pages = Math.max(1, Math.ceil(filtered.length / count));
-  const current = Math.min(page, pages);
   return {
     total: procurements.length,
     /** What the search looks for; empty when not searching. */
     query: search.trim(),
     search,
-    setSearch: (value: string) => {
-      setSearch(value);
-      setPage(1);
-    },
+    setSearch,
     sort,
-    setSort: (value: WhatIfSort) => {
-      setSort(value);
-      setPage(1);
-    },
-    size,
-    setSize: (value: string) => {
-      setSize(value);
-      setPage(1);
-    },
-    current,
-    pages,
-    setPage,
+    setSort,
+    view,
+    setView: (value: WhatIfView) =>
+      setParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          if (value === "table") next.set(VIEW_PARAM, TABLE_VIEW);
+          else next.delete(VIEW_PARAM);
+          return next;
+        },
+        { replace: true },
+      ),
     filtered,
-    /** Skenario Tersimpan matching the search, over every page. */
+    /** Pengadaan whose What-if opens now. */
+    ready: filtered.filter((row) => row.status === "ready"),
+    /** Pengadaan without a complete Hasil Evaluasi HEA yet. */
+    blocked: filtered.filter((row) => row.status !== "ready"),
+    /** Skenario Tersimpan matching the search. */
     matched: filtered.reduce((sum, row) => sum + row.matches.length, 0),
-    shown: filtered.slice((current - 1) * count, current * count),
   };
 }
 

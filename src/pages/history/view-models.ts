@@ -1,29 +1,59 @@
-import type * as React from "react";
+import type { Activity } from "../../modules/evaluations/domain/models";
+import type { Procurement } from "../../modules/procurement/domain/models";
+import type { DayCount } from "./history-statistics";
+
+export interface HistoryFigure {
+  label: string;
+  value: number;
+}
+
+/** One part of a chart that filters the activity table when chosen. */
+export interface HistoryChartPart {
+  key: string;
+  label: string;
+  value: number;
+  active: boolean;
+}
+
+export type HistoryChipKey = "module" | "procurement" | "date" | "type";
+
+export interface HistoryChip {
+  key: HistoryChipKey;
+  label: string;
+}
+
+export interface HistoryFilters {
+  query: string;
+  module: string;
+  procurement: string;
+  start: string;
+  end: string;
+}
 
 export interface HistoryPageModel {
-  state: {
-    documents: readonly import("../../modules/documents/domain/models").DocumentRecord[];
-    procurements: readonly import("../../modules/procurement/domain/models").Procurement[];
-    vendors: readonly import("../../modules/procurement/domain/models").Vendor[];
-    snapshots: readonly import("../../modules/evaluations/domain/models").Snapshot[];
-    events: readonly import("../../modules/evaluations/domain/models").Activity[];
-  };
-  tab: string;
-  setTab: React.Dispatch<React.SetStateAction<string>>;
-  query: string;
-  setQuery: React.Dispatch<React.SetStateAction<string>>;
-  module: string;
-  setModule: React.Dispatch<React.SetStateAction<string>>;
-  procurement: string;
-  setProcurement: React.Dispatch<React.SetStateAction<string>>;
-  start: string;
-  setStart: React.Dispatch<React.SetStateAction<string>>;
-  end: string;
-  setEnd: React.Dispatch<React.SetStateAction<string>>;
-  events: readonly import("../../modules/evaluations/domain/models").Activity[];
-  results: readonly import("../../modules/evaluations/domain/models").Snapshot[];
-  activityChart: [string, number][];
-  maxCount: number;
-  visibleDocuments: readonly import("../../modules/documents/domain/models").DocumentRecord[];
-  procurementName: (id?: string | undefined) => string;
+  figures: HistoryFigure[];
+  days: DayCount[];
+  /** The day chosen on the chart: the date range covers exactly that day. */
+  selectedDay?: string;
+  toggleDay: (day: string) => void;
+  types: HistoryChartPart[];
+  toggleType: (type: string) => void;
+  modules: HistoryChartPart[];
+  toggleModule: (module: string) => void;
+
+  filters: HistoryFilters;
+  setFilter: (name: keyof HistoryFilters, value: string) => void;
+  procurements: readonly Procurement[];
+  chips: HistoryChip[];
+  clearChip: (key: HistoryChipKey) => void;
+  clearAll: () => void;
+
+  total: number;
+  rows: readonly Activity[];
+  procurementName: (id?: string) => string;
+  size: string;
+  setSize: (size: string) => void;
+  current: number;
+  pages: number;
+  setPage: (page: number) => void;
 }

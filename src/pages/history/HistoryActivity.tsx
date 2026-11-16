@@ -1,95 +1,188 @@
+import { MagnifyingGlass } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
+import { X } from "@phosphor-icons/react/dist/csr/X";
+import { Link } from "react-router";
 import { ActivityIcon } from "../../shared/ui/activity-icon";
-import { CalendarBlank } from "@phosphor-icons/react/dist/csr/CalendarBlank";
-import { historyChartDay, localDay } from "../../shared/formatting/display";
-import { useWorkspaceTime } from "../../shared/ui/workspace-time";
+import { DataTablePagination } from "../../shared/ui/data-table-pagination";
 import { EmptyState } from "../../shared/ui/empty-state";
-import "./history.css";
-import { eventLabel, moduleLabel } from "./history-labels";
+import { useWorkspaceTime } from "../../shared/ui/workspace-time";
+import { activityTypeLabel, moduleLabel } from "./history-labels";
 import type { HistoryPageModel } from "./view-models";
 
 export function HistoryActivity({
-  tab,
-  events,
+  filters,
+  setFilter,
+  procurements,
+  chips,
+  clearChip,
+  clearAll,
+  total,
+  rows,
   procurementName,
-}: Pick<HistoryPageModel, "tab" | "events" | "procurementName">) {
+  size,
+  setSize,
+  current,
+  pages,
+  setPage,
+}: Pick<
+  HistoryPageModel,
+  | "filters"
+  | "setFilter"
+  | "procurements"
+  | "chips"
+  | "clearChip"
+  | "clearAll"
+  | "total"
+  | "rows"
+  | "procurementName"
+  | "size"
+  | "setSize"
+  | "current"
+  | "pages"
+  | "setPage"
+>) {
   const time = useWorkspaceTime();
-  if (tab !== "Aktivitas") return null;
-  const days = new Map<string, typeof events>();
-  for (const event of [...events].sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
-    const day = localDay(event.createdAt);
-    days.set(day, [...(days.get(day) ?? []), event]);
-  }
-  const procurementCount = new Set(
-    events.filter((event) => event.procurementId).map((event) => event.procurementId),
-  ).size;
-
+  const known = new Set(procurements.map((p) => p.id));
   return (
-    <div className="history-workspace">
-      <section className="panel">
-        <div className="panel-header">
-          <h2>Catatan aktivitas</h2>
+    <section className="history-card history-activity" aria-labelledby="history-activity-title">
+      <h2 id="history-activity-title" className="sr-only">
+        Aktivitas
+      </h2>
+      <div className="history-filters" role="region" aria-label="Filter riwayat">
+        <label className="search">
+          <MagnifyingGlass aria-hidden="true" />
+          <input
+            aria-label="Cari aktivitas"
+            data-workspace-search
+            placeholder="Cari aktivitas"
+            value={filters.query}
+            onChange={(e) => setFilter("query", e.target.value)}
+          />
+        </label>
+        <select
+          aria-label="Modul"
+          value={filters.module}
+          onChange={(e) => setFilter("module", e.target.value)}
+        >
+          <option value="">Semua modul</option>
+          {Object.entries(moduleLabel).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="Pengadaan"
+          value={filters.procurement}
+          onChange={(e) => setFilter("procurement", e.target.value)}
+        >
+          <option value="">Semua pengadaan</option>
+          {procurements.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+        <span className="history-dates">
+          <input
+            type="date"
+            aria-label="Dari tanggal"
+            value={filters.start}
+            max={filters.end || undefined}
+            onChange={(e) => setFilter("start", e.target.value)}
+          />
+          <span aria-hidden="true">–</span>
+          <input
+            type="date"
+            aria-label="Sampai tanggal"
+            value={filters.end}
+            min={filters.start || undefined}
+            onChange={(e) => setFilter("end", e.target.value)}
+          />
+        </span>
+        <span className="history-count" aria-live="polite">
+          {total} aktivitas
+        </span>
+      </div>
+      {chips.length > 0 && (
+        <div className="history-chips">
+          {chips.map((chip) => (
+            <button
+              key={chip.key}
+              type="button"
+              className="history-chip"
+              aria-label={`Hapus filter ${chip.label}`}
+              onClick={() => clearChip(chip.key)}
+            >
+              {chip.label}
+              <X size={12} aria-hidden="true" />
+            </button>
+          ))}
+          <button type="button" className="inline-link" onClick={clearAll}>
+            Hapus semua
+          </button>
         </div>
-        {events.length ? (
-          <div className="history-timeline">
-            {[...days].map(([day, dayEvents]) => (
-              <section className="history-day" key={day} aria-label={historyChartDay(day)}>
-                <h3>
-                  <CalendarBlank size={16} aria-hidden="true" />
-                  {historyChartDay(day)}
-                </h3>
-                <ol>
-                  {dayEvents.map((event) => (
-                    <li className="history-event" key={event.id}>
-                      <span className="bank-document-icon">
-                        <ActivityIcon event={event} />
-                      </span>
-                      <div className="history-event-content">
-                        <div className="history-event-heading">
-                          <strong>{event.summary}</strong>
-                          <time dateTime={event.createdAt}>{time(event.createdAt)}</time>
-                        </div>
-                        <div className="history-event-type">
-                          {eventLabel[event.type] ?? "Perubahan data"}
-                        </div>
-                        <div className="history-event-meta">
-                          <span>{procurementName(event.procurementId)}</span>
-                          <span>{moduleLabel[event.module]}</span>
-                        </div>
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-              </section>
+      )}
+      <div className="table-wrap">
+        <table className="table history-table" aria-label="Aktivitas">
+          <thead>
+            <tr>
+              <th scope="col">Waktu</th>
+              <th scope="col">Aktivitas</th>
+              <th scope="col">Jenis</th>
+              <th scope="col">Pengadaan</th>
+              <th scope="col">Modul</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((event) => (
+              <tr key={event.id}>
+                <td className="history-nowrap">
+                  <time dateTime={event.createdAt}>{time(event.createdAt)}</time>
+                </td>
+                <td>
+                  <span className="history-event">
+                    <span className="history-event-icon">
+                      <ActivityIcon event={event} size={16} />
+                    </span>
+                    <span>{event.summary}</span>
+                  </span>
+                </td>
+                <td className="history-nowrap">{activityTypeLabel(event.type)}</td>
+                <td>
+                  {event.procurementId && known.has(event.procurementId) ? (
+                    <Link to={`/pengadaan/${event.procurementId}`}>
+                      {procurementName(event.procurementId)}
+                    </Link>
+                  ) : (
+                    <span className="history-muted">{procurementName(event.procurementId)}</span>
+                  )}
+                </td>
+                <td className="history-nowrap">
+                  <span className="history-module">
+                    <span
+                      className="history-module-dot"
+                      data-module={event.module}
+                      aria-hidden="true"
+                    />
+                    {moduleLabel[event.module]}
+                  </span>
+                </td>
+              </tr>
             ))}
-          </div>
-        ) : (
-          <EmptyState title="Belum ada aktivitas pada pilihan ini">
-            Ubah filter atau mulai pekerjaan melalui Pengadaan dan Bank Data OE.
-          </EmptyState>
-        )}
-      </section>
-      <aside className="panel" aria-label="Ringkasan aktivitas terfilter">
-        <div className="panel-header">
-          <h2>Dalam pilihan ini</h2>
-        </div>
-        <div className="history-context">
-          <dl>
-            <div>
-              <dt>Aktivitas tercatat</dt>
-              <dd>{events.length}</dd>
-            </div>
-            <div>
-              <dt>Hari dengan aktivitas</dt>
-              <dd>{days.size}</dd>
-            </div>
-            <div>
-              <dt>Pengadaan terkait</dt>
-              <dd>{procurementCount}</dd>
-            </div>
-          </dl>
-          <p>Ringkasan mengikuti pencarian dan filter di atas.</p>
-        </div>
-      </aside>
-    </div>
+          </tbody>
+        </table>
+        {!rows.length && <EmptyState title="Tidak ada aktivitas" />}
+      </div>
+      {total > 10 && (
+        <DataTablePagination
+          label="aktivitas"
+          size={size}
+          current={current}
+          pages={pages}
+          onSize={setSize}
+          onPage={setPage}
+        />
+      )}
+    </section>
   );
 }

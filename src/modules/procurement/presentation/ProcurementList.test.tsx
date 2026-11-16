@@ -1,0 +1,195 @@
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
+import { afterEach, describe, expect, it } from "vitest";
+import { ApplicationProviders } from "../../../app/providers/ApplicationProviders";
+import { createLocalRuntime } from "../../../infrastructure/local/runtime";
+import { createTestApplication as createApplication } from "../../../testing/application";
+import { ToastProvider } from "../../../shared/ui/toast-provider";
+import { ProcurementList } from "./ProcurementList";
+
+afterEach(cleanup);
+
+function Location() {
+  const location = useLocation();
+  return <output data-testid="location">{location.pathname + location.search}</output>;
+}
+
+function renderList(path = "/pengadaan") {
+  const runtime = createLocalRuntime(true, true);
+  const application = createApplication(runtime);
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <ApplicationProviders application={application}>
+        <ToastProvider>
+          <Routes>
+            <Route path="/pengadaan" element={<ProcurementList />} />
+            <Route path="/pengadaan/:id" element={<h1>Detail</h1>} />
+          </Routes>
+          <Location />
+        </ToastProvider>
+      </ApplicationProviders>
+    </MemoryRouter>,
+  );
+  return { application, state: () => runtime.procurement.queries.getSnapshot() };
+}
+
+const list = () => screen.getByRole("region", { name: "Daftar pengadaan" });
+const preview = () => screen.getByRole("region", { name: "Pratinjau pengadaan" });
+const rows = () =>
+  within(list())
+    .getAllByRole("listitem")
+    .map((item) => within(item).getByRole("button"));
+const rowNames = () => rows().map((row) => row.querySelector("strong")!.textContent);
+const row = (name: string) => rows().find((r) => r.querySelector("strong")!.textContent === name)!;
+const location = () => screen.getByTestId("location").textContent;
+const search = () => within(list()).getByRole("textbox", { name: "Cari pengadaan" });
+
+describe("Daftar pengadaan", () => {
+  it("lists every Pengadaan by latest activity and previews the first one", () => {
+    const { state } = renderList();
+    const { procurements, vendors } = state();
+    expect(rows()).toHaveLength(procurements.length);
+    expect(within(list()).getByText(`${procurements.length} pengadaan`)).toBeInTheDocument();
+    const first = procurements.find((p) => p.name === rowNames()[0])!;
+    expect(rows()[0]).toHaveAttribute("aria-current", "true");
+    expect(rows().map((r) => r.tabIndex)).toEqual(rows().map((_, i) => (i === 0 ? 0 : -1)));
+    expect(rows()[0]).toHaveTextContent(
+      `${first.number} · ${vendors.filter((v) => v.procurementId === first.id).length} Vendor`,
+    );
+    expect(within(preview()).getByRole("heading", { level: 2 })).toHaveTextContent(first.name);
+    expect(within(preview()).getByRole("link", { name: "Buka Pengadaan" })).toHaveAttribute(
+      "href",
+      `/pengadaan/${first.id}`,
+    );
+    expect(search()).toHaveAttribute("data-workspace-search");
+  });
+
+  it("sorts by name with A–Z and keeps the choice in the URL", () => {
+    renderList();
+    const byName = [...rowNames()].sort((a, b) => a!.localeCompare(b!, "id"));
+    fireEvent.click(screen.getByRole("button", { name: "A–Z" }));
+    expect(rowNames()).toEqual(byName);
+    expect(screen.getByRole("button", { name: "A–Z" })).toHaveAttribute("aria-pressed", "true");
+    expect(location()).toContain("urut=nama");
+    fireEvent.click(screen.getByRole("button", { name: "Terbaru" }));
+    expect(location()).not.toContain("urut");
+  });
+
+  it("finds a Pengadaan through its Vendor and documents, and can clear the search", () => {
+    const { state } = renderList();
+    const { procurements, vendors, documents } = state();
+    const genset = procurements.find((p) => p.id === "proc-genset")!;
+    for (const query of [
+      vendors.find((v) => v.procurementId === genset.id)!.name,
+      documents.find((d) => d.procurementId === genset.id)!.name,
+    ]) {
+      fireEvent.change(search(), { target: { value: query } });
+      expect(rowNames()).toEqual([genset.name]);
+    }
+    fireEvent.change(search(), { target: { value: "tidak-ada-hasil" } });
+    expect(within(list()).getByText("Pengadaan tidak ditemukan")).toBeInTheDocument();
+    expect(within(list()).queryByText(/\d+ pengadaan$/)).not.toBeInTheDocument();
+    fireEvent.click(within(list()).getAllByRole("button", { name: "Hapus pencarian" })[0]);
+    expect(rows()).toHaveLength(procurements.length);
+    expect(location()).not.toContain("cari");
+  });
+
+  it("selects with a click or ↑/↓ and opens with Enter or a double click", async () => {
+    const { state } = renderList();
+    const names = rowNames();
+    const id = (name: string) => state().procurements.find((p) => p.name === name)!.id;
+    fireEvent.click(row(names[2]!));
+    expect(location()).toBe(`/pengadaan?pilih=${id(names[2]!)}`);
+    expect(within(preview()).getByRole("heading", { level: 2 })).toHaveTextContent(names[2]!);
+
+    await act(async () => {
+      fireEvent.keyDown(search(), { key: "ArrowDown" });
+    });
+    expect(row(names[3]!)).toHaveAttribute("aria-current", "true");
+    await act(async () => {
+      fireEvent.keyDown(search(), { key: "ArrowUp" });
+      fireEvent.keyDown(search(), { key: "ArrowUp" });
+    });
+    expect(row(names[1]!)).toHaveAttribute("aria-current", "true");
+
+    fireEvent.keyDown(row(names[1]!), { key: "Enter" });
+    expect(location()).toBe(`/pengadaan/${id(names[1]!)}`);
+  });
+
+  it("opens a Pengadaan with a double click", () => {
+    const { state } = renderList();
+    const name = rowNames()[4]!;
+    fireEvent.doubleClick(row(name));
+    expect(location()).toBe(`/pengadaan/${state().procurements.find((p) => p.name === name)!.id}`);
+  });
+
+  it("shows the documents to review and the stage facts of a Pengadaan without results", () => {
+    const { state } = renderList("/pengadaan?pilih=proc-dermaga");
+    const { documents, vendors } = state();
+    const pending = documents.filter(
+      (d) =>
+        d.procurementId === "proc-dermaga" &&
+        !d.supersededBy &&
+        !d.removedAt &&
+        d.status !== "CONFIRMED",
+    ).length;
+    const vendorCount = vendors.filter((v) => v.procurementId === "proc-dermaga").length;
+    expect(row("Perbaikan Dermaga dan Pengecatan")).toHaveTextContent(`${pending} Draft`);
+    const steps = within(preview()).getByRole("list", { name: "Tahap" });
+    expect(within(steps).getAllByRole("listitem")[0]).toHaveAttribute("aria-current", "step");
+    expect(steps).toHaveTextContent(`Form A50/${vendorCount}`);
+    expect(steps).toHaveTextContent("HEA–belum ada");
+    expect(within(preview()).getByText("Identitas & vendor", { selector: "span" })).toBeVisible();
+    const table = within(preview()).getByRole("table");
+    expect(within(table).getAllByRole("row")).toHaveLength(vendorCount + 1);
+    expect(within(table).queryByRole("columnheader", { name: "Peringkat" })).toBeNull();
+    expect(within(preview()).getAllByTitle("Form A5: Draft")).toHaveLength(vendorCount);
+    expect(within(preview()).getAllByTitle("Form A5: Draft")[0]).toHaveTextContent(
+      "Form A5: Draft",
+    );
+    expect(within(preview()).queryByRole("list", { name: "Peringkat Vendor" })).toBeNull();
+  });
+
+  it("shows Peringkat Vendor of the latest Hasil Evaluasi HEA", () => {
+    const { state } = renderList("/pengadaan?pilih=proc-genset");
+    const hea = state()
+      .snapshots.filter((s) => s.procurementId === "proc-genset" && s.module === "HEA")
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+    const first = hea.rows.find((r) => r.rank === 1)!;
+    const ranking = within(preview()).getByRole("list", { name: "Peringkat Vendor" });
+    expect(within(ranking).getAllByRole("listitem")[0]).toHaveTextContent(`1${first.vendorName}`);
+    expect(
+      within(within(preview()).getByRole("table")).getByRole("columnheader", { name: "Peringkat" }),
+    ).toBeInTheDocument();
+    expect(within(preview()).getByRole("list", { name: "Tahap" })).toHaveTextContent("HEAselesai");
+  });
+
+  it("opens the add dialog from ?baru=1 and closes it without losing the search", () => {
+    renderList("/pengadaan?cari=per&baru=1");
+    const dialog = screen.getByRole("dialog", { name: "Tambah pengadaan" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Batal" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(location()).toBe("/pengadaan?cari=per");
+    fireEvent.click(screen.getByRole("button", { name: "Tambah pengadaan" }));
+    expect(screen.getByRole("dialog", { name: "Tambah pengadaan" })).toBeInTheDocument();
+  });
+
+  it("creates a Pengadaan and opens it", async () => {
+    const { state } = renderList("/pengadaan?baru=1");
+    const dialog = screen.getByRole("dialog", { name: "Tambah pengadaan" });
+    fireEvent.change(within(dialog).getByLabelText("Nama pengadaan"), {
+      target: { value: "Pengadaan uji" },
+    });
+    fireEvent.change(within(dialog).getByLabelText("Nomor pengadaan"), {
+      target: { value: "UJI-001" },
+    });
+    fireEvent.change(within(dialog).getByLabelText("Fungsi / unit kerja"), {
+      target: { value: "Maintenance" },
+    });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Buat pengadaan" }));
+    });
+    const created = state().procurements.find((p) => p.name === "Pengadaan uji")!;
+    expect(location()).toBe(`/pengadaan/${created.id}`);
+  });
+});

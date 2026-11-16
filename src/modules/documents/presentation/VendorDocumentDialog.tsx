@@ -36,7 +36,7 @@ function DocumentSlot({
     initialKind: kind,
   });
   const dateTime = useWorkspaceTime();
-  const title = kind === "FORM_A5" ? "Form A5" : "Penawaran Harga";
+  const title = kind === "FORM_A5" ? "Form A5" : "Rincian Penawaran";
   const Icon = kind === "FORM_A5" ? FilePdf : FileXls;
   async function upload(file: File) {
     if (busy) return;

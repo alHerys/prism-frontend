@@ -49,23 +49,36 @@ function VendorCard({ row }: { row: VendorRow }) {
   );
 }
 
-function DocumentChip({ label, available }: { label: string; available: boolean }) {
+/** A chip opens its document; a missing document opens the vendor's upload dialog. */
+function DocumentChip({
+  label,
+  vendor,
+  documentId,
+}: {
+  label: string;
+  vendor: Vendor;
+  documentId?: string;
+}) {
+  const available = !!documentId;
   const Icon = available ? CheckCircle : XCircle;
   return (
-    <span
+    <Link
       className={`badge ${available ? "success" : "error"} vendor-document-chip`}
-      aria-label={`${label}: ${available ? "tersedia" : "belum tersedia"}`}
+      to={
+        documentId ? `/pengadaan/${vendor.procurementId}/review/${documentId}` : vendorUrl(vendor)
+      }
+      aria-label={`${label}: ${available ? "buka dokumen" : "belum tersedia, unggah"}`}
     >
       <Icon size={14} aria-hidden="true" /> {label}
-    </span>
+    </Link>
   );
 }
 
 function VendorDocumentChips({ row }: { row: VendorRow }) {
   return (
     <div className="vendor-document-chips">
-      <DocumentChip label="Form A5" available={row.hasA5} />
-      <DocumentChip label="Penawaran Harga" available={row.hasOffer} />
+      <DocumentChip label="Form A5" vendor={row.vendor} documentId={row.a5Id} />
+      <DocumentChip label="Rincian Penawaran" vendor={row.vendor} documentId={row.offerId} />
     </div>
   );
 }

@@ -25,49 +25,50 @@ test("the Pengadaan list shows the synthetic Pengadaan and finds them by Fungsi 
   page,
 }) => {
   await page.goto("/pengadaan");
-  const table = page.locator(".procurement-table");
-  const row = (name: string) =>
-    table.getByRole("row").filter({ has: page.getByRole("link", { name, exact: true }) });
+  const list = page.getByRole("region", { name: "Daftar pengadaan", exact: true });
+  const rows = list.locator(".procurement-row");
+  const row = (name: string) => rows.filter({ hasText: name });
   const vendors = { [PIPELINE.id]: 4, [TANK.id]: 3, [GENSET.id]: 2, [FIRE.id]: 6, [JETTY.id]: 2 };
   for (const procurement of SYNTHETIC) {
     await expect(row(procurement.name)).toContainText(procurement.number);
-    await expect(row(procurement.name)).toContainText(`${vendors[procurement.id]} vendor`);
+    await expect(row(procurement.name)).toContainText(`${vendors[procurement.id]} Vendor`);
   }
   await fitsWidth(page);
 
-  const search = page
-    .locator(".table-toolbar")
-    .getByRole("textbox", { name: "Cari pengadaan", exact: true });
+  const search = list.getByRole("textbox", { name: "Cari pengadaan", exact: true });
   // Fungsi and Vendor names are part of the search.
   await search.fill("Marine");
-  await expect(table.locator("tbody tr")).toHaveCount(1);
+  await expect(rows).toHaveCount(1);
   await expect(row(JETTY.name)).toBeVisible();
   await search.fill("Sigap Rimbawan");
-  await expect(table.locator("tbody tr")).toHaveCount(1);
+  await expect(rows).toHaveCount(1);
   await expect(row(FIRE.name)).toBeVisible();
   await search.fill("");
 
-  // Sorting by Vendor count puts the six-Vendor Pengadaan at one end.
-  const vendorSort = table.getByRole("columnheader").getByRole("button", { name: "Vendor" });
-  await vendorSort.click();
-  await vendorSort.click();
-  await expect(table.locator("tbody tr").first()).toContainText(FIRE.name);
-  await expect(table.locator("tbody tr").first()).toContainText("6 vendor");
+  // A–Z sorts the list by name.
+  await list.getByRole("button", { name: "A–Z", exact: true }).click();
+  await expect(page).toHaveURL(/urut=nama/);
+  const names = await rows.locator("strong").allInnerTexts();
+  expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, "id")));
 
   // The long Vendor names stay inside the Vendor tiles.
-  await row(FIRE.name).getByRole("link", { name: FIRE.name, exact: true }).click();
+  await row(FIRE.name).click();
+  await page
+    .getByRole("region", { name: "Pratinjau pengadaan", exact: true })
+    .getByRole("link", { name: "Buka Pengadaan", exact: true })
+    .click();
   await expect(page.getByRole("heading", { level: 1, name: FIRE.name })).toBeVisible();
   await expect(page.getByRole("heading", { name: FIRE.longVendor, exact: true })).toBeVisible();
   await fitsWidth(page);
 
   // The running Pengadaan has nothing to simulate yet; the four with Hasil Evaluasi do.
   await page.goto("/what-if");
-  const list = page.getByRole("region", { name: "Daftar What-if" });
+  const whatIf = page.getByRole("region", { name: "Daftar What-if" });
   for (const procurement of [PIPELINE, TANK, GENSET, FIRE])
     await expect(
-      list.getByRole("link", { name: `Buka What-if ${procurement.name}`, exact: true }),
+      whatIf.getByRole("link", { name: `Buka What-if ${procurement.name}`, exact: true }),
     ).toBeVisible();
-  const running = list.getByRole("row").filter({ hasText: JETTY.name });
+  const running = whatIf.getByRole("article").filter({ hasText: JETTY.name });
   await expect(running).toContainText("Belum ada Hasil Evaluasi HEA");
   await expect(running.getByRole("link", { name: `Buka What-if ${JETTY.name}` })).toHaveCount(0);
 });

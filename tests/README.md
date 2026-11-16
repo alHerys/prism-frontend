@@ -97,10 +97,10 @@ static/type imports, re-exports, literal dynamic imports, layer violations, brow
 
 Production bundle measurement (Vite, minified kB; gzip in parentheses):
 
-| JavaScript | Before | After |
-| --- | ---: | ---: |
-| Entry | 514.16 (161.73) | 502.93 (159.75) |
-| ExcelJS, deferred | 936.98 (270.74) | 936.98 (270.74) |
+| JavaScript             |           Before |            After |
+| ---------------------- | ---------------: | ---------------: |
+| Entry                  |  514.16 (161.73) |  502.93 (159.75) |
+| ExcelJS, deferred      |  936.98 (270.74) |  936.98 (270.74) |
 | All JS chunks combined | 1572.95 (473.28) | 1577.15 (476.62) |
 
 Combined sizes include lazy chunks; they are not initial-page transfer sizes.
@@ -124,7 +124,7 @@ penghapusan dengan konfirmasi/batal, sumber lama melalui navigasi browser,
 unggahan gagal, metadata header, serta chip dokumen pada Petak/Tabel vendor.
 Alur kini memiliki tiga tahap. Identitas, vendor dan OE berada pada tahap
 Identitas & vendor; URL lama `tab=dokumen` dialihkan ke `tab=ringkasan`.
-Buka dokumen membuka modal vendor berisi Form A5 dan Penawaran Harga: kartu
+Buka dokumen membuka modal vendor berisi Form A5 dan Rincian Penawaran: kartu
 berkas menuju review, sedangkan bagian kosong menerima unggahan. Kembali dari
 review membuka modal vendor terkait. URL `/pengadaan/:id/vendor/:vendorId` lama
 mengarah ke workspace dengan parameter `vendor`. Suite mencakup kedua berkas
@@ -139,7 +139,7 @@ Gunakan `PRISM_PREVIEW_URL` untuk memilih URL preview build lokal.
 header nama file, drawer desktop/ponsel, fokus keyboard/Escape, animasi aktif dan
 reduced motion, serta draft saat panel dibuka/tutup. Suite juga memeriksa navigasi,
 konfirmasi evaluator dan acknowledgement A5 di dialog konfirmasi, bukan drawer.
-Penghapusan A5/Penawaran Harga memerlukan persetujuan eksplisit, mempertahankan
+Penghapusan A5/Rincian Penawaran memerlukan persetujuan eksplisit, mempertahankan
 dokumen lain milik vendor, dan mengembalikan slot unggah. Metadata OE diperiksa
 sebagai dua baris berikon untuk tanggal dan jam. Di bawah 900px drawer mengambang dari
 kanan dan tertutup saat halaman pertama dibuka; desktop membagi area PDF/drawer.
@@ -209,7 +209,7 @@ di-intercept secara eksplisit dengan PDF sintetis dan respons kontrak uji.
 Skenario mencakup popup Tambah vendor (multi-PDF, drag-and-drop, batal/Escape dan
 fokus kembali), lima kandidat/konfirmasi per tab, draft persen desimal, keyboard,
 blob PDF asli yang tetap tersedia setelah publikasi, konflik nama dan hash,
-penggantian A5 dengan Penawaran Harga tetap ada, retry per file, drop pada card
+penggantian A5 dengan Rincian Penawaran tetap ada, retry per file, drop pada card
 vendor dan hilangnya batch setelah reload. Screenshot observasi berada di
 `test-results/a5-intake/`; tidak ada golden yang diperbarui.
 
@@ -241,7 +241,7 @@ dan hash sebelum/sesudah tanpa menghasilkan salinan atau output isinya.
 OE sintetis dibuat oleh `npm run fixtures:synthetic` dari modul data sintetis; lihat
 [README fixture](../src/infrastructure/local/fixtures/README.md).
 
-## Spreadsheet Penawaran Harga
+## Spreadsheet Rincian Penawaran
 
 `npm run test:spreadsheets` menjalankan review penawaran dan regresi OE pada
 1520×842 serta 390×844. Penawaran memakai lima kolom ringkas, header gabungan,

@@ -6,7 +6,7 @@ test("edge toggle and organization footer remain reachable at breakpoint and sho
 }, info) => {
   await page.clock.setFixedTime(new Date("2026-10-02T02:00:00Z"));
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   for (const [width, height] of [
     [1538, 790],
@@ -135,8 +135,9 @@ const firstLevelPages = [
   ["/tidak-ada", "Halaman tidak ditemukan"],
 ] as const;
 const primaryAction: Record<(typeof firstLevelPages)[number][0], string[]> = {
-  "/": ["Tambah pengadaan"],
-  "/pengadaan": ["Tambah pengadaan"],
+  "/": [],
+  // "Tambah pengadaan" is secondary; the preview's link is the page's one primary action.
+  "/pengadaan": ["Buka Pengadaan"],
   "/what-if": [],
   "/bank": ["Buat estimasi"],
   "/riwayat": [],
@@ -158,11 +159,19 @@ test("first-level pages share the solid sidebar, white topbar and one primary ac
   await page.setViewportSize({ width: 1366, height: 768 });
   for (const [url, title] of firstLevelPages) {
     await page.goto(url);
-    const heading = page.getByRole("heading", { level: 1, name: title, exact: true });
+    // The Dashboard greets the Evaluator instead of showing the page title.
+    const heading =
+      url === "/"
+        ? page.getByRole("heading", { level: 1 })
+        : page.getByRole("heading", { level: 1, name: title, exact: true });
     await expect(heading).toBeVisible();
-    await expect(heading).toHaveCSS("font-size", "24px");
-    await expect(heading).toHaveCSS("line-height", "32px");
-    await expect(heading).toHaveCSS("font-weight", "600");
+    if (url === "/")
+      await expect(page.getByRole("heading", { name: title, exact: true })).toHaveCount(0);
+    else {
+      await expect(heading).toHaveCSS("font-size", "24px");
+      await expect(heading).toHaveCSS("line-height", "32px");
+      await expect(heading).toHaveCSS("font-weight", "600");
+    }
 
     const sidebar = page.locator(".sidebar");
     await expect(sidebar).toHaveCSS("background-color", brand);
@@ -174,7 +183,8 @@ test("first-level pages share the solid sidebar, white topbar and one primary ac
     const profile = (await page
       .getByRole("link", { name: "Buka profil ruang kerja" })
       .boundingBox())!;
-    if (url === "/pengadaan" || url === "/what-if") {
+    // The topbar search is only on Bantuan; other pages search inside their own content.
+    if (url !== "/bantuan") {
       await expect(page.getByRole("search")).toHaveCount(0);
     } else {
       const search = (await page.getByRole("search").boundingBox())!;
@@ -199,7 +209,7 @@ test("first-level pages share the solid sidebar, white topbar and one primary ac
     expect(logoutBounds.y + logoutBounds.height).toBeGreaterThan(768 * 0.75);
 
     await expect(page.locator(".btn.primary:visible")).toHaveText(primaryAction[url]);
-    if (url === "/" || url === "/pengadaan" || url === "/bank") {
+    if (url === "/pengadaan" || url === "/bank") {
       const action = (await page.locator("#page-header-actions .btn").boundingBox())!;
       const titleBounds = (await heading.boundingBox())!;
       expect(action.x).toBeGreaterThan(titleBounds.x);
@@ -324,8 +334,8 @@ for (const [device, width, height] of [
     const back = page.getByRole("link", { name: "Semua pengadaan", exact: true });
     await page.goto("/");
     const continuation = page
-      .getByRole("region", { name: "Lanjutkan pengadaan", exact: true })
-      .getByRole("link", { name: /^Lanjutkan / })
+      .getByRole("region", { name: "Terakhir diperbarui", exact: true })
+      .locator(".dashboard-card-link")
       .first();
     const work = new RegExp(`${await continuation.getAttribute("href")}\\?tab=hea$`);
     await continuation.click();

@@ -143,9 +143,14 @@ test("navigation, search and creation dialog preserve focus at breakpoint bounda
       "false",
     );
   }
-  await page.goto("/");
-  await page.getByRole("search").getByRole("textbox").fill("Dermaga");
-  await page.getByRole("search").getByRole("textbox").press("Enter");
+  // The topbar search is only on Bantuan; "/" focuses the page's own search instead.
+  await page.goto("/pengadaan");
+  await expect(page.getByRole("search")).toHaveCount(0);
+  const search = page.getByRole("textbox", { name: "Cari pengadaan", exact: true });
+  await expect(search).toBeVisible();
+  await page.keyboard.press("/");
+  await expect(search).toBeFocused();
+  await page.keyboard.type("Dermaga");
   await expect(page).toHaveURL(/\/pengadaan\?cari=Dermaga$/);
   await page.getByRole("button", { name: "Tambah pengadaan", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Tambah pengadaan", exact: true });

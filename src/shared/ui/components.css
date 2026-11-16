@@ -214,6 +214,7 @@ textarea:focus-visible {
 
 .table-sort {
   display: flex;
+  flex: 1;
   align-items: center;
   gap: 8px;
   padding: 0;
@@ -221,6 +222,17 @@ textarea:focus-visible {
   background: none;
   color: inherit;
   font: inherit;
+  cursor: pointer;
+}
+
+/* A sortable header darkens as a whole on hover, so it reads as something to click. */
+.table th:has(.table-sort) {
+  transition: background-color 150ms var(--ease-out);
+}
+
+.table th:has(.table-sort):hover {
+  background: var(--prism-color-selected);
+  color: var(--prism-color-brand);
 }
 
 .table-open {

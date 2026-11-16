@@ -61,9 +61,21 @@ test("all production table surfaces expose working sorting and bounded filter me
     fullPage: true,
     animations: "disabled",
   });
+  // Riwayat has no daily table any more: its activity table is filtered by the controls and
+  // chips above it, and each chip removes its own filter.
   await page.goto("/riwayat");
-  await page.getByRole("tab", { name: "Statistik Aktivitas", exact: true }).click();
-  await exercise(page, page.getByRole("table", { name: "Rincian harian", exact: true }));
+  const activity = page.getByRole("table", { name: "Aktivitas", exact: true });
+  await expect(activity.locator("tbody tr").first()).toBeVisible();
+  const rows = await activity.locator("tbody tr").count();
+  expect(rows).toBeGreaterThan(0);
+  await page.getByRole("combobox", { name: "Modul", exact: true }).selectOption("BANK");
+  const chip = page.getByRole("button", { name: /^Hapus filter / });
+  await expect(chip).toHaveCount(1);
+  for (const module of await activity.locator("tbody tr td:last-child").allInnerTexts())
+    expect(module.trim()).toBe("Bank Data OE");
+  await chip.click();
+  await expect(chip).toHaveCount(0);
+  await expect(activity.locator("tbody tr")).toHaveCount(rows);
   await page.goto("/bank");
   await page.getByRole("button", { name: "Tambah dokumen historis", exact: true }).click();
   await page
@@ -79,5 +91,12 @@ test("references are automatic without a manual selection table", async ({ page 
   await page.goto("/bank");
   await expect(page.getByRole("checkbox")).toHaveCount(0);
   await expect(page.getByRole("tab")).toHaveCount(0);
-  await expect(page.getByText(/referensi dengan satuan m² digunakan otomatis/)).toBeVisible();
+  // The estimate picks its references itself and lists the ones it used.
+  await page.getByLabel("Uraian pekerjaan", { exact: true }).fill("Pengecatan tangki");
+  await page.getByLabel("Kuantitas", { exact: true }).fill("10");
+  await page.getByRole("button", { name: "Buat estimasi", exact: true }).click();
+  const used = page.getByRole("list", { name: "Referensi yang dipakai", exact: true });
+  await expect(used.getByRole("listitem").first()).toBeVisible();
+  const count = await used.getByRole("listitem").count();
+  await expect(page.locator(".bank-result-top")).toContainText(`${count} referensi`);
 });
