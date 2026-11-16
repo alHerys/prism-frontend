@@ -3,6 +3,7 @@ import { test, expect } from "@playwright/test";
 import type { Page, TestInfo } from "@playwright/test";
 import ExcelJS from "exceljs";
 import path from "node:path";
+import { JETTY, PIPELINE, reviewPath } from "./helpers/synthetic";
 
 // Observe actual requests: Playwright's fixed clock replaces the Performance API.
 const excelLoaded = new WeakSet<Page>();
@@ -66,10 +67,13 @@ async function capture(page: Page, name: string) {
     });
   }
 }
+const { lumut } = JETTY.vendors;
+async function openProcurement(page: Page, name: string) {
+  await page.getByRole("link", { name: "Semua pengadaan", exact: true }).click();
+  await page.locator(".procurement-table").getByRole("link", { name, exact: true }).click();
+}
 async function openA5Review(page: Page) {
-  await page
-    .getByRole("link", { name: "PT Nusa Teknik Mandiri · Buka dokumen", exact: true })
-    .click();
+  await page.getByRole("link", { name: `${lumut.name} · Buka dokumen`, exact: true }).click();
   await page
     .getByRole("dialog", { name: "Pilih Dokumen", exact: true })
     .getByRole("link", { name: "Buka Form A5", exact: true })
@@ -84,6 +88,8 @@ async function returnToEvaluation(page: Page, module = "HEA") {
   if (await page.locator(".vendor-focus-shell").count()) await page.locator(".review-back").click();
   await tab(page, module);
 }
+/** HEA of CV Lintang Pesisir Mekanikal at Preferensi 15% / 7,5%, from scripts/hea-oracle.py. */
+const LINTANG_HEA = "5714614463.3038489122639254123834568491513267989481";
 async function exportWorkbook(page: Page, info: TestInfo, name: string) {
   const pending = page.waitForEvent("download");
   await click(page, "Ekspor Excel");
@@ -125,9 +131,7 @@ test("desktop shell, sidebar, keyboard dialog and unsaved correction protection"
   ).toBeVisible();
   await capture(page, "dashboard-collapsed");
   await click(page, "Perluas navigasi");
-  await page
-    .getByRole("link", { name: "Lanjutkan Penggantian Jalur Pipa Terminal", exact: true })
-    .click();
+  await openProcurement(page, JETTY.name);
   await capture(page, "procurement-detail");
   await tab(page, "HEA");
   await openA5Review(page);
@@ -140,7 +144,7 @@ test("desktop shell, sidebar, keyboard dialog and unsaved correction protection"
   expect(confirmationRect!.y + confirmationRect!.height).toBeLessThanOrEqual(
     page.viewportSize()!.height,
   );
-  await page.getByLabel("TKDN jasa (%)").fill("31");
+  await page.getByLabel("TKDN jasa (%)").fill("31.6");
   await expect(page.getByRole("button", { name: "Simpan", exact: true })).toBeEnabled();
   await click(page, "Kembali ke pengadaan");
   const dialog = page.getByRole("dialog", { name: "Perubahan belum disimpan" });
@@ -151,18 +155,18 @@ test("desktop shell, sidebar, keyboard dialog and unsaved correction protection"
   }
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByLabel("TKDN jasa (%)")).toHaveValue("31");
+  await expect(page.getByLabel("TKDN jasa (%)")).toHaveValue("31.6");
   await click(page, "Kembali ke pengadaan");
   await dialog.getByRole("button", { name: "Buang perubahan" }).click();
   await returnToEvaluation(page);
   await openA5Review(page);
-  await expect(page.getByLabel("TKDN jasa (%)")).toHaveValue("30");
-  await page.getByLabel("TKDN jasa (%)").fill("31");
+  await expect(page.getByLabel("TKDN jasa (%)")).toHaveValue("21.6");
+  await page.getByLabel("TKDN jasa (%)").fill("31.6");
   await click(page, "Kembali ke pengadaan");
   await dialog.getByRole("button", { name: "Simpan" }).click();
   await returnToEvaluation(page);
   await openA5Review(page);
-  await expect(page.getByLabel("TKDN jasa (%)")).toHaveValue("31");
+  await expect(page.getByLabel("TKDN jasa (%)")).toHaveValue("31.6");
   await expect(page.getByText("Dikoreksi", { exact: true })).toBeVisible();
   await page.getByLabel("TKDN jasa (%)").fill("32");
   await page.goBack();
@@ -173,7 +177,7 @@ test("desktop shell, sidebar, keyboard dialog and unsaved correction protection"
   await dialog.getByRole("button", { name: "Buang perubahan" }).click();
   await returnToEvaluation(page);
   await openA5Review(page);
-  await expect(page.getByLabel("TKDN jasa (%)")).toHaveValue("31");
+  await expect(page.getByLabel("TKDN jasa (%)")).toHaveValue("31.6");
 });
 
 test("confirmed HEA, read-only price results and Bank Data preserve XLSX traceability", async ({
@@ -189,21 +193,20 @@ test("confirmed HEA, read-only price results and Bank Data preserve XLSX traceab
     )
       outbound.push(request.url());
   });
-  await page.goto("/pengadaan/proc-terminal?tab=hea");
+  await page.goto(`/pengadaan/${JETTY.id}?tab=hea`);
   expect(excelLoaded.has(page)).toBe(false);
   await expect(page.locator(".hea-result-empty")).toBeVisible();
   await expect(page.getByRole("button", { name: "Simpan", exact: true })).toHaveCount(0);
-  // The showcase contains explicitly confirmed synthetic A5 records. The current
-  // evaluation page no longer exposes document review selectors.
-  await page.goto("/pengadaan/proc-showcase?tab=hea");
+  // The pipeline Pengadaan holds confirmed synthetic Form A5 and Preferensi 11% / 7%. The
+  // current evaluation page no longer exposes document review selectors.
+  await page.goto(`/pengadaan/${PIPELINE.id}?tab=hea`);
   await page.getByLabel("Preferensi barang (%)").fill("15");
   await page.getByLabel("Preferensi jasa (%)").fill("7.5");
   for (const checkbox of await page.getByRole("checkbox").all()) await checkbox.check();
   await click(page, "Simpan");
   await expect(page.getByRole("heading", { name: "Leaderboard HEA" })).toBeVisible();
-  await expect(
-    page.locator('td[title="1261794759.4224293029478248835170918485030216358352"]'),
-  ).toBeVisible();
+  // scripts/hea-oracle.py (Python Decimal, precision 50) at Preferensi 15% / 7,5%.
+  await expect(page.locator(`td[title="${LINTANG_HEA}"]`)).toBeVisible();
   // The completion notice arrives after the table; close it so the capture never races it.
   const notice = page.getByRole("status").filter({ hasText: "Evaluasi HEA selesai" });
   await expect(notice).toBeVisible();
@@ -216,17 +219,20 @@ test("confirmed HEA, read-only price results and Bank Data preserve XLSX traceab
   ).toBeVisible();
   await click(page, "Tutup detail HEA");
   const hea = await exportWorkbook(page, info, "hea");
-  expect(hea.getWorksheet("Perhitungan HEA")!.getCell("J6").value).toBe(0.3769);
-  expect(JSON.stringify(hea.getWorksheet("Rincian")!.getSheetValues())).toContain(
-    "1261794759.4224293029478248835170918485030216358352",
-  );
-  expect(JSON.stringify(hea.getWorksheet("Jejak Sumber")!.getSheetValues())).toContain("35%");
+  expect(hea.getWorksheet("Perhitungan HEA")!.getCell("J6").value).toBe(0.3021);
+  expect(JSON.stringify(hea.getWorksheet("Rincian")!.getSheetValues())).toContain(LINTANG_HEA);
+  expect(JSON.stringify(hea.getWorksheet("Jejak Sumber")!.getSheetValues())).toContain("7,5%");
   await tab(page, "Harga Timpang");
-  await selectPriceVendor(page, "PT Nusa Teknik Mandiri");
+  await selectPriceVendor(page, PIPELINE.vendors.tanjung.name);
   await expect(page.locator(".evaluation-price-sources")).toHaveCount(0);
   const price = await exportWorkbook(page, info, "price");
-  expect(price.getWorksheet("Rekap File Harga Timpang")!.getCell("Z10").value).toBe(1.25);
-  await page.goto("/pengadaan/proc-terminal?tab=harga");
+  // Tanjung Arus offers the gate valve Material at exactly 110% of OE.
+  const sheet = price.getWorksheet("Rekap File Harga Timpang")!;
+  const valve = sheet.getColumn("B").values.indexOf("3.2.10");
+  expect(sheet.getCell(`C${valve}`).value).toBe("Gate valve ANSI 150 flanged dia. 8 inci");
+  expect(sheet.getCell(`Z${valve}`).value).toBe(1.1);
+  expect(sheet.getCell(`AB${valve}`).value).toBe("Harga Tidak Timpang");
+  await page.goto(`/pengadaan/${JETTY.id}?tab=harga`);
   await expect(
     page.getByRole("heading", { name: "Pilih vendor untuk melihat hasil Harga Timpang." }),
   ).toBeVisible();
@@ -250,18 +256,17 @@ test("confirmed HEA, read-only price results and Bank Data preserve XLSX traceab
 test("real file upload rejects unsupported bytes and accepts registered PDF through review", async ({
   page,
 }) => {
-  await page.goto("/pengadaan/proc-terminal?tab=dokumen");
+  await page.goto(`/pengadaan/${JETTY.id}?tab=dokumen`);
   // A new vendor has an empty Form A5 slot in the document picker.
+  const vendor = `${lumut.name} Uji Unggah`;
   await page.getByRole("button", { name: "Tambah vendor", exact: true }).click();
   await page.getByRole("button", { name: "Isi nama vendor secara manual", exact: true }).click();
-  await page.getByLabel("Nama badan usaha").fill("PT Nusa Teknik Mandiri Uji Unggah");
+  await page.getByLabel("Nama badan usaha").fill(vendor);
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Tambah vendor", exact: true })
     .click();
-  await page
-    .getByRole("link", { name: "PT Nusa Teknik Mandiri Uji Unggah · Buka dokumen", exact: true })
-    .click();
+  await page.getByRole("link", { name: `${vendor} · Buka dokumen`, exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Pilih Dokumen", exact: true })).toBeVisible();
   const upload = page.getByLabel("Unggah Form A5", { exact: true });
   await expect(upload).toHaveAttribute("accept", ".pdf");
@@ -271,14 +276,14 @@ test("real file upload rejects unsupported bytes and accepts registered PDF thro
     buffer: Buffer.from("not a supported PDF"),
   });
   await expect(page.getByRole("alert")).toBeVisible();
-  await upload.setInputFiles(path.resolve("public/files/Form-A5-Nusa.pdf"));
+  await upload.setInputFiles(path.resolve("public/files", lumut.a5));
   await expect(page).toHaveURL(/\/review\/doc-/);
-  await expect(page.getByLabel("Harga Penawaran Barang")).toHaveValue("1.000.000.000");
+  await expect(page.getByLabel("Harga Penawaran Barang")).toHaveValue("2.529.301.000");
   await expect(page.locator("embed.review-pdf-preview")).toHaveAttribute(
     "src",
-    "/files/Form-A5-Nusa.pdf",
+    `/files/${lumut.a5}`,
   );
-  await expect(page.getByRole("heading", { name: "Form-A5-Nusa.pdf", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: lumut.a5, exact: true })).toBeVisible();
   await click(page, "Kembali ke pengadaan");
   await expect(page).toHaveURL(/tab=ringkasan&vendor=/);
   await expect(
@@ -349,14 +354,24 @@ test("procurement search, sorting and pagination reflect created records", async
     await click(page, "Buat pengadaan");
     await page.getByRole("link", { name: "Semua pengadaan", exact: true }).click();
   }
-  await page.getByRole("combobox", { name: "Jumlah pengadaan per halaman" }).click();
-  await page.getByRole("option", { name: "5", exact: true }).click();
-  await expect(page.locator(".procurement-table tbody tr")).toHaveCount(5);
-  await expect(page.getByLabel("Halaman 1 dari 2", { exact: true })).toBeVisible();
+  const rows = page.locator(".procurement-table tbody tr");
+  const pageSize = async (size: string) => {
+    await page.getByRole("combobox", { name: "Jumlah pengadaan per halaman" }).click();
+    await page.getByRole("option", { name: size, exact: true }).click();
+  };
+  // The prepared Pengadaan plus the four new ones, read from the largest page.
+  await pageSize("25");
+  await expect(page.getByLabel("Halaman 1 dari 1", { exact: true })).toBeVisible();
+  const total = await rows.count();
+  const pages = Math.ceil(total / 5);
+  expect(pages).toBeGreaterThan(1);
+  await pageSize("5");
+  await expect(rows).toHaveCount(5);
+  await expect(page.getByLabel(`Halaman 1 dari ${pages}`, { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Sebelumnya", exact: true })).toBeDisabled();
-  await click(page, "Selanjutnya");
-  await expect(page.locator(".procurement-table tbody tr")).toHaveCount(2);
-  await expect(page.getByLabel("Halaman 2 dari 2", { exact: true })).toBeVisible();
+  for (let index = 1; index < pages; index++) await click(page, "Selanjutnya");
+  await expect(rows).toHaveCount(total - 5 * (pages - 1));
+  await expect(page.getByLabel(`Halaman ${pages} dari ${pages}`, { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Selanjutnya", exact: true })).toBeDisabled();
   await page
     .locator(".table-toolbar")
@@ -428,20 +443,16 @@ test("direct routes and navigation load the same styles and preserve tab drafts"
     ".bank-history .history-timeline",
   ]);
   await page.getByRole("link", { name: "Dashboard", exact: true }).click();
-  await page.getByRole("link", { name: "Lanjutkan Penggantian Jalur Pipa", exact: true }).click();
-  await compareStyles("/pengadaan/proc-showcase?tab=hea", "Leaderboard HEA", [".panel", ".table"]);
+  await openProcurement(page, PIPELINE.name);
+  await tab(page, "HEA");
+  await compareStyles(`/pengadaan/${PIPELINE.id}?tab=hea`, "Leaderboard HEA", [".panel", ".table"]);
   await page.getByRole("link", { name: "Semua pengadaan", exact: true }).click();
   await page.getByRole("link", { name: "Dashboard", exact: true }).click();
-  await page
-    .getByRole("link", { name: "Lanjutkan Penggantian Jalur Pipa Terminal", exact: true })
-    .click();
+  await openProcurement(page, JETTY.name);
   await tab(page, "HEA");
   await openA5Review(page);
-  await compareStyles("/pengadaan/proc-terminal/review/doc-21", "Form_A5_Nusa.pdf", [
-    ".focus-head",
-    ".review-editor",
-    ".review-source",
-  ]);
+  const review = await reviewPath(context, JETTY.id, lumut.a5, lumut.id);
+  await compareStyles(review, lumut.a5, [".focus-head", ".review-editor", ".review-source"]);
   await direct.close();
 });
 

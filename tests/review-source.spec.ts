@@ -1,13 +1,20 @@
 import { expect, test } from "@playwright/test";
+import { FIRE, JETTY, PIPELINE, reviewPath } from "./helpers/synthetic";
 
-test("confirmed OE opens the read-only spreadsheet across the page", async ({ page }, info) => {
-  await page.goto("/pengadaan/proc-showcase/review/doc-27");
+const { karang, lumut } = JETTY.vendors;
+const { tanjung } = PIPELINE.vendors;
+
+test("confirmed OE opens the read-only spreadsheet across the page", async ({
+  page,
+  context,
+}, info) => {
+  await page.goto(await reviewPath(context, PIPELINE.id, PIPELINE.oe));
   await expect(page.getByRole("heading", { name: "Owner Estimate", exact: true })).toBeVisible();
   await expect(page.locator(".review-editor, #review-source")).toHaveCount(0);
   await expect(page.getByLabel("Kelompok harga yang digunakan")).toHaveCount(0);
   await expect(page.getByRole("treegrid").locator("input,textarea")).toHaveCount(0);
   const evidence = page.getByRole("region", { name: "Spreadsheet Owner Estimate" });
-  await expect(evidence).toContainText("pipa baja 4 inci");
+  await expect(evidence).toContainText("Survei topografi jalur pipa");
   expect((await evidence.boundingBox())!.width).toBeGreaterThan(page.viewportSize()!.width * 0.85);
   await expect
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
@@ -28,24 +35,26 @@ async function openDrawer(page: import("@playwright/test").Page) {
 
 test("native PDF and compact header retain correction, confirmation and vendor return", async ({
   page,
+  context,
 }, info) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  const route = await reviewPath(context, JETTY.id, lumut.a5, lumut.id);
   const response = page.waitForResponse((response) =>
-    response.url().endsWith("/files/Form-A5-Nusa.pdf"),
+    response.url().endsWith(`/files/${lumut.a5}`),
   );
-  await page.goto("/pengadaan/proc-terminal/review/doc-21");
+  await page.goto(route);
   const file = await response;
   expect(file.status()).toBe(200);
   expect(file.headers()["content-type"]).toContain("application/pdf");
   // Chrome exposes its plugin HTML for navigated PDFs; fetch source bytes separately.
-  const bytes = await page.request.get("/files/Form-A5-Nusa.pdf");
+  const bytes = await page.request.get(`/files/${lumut.a5}`);
   expect((await bytes.body()).subarray(0, 5).toString()).toBe("%PDF-");
   const pdf = page.locator("embed.review-pdf-preview");
   await expect(pdf).toHaveAttribute("type", "application/pdf");
-  await expect(pdf).toHaveAttribute("src", "/files/Form-A5-Nusa.pdf");
+  await expect(pdf).toHaveAttribute("src", `/files/${lumut.a5}`);
   await expect(
-    page.locator("header").getByRole("heading", { name: "Form_A5_Nusa.pdf", exact: true }),
+    page.locator("header").getByRole("heading", { name: lumut.a5, exact: true }),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: /^(Tutup|Tampilkan) bukti sumber$/ })).toHaveCount(
     0,
@@ -54,19 +63,21 @@ test("native PDF and compact header retain correction, confirmation and vendor r
   await expect(
     page.locator(".review-document-bar, .review-document-identity, .pdf-preview-toolbar"),
   ).toHaveCount(0);
-  await expect(
-    page.getByText("PRC-2026-001 · PT Nusa Teknik Mandiri", { exact: true }),
-  ).toHaveCount(0);
+  await expect(page.getByText(`${JETTY.number} · ${lumut.name}`, { exact: true })).toHaveCount(0);
   await expect(page.getByText("Terkonfirmasi", { exact: true })).toHaveCount(0);
   await openDrawer(page);
   await expect(
     page.getByText("Sesuaikan dengan data terlampir sebenarnya pada Form A5", { exact: true }),
   ).toBeVisible();
   await expect(page.getByLabel("Harga Penawaran Barang", { exact: true })).toHaveValue(
-    "1.000.000.000",
+    "2.529.301.000",
   );
-  await expect(page.getByLabel("Harga Penawaran Jasa", { exact: true })).toHaveValue("300.000.000");
-  await expect(page.getByLabel("Komponen Bukan Biaya", { exact: true })).toHaveValue("25.000.000");
+  await expect(page.getByLabel("Harga Penawaran Jasa", { exact: true })).toHaveValue(
+    "1.643.307.000",
+  );
+  await expect(page.getByLabel("Komponen Bukan Biaya", { exact: true })).toHaveValue("90.000.000");
+  // The reading gives TKDN Jasa 21,6%; the Form A5 prints 31,6%.
+  await expect(page.getByLabel("TKDN jasa (%)", { exact: true })).toHaveValue("21.6");
   const sourceBounds = await pdf.boundingBox();
   const editorBounds = await page.locator(".review-editor").boundingBox();
   if (page.viewportSize()!.width >= 900) {
@@ -84,7 +95,7 @@ test("native PDF and compact header retain correction, confirmation and vendor r
   await page.evaluate(() => document.fonts.ready);
   // Browser plugin contents cannot be captured reliably; the source response is checked above.
   await page.screenshot({ path: info.outputPath("a5-drawer-open.png"), fullPage: false });
-  await page.getByLabel("TKDN jasa (%)", { exact: true }).fill("31");
+  await page.getByLabel("TKDN jasa (%)", { exact: true }).fill("31.6");
   await expect(page.getByText("Dikoreksi", { exact: true })).toBeVisible();
   const originalFrame = await pdf.elementHandle();
   await page.getByRole("button", { name: "Tutup panel koreksi", exact: true }).click();
@@ -94,12 +105,12 @@ test("native PDF and compact header retain correction, confirmation and vendor r
   expect(await originalFrame!.evaluate((element) => element.isConnected)).toBe(true);
   await page.screenshot({ path: info.outputPath("a5-drawer-closed.png"), fullPage: false });
   await openDrawer(page);
-  await expect(page.getByLabel("TKDN jasa (%)", { exact: true })).toHaveValue("31");
+  await expect(page.getByLabel("TKDN jasa (%)", { exact: true })).toHaveValue("31.6");
   await page.getByLabel("TKDN jasa (%)", { exact: true }).press("Escape");
   await expect(page.getByRole("button", { name: "Periksa nilai", exact: true })).toBeFocused();
   await expect(pdf).toBeVisible();
   await openDrawer(page);
-  await expect(page.getByLabel("TKDN jasa (%)", { exact: true })).toHaveValue("31");
+  await expect(page.getByLabel("TKDN jasa (%)", { exact: true })).toHaveValue("31.6");
   await page.getByRole("button", { name: "Kembali ke pengadaan", exact: true }).click();
   const leave = page.getByRole("dialog", { name: "Perubahan belum disimpan", exact: true });
   await expect(
@@ -112,24 +123,27 @@ test("native PDF and compact header retain correction, confirmation and vendor r
   await page.screenshot({ path: info.outputPath("review-leave-dialog.png"), fullPage: false });
   await leave.getByRole("button", { name: "Tutup dialog", exact: true }).click();
   await expect(leave).toHaveCount(0);
-  await expect(page.getByLabel("TKDN jasa (%)", { exact: true })).toHaveValue("31");
+  await expect(page.getByLabel("TKDN jasa (%)", { exact: true })).toHaveValue("31.6");
   await page.getByRole("button", { name: "Simpan", exact: true }).click();
   await expect(page.getByRole("button", { name: "Simpan", exact: true })).toBeDisabled();
   await page.getByRole("button", { name: "Kembali ke pengadaan", exact: true }).click();
-  await expect(page).toHaveURL(/tab=ringkasan&vendor=vendor-nusa/);
+  await expect(page).toHaveURL(new RegExp(`tab=ringkasan&vendor=${lumut.id}`));
   await page
     .getByRole("dialog", { name: "Pilih Dokumen", exact: true })
     .getByRole("link", { name: "Buka Form A5", exact: true })
     .click();
   await openDrawer(page);
-  await expect(page.getByLabel("TKDN jasa (%)", { exact: true })).toHaveValue("31");
+  await expect(page.getByLabel("TKDN jasa (%)", { exact: true })).toHaveValue("31.6");
   await expect(page.getByRole("button", { name: "Simpan", exact: true })).toBeDisabled();
   expect(errors).toEqual([]);
 });
 
-test("drawer motion supports interruption, keyboard and reduced motion", async ({ page }) => {
+test("drawer motion supports interruption, keyboard and reduced motion", async ({
+  page,
+  context,
+}) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/pengadaan/proc-terminal/review/doc-21");
+  await page.goto(await reviewPath(context, JETTY.id, lumut.a5, lumut.id));
   await openDrawer(page);
   expect(
     await page.locator(".review-drawer-content").evaluate((element) =>
@@ -157,21 +171,34 @@ test("drawer motion supports interruption, keyboard and reduced motion", async (
   await expect(page.getByLabel("TKDN jasa (%)", { exact: true })).toHaveValue("32");
 });
 
-test("A5 warnings stay visible on the review screen without a checkbox", async ({ page }) => {
-  await page.goto("/pengadaan/proc-terminal/review/doc-22");
+test("A5 warnings stay visible on the review screen without a checkbox", async ({
+  page,
+  context,
+}) => {
+  // Arunika's Form A5 prints totals Rp10.000 above the sum of its lines.
+  await page.goto(
+    await reviewPath(
+      context,
+      FIRE.id,
+      "Form-A5-Arunika-Pelita-Safetindo.pdf",
+      "vendor-arunika-pelita",
+    ),
+  );
   const warning = page.locator(".a5-review-notice");
   await expect(warning).toBeVisible();
-  await expect(warning).toContainText("Periksa kembali TKDN jasa pada bukti sumber.");
+  await expect(warning).toContainText(
+    "Jumlah Nilai Penawaran: tercetak Rp7.220.010.000, hasil hitung Rp7.220.000.000.",
+  );
   await expect(page.getByRole("checkbox", { name: /Saya telah memeriksa/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Konfirmasi data", exact: true })).toHaveCount(0);
 });
 
 test("only leaving the review screen makes a Form A5 count for evaluation", async ({ page }) => {
-  await page.goto("/pengadaan/proc-terminal?tab=hea");
+  await page.goto(`/pengadaan/${JETTY.id}?tab=hea`);
   const lock = page.locator(".hea-result-empty");
   await expect(lock).toContainText("Buka Form A5 berikut");
-  await expect(lock).toContainText("Form_A5_Nusa.pdf");
-  await page.getByRole("link", { name: /PT Nusa Teknik Mandiri.*Buka dokumen/ }).click();
+  await expect(lock).toContainText(karang.a5);
+  await page.getByRole("link", { name: `${karang.name} · Buka dokumen`, exact: true }).click();
   await page
     .getByRole("dialog", { name: "Pilih Dokumen", exact: true })
     .getByRole("link", { name: "Buka Form A5", exact: true })
@@ -180,17 +207,18 @@ test("only leaving the review screen makes a Form A5 count for evaluation", asyn
   await page.goBack();
   await page.getByRole("button", { name: "Tutup dokumen vendor", exact: true }).click();
   await expect(lock).toBeVisible();
-  await expect(lock).not.toContainText("Form_A5_Nusa.pdf");
+  await expect(lock).not.toContainText(karang.a5);
 });
 
 test("vendor file removal requires confirmation and leaves the counterpart available", async ({
   page,
+  context,
 }, info) => {
-  for (const [id, label] of [
-    ["doc-25", "Form A5"],
-    ["doc-28", "Penawaran Harga"],
+  for (const [file, label] of [
+    [tanjung.a5, "Form A5"],
+    [tanjung.offer, "Penawaran Harga"],
   ]) {
-    await page.goto(`/pengadaan/proc-showcase/review/${id}`);
+    await page.goto(await reviewPath(context, PIPELINE.id, file, tanjung.id));
     const remove = page
       .locator("header")
       .getByRole("button", { name: `Hapus ${label}`, exact: true });
@@ -202,7 +230,7 @@ test("vendor file removal requires confirmation and leaves the counterpart avail
     await dialog.getByRole("button", { name: "Batal", exact: true }).click();
     await expect(remove).toBeFocused();
     await remove.click();
-    await page.screenshot({ path: info.outputPath(`delete-${id}.png`) });
+    await page.screenshot({ path: info.outputPath(`delete-${file}.png`) });
     await dialog.getByRole("button", { name: `Hapus ${label}`, exact: true }).click();
     const documents = page.getByRole("dialog", { name: "Pilih Dokumen", exact: true });
     await expect(documents.getByRole("link", { name: `Buka ${label}`, exact: true })).toHaveCount(
@@ -214,7 +242,7 @@ test("vendor file removal requires confirmation and leaves the counterpart avail
 });
 
 test("OE upload date and time use stacked icon rows", async ({ page }, info) => {
-  await page.goto("/pengadaan/proc-showcase?tab=ringkasan");
+  await page.goto(`/pengadaan/${PIPELINE.id}?tab=ringkasan`);
   const metadata = page.locator(".owner-estimate-uploaded");
   await expect(metadata.locator("small svg")).toHaveCount(2);
   const date = metadata.getByLabel(/^Tanggal unggah/);

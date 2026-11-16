@@ -73,6 +73,12 @@ warning acknowledgement, explicit price groups, partial results, real upload
 failure/recovery, dirty navigation save/discard, Radix keyboard focus trapping,
 reduced and active motion, and real procurement search/sort/pagination.
 
+`synthetic-flows.spec.ts` (run by `npm run test:desktop`) walks the synthetic Pengadaan:
+the list search and sort, HEA with two Vendors Seri, What-if from a zero-change Titik Awal
+to an unreachable Harga Target and Preferensi at the TKDN Barang threshold, and Harga
+Timpang per Bab with the exact 110% and Rp0 items. Tests read document routes from the
+app's links (`tests/helpers/synthetic.ts`) instead of fixed document IDs.
+
 For final verification prefer the built Vite preview, so development hot reload
 cannot reset the prepared in-memory state during a flow. After starting Storybook
 at port 6006, `npm run test:storybook:browser` runs a separate smoke suite over all
@@ -232,8 +238,8 @@ yang kembali bersih, kandidat utuh, konflik revisi, arsip, kegagalan simpan,
 peringatan sumber serta input invalid tersembunyi. Referensi internal hanya
 dibaca ketika `PRISM_OE_REFERENCE` menunjuk berkas lokal; tes memeriksa struktur
 dan hash sebelum/sesudah tanpa menghasilkan salinan atau output isinya.
-`OE-Terminal.xlsx` adalah fixture sintetis: sheet Harga dan lokasi/nilai unit
-lamanya tetap; Rincian OE ditambahkan secara independen oleh `scripts/oe-fixture.mjs`.
+OE sintetis dibuat oleh `npm run fixtures:synthetic` dari modul data sintetis; lihat
+[README fixture](../src/infrastructure/local/fixtures/README.md).
 
 ## Spreadsheet Penawaran Harga
 
@@ -254,7 +260,6 @@ arsip, penghapusan setelah simpan, kandidat tetap utuh dan snapshot tidak beruba
 Pembaca OOXML/draft/validasi/renderer dipakai bersama; OE mempertahankan profil,
 kontrak dan format rupiahnya. Referensi internal hanya dibaca melalui
 `PRISM_OFFER_REFERENCE`; tes memastikan batas blok dan integritas hash tanpa
-menyalin isinya. Fixture penawaran sintetis mempertahankan seluruh nilai dan
-alamat sheet Harga lama. `scripts/offer-fixture.mjs` mengarang detail sintetis;
-`scripts/read-offer-fixtures.mjs` membaca metadata seed dari berkas publik,
-bukan dari sumber Pertamina. Tidak ada persistensi atau perhitungan ulang otomatis.
+menyalin isinya. Penawaran sintetis dibuat oleh `npm run fixtures:synthetic` dari modul
+data sintetis yang sama dengan OE, bukan dari sumber Pertamina. Tidak ada persistensi atau
+perhitungan ulang otomatis.

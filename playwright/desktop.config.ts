@@ -2,7 +2,7 @@ import { defineConfig } from "@playwright/test";
 
 export default defineConfig({
   testDir: "../tests",
-  testMatch: "desktop.spec.ts",
+  testMatch: ["desktop.spec.ts", "synthetic-flows.spec.ts"],
   timeout: 90_000,
   fullyParallel: false,
   workers: 1,

@@ -81,8 +81,8 @@ tersimpan di tabel. Total tercetak yang berbeda lebih dari Rp5 dari hasil hitung
 menjadi peringatan Form A5 yang diakui seperti peringatan lain; selisih sampai Rp5
 tidak diperingatkan. Catatan selisih subtotal dari bukti katalog hanya dipakai
 untuk Form A5 tanpa tabel. Tabel ikut tersimpan pada Form A5 terkonfirmasi serta
-Hasil Evaluasi. Form A5 tanpa tabel tetap memakai lima angka yang diketik. Data
-sintetis memberi tabel hanya untuk Vendor Borneo.
+Hasil Evaluasi. Form A5 tanpa tabel tetap memakai lima angka yang diketik. Pada data
+sintetis, satu Form A5 tidak memuat tabel.
 
 Harga Timpang meminta pilihan vendor terlebih dahulu dan menyimpannya pada URL
 `vendor`. Seluruh vendor tersedia pada pilihan; grafik dan ekspor hanya muncul

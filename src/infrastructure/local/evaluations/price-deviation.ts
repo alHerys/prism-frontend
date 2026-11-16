@@ -5,15 +5,29 @@ import {
   reviewedPairs,
   confirmedPairs,
 } from "../../../modules/price-deviation/domain/review";
-import registry from "../fixtures/file-registry.json";
+import { registry } from "../fixtures/registry";
 import type { PricePair } from "../../../modules/price-deviation/domain/models";
-import { PAIR_FIXTURES } from "../fixtures/prepared";
+import { pairFixtures } from "../fixtures/prepared";
 import { snapshot } from "./snapshots";
-import { withPriceAmounts } from "./price-amounts";
+import { calculatePriceDeviation } from "./price-calculation";
+import type { PriceLine } from "./price-calculation";
 import type { LocalStore } from "../state/store";
-import { DomainError, copy, equalValues } from "../../../shared/kernel/validation";
-/** The registry JSON carries a volume on OE lines only; other fixture lines omit it. */
-type FixtureRow = { id: string; volume?: string };
+import { DomainError, copy } from "../../../shared/kernel/validation";
+/**
+ * A registry line. OE lines carry the volume; a line may carry its printed numbering and depth,
+ * and a heading line (Bab, Kelompok Pekerjaan, Keterangan) is marked as a group without prices.
+ */
+type FixtureRow = {
+  id: string;
+  description: string;
+  category?: string;
+  unit?: string;
+  source?: string;
+  volume?: string;
+  number?: string;
+  level?: number;
+  group?: boolean;
+};
 export async function selectGroup(
   store: LocalStore,
   id: string,
@@ -41,7 +55,7 @@ export async function reviewPairs(
   const reviewed = reviewedPairs(
     toDocument(d),
     pairs,
-    PAIR_FIXTURES.map((pair) => pair.id),
+    pairFixtures(d.fixtureId).map((pair) => pair.id),
   );
   if (!reviewed) return copy(d);
   Object.assign(d, toLocalDocument(reviewed));
@@ -119,41 +133,54 @@ export function buildDeviation(
     throw new DomainError("UNAVAILABLE", "Sumber evaluasi belum tersedia.");
   const selected = offer.pairs.filter((p) => p.confirmed && p.matched);
   if (!selected.length) throw new DomainError("PAIR_REQUIRED", "Tidak ada pasangan terkonfirmasi.");
+  const oeRows = (oeSource.rows ?? []) as FixtureRow[],
+    offerRows = (offerSource.rows ?? []) as FixtureRow[];
+  const sameItem = (p: PricePair, row?: FixtureRow) =>
+    !!row &&
+    !row.group &&
+    p.description === row.description &&
+    p.category === row.category &&
+    p.unit === row.unit;
   if (
-    selected.some((p) => {
-      const oeRow = oeSource.rows?.find((row) => row.id === p.id),
-        offerRow = offerSource.rows?.find((row) => row.id === p.id);
-      return (
-        !oeRow ||
-        !offerRow ||
-        p.description !== oeRow.description ||
-        p.description !== offerRow.description ||
-        p.category !== oeRow.category ||
-        p.category !== offerRow.category ||
-        p.unit !== oeRow.unit ||
-        p.unit !== offerRow.unit ||
-        !equalValues({ oe: p.oe, offer: p.offer }, { oe: oeRow.oe, offer: offerRow.offer })
-      );
-    })
+    selected.some(
+      (p) =>
+        !sameItem(
+          p,
+          oeRows.find((row) => row.id === p.id),
+        ) ||
+        !sameItem(
+          p,
+          offerRows.find((row) => row.id === p.id),
+        ),
+    )
   )
     throw new DomainError(
       "UNAVAILABLE",
-      "Evaluasi belum tersedia untuk koreksi ini. Periksa kembali data.",
+      "Pasangan Item tidak sesuai baris OE dan Penawaran. Periksa kembali data.",
     );
-  const priced = withPriceAmounts(
-    selected.map((p) => ({
-      description: p.description,
-      category: p.category,
-      unit: p.unit,
-      volume: (oeSource.rows as FixtureRow[] | undefined)?.find((row) => row.id === p.id)?.volume,
-      oe: p.oe,
-      offer: p.offer,
-      source: `${oe.name} · ${oeSource.rows?.find((row) => row.id === p.id)?.source} / ${offer.name} · ${offerSource.rows?.find((row) => row.id === p.id)?.source}`,
-      percentageAgainstOE: p.id === "pipe" ? "1.25" : p.id === "install" ? "1.10" : "0.80",
-      deviation: p.id === "pipe" ? "0.25" : p.id === "install" ? "0.10" : "-0.20",
-      classification: p.id === "pipe" ? "TIMPANG" : "TIDAK_TIMPANG",
-    })),
-  );
+  // The OE gives the printed order, numbering and volume; the confirmed pair gives the prices.
+  const lines = oeRows.flatMap((row): PriceLine[] => {
+    if (row.group)
+      return typeof row.level === "number"
+        ? [{ group: true, description: row.description, number: row.number, level: row.level }]
+        : [];
+    const p = selected.find((pair) => pair.id === row.id);
+    if (!p) return [];
+    return [
+      {
+        description: p.description,
+        category: p.category,
+        unit: p.unit,
+        volume: row.volume,
+        oe: p.oe,
+        offer: p.offer,
+        source: `${oe.name} · ${row.source} / ${offer.name} · ${offerRows.find((r) => r.id === p.id)?.source}`,
+        number: row.number,
+        level: row.level,
+      },
+    ];
+  });
+  const priced = calculatePriceDeviation(lines);
   const excluded = offer.pairs.filter((p) => !p.confirmed).map((p) => p.description);
   return snapshot(store, {
     procurementId,

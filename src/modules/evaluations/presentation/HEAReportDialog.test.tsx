@@ -15,7 +15,7 @@ function mount(previewHEA: () => Promise<Uint8Array>) {
   const application = createApplication(runtime, { download: vi.fn(), previewHEA });
   const snapshot = runtime.evaluations.queries
     .getSnapshot()
-    .snapshots.find((s) => s.module === "HEA")!;
+    .snapshots.find((s) => s.module === "HEA" && s.procurementId === "proc-pipa-penyalur")!;
   return render(
     <ApplicationProviders application={application}>
       <HEAReportDialog snapshot={snapshot} onClose={vi.fn()} />
@@ -83,7 +83,7 @@ it("keeps the PDF preview and reports an Excel export failure beside the buttons
   });
   const snapshot = runtime.evaluations.queries
     .getSnapshot()
-    .snapshots.find((s) => s.module === "HEA")!;
+    .snapshots.find((s) => s.module === "HEA" && s.procurementId === "proc-pipa-penyalur")!;
   render(
     <ApplicationProviders application={application}>
       <HEAReportDialog snapshot={snapshot} onClose={vi.fn()} />

@@ -12,6 +12,8 @@ import { createTestApplication } from "../../../testing/application";
 import type { Snapshot } from "../../evaluations/domain/models";
 import type { CostComponents, DocumentRecord } from "../domain/models";
 import type { A5ExtractionPort } from "./intake-ports";
+import { SYNTHETIC_PROCUREMENTS } from "../../../infrastructure/local/fixtures/synthetic/data";
+import { printedTable } from "../../../infrastructure/local/fixtures/synthetic/form-a5";
 
 beforeEach(() => {
   vi.stubGlobal("crypto", webcrypto);
@@ -27,52 +29,13 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-// Invented figures for the standard runtime: Borneo prints a table, Nusa does not.
-const borneoTable = {
-  goods: [
-    {
-      name: "Biaya Material Langsung (Bahan Baku)",
-      domestic: "430000000",
-      foreign: "390000000",
-      total: "820000000",
-    },
-    {
-      name: "Biaya Peralatan (Barang Jadi)",
-      domestic: "90000000",
-      foreign: "130000000",
-      total: "220000000",
-    },
-  ],
-  services: [
-    {
-      name: "Biaya Manajemen Proyek",
-      domestic: "60000000",
-      foreign: "0",
-      total: "60000000",
-    },
-    {
-      name: "Biaya Alat Kerja / Fasilitas Kerja",
-      domestic: "22000000",
-      foreign: "118000000",
-      total: "140000000",
-    },
-    {
-      name: "Biaya Konstruksi / Fabrikasi",
-      domestic: "30000000",
-      foreign: "90000000",
-      total: "120000000",
-    },
-  ],
-  printed: {
-    goods: { domestic: "520000000", foreign: "520000000", total: "1040000000" },
-    services: { domestic: "112000000", foreign: "208000000", total: "320000000" },
-    combined: { domestic: "632000000", foreign: "728000000", total: "1360000000" },
-    offerTotal: "1378000000",
-  },
-};
+const vendorOf = (id: string) =>
+  SYNTHETIC_PROCUREMENTS.flatMap((p) => p.vendors).find((v) => v.id === id)!;
+// Karang Bahari prints a Komponen Biaya table, Rimba Arus does not.
+const karangTable = printedTable(vendorOf("vendor-karang-bahari").formA5)!;
 
 function standardSession() {
-  const runtime = createLocalRuntime();
+  const runtime = createLocalRuntime(true, true);
   const application = createTestApplication(runtime);
   const documents = () => runtime.documents.queries.getSnapshot().documents;
   const formA5 = (vendorId: string) =>
@@ -81,7 +44,7 @@ function standardSession() {
     documents: application.documents.commands,
     hea: application.hea.commands,
     procurement: () =>
-      runtime.procurement.queries.getSnapshot().procurements.find((p) => p.id === "proc-terminal")!,
+      runtime.procurement.queries.getSnapshot().procurements.find((p) => p.id === "proc-dermaga")!,
     formA5,
     events: () => runtime.evaluations.queries.getSnapshot().events,
   };
@@ -105,54 +68,54 @@ const withLine = (
 
 it("carries a printed Komponen Biaya table from extraction through review into the Hasil Evaluasi", async () => {
   const s = standardSession();
-  const borneo = s.formA5("vendor-borneo");
-  expect(borneo.candidate?.komponen_biaya).toEqual(borneoTable);
+  const karang = s.formA5("vendor-karang-bahari");
+  expect(karang.candidate?.komponen_biaya).toEqual(karangTable);
 
-  await confirmAsSaved(s.documents, borneo, { ...borneo.reviewed!, tkdn_jasa: "0.35" });
-  expect(s.formA5("vendor-borneo")).toMatchObject({
+  await confirmAsSaved(s.documents, karang, { ...karang.reviewed!, tkdn_jasa: "0.35" });
+  expect(s.formA5("vendor-karang-bahari")).toMatchObject({
     status: "CONFIRMED",
-    reviewed: { tkdn_jasa: "0.35", komponen_biaya: borneoTable },
+    reviewed: { tkdn_jasa: "0.35", komponen_biaya: karangTable },
   });
 
-  await confirmAsSaved(s.documents, s.formA5("vendor-nusa"));
+  await confirmAsSaved(s.documents, s.formA5("vendor-lumut-samudra"));
   const result = await s.hea.evaluateWithPreferences({
-    procurementId: "proc-terminal",
+    procurementId: "proc-dermaga",
     preferences: { preferensi_barang: "0.15", preferensi_jasa: "0.075" },
     expectedRevision: s.procurement().preferenceRevision,
-    documentIds: [s.formA5("vendor-nusa").id, s.formA5("vendor-borneo").id],
+    documentIds: [s.formA5("vendor-lumut-samudra").id, s.formA5("vendor-karang-bahari").id],
   });
   const evaluated = (result.inputs as { documents: DocumentRecord[] }).documents;
-  expect(evaluated.find((d) => d.vendorId === "vendor-borneo")?.reviewed?.komponen_biaya).toEqual(
-    borneoTable,
-  );
+  expect(
+    evaluated.find((d) => d.vendorId === "vendor-karang-bahari")?.reviewed?.komponen_biaya,
+  ).toEqual(karangTable);
 });
 
 it("reviews a Form A5 without a table with its five figures, as before", async () => {
   const s = standardSession();
-  const nusa = s.formA5("vendor-nusa");
-  expect(nusa.candidate).not.toHaveProperty("komponen_biaya");
+  const rimba = s.formA5("vendor-rimba-arus");
+  expect(rimba.candidate).not.toHaveProperty("komponen_biaya");
 
-  await confirmAsSaved(s.documents, nusa, { ...nusa.reviewed!, knb: "26000000" });
-  const saved = s.formA5("vendor-nusa");
+  await confirmAsSaved(s.documents, rimba, { ...rimba.reviewed!, knb: "26000000" });
+  const saved = s.formA5("vendor-rimba-arus");
   expect(saved.status).toBe("CONFIRMED");
   expect(saved.reviewed).toStrictEqual({
-    hpb: "1000000000",
-    hpj: "300000000",
+    hpb: "3720000000",
+    hpj: "210000000",
     knb: "26000000",
-    tkdn_barang: "0.4",
-    tkdn_jasa: "0.3",
+    tkdn_barang: "0.28",
+    tkdn_jasa: "0.42",
   });
 });
 
 it("keeps the printed table when only the five figures are corrected", async () => {
   const s = standardSession();
-  const borneo = s.formA5("vendor-borneo");
-  await confirmAsSaved(s.documents, borneo, { ...borneo.reviewed!, knb: "19000000" });
-  expect(s.formA5("vendor-borneo").reviewed).toMatchObject({
+  const karang = s.formA5("vendor-karang-bahari");
+  await confirmAsSaved(s.documents, karang, { ...karang.reviewed!, knb: "19000000" });
+  expect(s.formA5("vendor-karang-bahari").reviewed).toMatchObject({
     knb: "19000000",
-    komponen_biaya: borneoTable,
+    komponen_biaya: karangTable,
   });
-  expect(s.formA5("vendor-borneo").candidate?.komponen_biaya).toEqual(borneoTable);
+  expect(s.formA5("vendor-karang-bahari").candidate?.komponen_biaya).toEqual(karangTable);
 });
 
 function pertaminaSession(catalog = syntheticCatalog()) {
@@ -372,14 +335,14 @@ async function standardImport(subtotalAbove: number) {
     }),
     cancel: () => {},
   };
-  const runtime = createLocalRuntime(true, false, extraction);
+  const runtime = createLocalRuntime(true, true, extraction);
   const intake = createTestApplication(runtime).intake.commands;
   const file = {
     name: "Tabel-sintetis.pdf",
     size: bytes.byteLength,
     arrayBuffer: async () => bytes,
   };
-  const batchId = await intake.start("proc-terminal", [file]);
+  const batchId = await intake.start("proc-dermaga", [file]);
   const item = () =>
     runtime.intake.store.getSnapshot().batches.find((b) => b.id === batchId)!.items[0];
   await vi.waitFor(() => expect(item().phase).toBe("ready"));
@@ -446,9 +409,9 @@ it("imports a new Vendor from a Form A5 that prints a table", async () => {
 
 it("treats the same printed table as unchanged whatever order its fields arrive in", async () => {
   const s = standardSession();
-  const borneo = s.formA5("vendor-borneo");
-  await confirmAsSaved(s.documents, borneo, { ...borneo.reviewed!, tkdn_jasa: "0.35" });
-  const confirmed = s.formA5("vendor-borneo");
+  const karang = s.formA5("vendor-karang-bahari");
+  await confirmAsSaved(s.documents, karang, { ...karang.reviewed!, tkdn_jasa: "0.35" });
+  const confirmed = s.formA5("vendor-karang-bahari");
   const reordered = JSON.parse(
     JSON.stringify(confirmed.reviewed!.komponen_biaya, (_key, value: unknown) =>
       value && typeof value === "object" && !Array.isArray(value)
@@ -460,7 +423,7 @@ it("treats the same printed table as unchanged whatever order its fields arrive 
     ...confirmed.reviewed!,
     komponen_biaya: reordered,
   });
-  expect(s.formA5("vendor-borneo")).toMatchObject({
+  expect(s.formA5("vendor-karang-bahari")).toMatchObject({
     status: "CONFIRMED",
     revision: confirmed.revision,
   });
@@ -468,77 +431,77 @@ it("treats the same printed table as unchanged whatever order its fields arrive 
 
 it("corrects a Komponen Biaya line and computes HPB and HPJ from the table", async () => {
   const s = standardSession();
-  const borneo = s.formA5("vendor-borneo");
+  const karang = s.formA5("vendor-karang-bahari");
   const table = withLine(
-    withLine(borneo.reviewed!.komponen_biaya!, "goods", 0, { domestic: "420000000" }),
+    withLine(karang.reviewed!.komponen_biaya!, "goods", 0, { domestic: "567251000" }),
     "services",
     2,
-    { foreign: "95000000" },
+    { foreign: "434432000" },
   );
 
-  await confirmAsSaved(s.documents, borneo, { ...borneo.reviewed!, komponen_biaya: table });
-  const saved = s.formA5("vendor-borneo");
+  await confirmAsSaved(s.documents, karang, { ...karang.reviewed!, komponen_biaya: table });
+  const saved = s.formA5("vendor-karang-bahari");
   expect(saved.status).toBe("CONFIRMED");
-  expect(saved.warnings).toEqual(expect.arrayContaining(borneo.warnings));
-  // HPB: 1040000000 − 10000000; HPJ: 320000000 + 5000000. The printed figures stay.
+  expect(saved.warnings).toEqual(expect.arrayContaining(karang.warnings));
+  // HPB: 2526485000 − 10000000; HPJ: 1759969000 + 5000000. The printed figures stay.
   expect(saved.reviewed).toMatchObject({
-    hpb: "1030000000",
-    hpj: "325000000",
-    tkdn_barang: "0.5",
-    tkdn_jasa: "0.3",
+    hpb: "2516485000",
+    hpj: "1764969000",
+    tkdn_barang: "0.336",
+    tkdn_jasa: "0.412",
     komponen_biaya: table,
   });
-  expect(saved.reviewed!.komponen_biaya!.printed).toEqual(borneoTable.printed);
-  expect(saved.candidate).toMatchObject({ hpb: "1040000000", komponen_biaya: borneoTable });
-  expect(s.events().map((e) => e.summary)).toContain(`Nilai ${borneo.name} diperbarui`);
+  expect(saved.reviewed!.komponen_biaya!.printed).toEqual(karangTable.printed);
+  expect(saved.candidate).toMatchObject({ hpb: "2526485000", komponen_biaya: karangTable });
+  expect(s.events().map((e) => e.summary)).toContain(`Nilai ${karang.name} diperbarui`);
 });
 
 it("warns about each printed total more than Rp5 off the computed one, never at Rp5", async () => {
   const s = standardSession();
-  const borneo = s.formA5("vendor-borneo");
+  const karang = s.formA5("vendor-karang-bahari");
   const save = (domestic: string) => {
-    const current = s.formA5("vendor-borneo");
+    const current = s.formA5("vendor-karang-bahari");
     return confirmAsSaved(s.documents, current, {
       ...current.reviewed!,
-      komponen_biaya: withLine(borneoTable, "goods", 0, { domestic }),
+      komponen_biaya: withLine(karangTable, "goods", 0, { domestic }),
     });
   };
 
-  await save("430000005");
-  expect(s.formA5("vendor-borneo")).toMatchObject({
+  await save("577251005");
+  expect(s.formA5("vendor-karang-bahari")).toMatchObject({
     status: "CONFIRMED",
-    warnings: borneo.warnings,
-    reviewed: { hpb: "1040000005" },
+    warnings: karang.warnings,
+    reviewed: { hpb: "2526485005" },
   });
 
-  await save("430000006");
-  expect(s.formA5("vendor-borneo")).toMatchObject({
+  await save("577251006");
+  expect(s.formA5("vendor-karang-bahari")).toMatchObject({
     status: "CONFIRMED",
     acknowledged: true,
-    reviewed: { hpb: "1040000006" },
+    reviewed: { hpb: "2526485006" },
   });
-  expect(s.formA5("vendor-borneo").warnings).toEqual([
-    ...borneo.warnings,
-    "Biaya Total Biaya Material Langsung (Bahan Baku): tercetak Rp820.000.000, hasil hitung Rp820.000.006.",
-    "Biaya Dalam Negeri sub jumlah Barang: tercetak Rp520.000.000, hasil hitung Rp520.000.006.",
-    "Biaya Total sub jumlah Barang: tercetak Rp1.040.000.000, hasil hitung Rp1.040.000.006.",
-    "Biaya Dalam Negeri jumlah barang dan jasa: tercetak Rp632.000.000, hasil hitung Rp632.000.006.",
-    "Biaya Total jumlah barang dan jasa: tercetak Rp1.360.000.000, hasil hitung Rp1.360.000.006.",
-    "Jumlah Nilai Penawaran: tercetak Rp1.378.000.000, hasil hitung Rp1.378.000.006.",
+  expect(s.formA5("vendor-karang-bahari").warnings).toEqual([
+    ...karang.warnings,
+    "Biaya Total Bahan Baku / Material Langsung: tercetak Rp1.566.421.000, hasil hitung Rp1.566.421.006.",
+    "Biaya Dalam Negeri sub jumlah Barang: tercetak Rp848.898.960, hasil hitung Rp848.898.966.",
+    "Biaya Total sub jumlah Barang: tercetak Rp2.526.485.000, hasil hitung Rp2.526.485.006.",
+    "Biaya Dalam Negeri jumlah barang dan jasa: tercetak Rp1.574.006.188, hasil hitung Rp1.574.006.194.",
+    "Biaya Total jumlah barang dan jasa: tercetak Rp4.286.454.000, hasil hitung Rp4.286.454.006.",
+    "Jumlah Nilai Penawaran: tercetak Rp4.351.454.000, hasil hitung Rp4.351.454.006.",
   ]);
 });
 
 it("follows the table for HPB and HPJ and keeps every printed figure of it", async () => {
   const s = standardSession();
-  const borneo = s.formA5("vendor-borneo");
-  const printed = borneo.reviewed!.komponen_biaya!;
-  await confirmAsSaved(s.documents, borneo, { ...borneo.reviewed!, hpb: "1", hpj: "2" });
-  expect(s.formA5("vendor-borneo").reviewed).toMatchObject({
-    hpb: "1040000000",
-    hpj: "320000000",
+  const karang = s.formA5("vendor-karang-bahari");
+  const printed = karang.reviewed!.komponen_biaya!;
+  await confirmAsSaved(s.documents, karang, { ...karang.reviewed!, hpb: "1", hpj: "2" });
+  expect(s.formA5("vendor-karang-bahari").reviewed).toMatchObject({
+    hpb: "2526485000",
+    hpj: "1759969000",
   });
 
-  const current = s.formA5("vendor-borneo");
+  const current = s.formA5("vendor-karang-bahari");
   for (const komponen_biaya of [
     withLine(printed, "goods", 0, { total: "1" }),
     withLine(printed, "services", 1, { name: "Biaya lain" }),
@@ -549,32 +512,32 @@ it("follows the table for HPB and HPJ and keeps every printed figure of it", asy
     await expect(
       confirmAsSaved(s.documents, current, { ...current.reviewed!, komponen_biaya }),
     ).rejects.toThrow("Hanya Biaya Dalam Negeri dan Biaya Luar Negeri");
-  const nusa = s.formA5("vendor-nusa");
+  const rimba = s.formA5("vendor-rimba-arus");
   await expect(
-    confirmAsSaved(s.documents, nusa, { ...nusa.reviewed!, komponen_biaya: printed }),
+    confirmAsSaved(s.documents, rimba, { ...rimba.reviewed!, komponen_biaya: printed }),
   ).rejects.toThrow("Hanya Biaya Dalam Negeri dan Biaya Luar Negeri");
-  expect(s.formA5("vendor-borneo").revision).toBe(current.revision);
+  expect(s.formA5("vendor-karang-bahari").revision).toBe(current.revision);
 });
 
 it("rejects a negative Biaya Dalam Negeri or Biaya Luar Negeri", async () => {
   const s = standardSession();
-  const borneo = s.formA5("vendor-borneo");
-  const table = borneo.reviewed!.komponen_biaya!;
-  for (const change of [{ domestic: "-1" }, { foreign: "-430000000" }])
+  const karang = s.formA5("vendor-karang-bahari");
+  const table = karang.reviewed!.komponen_biaya!;
+  for (const change of [{ domestic: "-1" }, { foreign: "-577251000" }])
     await expect(
-      confirmAsSaved(s.documents, borneo, {
-        ...borneo.reviewed!,
+      confirmAsSaved(s.documents, karang, {
+        ...karang.reviewed!,
         komponen_biaya: withLine(table, "goods", 0, change),
       }),
     ).rejects.toThrow("non-negatif");
-  expect(s.formA5("vendor-borneo").revision).toBe(borneo.revision);
+  expect(s.formA5("vendor-karang-bahari").revision).toBe(karang.revision);
 });
 
 it("rejects Form A5 values carrying a field the form does not have", async () => {
   const s = standardSession();
-  const nusa = s.formA5("vendor-nusa");
+  const rimba = s.formA5("vendor-rimba-arus");
   await expect(
-    confirmAsSaved(s.documents, nusa, { ...nusa.reviewed!, vendor_name: "Lain" } as never),
+    confirmAsSaved(s.documents, rimba, { ...rimba.reviewed!, vendor_name: "Lain" } as never),
   ).rejects.toThrow();
-  expect(s.formA5("vendor-nusa").revision).toBe(nusa.revision);
+  expect(s.formA5("vendor-rimba-arus").revision).toBe(rimba.revision);
 });

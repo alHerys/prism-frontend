@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { FIRE, SYNTHETIC } from "./helpers/synthetic";
 
 test("history summary sticks beside activity, returns on upward scroll and stays readable on short screens", async ({
   page,
@@ -74,10 +75,14 @@ test("simplified sidebar and dashboard retain real continuation links", async ({
     await expect(navigation.locator(".sidebar-continuation")).toHaveCount(0);
     await page.getByRole("button", { name: "Perluas navigasi" }).click();
   }
-  await page
-    .getByRole("link", { name: "Lanjutkan Penggantian Jalur Pipa Terminal", exact: true })
-    .click();
-  await expect(page).toHaveURL(/\/pengadaan\/proc-terminal$/);
+  const continuation = page
+    .getByRole("region", { name: "Lanjutkan pengadaan", exact: true })
+    .getByRole("link", { name: /^Lanjutkan / })
+    .first();
+  const destination = (await continuation.getAttribute("href"))!;
+  expect(destination).toMatch(/^\/pengadaan\/[^/?]+$/);
+  await continuation.click();
+  await expect(page).toHaveURL(new RegExp(`${destination}$`));
   await expect(page.getByRole("navigation", { name: "Tahap pengadaan" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Evaluasi", exact: true })).toBeVisible();
 });
@@ -93,7 +98,12 @@ test("table header sorting and filter menu work with existing procurement data",
     }),
   ).toHaveCount(0);
   const panel = page.getByRole("region", { name: "Daftar pengadaan", exact: true });
-  await expect(panel.locator(".procurement-list-count")).toHaveText("3 pengadaan");
+  const counted = panel.locator(".procurement-list-count");
+  await expect(counted).toHaveText(/^\d+ pengadaan$/);
+  const total = parseInt(await counted.innerText());
+  // The synthetic Pengadaan and the Bank Data OE Pengadaan, on the first page of ten.
+  expect(total).toBeGreaterThan(SYNTHETIC.length);
+  const shown = Math.min(total, 10);
   const searchBounds = await panel
     .getByRole("textbox", { name: "Cari pengadaan", exact: true })
     .boundingBox();
@@ -105,7 +115,7 @@ test("table header sorting and filter menu work with existing procurement data",
     animations: "disabled",
   });
   const table = page.locator(".procurement-table");
-  await expect(table.locator("tbody tr")).toHaveCount(3);
+  await expect(table.locator("tbody tr")).toHaveCount(shown);
   await expect(page.locator(".table-toolbar").getByRole("combobox")).toHaveCount(0);
   await expect(page.getByText(/^Menampilkan .*pengadaan$/)).toHaveCount(0);
   await table.getByRole("button", { name: "Vendor", exact: true }).click();
@@ -113,12 +123,12 @@ test("table header sorting and filter menu work with existing procurement data",
   await expect(table.locator("tbody tr").first().locator("td").nth(1)).toHaveText("0 vendor");
   await table.getByRole("button", { name: "Vendor", exact: true }).click();
   await expect(table.locator('thead th[aria-sort="descending"]')).toHaveText("Vendor");
-  await expect(table.locator("tbody tr").first().locator("td").nth(1)).toHaveText("2 vendor");
+  await expect(table.locator("tbody tr").first().locator("td").nth(1)).toHaveText("6 vendor");
   await expect(table.locator(".table-sort svg")).toHaveCount(1);
   await table.getByRole("button", { name: "Pengadaan", exact: true }).click();
   await expect(table.locator('thead th[aria-sort="ascending"]')).toHaveText("Pengadaan");
   const names = await table.locator("tbody .procurement-name a").allInnerTexts();
-  expect(names).toHaveLength(3);
+  expect(names).toHaveLength(shown);
   expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, "id")));
   const trigger = page.getByRole("button", { name: "Urutkan pengadaan", exact: true });
   await trigger.click();
@@ -131,9 +141,7 @@ test("table header sorting and filter menu work with existing procurement data",
   await expect(menu.getByRole("radio", { name: "Perlu ditinjau", exact: true })).toHaveCount(0);
   await menu.getByRole("radio", { name: "Jumlah vendor", exact: true }).check();
   await expect(menu.getByRole("radio", { name: "Jumlah vendor", exact: true })).toBeChecked();
-  await expect(
-    table.getByRole("link", { name: "Penggantian Jalur Pipa Terminal", exact: true }),
-  ).toBeVisible();
+  await expect(table.getByRole("link", { name: FIRE.name, exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
   await expect(trigger).toBeFocused();

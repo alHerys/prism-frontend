@@ -13,7 +13,7 @@ import {
   removeOwnerEstimate,
   removeVendorDocument,
 } from "./documents/documents";
-import { setPreferences, confirmPreferences, evaluateHEA } from "./evaluations/hea";
+import { setPreferences, confirmPreferences, evaluateHEA, refreshHEA } from "./evaluations/hea";
 import {
   selectGroup,
   reviewPairs,
@@ -48,10 +48,13 @@ export function createLocalServices(store: LocalStore, extraction?: A5Extraction
   const assets = createIntakeAssets();
   const ownerEstimate = createOwnerEstimateAdapter(store);
   const offerSpreadsheet = createOfferSpreadsheetAdapter(store);
+  const recalculateHEA = (procurementId: string) => {
+    refreshHEA(store, procurementId);
+  };
   const intake = {
     store: createIntakeStore(),
     assets,
-    publication: createA5Publication(store),
+    publication: createA5Publication(store, recalculateHEA),
     extraction: extraction ?? createA5Intelligence(import.meta.env.VITE_DOCUMENT_API_URL || "/api"),
   };
   const processing: DocumentProcessing = {
@@ -69,17 +72,23 @@ export function createLocalServices(store: LocalStore, extraction?: A5Extraction
   const procurementGateway: ProcurementGateway = {
     createProcurement: (...args: Parameters<ProcurementGateway["createProcurement"]>) =>
       createProcurement(store, ...args),
-    addVendor: (...args: Parameters<ProcurementGateway["addVendor"]>) => addVendor(store, ...args),
+    addVendor: (...args: Parameters<ProcurementGateway["addVendor"]>) =>
+      addVendor(store, ...args, recalculateHEA),
   };
   const documentsGateway: DocumentsGateway = {
     removeOwnerEstimate: (...args) => removeOwnerEstimate(store, ...args),
-    removeVendorDocument: (...args) => removeVendorDocument(store, ...args),
+    removeVendorDocument: (...args) =>
+      removeVendorDocument(store, ...args, () => recalculateHEA(args[0])),
     uploadDocument: async (input) =>
       toDocument(await uploadRegisteredDocument(store, toLocalUpload(input))),
     reviewDocument: async (...args: Parameters<DocumentsGateway["reviewDocument"]>) =>
       toDocument(await reviewDocument(store, ...args)),
-    confirmDocument: async (...args: Parameters<DocumentsGateway["confirmDocument"]>) =>
-      toDocument(await confirmDocument(store, ...args)),
+    confirmDocument: async (id, expectedRevision, acknowledged) =>
+      toDocument(
+        await confirmDocument(store, id, expectedRevision, acknowledged, (d) => {
+          if (d.kind === "FORM_A5") recalculateHEA(d.procurementId);
+        }),
+      ),
   };
   const heaGateway: HEAGateway = {
     setPreferences: (...args: Parameters<HEAGateway["setPreferences"]>) =>

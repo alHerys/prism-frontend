@@ -8,7 +8,7 @@ function setup() {
   const runtime = createLocalRuntime(true, true);
   const oe = currentOwnerEstimate(
     runtime.documents.queries.getSnapshot().documents,
-    "proc-showcase",
+    "proc-pipa-penyalur",
   )!;
   const input = {
     procurementId: oe.procurementId,
@@ -86,14 +86,13 @@ it("rejects duplicate, unsupported, stale and cross-procurement replacement comm
     [{ ...input, replacement: undefined }, "OWNER_ESTIMATE_EXISTS"],
     [{ ...input, sourceId: "unknown" }, "UNSUPPORTED"],
     [{ ...input, replacement: { id: oe.id, revision: 999 } }, "STALE_REVISION"],
-    [{ ...input, procurementId: "proc-terminal" }, "STALE_REVISION"],
+    [{ ...input, procurementId: "proc-dermaga" }, "STALE_REVISION"],
     [
       {
         ...input,
         kind: "FORM_A5" as const,
-        sourceId: "a5-nusa",
-        procurementId: "proc-terminal",
-        vendorId: "vendor-nusa",
+        sourceId: "a5-tanjung-arus",
+        vendorId: "vendor-tanjung-arus",
       },
       "WRONG_KIND",
     ],
@@ -147,13 +146,14 @@ it("keeps the current OE when file processing fails and supports the first uploa
   expect(runtime.documents.queries.getSnapshot()).toBe(before);
   expect(currentOwnerEstimate(before.documents, oe.procurementId)).toEqual(oe);
   const first = await runtime.documents.gateway.uploadDocument({
-    procurementId: "proc-tank",
-    sourceId: "oe-terminal",
+    procurementId: "proc-tangki-timbun",
+    sourceId: oe.sourceId,
     kind: "OE",
     name: "OE pertama.xlsx",
   });
   expect(
-    currentOwnerEstimate(runtime.documents.queries.getSnapshot().documents, "proc-tank")?.id,
+    currentOwnerEstimate(runtime.documents.queries.getSnapshot().documents, "proc-tangki-timbun")
+      ?.id,
   ).toBe(first.id);
 });
 
@@ -161,9 +161,13 @@ it("records the actual addition time for new vendors without inventing legacy ti
   vi.useFakeTimers();
   try {
     vi.setSystemTime(new Date("2026-10-12T10:00:00Z"));
-    const runtime = createLocalRuntime();
-    expect(runtime.procurement.queries.getSnapshot().vendors[0].createdAt).toBeUndefined();
-    const vendor = await runtime.procurement.gateway.addVendor("proc-terminal", "Vendor Baru");
+    const runtime = createLocalRuntime(true, true);
+    expect(
+      runtime.procurement.queries
+        .getSnapshot()
+        .vendors.find((vendor) => vendor.id === "vendor-karang-bahari")!.createdAt,
+    ).toBeUndefined();
+    const vendor = await runtime.procurement.gateway.addVendor("proc-dermaga", "Vendor Baru");
     expect(vendor.createdAt).toBe("2026-10-12T10:00:00.000Z");
   } finally {
     vi.useRealTimers();

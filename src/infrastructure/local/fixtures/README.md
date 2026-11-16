@@ -1,40 +1,76 @@
-# Berkas dan skenario frontend
+# Berkas dan data mode standar
 
-Seluruh berkas dalam `public/files/` dibuat independen untuk pengujian frontend.
-Tidak ada data Pertamina, tanda tangan asli, atau dokumen internal yang digunakan.
-Nama penyedia, dokumen, serta nilai merupakan data sintetis. Hash berkas terdaftar
-memilih kandidat dan hasil skenario yang telah disiapkan; hasil finansial untuk
-berkas ini tidak dihitung dari isinya. Batas ini khusus fixture: aplikasi juga
-memiliki parser XLSX lokal, ekstraksi Form A5 eksperimental melalui backend, dan
-kalkulasi HEA lokal pada mode Pertamina. Keterangan ini merupakan dokumentasi
-pengembang, bukan label pada UI atau laporan.
+Mode standar memuat lima Pengadaan sintetis dan satu Pengadaan Bank Data OE. Seluruh berkas dalam
+`public/files/` dibuat untuk pengujian frontend. Keterangan ini merupakan dokumentasi pengembang,
+bukan label pada UI atau laporan.
 
-## Sumber
+## Data sintetis
 
-- `a5-nusa`: HPB 1.000.000.000; HPJ 300.000.000; KNB 25.000.000; TKDN 40%/30%.
-- `a5-borneo`: HPB 1.040.000.000; HPJ 320.000.000; KNB 18.000.000; TKDN 50%/35%.
-- `oe-terminal`, `bid-nusa`, `bid-borneo`: pipa baja, pemasangan pipa dan katup gate;
-  harga satuan serta lokasi sheet/sel dicatat dalam registri.
-- Volume (`volume` pada baris OE di `file-registry.json`): `pipe` 120 m, `install` 120 m, `valve` 4 unit.
-  Hanya dipakai agar ekspor Excel Harga Timpang dapat menampilkan Volume dan Jumlah Harga;
-  nilainya data sintetis dan tidak dibaca dari isi berkas.
-- `history-2024`–`history-2026`: pengecatan tangki, m², harga 85.000/90.000/95.000.
+`synthetic/data.ts` adalah satu sumber untuk kelima Pengadaan: Vendor, Form A5 dengan Komponen
+Biaya, Preferensi yang sudah dikonfirmasi, gaya dokumen tiap Vendor, serta OE dan Penawaran. Seed
+mode standar dan pembuat berkas sama-sama membaca modul ini.
 
-Fixture peringatan Borneo meminta pemeriksaan TKDN jasa; penawaran Borneo mempunyai
-dua kelompok harga untuk pengujian pemilihan eksplisit. Referensi 2024 sendiri
-merupakan skenario pengamatan tunggal/data tidak memadai.
+| Pengadaan | Vendor | Keadaan dan kasus khusus |
+| --- | --- | --- |
+| `proc-pipa-penyalur` Penggantian Pipa Penyalur BBM Terminal | 4 | Hasil Evaluasi HEA; OE dan Penawaran sekitar 250 baris dalam Bab I–IV; Harga Timpang tiap Vendor dengan Komponen Item tepat 110% OE, Rp1.000 di atasnya, dan penawaran Rp0 yang sah. |
+| `proc-tangki-timbun` Pemeliharaan Tangki Timbun | 3 | Hasil Evaluasi HEA; dua Vendor Seri (HPB + HPJ + KNB sama, tanpa Preferensi); TKDN Barang 24,9%. |
+| `proc-genset` Pengadaan dan Pemasangan Genset | 2 | Hasil Evaluasi HEA; HPJ Rp0; satu Form A5 tanpa tabel Komponen Biaya. |
+| `proc-proteksi-kebakaran` Perbaikan Sistem Proteksi Kebakaran | 6 | Hasil Evaluasi HEA; dua nama Vendor panjang; TKDN Jasa tepat 30%; satu Form A5 dengan selisih total cetak Rp10.000 yang sudah diakui. |
+| `proc-dermaga` Perbaikan Dermaga dan Pengecatan | 2 | Masih berjalan: Form A5, OE, dan Penawaran sudah diunggah tetapi belum direview, tanpa Preferensi dan tanpa Hasil Evaluasi. |
 
-## Regenerasi
+- Hasil baca Form A5 CV Lumut Samudra Catindo memberi TKDN Jasa 21,6%, padahal berkasnya mencetak
+  31,6% (`misread` di modul data), jadi Evaluator harus mengoreksinya.
+- Baris OE Pengadaan pipa penyalur ada di `synthetic/works.ts`: Kelompok Pekerjaan, Item Pekerjaan
+  bernomor, dan Keterangan Pekerjaan tanpa harga. Harga satuan dibuat dari angka dasar dengan
+  sebaran tetap (pembangkit acak ber-seed), jadi selalu sama. Harga satuan tiap Vendor dibuat dengan
+  cara yang sama terhadap OE; kasus khusus ditetapkan langsung. Baris OE Pengadaan dermaga ada di
+  `synthetic/works-jetty.ts`, dengan susunan yang sama.
+- HPB dan HPJ Form A5 Vendor yang punya Penawaran adalah Jumlah Harga Material dan Jasa
+  Penawarannya.
+- `synthetic/form-a5.ts` memberi angka tercetak dan hasil baca Form A5. `synthetic/price-files.ts`
+  menentukan letak tiap baris di lembar rincian, baris dan sumber yang dicatat untuk tiap berkas,
+  serta Pasangan Item berdasarkan nomor Item Pekerjaan yang sama di OE dan Penawaran.
+  `synthetic/price-sheets.ts` memberi hasil baca lembar rincian yang sama dengan pembaca XLSX
+  aplikasi.
+- `file-registry.json` memetakan SHA-256 tiap berkas ke dokumennya. Untuk OE dan Penawaran sintetis
+  hanya nama dan SHA-256 yang disimpan; baris dan sumbernya digabungkan dari modul data oleh
+  `registry.ts`.
+- Seed (`synthetic/seed.ts`) mengonfirmasi Form A5, Preferensi, OE, Penawaran, dan Pasangan Item,
+  lalu menghitung HEA, Peringkat Vendor, dan Harga Timpang dengan kalkulator yang sama dengan mode
+  Pertamina. Tidak ada angka hasil yang disimpan.
+- `scripts/hea-oracle.py` dan `scripts/price-deviation-oracle.py` menghitung HEA serta ringkasan
+  Harga Timpang per Bab dengan Python Decimal; tes memakai angkanya.
 
-Jalankan `scripts/generate-pdf-fixtures.py` dengan Python bundled yang menyediakan
-reportlab, lalu `scripts/generate-workbook-fixtures.mjs` dengan Node bundled dan
-`@oai/artifact-tool`. Script kedua menulis enam workbook dan memperbarui SHA-256
-seluruh delapan berkas dalam `file-registry.json`. File hasil inspeksi `.inspect.ndjson`
-adalah keluaran alat dan tidak perlu disimpan dalam aset publik.
+## Bank Data OE
 
-Regenerasi workbook dapat mengubah hash. Commit berkas dan registri bersama;
-fingerprint yang tidak cocok ditolak oleh layanan upload. Tidak ada fallback nama
-berkas atau hasil finansial untuk nilai bebas di luar skenario.
+`proc-tank` (Pengecatan Tangki Penyimpanan) memuat tiga OE historis, `history-2024`–`history-2026`:
+pengecatan tangki, m², harga 85.000/90.000/95.000. Referensi 2024 sendiri merupakan skenario
+pengamatan tunggal/data tidak memadai. Seed menerbitkan ketiganya, menandai kesebandingannya, lalu
+menyiapkan statistik dan Bantuan Estimasi. Berkas OE historis tidak dibuat ulang oleh pembuat berkas
+sintetis; berkasnya tetap seperti yang tersimpan.
+
+## Batas data publik
+
+Repo frontend bersifat publik. Nama Pengadaan, nama dan alamat Vendor, penanda tangan, uraian
+pekerjaan, dan semua angka dikarang. Tidak ada yang diambil, disalin, atau diturunkan dari dokumen
+internal; mengubah sedikit data asli tetap menjadikannya data rahasia. Yang meniru dokumen yang
+diterima Evaluator hanya bentuknya: tata letak dan warna Form A5, OE, dan Penawaran, susunan Bab
+I–IV dan penomoran Item Pekerjaan, format angka, skala rupiah, dan pola TKDN. Pemilik pekerjaan
+memakai nama netral "PT Contoh Energi Niaga". Logo, meterai elektronik, dan tanda tangan digital
+tidak ditiru; kolom Meterai hanya kotak abu-abu. Jenis pekerjaan Pengadaan asli dan metode
+perkiraan internal pada OE asli tidak dipakai.
+
+## Membuat ulang berkas
+
+`npm run fixtures:synthetic` menulis ulang semua Form A5 PDF (pdf-lib) serta OE dan Penawaran XLSX
+(ExcelJS) ke `public/files/` dan memperbarui entri serta SHA-256-nya di `file-registry.json`.
+Tanggal, metadata, dan cap waktu zip tetap, jadi data yang sama selalu memberi sidik yang sama.
+Jumlah Harga, SUBTOTAL, dan Rekapitulasi ditulis sebagai rumus beserta nilai tersimpannya, agar
+pembaca XLSX aplikasi membaca angka yang benar. Tidak ada baris persentil.
+
+Ubah data hanya di modul data sintetis, jalankan perintah itu, lalu commit berkas dan registri
+bersama. Fingerprint yang tidak cocok ditolak oleh layanan upload. Tidak ada fallback nama berkas
+atau hasil finansial untuk nilai bebas di luar daftar berkas.
 
 ## Ekspor
 

@@ -1,7 +1,7 @@
 import type { BinarySource } from "../../../shared/kernel/binary-source";
 import type { DocumentKind } from "../../../modules/documents/domain/models";
 
-import registry from "../fixtures/file-registry.json";
+import { registry } from "../fixtures/registry";
 export async function recognizeFile(file: BinarySource, kind: DocumentKind) {
   const extension = kind === "FORM_A5" ? ".pdf" : ".xlsx";
   if (!file.name.toLowerCase().endsWith(extension))

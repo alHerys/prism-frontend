@@ -2,11 +2,15 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import JSZip from "jszip";
+import { PIPELINE } from "./helpers/synthetic";
 
-const cell = (page: Page, row = 14, field = "material") =>
+// Rows of the Rincian OE sheet: 12 is Item Pekerjaan 1.1.1 (Jasa only), 13 is 1.1.2 with the
+// Keterangan Pekerjaan on 14, 22 is 1.3.1 (Material and Jasa), 38 is SUBTOTAL BAB I and 263 TOTAL.
+const cell = (page: Page, row = 22, field = "material") =>
   page.locator(`.oe-spreadsheet [data-source-row="${row}"] [data-field="${field}"]`);
+const editorLabel = "Jumlah Harga Material 1.3.1";
 async function open(page: Page) {
-  await page.goto("/pengadaan/proc-showcase?tab=ringkasan");
+  await page.goto(`/pengadaan/${PIPELINE.id}?tab=ringkasan`);
   await page
     .locator(".owner-estimate-document")
     .getByRole("link", { name: "Lihat", exact: true })
@@ -15,11 +19,11 @@ async function open(page: Page) {
 }
 async function change(page: Page, value: string) {
   await cell(page).dblclick();
-  const editor = page.getByLabel("Jumlah Harga Material 1.2", { exact: true });
+  const editor = page.getByLabel(editorLabel, { exact: true });
   await editor.fill(value);
   await editor.press("Tab");
 }
-const file = () => readFile("public/files/OE-Terminal.xlsx");
+const file = () => readFile(`public/files/${PIPELINE.oe}`);
 
 test("read-only spreadsheet keeps hierarchy, blank values, combined total and header-only sticky layout", async ({
   page,
@@ -35,22 +39,22 @@ test("read-only spreadsheet keeps hierarchy, blank values, combined total and he
   await expect(
     page.getByRole("columnheader", { name: "Uraian Pekerjaan", exact: true }),
   ).toHaveAttribute("colspan", "2");
-  await expect(cell(page, 14, "description")).toHaveAttribute("colspan", "2");
-  await expect(cell(page, 15, "description")).toHaveAttribute("colspan", "1");
-  const marker = page.locator('[data-source-row="15"] .oe-marker');
-  await expect(marker).toHaveText("-");
+  await expect(cell(page, 13, "description")).toHaveAttribute("colspan", "2");
+  await expect(cell(page, 14, "description")).toHaveAttribute("colspan", "1");
+  const marker = page.locator('[data-source-row="14"] .oe-marker');
+  await expect(marker).toHaveText("");
   await expect(marker).toHaveAttribute("aria-readonly", "true");
   expect((await marker.boundingBox())!.width).toBeCloseTo(64, 0);
-  await expect(cell(page, 19, "description")).toHaveCSS("text-align", "center");
-  await expect(cell(page, 19, "description")).toHaveAttribute("colspan", "2");
-  await expect(cell(page, 25, "description")).toHaveAttribute("colspan", "4");
-  await expect(cell(page, 15, "description").locator(".oe-cell-content")).toHaveCSS(
+  await expect(cell(page, 38, "description")).toHaveCSS("text-align", "center");
+  await expect(cell(page, 38, "description")).toHaveAttribute("colspan", "2");
+  await expect(cell(page, 263, "description")).toHaveText("TOTAL");
+  await expect(cell(page, 263, "material")).toContainText("Rp 3.892.859.800");
+  await expect(cell(page, 14, "description").locator(".oe-cell-content")).toHaveCSS(
     "padding-inline-start",
     "0px",
   );
-  await expect(cell(page, 13)).toHaveText("");
-  await expect(cell(page, 21, "services")).toContainText("Rp 0");
-  await expect(cell(page, 24, "combined")).toHaveAttribute("colspan", "2");
+  await expect(cell(page, 12)).toHaveText("");
+  await expect(cell(page, 12, "services")).toContainText("Rp 18.200.300");
   await expect(page.getByRole("treegrid")).not.toContainText("Harga Satuan");
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: info.outputPath("oe-view.png"), fullPage: false });
@@ -70,22 +74,24 @@ test("read-only spreadsheet keeps hierarchy, blank values, combined total and he
   const offset = await scroll.evaluate((el) => el.scrollLeft);
   expect(offset).toBeGreaterThan(0);
   expect(start!.x - end!.x).toBeCloseTo(offset, 0);
-  await expect(cell(page, 14, "description")).not.toHaveCSS("position", "sticky");
-  await expect(page.locator('[data-source-row="14"] .oe-no')).not.toHaveCSS("position", "sticky");
+  await expect(cell(page, 13, "description")).not.toHaveCSS("position", "sticky");
+  await expect(page.locator('[data-source-row="13"] .oe-no')).not.toHaveCSS("position", "sticky");
   await scroll.evaluate((el) => {
     el.scrollLeft = el.scrollWidth;
+    el.scrollTop = 0;
   });
-  await expect(cell(page, 21, "services")).toBeInViewport();
+  await expect(cell(page, 12, "services")).toBeInViewport();
   expect(Math.abs(start!.y - end!.y)).toBeLessThan(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await expect(page.getByRole("button", { name: /Buka Semua|Tutup Semua/ })).toHaveCount(0);
   await expect(page.locator(".oe-expand, .oe-tree-actions")).toHaveCount(0);
-  await expect(page.locator(".oe-spreadsheet tbody tr")).toHaveCount(14);
+  await expect(page.locator(".oe-spreadsheet tbody tr")).toHaveCount(254);
   await expect(cell(page)).toBeAttached();
-  await expect(cell(page, 19, "services")).toBeAttached();
-  await page.getByLabel("Cari nomor atau uraian pekerjaan").fill("perlindungan");
-  await expect(cell(page, 14, "description")).toContainText("pipa baja 4 inci");
-  await expect(cell(page, 15, "description")).toContainText("perlindungan");
+  await expect(cell(page, 38, "services")).toBeAttached();
+  // A Keterangan Pekerjaan found by search keeps its Item Pekerjaan.
+  await page.getByLabel("Cari nomor atau uraian pekerjaan").fill("rangkap");
+  await expect(cell(page, 13, "description")).toContainText("Pembuatan gambar kerja");
+  await expect(cell(page, 14, "description")).toContainText("rangkap");
   await page.getByLabel("Cari nomor atau uraian pekerjaan").fill("tidak cocok");
   await expect(page.getByText("Tidak ada baris sesuai pencarian.")).toBeVisible();
   expect(errors).toEqual([]);
@@ -98,17 +104,17 @@ test("keyboard edits, hidden drafts, undo and all three dirty-leave choices work
   await page.getByRole("button", { name: "Edit OE", exact: true }).click();
   await cell(page).focus();
   await page.keyboard.press("Enter");
-  await page.getByLabel("Jumlah Harga Material 1.2", { exact: true }).fill("300.000");
+  await page.getByLabel(editorLabel, { exact: true }).fill("300.000");
   await page.keyboard.press("Escape");
-  await expect(cell(page)).toContainText("200.000");
+  await expect(cell(page)).toContainText("37.826.300");
   await expect(page.getByRole("button", { name: "Simpan Perubahan", exact: true })).toHaveCount(0);
   await change(page, "300.000,123456789");
-  await expect(cell(page, 14, "services")).toBeFocused();
+  await expect(cell(page, 22, "services")).toBeFocused();
   await page.keyboard.press("Shift+Tab");
   await expect(cell(page)).toBeFocused();
   await page.keyboard.press("Enter");
   await page.keyboard.press("Enter");
-  await expect(cell(page, 15)).toBeFocused();
+  await expect(cell(page, 23)).toBeFocused();
   await expect(cell(page)).toHaveAttribute("data-changed", "true");
   await page.getByRole("button", { name: "Keluar Mode Edit", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Perubahan belum disimpan" });
@@ -121,7 +127,7 @@ test("keyboard edits, hidden drafts, undo and all three dirty-leave choices work
   await page.getByRole("button", { name: "Keluar Mode Edit", exact: true }).click();
   await dialog.getByRole("button", { name: "Buang Perubahan", exact: true }).click();
   await expect(page.getByRole("button", { name: "Edit OE", exact: true })).toBeVisible();
-  await expect(cell(page)).toContainText("200.000");
+  await expect(cell(page)).toContainText("37.826.300");
   await page.getByRole("button", { name: "Edit OE", exact: true }).click();
   await change(page, "300.000,123456789");
   await page.getByRole("button", { name: "Kembali ke pengadaan", exact: true }).click();
@@ -133,7 +139,7 @@ test("keyboard edits, hidden drafts, undo and all three dirty-leave choices work
     .click();
   await expect(cell(page)).toContainText("300.000");
   await expect(page.getByRole("button", { name: "Konfirmasi Data", exact: true })).toHaveCount(0);
-  await expect(cell(page, 24, "combined")).toContainText("1.275.000");
+  await expect(cell(page, 38)).toContainText("Rp 184.180.400");
   await expect(page.getByRole("treegrid").locator("input,textarea")).toHaveCount(0);
 });
 
@@ -145,11 +151,11 @@ test("invalid hidden values reopen and focus the cell without losing the draft",
   await change(page, "-1");
   await page.getByLabel("Cari nomor atau uraian pekerjaan").fill("tidak cocok");
   await page.getByRole("button", { name: "Simpan Perubahan", exact: true }).click();
-  const input = page.getByLabel("Jumlah Harga Material 1.2", { exact: true });
+  const input = page.getByLabel(editorLabel, { exact: true });
   await expect(input).toBeFocused();
   await expect(input).toHaveValue("-1");
   await expect(input).toHaveAttribute("aria-invalid", "true");
-  await input.fill("200.000");
+  await input.fill("37.826.300");
   await input.press("Tab");
   await page.getByRole("button", { name: "Keluar Mode Edit", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -160,7 +166,7 @@ test("actual upload chooses between detail sheets before replacement and confirm
 }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto("/pengadaan/proc-showcase?tab=ringkasan");
+  await page.goto(`/pengadaan/${PIPELINE.id}?tab=ringkasan`);
   await page.getByRole("button", { name: "Ganti OE", exact: true }).click();
   const upload = page.getByLabel("Pilih berkas OE terbaru", { exact: true });
   await upload.setInputFiles({
@@ -174,10 +180,7 @@ test("actual upload chooses between detail sheets before replacement and confirm
   const rel = await zip.file("xl/_rels/workbook.xml.rels")!.async("string");
   zip.file(
     "xl/workbook.xml",
-    wb.replace(
-      "</x:sheets>",
-      '<x:sheet name="Pilihan kedua" sheetId="3" r:id="rIdExtra" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"/></x:sheets>',
-    ),
+    wb.replace("</sheets>", '<sheet name="Pilihan kedua" sheetId="3" r:id="rIdExtra"/></sheets>'),
   );
   zip.file(
     "xl/_rels/workbook.xml.rels",
@@ -187,19 +190,14 @@ test("actual upload chooses between detail sheets before replacement and confirm
     ),
   );
   const longCode = "2.1.3.1.12345678901234567890";
-  let detail = (await zip.file("xl/worksheets/sheet2.xml")!.async("string")).replace(
-    "<x:v>200000</x:v>",
-    "<x:v>300000</x:v>",
-  );
-  detail = detail
-    .replace(
-      /(<x:c[^>]*r="B15"[^>]*><x:v>)-(<\/x:v>)/,
-      (_, prefix, suffix) => `${prefix}1.2.1${suffix}`,
-    )
-    .replace(
-      /(<x:c[^>]*r="B17"[^>]*><x:v>)-(<\/x:v>)/,
-      (_, prefix, suffix) => `${prefix}${longCode}${suffix}`,
-    );
+  // Item 1.3.1 gets another Material price; the Keterangan Pekerjaan on rows 14 and 30 get codes.
+  const inline = (cell: string, text: string) =>
+    `<c r="${cell}" t="inlineStr"><is><t>${text}</t></is></c>`;
+  const detail = (await zip.file("xl/worksheets/sheet2.xml")!.async("string"))
+    .replace(/<c r="G22"([^>]*)><v>37826300<\/v>/, '<c r="G22"$1><v>300000</v>')
+    .replace(/(<c r="I22"[^>]*><f>[^<]*<\/f>)<v>37826300<\/v>/, "$1<v>300000</v>")
+    .replace(/<c r="B14"[^>]*\/>/, inline("B14", "1.2.1"))
+    .replace(/<c r="B30"[^>]*\/>/, inline("B30", longCode));
   zip.file("xl/worksheets/sheet3.xml", detail);
   await upload.setInputFiles({
     name: "OE Pilihan.xlsx",
@@ -209,24 +207,24 @@ test("actual upload chooses between detail sheets before replacement and confirm
   await expect(
     page.getByText("Pilih tabel detail dari OE Pilihan.xlsx", { exact: true }),
   ).toBeVisible();
-  await expect(page.locator(".owner-estimate-document")).toContainText("OE-Terminal.xlsx");
+  await expect(page.locator(".owner-estimate-document")).toContainText(PIPELINE.oe);
   await page.getByLabel("Pilih tabel detail dari OE Pilihan.xlsx").selectOption("Pilihan kedua");
   await page.getByRole("button", { name: "Gunakan Tabel", exact: true }).click();
   await expect(page.getByRole("treegrid")).toBeVisible();
   await expect(cell(page)).toContainText("300.000");
-  await expect(page.locator('[data-source-row="15"] .oe-no')).toHaveText("");
-  await expect(page.locator('[data-source-row="15"] .oe-marker')).toHaveText("1.2.1");
-  await expect(page.locator('[data-source-row="17"] .oe-marker')).toHaveText(longCode);
-  const childCode = page.locator('[data-source-row="17"] .oe-marker');
+  await expect(page.locator('[data-source-row="14"] .oe-no')).toHaveText("");
+  await expect(page.locator('[data-source-row="14"] .oe-marker')).toHaveText("1.2.1");
+  await expect(page.locator('[data-source-row="30"] .oe-marker')).toHaveText(longCode);
+  const childCode = page.locator('[data-source-row="30"] .oe-marker');
   await expect(childCode).toHaveCSS("font-size", "14px");
   expect(await childCode.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await page.getByRole("button", { name: "Edit OE", exact: true }).click();
-  await cell(page, 15, "description").focus();
+  await cell(page, 14, "description").focus();
   await page.keyboard.press("Tab");
-  await expect(cell(page, 15, "material")).toBeFocused();
+  await expect(cell(page, 14, "material")).toBeFocused();
   await page.getByRole("button", { name: "Keluar Mode Edit", exact: true }).click();
   await page.getByLabel("Cari nomor atau uraian pekerjaan").fill("2.1.3.1");
-  await expect(page.locator('[data-source-row="17"] .oe-marker')).toHaveText(longCode);
+  await expect(page.locator('[data-source-row="30"] .oe-marker')).toHaveText(longCode);
   await page.getByRole("button", { name: "Hapus pencarian OE", exact: true }).click();
   const source = page.getByRole("link", { name: "Buka berkas asli", exact: true });
   const url = await source.getAttribute("href");

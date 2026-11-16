@@ -90,7 +90,7 @@ it("preserves uploaded snapshot field order and historical document field omissi
       delay: async () => {},
       processing: {
         process: async (_file, kind) => ({
-          id: kind === "HISTORICAL_OE" ? "history-2024" : "a5-nusa",
+          id: kind === "HISTORICAL_OE" ? "history-2024" : "a5-karang-bahari",
           name: "Source",
           path: "/source",
           kind,
@@ -105,7 +105,7 @@ it("preserves uploaded snapshot field order and historical document field omissi
     number: "T-1",
     functionName: "Maintenance",
   });
-  const vendor = await application.procurement.commands.addVendor(procurement.id, "Nusa");
+  const vendor = await application.procurement.commands.addVendor(procurement.id, "Karang Bahari");
   const file = { name: "Original.pdf", size: 1, arrayBuffer: async () => new ArrayBuffer(1) };
   const document = await application.documents.commands.upload(
     { file, procurementId: procurement.id, kind: "FORM_A5", vendorId: vendor.id },
@@ -128,7 +128,7 @@ it("preserves uploaded snapshot field order and historical document field omissi
     "name",
     "id",
   ]);
-  expect(inputs.documents[0].fixtureId).toBe("a5-nusa");
+  expect(inputs.documents[0].fixtureId).toBe("a5-karang-bahari");
   expect(inputs.documents[0]).not.toHaveProperty("sourceId");
   const historical = await application.documents.commands.upload(
     { file, procurementId: procurement.id, kind: "HISTORICAL_OE" },

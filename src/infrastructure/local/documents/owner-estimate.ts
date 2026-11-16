@@ -13,7 +13,7 @@ import { copy, DomainError } from "../../../shared/kernel/validation";
 import type { LocalStore } from "../state/store";
 import { toDocument } from "./document-mapping";
 import type { DocumentSource } from "../../../modules/documents/application/ports";
-import registry from "../fixtures/file-registry.json";
+import { registry } from "../fixtures/registry";
 import { makeDocument } from "./documents";
 import type { SpreadsheetLifecycle } from "./spreadsheet-lifecycle";
 

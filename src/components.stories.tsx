@@ -105,7 +105,7 @@ function FormExample() {
         <CurrencyInput id="story-amount" value={amount} onValueChange={setAmount} />
       </Field>
       <Field label="Nama vendor" htmlFor="story-vendor" help="Data vendor sudah dikonfirmasi.">
-        <input id="story-vendor" disabled value="PT Nusa Teknik" readOnly />
+        <input id="story-vendor" disabled value="PT Tanjung Arus Pipindo" readOnly />
       </Field>
     </div>
   );
@@ -217,8 +217,8 @@ function TableExample() {
 }
 export const TabelDanFilter: Story = { render: () => <TableExample /> };
 const offers = [
-  { vendor: "PT Nusa Teknik Mandiri", total: "Rp1.400.000.000" },
-  { vendor: "PT Borneo Karya Utama", total: "Rp987.650.000" },
+  { vendor: "PT Tanjung Arus Pipindo", total: "Rp1.400.000.000" },
+  { vendor: "PT Selat Baruna Konstruksi", total: "Rp987.650.000" },
   { vendor: "CV Mahakam Jaya", total: "Rp12.500.000" },
 ];
 export const TabelRupiah: Story = {
@@ -301,7 +301,7 @@ export const BuktiSumber: Story = {
     <SourcePanel title="Jejak sumber">
       <div className="paper">
         <div className="paper-header">
-          <h3>Form A5 — PT Nusa Teknik</h3>
+          <h3>Form A5 — PT Tanjung Arus Pipindo</h3>
           <small>Halaman 1 · Tabel komponen biaya</small>
         </div>
         <dl>

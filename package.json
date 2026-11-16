@@ -21,6 +21,7 @@
     "test:desktop:update": "playwright test --config playwright/desktop.config.ts --update-snapshots",
     "test:storybook:browser": "playwright test --config playwright/storybook.config.ts",
     "fixtures:prepare": "node scripts/prepare-fixtures.mjs",
+    "fixtures:synthetic": "vite-node scripts/generate-synthetic-files.ts",
     "test:local-regression": "playwright test --config playwright/local.config.ts",
     "test:procurement": "playwright test --config playwright/procurement.config.ts",
     "test:review": "playwright test --config playwright/review.config.ts",

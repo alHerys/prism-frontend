@@ -7,7 +7,7 @@ it("removes the active OE without deleting source evidence or changing existing 
   const runtime = createLocalRuntime(true, true);
   const oe = currentOwnerEstimate(
     runtime.documents.queries.getSnapshot().documents,
-    "proc-showcase",
+    "proc-pipa-penyalur",
   )!;
   const snapshots = runtime.evaluations.queries.getSnapshot().snapshots;
   const offer = runtime.documents.queries
@@ -53,13 +53,13 @@ it("removes the active OE without deleting source evidence or changing existing 
 it("rejects stale, foreign and non-OE deletion commands without changing state", async () => {
   const runtime = createLocalRuntime(true, true);
   const state = runtime.documents.queries.getSnapshot();
-  const oe = currentOwnerEstimate(state.documents, "proc-showcase")!;
+  const oe = currentOwnerEstimate(state.documents, "proc-pipa-penyalur")!;
   const a5 = state.documents.find(
     (document) => document.procurementId === oe.procurementId && document.kind === "FORM_A5",
   )!;
   for (const [procurementId, documentId, revision, code] of [
     [oe.procurementId, oe.id, oe.revision + 1, "STALE_REVISION"],
-    ["proc-terminal", oe.id, oe.revision, "WRONG_SCOPE"],
+    ["proc-dermaga", oe.id, oe.revision, "WRONG_SCOPE"],
     [oe.procurementId, a5.id, a5.revision, "WRONG_SCOPE"],
   ] as const) {
     await expect(
@@ -73,7 +73,7 @@ it("does not revive an older OE or delete a replacement through an outdated dial
   const runtime = createLocalRuntime(true, true);
   const oe = currentOwnerEstimate(
     runtime.documents.queries.getSnapshot().documents,
-    "proc-showcase",
+    "proc-pipa-penyalur",
   )!;
   const fresh = await runtime.documents.gateway.uploadDocument({
     procurementId: oe.procurementId,

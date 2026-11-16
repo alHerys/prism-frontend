@@ -7,16 +7,20 @@ import { VendorCollection } from "./VendorCollection";
 afterEach(cleanup);
 
 it("switches layouts without losing vendor destinations and distinguishes availability from confirmation", () => {
-  const state = createLocalRuntime().procurement.queries.getSnapshot();
-  const vendors = state.vendors.map((vendor, index) =>
-    index ? vendor : { ...vendor, createdAt: "2026-10-12T10:00:00Z" },
-  );
+  const state = createLocalRuntime(true, true).procurement.queries.getSnapshot();
+  const vendors = state.vendors
+    .filter((vendor) => ["proc-pipa-penyalur", "proc-genset"].includes(vendor.procurementId))
+    .map((vendor) =>
+      vendor.id === "vendor-tanjung-arus"
+        ? { ...vendor, createdAt: "2026-10-12T10:00:00Z" }
+        : vendor,
+    );
   render(
     <MemoryRouter>
       <VendorCollection vendors={vendors} documents={state.documents} />
     </MemoryRouter>,
   );
-  const linkName = "PT Nusa Teknik Mandiri · Buka dokumen";
+  const linkName = "PT Tanjung Arus Pipindo · Buka dokumen";
   const destination = screen.getByRole("link", { name: linkName }).getAttribute("href");
   expect(screen.getByRole("button", { name: "Petak" })).toHaveAttribute("aria-pressed", "true");
   fireEvent.click(screen.getByRole("button", { name: "Tabel" }));
@@ -26,21 +30,21 @@ it("switches layouts without losing vendor destinations and distinguishes availa
       .getAllByRole("columnheader")
       .map((header) => header.textContent),
   ).toEqual(["Nama Vendor", "Tanggal Ditambahkan", "DokumenFilter"]);
-  const nusa = screen.getByRole("link", { name: linkName });
-  expect(nusa).toHaveAttribute("href", destination);
-  expect(within(nusa.closest("tr")!).getByLabelText("Form A5: tersedia")).toBeInTheDocument();
+  const priced = screen.getByRole("link", { name: linkName });
+  expect(priced).toHaveAttribute("href", destination);
+  expect(within(priced.closest("tr")!).getByLabelText("Form A5: tersedia")).toBeInTheDocument();
   expect(
-    within(nusa.closest("tr")!).getByLabelText("Penawaran Harga: tersedia"),
+    within(priced.closest("tr")!).getByLabelText("Penawaran Harga: tersedia"),
   ).toBeInTheDocument();
-  expect(nusa.closest("tr")!.querySelector("time")).toHaveAttribute(
+  expect(priced.closest("tr")!.querySelector("time")).toHaveAttribute(
     "dateTime",
     "2026-10-12T10:00:00Z",
   );
-  const borneo = screen
-    .getByRole("link", { name: "PT Borneo Teknik Nusantara · Buka dokumen" })
+  const unpriced = screen
+    .getByRole("link", { name: "PT Daya Lentera Kencana · Buka dokumen" })
     .closest("tr")!;
-  expect(within(borneo).getByLabelText("Penawaran Harga: belum tersedia")).toBeInTheDocument();
-  expect(within(borneo).getByText("Tidak tercatat")).toBeInTheDocument();
+  expect(within(unpriced).getByLabelText("Penawaran Harga: belum tersedia")).toBeInTheDocument();
+  expect(within(unpriced).getByText("Tidak tercatat")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Petak" }));
   expect(screen.getByRole("link", { name: linkName })).toHaveAttribute("href", destination);
 });
