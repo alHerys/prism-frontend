@@ -186,7 +186,11 @@ test("first-level pages share the solid sidebar, white topbar and one primary ac
     await expect
       .poll(() => logo.evaluate((e) => (e as HTMLImageElement).naturalWidth))
       .toBeGreaterThan(0);
-    expect(await logo.evaluate((e) => getComputedStyle(e).clipPath)).toContain("polygon");
+    // The full logo fills the sidebar width inside an even 24px padding.
+    const brandBox = (await sidebar.locator(".brand").boundingBox())!;
+    const logoBox = (await logo.boundingBox())!;
+    expect(Math.abs(logoBox.x - brandBox.x - 24)).toBeLessThan(1);
+    expect(Math.abs(brandBox.x + brandBox.width - logoBox.x - logoBox.width - 24)).toBeLessThan(1);
 
     const logout = sidebar.getByRole("button", { name: "Keluar", exact: true });
     const help = (await sidebar.getByRole("link", { name: "Bantuan", exact: true }).boundingBox())!;
