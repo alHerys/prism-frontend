@@ -26,7 +26,8 @@ it("atomically publishes vendor plus confirmed document with original candidate/
   const p = await runtime.procurement.gateway.createProcurement({
     name: "P",
     number: "N",
-    functionName: "F",
+    functionName: "IT Kalimantan",
+    category: "Jasa",
   });
   const item = entry("PT Baru", "hash");
   item.values = { ...values, hpj: "456" };
@@ -84,7 +85,8 @@ it("recalculates HEA when a published Form A5 joins a Pengadaan with confirmed P
   const p = await runtime.procurement.gateway.createProcurement({
     name: "P",
     number: "N",
-    functionName: "F",
+    functionName: "IT Kalimantan",
+    category: "Jasa",
   });
   const reviewed = await runtime.hea.gateway.setPreferences(p.id, PREFERENCES, 0);
   await runtime.hea.gateway.confirmPreferences(p.id, reviewed.preferenceRevision);

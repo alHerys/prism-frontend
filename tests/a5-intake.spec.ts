@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { PIPELINE } from "./helpers/synthetic";
+import { fillProcurementKind } from "./helpers/fungsi";
 
 const { tanjung } = PIPELINE.vendors;
 
@@ -52,7 +53,7 @@ async function newProcurement(page: Page) {
   await page.getByRole("button", { name: "Tambah pengadaan", exact: true }).click();
   await page.getByLabel("Nama pengadaan", { exact: true }).fill("Impor vendor uji");
   await page.getByLabel("Nomor pengadaan", { exact: true }).fill("IMPORT-TEST");
-  await page.getByLabel("Fungsi / unit kerja").fill("Maintenance");
+  await fillProcurementKind(page);
   await page.getByRole("button", { name: "Buat pengadaan", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Tambahkan vendor melalui Form A5" }),

@@ -23,7 +23,8 @@ function SessionScreen() {
           void service.createProcurement({
             name: "Baru",
             number: "P-1",
-            functionName: "Maintenance",
+            functionName: "Asset Operation Kalimantan",
+            category: "Jasa",
           })
         }
       >

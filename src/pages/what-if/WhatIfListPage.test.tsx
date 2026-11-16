@@ -1,3 +1,4 @@
+import { shortFungsi } from "../../shared/kernel/fungsi";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { transferableAbortController } from "node:util";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -62,7 +63,7 @@ it("shows every Pengadaan as a card by default, those that can be simulated firs
   expect(readyGroup.getAllByRole("article")).toHaveLength(ready.length);
   const card = within(readyGroup.getByRole("article", { name: ready[0].name }));
   expect(card.getByText(ready[0].number)).toBeInTheDocument();
-  expect(card.getByText(ready[0].functionName)).toBeInTheDocument();
+  expect(card.getByText(shortFungsi(ready[0].functionName))).toBeInTheDocument();
   expect(card.getByText("Titik Awal")).toBeInTheDocument();
   expect(card.getByText("Skenario Tersimpan")).toBeInTheDocument();
   expect(card.getByRole("link", { name: `Buka What-if ${ready[0].name}` })).toHaveAttribute(
@@ -99,7 +100,9 @@ it("switches to table rows and keeps the choice in the URL", async () => {
       .getAllByRole("row")
       .find((tr) => tr.textContent?.includes(ready[0].name))!,
   );
-  expect(row.getByText(`${ready[0].number} · ${ready[0].functionName}`)).toBeInTheDocument();
+  expect(
+    row.getByText(`${ready[0].number} · ${shortFungsi(ready[0].functionName)}`),
+  ).toBeInTheDocument();
   expect(row.getByRole("link", { name: `Buka What-if ${ready[0].name}` })).toHaveAttribute(
     "href",
     `/what-if/${ready[0].id}`,

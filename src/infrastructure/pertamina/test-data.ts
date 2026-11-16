@@ -45,7 +45,7 @@ export function syntheticCatalog(): PertaminaCatalog {
   return {
     version: 1,
     procurementName: "Pekerjaan sintetis",
-    functionName: "Pemeliharaan",
+    functionName: "RELIABILITY & PROJECT DEVELOPMENT - REGIONAL KALIMANTAN",
     preferences: { preferensi_barang: "0.25", preferensi_jasa: "0.075" },
     a5,
     referenceHash: "f".repeat(64),

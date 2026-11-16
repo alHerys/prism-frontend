@@ -1,40 +1,13 @@
 import { ArrowRight } from "@phosphor-icons/react/dist/csr/ArrowRight";
-import { ClockCounterClockwise } from "@phosphor-icons/react/dist/csr/ClockCounterClockwise";
-import { Database } from "@phosphor-icons/react/dist/csr/Database";
 import { FilePdf } from "@phosphor-icons/react/dist/csr/FilePdf";
 import { FileXls } from "@phosphor-icons/react/dist/csr/FileXls";
-import { FolderPlus } from "@phosphor-icons/react/dist/csr/FolderPlus";
-import { SlidersHorizontal } from "@phosphor-icons/react/dist/csr/SlidersHorizontal";
 import { Link } from "react-router";
 import { ActivityIcon } from "../../shared/ui/activity-icon";
 import { functionAccent } from "../../shared/ui/function-accent";
 import { DashboardAddCard, DashboardProcurementCard } from "./DashboardProcurementCard";
 import { DashboardDocuments } from "./DashboardDocuments";
-import type { ActivityRow, DashboardModel, QuickAction } from "./view-models";
+import type { ActivityRow, DashboardModel } from "./view-models";
 import "./dashboard.css";
-
-const quickIcons = {
-  add: FolderPlus,
-  bank: Database,
-  "what-if": SlidersHorizontal,
-  history: ClockCounterClockwise,
-};
-
-function QuickActionCard({ action }: { action: QuickAction }) {
-  const Icon = quickIcons[action.key];
-  return (
-    <Link to={action.to} className="dashboard-quick" data-tone={action.key}>
-      <span className="dashboard-quick-icon">
-        <Icon size={24} weight="duotone" aria-hidden="true" />
-      </span>
-      <span className="dashboard-quick-text">
-        <strong>{action.label}</strong>
-        {action.count && <small>{action.count}</small>}
-      </span>
-      <ArrowRight className="dashboard-quick-arrow" size={18} aria-hidden="true" />
-    </Link>
-  );
-}
 
 function ActivityFileIcon({ activity }: { activity: ActivityRow }) {
   const tone = activity.file ?? activity.module.toLowerCase();
@@ -72,7 +45,6 @@ export function DashboardView({
   date,
   greeting,
   hero,
-  quickActions,
   recent,
   activities,
   documents,
@@ -103,17 +75,6 @@ export function DashboardView({
           <circle cx="170" cy="120" r="26" />
           <circle cx="300" cy="20" r="12" />
         </svg>
-      </section>
-
-      <section className="dashboard-section" aria-labelledby="dashboard-quick-title">
-        <h2 id="dashboard-quick-title" className="dashboard-section-title">
-          Aksi cepat
-        </h2>
-        <div className="dashboard-quick-grid">
-          {quickActions.map((action) => (
-            <QuickActionCard key={action.key} action={action} />
-          ))}
-        </div>
       </section>
 
       <section className="dashboard-section" aria-labelledby="dashboard-recent-title">

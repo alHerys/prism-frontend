@@ -13,7 +13,8 @@ it("keeps unrelated projections stable and exposes a complete view before notify
   await runtime.procurement.gateway.createProcurement({
     name: "Test",
     number: "T-1",
-    functionName: "Maintenance",
+    functionName: "Asset Operation Kalimantan",
+    category: "Jasa",
   });
   expect(listener).toHaveBeenCalledTimes(1);
   expect(runtime.priceDeviation.queries.getSnapshot()).toBe(prices);

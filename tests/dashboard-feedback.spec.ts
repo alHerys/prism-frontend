@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { FIRE, JETTY, SYNTHETIC } from "./helpers/synthetic";
+import { fillProcurementKind } from "./helpers/fungsi";
 
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-10-11T02:00:00Z"));
@@ -20,7 +21,7 @@ test("requested composition and honest counts fit desktop and breakpoint boundar
     /^Selamat (pagi|siang|sore|malam)/,
   );
   await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toHaveCount(0);
-  for (const region of ["Aksi cepat", "Terakhir diperbarui", "Aktivitas", "Dokumen"])
+  for (const region of ["Terakhir diperbarui", "Aktivitas", "Dokumen"])
     await expect(page.getByRole("region", { name: region, exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: "Lanjutkan pengadaan", exact: true })).toHaveCount(
     0,
@@ -38,10 +39,7 @@ test("requested composition and honest counts fit desktop and breakpoint boundar
   await expect(counts.locator("dd a")).toHaveCount(0);
   await expect(page.locator(".dashboard-metric-trend,.dashboard-trend-change")).toHaveCount(0);
 
-  const quick = page.getByRole("region", { name: "Aksi cepat", exact: true }).getByRole("link");
-  await expect(quick).toHaveCount(4);
-  const targets = await quick.evaluateAll((links) => links.map((a) => a.getAttribute("href")));
-  expect(targets).toEqual(["/pengadaan?baru=1", "/bank", "/what-if", "/riwayat"]);
+  await expect(page.getByRole("region", { name: "Aksi cepat", exact: true })).toHaveCount(0);
   // Each recently updated Pengadaan names its stage.
   const cards = page.getByRole("region", { name: "Terakhir diperbarui", exact: true });
   await expect(cards.locator(".dashboard-card")).toHaveCount(3);
@@ -89,12 +87,12 @@ test("adding a real procurement increments the workspace count and preserves dri
   await expect(count.locator("dd")).toHaveText(/^\d+$/);
   const before = Number(await count.locator("dd").innerText());
   await page
-    .getByRole("region", { name: "Aksi cepat", exact: true })
+    .getByRole("region", { name: "Terakhir diperbarui", exact: true })
     .getByRole("link", { name: /Tambah pengadaan/ })
     .click();
   await page.getByLabel("Nama pengadaan", { exact: true }).fill("Pengadaan statistik nyata");
   await page.getByLabel("Nomor pengadaan", { exact: true }).fill("STAT-2026-001");
-  await page.getByLabel("Fungsi / unit kerja", { exact: true }).fill("Maintenance");
+  await fillProcurementKind(page);
   await page.getByRole("button", { name: "Buat pengadaan", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Pengadaan statistik nyata", exact: true }),

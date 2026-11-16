@@ -99,4 +99,17 @@
   font-size: var(--prism-text-caption-size);
   line-height: var(--prism-text-caption-line);
   font-weight: var(--prism-text-panel-weight);
+  /* One line: a long Fungsi is cut off, and the full name is on hover. */
+  max-width: 100%;
+  min-width: 0;
+}
+
+.function-chip > svg {
+  flex: none;
+}
+
+.function-chip-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

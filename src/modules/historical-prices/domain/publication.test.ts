@@ -6,15 +6,17 @@ const document = {
   status: "CONFIRMED",
   revision: 2,
   published: true,
-  functionName: "Maintenance",
+  functionName: "Asset Operation Kalimantan",
   period: "2024",
 };
 it("keeps metadata no-ops and invalidates confirmation/publication on a correction", () => {
   expect(
-    reviewedMetadata(document, { functionName: "Maintenance", period: "2024" }),
+    reviewedMetadata(document, { functionName: "Asset Operation Kalimantan", period: "2024" }),
   ).toBeUndefined();
-  expect(reviewedMetadata(document, { functionName: "Maintenance", period: "2023" })).toEqual({
-    functionName: "Maintenance",
+  expect(
+    reviewedMetadata(document, { functionName: "Asset Operation Kalimantan", period: "2023" }),
+  ).toEqual({
+    functionName: "Asset Operation Kalimantan",
     period: "2023",
     revision: 3,
     status: "REVIEW_REQUIRED",
@@ -25,11 +27,14 @@ it("keeps metadata no-ops and invalidates confirmation/publication on a correcti
 it("preserves validation order and publication preconditions", () => {
   expect(() =>
     reviewedMetadata({ ...document, kind: "OE" }, { functionName: "", period: "invalid" }),
-  ).toThrow("Fungsi wajib diisi.");
+  ).toThrow("Pilih Fungsi.");
+  expect(() => reviewedMetadata(document, { functionName: "Maintenance", period: "2024" })).toThrow(
+    "Pilih Fungsi.",
+  );
   expect(() =>
     reviewedMetadata(
       { ...document, kind: "OE" },
-      { functionName: "Maintenance", period: "invalid" },
+      { functionName: "Asset Operation Kalimantan", period: "invalid" },
     ),
   ).toThrow("Periode harus berupa tahun empat digit.");
   expect(() => assertPublishable({ ...document, status: "REVIEW_REQUIRED" })).toThrow(

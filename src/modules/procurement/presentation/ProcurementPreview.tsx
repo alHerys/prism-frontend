@@ -203,6 +203,7 @@ export function ProcurementPreview({ overview }: { overview: ProcurementOverview
               <FunctionIcon size={15} weight="bold" aria-hidden="true" />
               {procurement.functionName}
             </span>
+            <span>{procurement.category}</span>
             <When value={procurement.createdAt} withTime={false} />
           </p>
         </div>

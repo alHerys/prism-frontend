@@ -5,6 +5,11 @@ import { useEffect, useRef } from "react";
 import { bankMoney as money } from "../../../shared/formatting/display";
 import "./bank.css";
 import type { BankPageModel } from "./view-models";
+import { FUNGSI } from "../../../shared/kernel/fungsi";
+import { Field } from "../../../shared/ui/field";
+import { SelectField } from "../../../shared/ui/select-field";
+
+const fungsiItems = FUNGSI.map((name) => ({ value: name, label: name }));
 export function HistoricalDraft({
   functionName,
   setFunctionName,
@@ -91,14 +96,16 @@ export function HistoricalDraft({
             </div>
             <div className="bank-draft-form">
               <h3 className="bank-source-title">Metadata publikasi</h3>
-              <label className="field">
-                Fungsi
-                <input
+              <Field label="Fungsi" htmlFor="bank-draft-fungsi">
+                <SelectField
+                  id="bank-draft-fungsi"
+                  ariaLabel="Fungsi"
+                  placeholder="Pilih Fungsi"
+                  items={fungsiItems}
                   value={functionName}
-                  onChange={(e) => setFunctionName(e.target.value)}
-                  placeholder="Masukkan fungsi pemilik OE"
+                  onValueChange={setFunctionName}
                 />
-              </label>
+              </Field>
               <label className="field">
                 Periode
                 <input

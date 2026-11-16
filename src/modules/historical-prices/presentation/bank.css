@@ -682,6 +682,22 @@
   flex-shrink: 0;
 }
 
+.bank-bar-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Fungsi names are long: the name takes its own line above the bar. */
+.bank-bars[data-stacked] li > * {
+  grid-template-columns: minmax(0, 1fr) 28px;
+  row-gap: 4px;
+}
+
+.bank-bars[data-stacked] .bank-bar-label {
+  grid-column: 1 / -1;
+}
+
 .bank-bar-track {
   height: 8px;
   overflow: hidden;

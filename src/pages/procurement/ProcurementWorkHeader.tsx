@@ -1,10 +1,11 @@
 import { ArrowLeft } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import { BuildingOffice } from "@phosphor-icons/react/dist/csr/BuildingOffice";
-import { Briefcase } from "@phosphor-icons/react/dist/csr/Briefcase";
 import { CalendarBlank } from "@phosphor-icons/react/dist/csr/CalendarBlank";
 import { Hash } from "@phosphor-icons/react/dist/csr/Hash";
+import { Package } from "@phosphor-icons/react/dist/csr/Package";
 import { Link } from "react-router";
 import type { Procurement } from "../../modules/procurement/domain/models";
+import { functionAccent } from "../../shared/ui/function-accent";
 import "./work-header.css";
 
 export function ProcurementWorkHeader({
@@ -16,6 +17,7 @@ export function ProcurementWorkHeader({
   vendorCount?: number;
   dateTime?: (value: string) => string;
 }) {
+  const FunctionIcon = functionAccent(procurement?.functionName ?? "").icon;
   return (
     <header className="work-header">
       <Link className="work-back" to="/pengadaan">
@@ -35,8 +37,15 @@ export function ProcurementWorkHeader({
             <div>
               <dt className="sr-only">Fungsi</dt>
               <dd>
-                <Briefcase size={17} aria-hidden="true" />
+                <FunctionIcon size={17} aria-hidden="true" />
                 <span>{procurement.functionName}</span>
+              </dd>
+            </div>
+            <div>
+              <dt className="sr-only">Kategori Pengadaan</dt>
+              <dd>
+                <Package size={17} aria-hidden="true" />
+                <span>{procurement.category}</span>
               </dd>
             </div>
             <div>

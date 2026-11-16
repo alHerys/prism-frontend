@@ -37,7 +37,7 @@ test("the Pengadaan list shows the synthetic Pengadaan and finds them by Fungsi 
 
   const search = list.getByRole("textbox", { name: "Cari pengadaan", exact: true });
   // Fungsi and Vendor names are part of the search.
-  await search.fill("Marine");
+  await search.fill("Sepinggan");
   await expect(rows).toHaveCount(1);
   await expect(row(JETTY.name)).toBeVisible();
   await search.fill("Sigap Rimbawan");

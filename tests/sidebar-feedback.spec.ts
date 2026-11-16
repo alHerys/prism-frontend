@@ -379,7 +379,7 @@ for (const [device, width, height] of [
         exact: true,
       }),
     ).toBeVisible();
-    await expect(header.locator(".procurement-heading-meta > div")).toHaveCount(4);
+    await expect(header.locator(".procurement-heading-meta > div")).toHaveCount(5);
     expect((await back.boundingBox())!.x).toBeLessThanOrEqual(20);
     expect((await back.boundingBox())!.y).toBeLessThanOrEqual(16);
 

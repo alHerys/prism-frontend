@@ -8,7 +8,7 @@ export const HISTORICAL_FIXTURES: HistoricalItem[] = ["2024", "2025", "2026"].ma
     id: `reference-${period}`,
     documentName: `OE-Historis-${period}.xlsx`,
     description: "Pengecatan tangki",
-    functionName: "Maintenance",
+    functionName: "Asset Operation Kalimantan",
     period,
     unit: "m²",
     price: ["85000", "90000", "95000"][index],

@@ -1,3 +1,4 @@
+import { shortFungsi } from "../../../shared/kernel/fungsi";
 import { functionAccent } from "../../../shared/ui/function-accent";
 import "./bank.css";
 import type { ReferenceCount } from "./bank-overview";
@@ -23,15 +24,15 @@ export function ReferenceBars({
         <h2>{title}</h2>
       </div>
       {rows.length ? (
-        <ul className="bank-bars">
+        <ul className="bank-bars" data-stacked={accented || undefined}>
           {rows.map(({ label, count }) => {
             const known = accented && label !== "–" ? functionAccent(label) : undefined;
             const Icon = known?.icon;
             const body = (
               <>
-                <span className="bank-bar-label">
+                <span className="bank-bar-label" title={known ? label : undefined}>
                   {Icon && <Icon size={14} weight="bold" className="function-ink" aria-hidden />}
-                  {label}
+                  <span className="bank-bar-name">{known ? shortFungsi(label) : label}</span>
                 </span>
                 <span className="bank-bar-track" aria-hidden="true">
                   <span

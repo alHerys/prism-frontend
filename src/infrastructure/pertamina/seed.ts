@@ -1,3 +1,4 @@
+import { matchFungsi, type Fungsi } from "../../shared/kernel/fungsi";
 import type { PertaminaCatalog } from "./catalog";
 import type { LocalStore } from "../local/state/store";
 import type { EvaluationCoordinator } from "./evaluations";
@@ -60,6 +61,18 @@ function seedDocument(
   store.state.documents.push(document);
 }
 
+/**
+ * The local Pertamina documents name the Fungsi by an older title that is not in the fixed list.
+ * Mapped to the closest Fungsi until Pertamina confirms it.
+ */
+const olderFungsi: Record<string, Fungsi> = {
+  "reliability & project development - regional kalimantan":
+    "Distribution Reliability & Engineering Kalimantan",
+};
+function pertaminaFungsi(name: string): string {
+  return matchFungsi(name) ?? olderFungsi[name.trim().toLocaleLowerCase("id-ID")] ?? name;
+}
+
 export function seedPertamina(
   store: LocalStore,
   catalog: PertaminaCatalog,
@@ -73,7 +86,9 @@ export function seedPertamina(
         id,
         name: catalog.procurementName,
         number: `PGD-${String(index + 1).padStart(3, "0")}`,
-        functionName: catalog.functionName,
+        functionName: pertaminaFungsi(catalog.functionName),
+        // A construction job whose Form A5 lists both goods and services.
+        category: "Barang/Jasa",
         createdAt: new Date().toISOString(),
         preferenceRevision: stage === "new" ? 0 : 1,
         preferenceConfirmed: stage !== "new",

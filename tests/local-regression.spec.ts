@@ -3,6 +3,7 @@ import type { Page, TestInfo } from "@playwright/test";
 import path from "node:path";
 import ExcelJS from "exceljs";
 import { JETTY } from "./helpers/synthetic";
+import { fillProcurementKind, pickFungsi } from "./helpers/fungsi";
 
 const file = (name: string) => path.resolve("public/files", name);
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
@@ -84,7 +85,7 @@ test("workflow lengkap: unggah PDF/Excel, koreksi, HEA, Harga Timpang, snapshot 
   await button(page, "Tambah pengadaan").click();
   await page.getByLabel("Nama pengadaan", { exact: true }).fill("Perbaikan Dermaga Uji Regresi");
   await page.getByLabel("Nomor pengadaan", { exact: true }).fill("REG-2026-001");
-  await page.getByLabel("Fungsi / unit kerja").fill("Maintenance");
+  await fillProcurementKind(page);
   await button(page, "Buat pengadaan").click();
   // One page: OE and vendors on top, the evaluation below and locked until a Form A5 counts.
   await expect(
@@ -165,7 +166,7 @@ test("Bank Data: Excel historis, publikasi dan estimasi otomatis", async ({ page
   await button(page, "Tambah dokumen historis").click();
   await page.getByLabel("Pilih OE historis").setInputFiles(file("OE-Historis-2024.xlsx"));
   await expect(page.getByRole("heading", { name: "Review dokumen historis" })).toBeVisible();
-  await page.getByLabel("Fungsi", { exact: true }).first().fill("Maintenance");
+  await pickFungsi(page);
   await button(page, "Simpan metadata").click();
   await button(page, "Konfirmasi").click();
   await button(page, "Publikasikan").click();

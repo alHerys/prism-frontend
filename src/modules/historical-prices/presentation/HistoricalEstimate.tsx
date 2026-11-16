@@ -1,4 +1,5 @@
 import { Calculator } from "@phosphor-icons/react/dist/csr/Calculator";
+import { shortFungsi } from "../../../shared/kernel/fungsi";
 import { bankMoney as money, exactMoney } from "../../../shared/formatting/display";
 import { useWorkspaceTimeParts } from "../../../shared/ui/workspace-time";
 import type { Estimate, HistoricalItem } from "../domain/models";
@@ -150,7 +151,11 @@ function EstimateResult({
           {references.map((item) => (
             <li key={item.id}>
               <span className="bank-result-reference-name">{item.documentName}</span>
-              <span>{[item.period, item.functionName].filter(Boolean).join(" · ")}</span>
+              <span>
+                {[item.period, item.functionName && shortFungsi(item.functionName)]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
               <strong>
                 {money(item.price)} / {item.unit}
               </strong>

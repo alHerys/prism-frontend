@@ -12,7 +12,7 @@ it("preserves all seeded values, IDs, event order and prepared snapshots", () =>
       createTestSession(true, true).getState(),
     ];
     expect(createHash("sha256").update(JSON.stringify(states)).digest("hex")).toBe(
-      "839e144407508d1cbc54167e696e8b6816c342b50ed4306de00eb052f886fda9",
+      "b28dadb96eae576a85c47bfad81254a6e79be292aee8b111cdd6f8b107a9a254",
     );
   } finally {
     vi.useRealTimers();
@@ -30,7 +30,8 @@ it("notifies only its subscribers, keeps stable views between mutations and stop
   await service.createProcurement({
     name: "Synthetic",
     number: "TEST-1",
-    functionName: "Maintenance",
+    functionName: "Asset Operation Kalimantan",
+    category: "Jasa",
   });
   expect(service.getState()).not.toBe(before);
   expect(before.procurements).toEqual([]);
@@ -49,7 +50,12 @@ it("rejects an invalid command without changing views, events or the next alloca
   await expect(service.addVendor("absent", "Vendor")).rejects.toMatchObject({ code: "NOT_FOUND" });
   expect(service.getState()).toBe(before);
   expect(listener).not.toHaveBeenCalled();
-  const input = { name: "Regression", number: "TEST-2", functionName: "Maintenance" };
+  const input = {
+    name: "Regression",
+    number: "TEST-2",
+    functionName: "Asset Operation Kalimantan",
+    category: "Jasa" as const,
+  };
   expect((await service.createProcurement(input)).id).toBe(
     (await control.createProcurement(input)).id,
   );

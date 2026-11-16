@@ -38,17 +38,7 @@ it("greets the Evaluator and links every count to the list behind it", () => {
     .map((value) => value.textContent);
   expect(counts[0]).toBe(String(state.procurements.length));
   expect(counts[2]).toBe(String(state.snapshots.length));
-
-  const quick = screen.getByRole("region", { name: "Aksi cepat" });
-  expect(
-    within(quick)
-      .getAllByRole("link")
-      .map((link) => link.getAttribute("href")),
-  ).toEqual(["/pengadaan?baru=1", "/bank", "/what-if", "/riwayat"]);
-  expect(within(quick).getByRole("link", { name: /^What-if \d+ siap$/ })).toBeInTheDocument();
-  expect(
-    within(quick).getByRole("link", { name: `Riwayat ${state.events.length} aktivitas` }),
-  ).toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Aksi cepat" })).toBeNull();
 });
 
 it("shows the three most recently updated Pengadaan as cards with an add card", () => {

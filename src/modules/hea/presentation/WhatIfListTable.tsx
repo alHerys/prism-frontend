@@ -1,4 +1,5 @@
 import { ArrowRight } from "@phosphor-icons/react/dist/csr/ArrowRight";
+import { shortFungsi } from "../../../shared/kernel/fungsi";
 import { useId } from "react";
 import { Link } from "react-router";
 import { useWorkspaceTimeParts } from "../../../shared/ui/workspace-time";
@@ -28,7 +29,7 @@ function Name({ row, query, linked }: { row: WhatIfRow; query: string; linked: b
     <div className="what-if-name">
       {linked ? <Link to={whatIfPath(procurement.id)}>{name}</Link> : name}
       <small>
-        <Found text={procurement.number} query={query} /> · {procurement.functionName}
+        <Found text={procurement.number} query={query} /> · {shortFungsi(procurement.functionName)}
       </small>
     </div>
   );

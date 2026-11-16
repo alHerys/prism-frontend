@@ -4,6 +4,7 @@ import type { Page, TestInfo } from "@playwright/test";
 import ExcelJS from "exceljs";
 import path from "node:path";
 import { JETTY, PIPELINE, reviewPath } from "./helpers/synthetic";
+import { fillProcurementKind, pickFungsi } from "./helpers/fungsi";
 
 // Observe actual requests: Playwright's fixed clock replaces the Performance API.
 const excelLoaded = new WeakSet<Page>();
@@ -36,7 +37,7 @@ async function capture(page: Page, name: string) {
   if (name === "review") await expect(page.getByLabel("TKDN jasa (%)")).toBeVisible();
   if (name === "dashboard") {
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    for (const region of ["Aksi cepat", "Terakhir diperbarui", "Aktivitas", "Dokumen"])
+    for (const region of ["Terakhir diperbarui", "Aktivitas", "Dokumen"])
       await expect(page.getByRole("region", { name: region, exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toHaveCount(0);
   }
@@ -342,7 +343,7 @@ test("historical XLSX upload requires metadata and confirmation before publicati
   await expect(page.getByText("Harga · E5", { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Publikasikan", exact: true })).toBeDisabled();
   await expect(page.locator(".btn.primary:visible")).toHaveText(["Publikasikan"]);
-  await page.getByLabel("Fungsi", { exact: true }).first().fill("Maintenance");
+  await pickFungsi(page);
   await click(page, "Simpan metadata");
   await click(page, "Konfirmasi");
   await click(page, "Publikasikan");
@@ -361,7 +362,7 @@ test("procurement search and sorting reflect created records", async ({ page }) 
     await click(page, "Tambah pengadaan");
     await page.getByLabel("Nama pengadaan", { exact: true }).fill(`Pengadaan acceptance ${index}`);
     await page.getByLabel("Nomor pengadaan", { exact: true }).fill(`ACCEPTANCE-${index}`);
-    await page.getByLabel("Fungsi / unit kerja", { exact: true }).fill("Maintenance");
+    await fillProcurementKind(page);
     await click(page, "Buat pengadaan");
     await page.getByRole("link", { name: "Semua pengadaan", exact: true }).click();
   }

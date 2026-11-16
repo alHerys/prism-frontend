@@ -20,8 +20,8 @@ test("OE card and vendor layouts keep review links, document availability and re
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(`${pipeline}?tab=dokumen`);
   await expect(page.getByRole("heading", { name: PIPELINE.name, exact: true })).toBeVisible();
-  await expect(page.locator(".procurement-heading-meta > div")).toHaveCount(4);
-  await expect(page.locator(".procurement-heading-meta dd svg")).toHaveCount(4);
+  await expect(page.locator(".procurement-heading-meta > div")).toHaveCount(5);
+  await expect(page.locator(".procurement-heading-meta dd svg")).toHaveCount(5);
   await expect(
     page.getByRole("heading", { name: "Owner Estimate (OE)", exact: true }),
   ).toBeVisible();

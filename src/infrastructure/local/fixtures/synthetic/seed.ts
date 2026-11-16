@@ -66,12 +66,13 @@ function seedPriceDeviation(store: LocalStore, procurement: SyntheticProcurement
  * Evaluator's review, with no Preferensi and no Hasil Evaluasi yet.
  */
 function seedRunningProcurement(store: LocalStore, procurement: SyntheticProcurement) {
-  const { id, name, number, functionName, createdAt, ownerEstimate } = procurement;
+  const { id, name, number, functionName, category, createdAt, ownerEstimate } = procurement;
   store.state.procurements.push({
     id,
     name,
     number,
     functionName,
+    category,
     createdAt,
     preferenceRevision: 0,
     preferenceConfirmed: false,
@@ -126,7 +127,7 @@ function seedRunningProcurement(store: LocalStore, procurement: SyntheticProcure
  */
 export function seedSyntheticProcurements(store: LocalStore) {
   for (const procurement of SYNTHETIC_PROCUREMENTS) {
-    const { id, name, number, functionName, createdAt, preferences } = procurement;
+    const { id, name, number, functionName, category, createdAt, preferences } = procurement;
     if (!preferences) {
       seedRunningProcurement(store, procurement);
       continue;
@@ -136,6 +137,7 @@ export function seedSyntheticProcurements(store: LocalStore) {
       name,
       number,
       functionName,
+      category,
       createdAt,
       preferences: copy(preferences),
       preferenceRevision: 1,

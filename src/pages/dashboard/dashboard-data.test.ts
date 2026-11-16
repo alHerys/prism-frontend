@@ -34,7 +34,8 @@ const procurement = (id: string, createdAt: string) => ({
   id,
   name: `Pengadaan ${id}`,
   number: `PRC-${id}`,
-  functionName: "Marine",
+  functionName: "Sepinggan Group",
+  category: "Jasa" as const,
   createdAt,
   preferenceRevision: 0,
   preferenceConfirmed: false,
@@ -165,7 +166,7 @@ describe("activity", () => {
       {
         to: "/pengadaan/p1?tab=riwayat",
         file: "xls",
-        procurement: { name: "Pengadaan p1", functionName: "Marine" },
+        procurement: { name: "Pengadaan p1", functionName: "Sepinggan Group" },
       },
       { to: "/riwayat", file: undefined, procurement: undefined },
     ]);

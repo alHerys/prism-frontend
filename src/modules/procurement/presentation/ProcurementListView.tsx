@@ -6,6 +6,8 @@ import { Button } from "../../../shared/ui/button";
 import { Field } from "../../../shared/ui/field";
 import { HeaderAction } from "../../../shared/ui/header-action";
 import { Modal } from "../../../shared/ui/modal";
+import { SelectField } from "../../../shared/ui/select-field";
+import { FUNGSI } from "../../../shared/kernel/fungsi";
 import { procurementStageLabels } from "../application/stage";
 import type { ProcurementSort } from "./procurement-overview";
 import { ProcurementPreview, StageDot } from "./ProcurementPreview";
@@ -20,8 +22,9 @@ const sorts: [ProcurementSort, string][] = [
 const fields = [
   ["name", "Nama pengadaan"],
   ["number", "Nomor pengadaan"],
-  ["functionName", "Fungsi / unit kerja"],
 ] as const;
+
+const fungsiItems = FUNGSI.map((name) => ({ value: name, label: name }));
 
 export function ProcurementListView({
   items,
@@ -160,6 +163,36 @@ export function ProcurementListView({
               />
             </Field>
           ))}
+          <Field label="Fungsi" htmlFor="functionName">
+            <SelectField
+              id="functionName"
+              ariaLabel="Fungsi"
+              placeholder="Pilih Fungsi"
+              items={fungsiItems}
+              value={form.functionName}
+              onValueChange={(functionName) => setForm({ ...form, functionName })}
+            />
+          </Field>
+          <fieldset className="field procurement-category-field">
+            <legend className="field-label">Kategori Pengadaan</legend>
+            <div className="procurement-category-options">
+              {(
+                [
+                  ["goods", "Barang"],
+                  ["services", "Jasa"],
+                ] as const
+              ).map(([key, label]) => (
+                <label key={key}>
+                  <input
+                    type="checkbox"
+                    checked={form[key]}
+                    onChange={(e) => setForm({ ...form, [key]: e.target.checked })}
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
           <div className="modal-actions">
             <button type="button" className="btn" onClick={() => setOpen(false)}>
               Batal

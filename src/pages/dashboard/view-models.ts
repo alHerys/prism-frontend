@@ -6,13 +6,6 @@ export interface HeroCount {
   to: string;
 }
 
-export interface QuickAction {
-  key: "add" | "bank" | "what-if" | "history";
-  label: string;
-  to: string;
-  count?: string;
-}
-
 export interface RecentProcurement {
   id: string;
   name: string;
@@ -56,7 +49,6 @@ export interface DashboardModel {
   date: string;
   greeting: string;
   hero: HeroCount[];
-  quickActions: QuickAction[];
   recent: RecentProcurement[];
   activities: ActivityRow[];
   documents: DocumentSummary;

@@ -1,4 +1,5 @@
-import type { ProcurementListModel } from "./view-models";
+import type { ProcurementForm, ProcurementListModel } from "./view-models";
+import { procurementCategory } from "../domain/models";
 import { useCallback, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useProcurementCommands, useProcurementData } from "./binding";
@@ -7,6 +8,14 @@ import { useToast } from "../../../shared/ui/toast-provider";
 import { procurementListItems, procurementOverview } from "./procurement-overview";
 import type { ProcurementSort } from "./procurement-overview";
 import { useArrowSelection } from "./useArrowSelection";
+
+const emptyForm: ProcurementForm = {
+  name: "",
+  number: "",
+  functionName: "",
+  goods: false,
+  services: false,
+};
 
 export function useProcurementList(): ProcurementListModel {
   const service = useProcurementCommands();
@@ -47,13 +56,17 @@ export function useProcurementList(): ProcurementListModel {
     setOpenState(value);
     if (!value) setParam("baru", null);
   };
-  const [form, setForm] = useState({ name: "", number: "", functionName: "" });
+  const [form, setForm] = useState<ProcurementForm>(emptyForm);
   const [busy, setBusy] = useState(false);
   async function create(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     try {
-      const p = await service.createProcurement(form);
+      const { goods, services, ...rest } = form;
+      const p = await service.createProcurement({
+        ...rest,
+        category: procurementCategory({ goods, services }),
+      });
       navigate(`/pengadaan/${p.id}`);
       toast("Pengadaan berhasil dibuat. Mulai dengan menambahkan vendor.", false, "procurement");
     } catch (e) {

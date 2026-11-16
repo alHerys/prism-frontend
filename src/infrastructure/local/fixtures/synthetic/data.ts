@@ -1,3 +1,5 @@
+import type { Fungsi } from "../../../../shared/kernel/fungsi";
+import type { ProcurementCategory } from "../../../../modules/procurement/domain/models";
 /**
  * Synthetic standard-mode Pengadaan: the single source for the seed and for the files in
  * `public/files/`. Every name, address, person, description and figure is invented; only the shape
@@ -100,7 +102,8 @@ export interface SyntheticProcurement {
   id: string;
   name: string;
   number: string;
-  functionName: string;
+  functionName: Fungsi;
+  category: ProcurementCategory;
   createdAt: string;
   /** Lokasi printed on Form A5. */
   location: string;
@@ -263,7 +266,8 @@ const pipeline: SyntheticProcurement = {
   id: "proc-pipa-penyalur",
   name: "Penggantian Pipa Penyalur BBM Terminal",
   number: "PRC-2026-009",
-  functionName: "Project",
+  functionName: "Supply & Distribution Kalimantan",
+  category: "Barang/Jasa",
   createdAt: "2026-09-30T08:30:00+07:00",
   location: "Terminal Tanjung Seruni",
   preferences: { preferensi_barang: "0.11", preferensi_jasa: "0.07" },
@@ -382,7 +386,8 @@ const tank: SyntheticProcurement = {
   id: "proc-tangki-timbun",
   name: "Pemeliharaan Tangki Timbun",
   number: "PRC-2026-014",
-  functionName: "Maintenance",
+  functionName: "Asset Operation Kalimantan",
+  category: "Jasa",
   createdAt: "2026-10-05T09:30:00+07:00",
   location: "Terminal Teluk Kenari",
   preferences: { preferensi_barang: "0.1", preferensi_jasa: "0.05" },
@@ -470,7 +475,8 @@ const genset: SyntheticProcurement = {
   id: "proc-genset",
   name: "Pengadaan dan Pemasangan Genset",
   number: "PRC-2026-021",
-  functionName: "Engineering",
+  functionName: "Distribution Reliability & Engineering Kalimantan",
+  category: "Barang/Jasa",
   createdAt: "2026-10-12T10:15:00+07:00",
   location: "Depot Muara Lintang",
   preferences: { preferensi_barang: "0.125", preferensi_jasa: "0.06" },
@@ -522,7 +528,8 @@ const fireProtection: SyntheticProcurement = {
   id: "proc-proteksi-kebakaran",
   name: "Perbaikan Sistem Proteksi Kebakaran",
   number: "PRC-2026-027",
-  functionName: "HSSE",
+  functionName: "HSSE Kalimantan",
+  category: "Barang/Jasa",
   createdAt: "2026-10-19T08:45:00+07:00",
   location: "Terminal Bukit Seruni",
   preferences: { preferensi_barang: "0.15", preferensi_jasa: "0.08" },
@@ -689,7 +696,8 @@ const jetty: SyntheticProcurement = {
   id: "proc-dermaga",
   name: "Perbaikan Dermaga dan Pengecatan",
   number: "PRC-2026-033",
-  functionName: "Marine",
+  functionName: "Sepinggan Group",
+  category: "Jasa",
   createdAt: "2026-10-28T13:20:00+07:00",
   location: "Dermaga Terminal Pulau Kemiri",
   ownerEstimate: {

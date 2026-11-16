@@ -1,4 +1,5 @@
 import { ArrowRight } from "@phosphor-icons/react/dist/csr/ArrowRight";
+import { shortFungsi } from "../../../shared/kernel/fungsi";
 import { FileXls } from "@phosphor-icons/react/dist/csr/FileXls";
 import "./bank.css";
 import {
@@ -38,7 +39,9 @@ export function HistoricalLibraryPanel({
               <span className="bank-library-text">
                 <strong>{document.name}</strong>
                 <span>
-                  {[document.functionName, document.period].filter(Boolean).join(" · ") || "–"}
+                  {[document.functionName && shortFungsi(document.functionName), document.period]
+                    .filter(Boolean)
+                    .join(" · ") || "–"}
                 </span>
               </span>
               <span className="bank-status-word" data-state={state}>

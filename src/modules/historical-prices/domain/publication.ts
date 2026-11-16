@@ -1,4 +1,5 @@
-import { DomainError, requireText } from "../../../shared/kernel/validation";
+import { requireFungsi } from "../../../shared/kernel/fungsi";
+import { DomainError } from "../../../shared/kernel/validation";
 
 interface HistoricalDocumentState {
   kind: string;
@@ -12,15 +13,15 @@ export function reviewedMetadata(
   document: HistoricalDocumentState,
   input: { functionName: string; period: string },
 ) {
-  requireText(input.functionName, "Fungsi");
+  const functionName = requireFungsi(input.functionName);
   if (!/^\d{4}$/.test(input.period))
     throw new DomainError("INVALID_PERIOD", "Periode harus berupa tahun empat digit.");
   if (document.kind !== "HISTORICAL_OE")
     throw new DomainError("WRONG_KIND", "Pilih dokumen historis.");
-  if (document.functionName === input.functionName && document.period === input.period)
-    return undefined;
+  if (document.functionName === functionName && document.period === input.period) return undefined;
   return {
     ...input,
+    functionName,
     revision: document.revision + 1,
     status: "REVIEW_REQUIRED" as const,
     published: false,

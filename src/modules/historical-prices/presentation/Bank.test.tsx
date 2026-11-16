@@ -73,7 +73,11 @@ it("counts documents by state and continues an unpublished draft from the list",
     fixtureId: "history-2024",
     name: "OE-baru.xlsx",
   });
-  await service.setHistoricalMetadata(draft.id, { functionName: "Engineering", period: "2024" }, 1);
+  await service.setHistoricalMetadata(
+    draft.id,
+    { functionName: "Distribution Reliability & Engineering Kalimantan", period: "2024" },
+    1,
+  );
   renderBank(runtime);
   expect(screen.getByText("1 dokumen")).toBeInTheDocument();
   expect(screen.getByText("3 Referensi Historis")).toBeInTheDocument();
@@ -85,12 +89,16 @@ it("counts documents by state and continues an unpublished draft from the list",
   expect(count("Draft")).toHaveTextContent("1");
   expect(screen.queryByRole("heading", { name: "Review dokumen historis" })).toBeNull();
   const drafts = within(library).getByRole("list", { name: "Draft" });
-  expect(within(drafts).getByText("Engineering · 2024")).toBeInTheDocument();
+  expect(
+    within(drafts).getByText("Distribution Reliability & Engineering · 2024"),
+  ).toBeInTheDocument();
 
   await userEvent.click(within(drafts).getByRole("button", { name: "Lanjutkan OE-baru.xlsx" }));
   const review = screen.getByRole("heading", { name: "Review dokumen historis" });
   expect(review).toHaveFocus();
-  expect(screen.getByLabelText("Fungsi")).toHaveValue("Engineering");
+  expect(screen.getByRole("combobox", { name: "Fungsi" })).toHaveTextContent(
+    "Distribution Reliability & Engineering Kalimantan",
+  );
   expect(screen.getByLabelText("Periode")).toHaveValue("2024");
   await userEvent.click(screen.getByRole("button", { name: "Konfirmasi" }));
   await waitFor(() => expect(count("Terkonfirmasi")).toHaveTextContent("1"));
@@ -110,8 +118,8 @@ it("charts references per satuan and per Fungsi, and a satuan bar picks that sat
     .getByRole("heading", { name: "Referensi per Fungsi" })
     .closest("section")!;
   const units = service.getState().historicalItems.map((item) => item.unit);
-  expect(within(byFunction).getByText("Maintenance").closest("li")).toHaveTextContent(
-    `Maintenance${units.length}`,
+  expect(within(byFunction).getByText("Asset Operation").closest("li")).toHaveTextContent(
+    `Asset Operation${units.length}`,
   );
   fireEvent.change(screen.getByLabelText("Satuan"), { target: { value: "unit" } });
   const m2 = within(byUnit).getByRole("button", { name: `m² ${units.length}` });

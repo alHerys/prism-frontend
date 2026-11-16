@@ -103,7 +103,8 @@ it("preserves uploaded snapshot field order and historical document field omissi
   const procurement = await application.procurement.commands.createProcurement({
     name: "Test",
     number: "T-1",
-    functionName: "Maintenance",
+    functionName: "Asset Operation Kalimantan",
+    category: "Jasa",
   });
   const vendor = await application.procurement.commands.addVendor(procurement.id, "Karang Bahari");
   const file = { name: "Original.pdf", size: 1, arrayBuffer: async () => new ArrayBuffer(1) };

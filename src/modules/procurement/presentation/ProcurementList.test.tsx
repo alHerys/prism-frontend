@@ -1,3 +1,4 @@
+import userEvent from "@testing-library/user-event";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
@@ -183,13 +184,29 @@ describe("Daftar pengadaan", () => {
     fireEvent.change(within(dialog).getByLabelText("Nomor pengadaan"), {
       target: { value: "UJI-001" },
     });
-    fireEvent.change(within(dialog).getByLabelText("Fungsi / unit kerja"), {
-      target: { value: "Maintenance" },
-    });
+    const submit = within(dialog).getByRole("button", { name: "Buat pengadaan" });
     await act(async () => {
-      fireEvent.click(within(dialog).getByRole("button", { name: "Buat pengadaan" }));
+      fireEvent.click(submit);
+    });
+    expect(state().procurements.some((p) => p.name === "Pengadaan uji")).toBe(false);
+
+    // jsdom lacks the scrolling and pointer capture the Radix dropdown calls.
+    Element.prototype.scrollIntoView ??= () => {};
+    Element.prototype.hasPointerCapture ??= () => false;
+    Element.prototype.releasePointerCapture ??= () => {};
+    const fungsi = within(dialog).getByRole("combobox", { name: "Fungsi" });
+    fungsi.focus();
+    await userEvent.keyboard("{Enter}");
+    await userEvent.click(await screen.findByRole("option", { name: "IT Kalimantan" }));
+    expect(fungsi).toHaveTextContent("IT Kalimantan");
+    // Both checked is Barang/Jasa.
+    await userEvent.click(within(dialog).getByRole("checkbox", { name: "Barang" }));
+    await userEvent.click(within(dialog).getByRole("checkbox", { name: "Jasa" }));
+    await act(async () => {
+      fireEvent.click(submit);
     });
     const created = state().procurements.find((p) => p.name === "Pengadaan uji")!;
+    expect(created).toMatchObject({ functionName: "IT Kalimantan", category: "Barang/Jasa" });
     expect(location()).toBe(`/pengadaan/${created.id}`);
   });
 });

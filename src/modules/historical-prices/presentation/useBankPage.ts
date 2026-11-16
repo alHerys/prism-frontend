@@ -1,5 +1,6 @@
 import type { BankPageModel } from "./view-models";
 import { useMemo, useState } from "react";
+import { matchFungsi } from "../../../shared/kernel/fungsi";
 import type { DocumentRecord } from "../../documents/domain/models";
 import { countReferences, historicalLibrary } from "./bank-overview";
 import { useHistoricalPricesCommands, useHistoricalPricesData } from "./binding";
@@ -57,7 +58,8 @@ export function useBankPage(): BankPageModel {
   };
   const continueDraft = (document: DocumentRecord) => {
     setShowUpload(false);
-    setFunctionName(document.functionName ?? "");
+    // Only a name that is exactly one of the fixed Fungsi is taken over; otherwise the Evaluator picks.
+    setFunctionName(matchFungsi(document.functionName) ?? "");
     setPeriod(document.period ?? "");
     setDraftId(document.id);
     setError("");

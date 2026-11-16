@@ -749,3 +749,35 @@
     padding: 16px;
   }
 }
+
+/* Kategori Pengadaan: Barang, Jasa, or both checked for Barang/Jasa. */
+.procurement-category-field {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.procurement-category-field legend {
+  padding: 0;
+  margin-bottom: 4px;
+}
+
+.procurement-category-options {
+  display: flex;
+  gap: 24px;
+}
+
+.procurement-category-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  cursor: pointer;
+}
+
+.procurement-category-options input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--prism-color-brand);
+}

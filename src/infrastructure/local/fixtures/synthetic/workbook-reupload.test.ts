@@ -27,7 +27,8 @@ describe("synthetic OE and Penawaran uploaded again", () => {
       const procurement = await session.createProcurement({
         name: `Unggah ulang ${fixtureId}`,
         number: `UNGGAH-${fixtureId}`,
-        functionName: "Maintenance",
+        functionName: "Asset Operation Kalimantan",
+        category: "Jasa",
       });
       const vendor = await session.addVendor(procurement.id, file.vendor?.name ?? "Vendor uji");
       const uploaded = await session.uploadRegisteredDocument({

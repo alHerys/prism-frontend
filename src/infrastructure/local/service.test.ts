@@ -289,7 +289,7 @@ describe("historical references", () => {
     });
     const updated = await s.setHistoricalMetadata(
       doc.id,
-      { functionName: "Maintenance", period: "2024" },
+      { functionName: "Asset Operation Kalimantan", period: "2024" },
       1,
     );
     await s.confirmDocument(doc.id, updated.revision);

@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import path from "node:path";
 import { JETTY, PIPELINE, reviewPath } from "./helpers/synthetic";
+import { fillProcurementKind, pickFungsi } from "./helpers/fungsi";
 async function ready(page: Page, route: string) {
   await page.goto(route);
   await expect(page.getByText("Menyiapkan ruang kerja", { exact: true })).toHaveCount(0);
@@ -113,7 +114,7 @@ test("notification controls affect actual creation while safety errors remain vi
   await page.getByRole("button", { name: "Tambah pengadaan", exact: true }).click();
   await page.getByLabel("Nama pengadaan", { exact: true }).fill("Uji preferensi notifikasi");
   await page.getByLabel("Nomor pengadaan", { exact: true }).fill("PREF-001");
-  await page.getByLabel("Fungsi / unit kerja", { exact: true }).fill("Maintenance");
+  await fillProcurementKind(page);
   await page.getByRole("button", { name: "Buat pengadaan", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Uji preferensi notifikasi", exact: true }),
@@ -267,7 +268,7 @@ test("muted evaluation, export and publication still perform real business actio
   await expect(
     page.getByRole("heading", { name: "Review dokumen historis", exact: true }),
   ).toBeVisible();
-  await page.getByLabel("Fungsi", { exact: true }).first().fill("Maintenance");
+  await pickFungsi(page);
   await page.getByRole("button", { name: "Simpan metadata", exact: true }).click();
   await expect(
     page.getByText("Metadata tersimpan. Konfirmasi dokumen sebelum publikasi.", { exact: true }),

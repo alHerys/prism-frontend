@@ -36,10 +36,18 @@ describe("synthetic standard-mode Pengadaan", () => {
     const state = session.getState();
     const listed = ids.map((id) => state.procurements.find((p) => p.id === id)!);
     expect(listed.map((p) => [p.name, p.number, p.functionName])).toEqual([
-      ["Penggantian Pipa Penyalur BBM Terminal", "PRC-2026-009", "Project"],
-      ["Pemeliharaan Tangki Timbun", "PRC-2026-014", "Maintenance"],
-      ["Pengadaan dan Pemasangan Genset", "PRC-2026-021", "Engineering"],
-      ["Perbaikan Sistem Proteksi Kebakaran", "PRC-2026-027", "HSSE"],
+      [
+        "Penggantian Pipa Penyalur BBM Terminal",
+        "PRC-2026-009",
+        "Supply & Distribution Kalimantan",
+      ],
+      ["Pemeliharaan Tangki Timbun", "PRC-2026-014", "Asset Operation Kalimantan"],
+      [
+        "Pengadaan dan Pemasangan Genset",
+        "PRC-2026-021",
+        "Distribution Reliability & Engineering Kalimantan",
+      ],
+      ["Perbaikan Sistem Proteksi Kebakaran", "PRC-2026-027", "HSSE Kalimantan"],
     ]);
     expect(listed.map((p) => state.vendors.filter((v) => v.procurementId === p.id).length)).toEqual(
       [4, 3, 2, 6],

@@ -1,24 +1,17 @@
-import type { Procurement } from "../../../modules/procurement/domain/models";
+import type { NewProcurement, Procurement } from "../../../modules/procurement/domain/models";
 import type { LocalStore } from "../state/store";
 import { copy } from "../../../shared/kernel/validation";
 import {
   validateProcurement,
   validateVendor,
 } from "../../../modules/procurement/domain/validation";
-export async function createProcurement(
-  store: LocalStore,
-  input: {
-    name: string;
-    number: string;
-    functionName: string;
-  },
-) {
-  validateProcurement(
+export async function createProcurement(store: LocalStore, input: NewProcurement) {
+  const valid = validateProcurement(
     input,
     store.state.procurements.map((p) => p.number),
   );
   const p: Procurement = {
-    ...input,
+    ...valid,
     id: store.id("proc"),
     createdAt: new Date().toISOString(),
     preferenceRevision: 0,

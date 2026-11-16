@@ -20,10 +20,16 @@ export interface ProcurementListModel {
   preview: ProcurementOverview | undefined;
   open: boolean;
   setOpen: (value: boolean) => void;
-  form: { name: string; number: string; functionName: string };
-  setForm: React.Dispatch<
-    React.SetStateAction<{ name: string; number: string; functionName: string }>
-  >;
+  form: ProcurementForm;
+  setForm: React.Dispatch<React.SetStateAction<ProcurementForm>>;
   busy: boolean;
   create: (e: React.FormEvent<Element>) => Promise<void>;
+}
+
+export interface ProcurementForm {
+  name: string;
+  number: string;
+  functionName: string;
+  goods: boolean;
+  services: boolean;
 }
