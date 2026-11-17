@@ -62,8 +62,8 @@ function seedDocument(
 }
 
 /**
- * The local Pertamina documents name the Fungsi by an older title that is not in the fixed list.
- * Mapped to the closest Fungsi until Pertamina confirms it.
+ * The local Pertamina documents name the Fungsi by an older title that is not in the fixed list;
+ * it stands for the Fungsi below, as confirmed for these documents.
  */
 const olderFungsi: Record<string, Fungsi> = {
   "reliability & project development - regional kalimantan":
