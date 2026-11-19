@@ -43,6 +43,8 @@ test("Masuk shows the PRISM panel beside the form on a wide screen and only the 
       page.getByRole("region", { name: "Masuk ke PRISM" }).boundingBox(),
     ]);
     expect(panelBox!.x + panelBox!.width).toBeLessThanOrEqual(formBox!.x);
+    // Only the wide layout has an approved golden so far.
+    await expect(page).toHaveScreenshot("masuk-desktop.png", { fullPage: true });
   } else {
     await expect(panel(page)).toBeHidden();
   }
