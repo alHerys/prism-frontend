@@ -1,9 +1,12 @@
-import type { DriveFolderPort } from "../../../modules/documents/application/folder-ports";
+import type {
+  DriveFolderPort,
+  FolderCheckRequest,
+} from "../../../modules/documents/application/folder-ports";
 import type { FolderCheckError, FolderFile } from "../../../modules/documents/domain/folder";
 import type { BinarySource } from "../../../shared/kernel/binary-source";
 import { readFolderCheck, readFolderTake } from "../../http/folder-check";
 import { DRIVE_SAMPLE_FOLDERS } from "../fixtures/synthetic/drive-folders";
-import type { SampleFailure, SampleFolder } from "../fixtures/synthetic/drive-folders";
+import type { SampleFailure, SampleFile, SampleFolder } from "../fixtures/synthetic/drive-folders";
 
 /** The folder a link points to, or why the backend would refuse the link. */
 function folderOf(link: string): { folderId: string } | { error: FolderCheckError } {
@@ -67,10 +70,27 @@ export function createLocalDriveFolders({
   let checks = 0;
   let takes = 0;
   const running = new Map<string, AbortController>();
-  /** The sample folder of each check answered, and whether its pengambilan failed once. */
-  const answered = new Map<string, { sample: SampleFolder; failed: boolean }>();
+  /** What each check answered: its sample folder, the whole folder then, and a failed take. */
+  const answered = new Map<
+    string,
+    {
+      sample: SampleFolder;
+      procurementId: string;
+      folderId: string;
+      content: SampleFile[];
+      failed: boolean;
+    }
+  >();
+  /** The whole folder as each pengambilan saw it, so "Periksa lagi" can tell what changed. */
+  const taken = new Map<string, { folderId: string; content: SampleFile[] }>();
+  /**
+   * Folders each Pengadaan took files from; they answer their later content from then on. Kept per
+   * Pengadaan because the later content marks the taken documents as already present.
+   */
+  const touched = new Set<string>();
+  const touchKey = (procurementId: string, folderId: string) => `${procurementId}\n${folderId}`;
   async function answer(
-    link: string,
+    { procurementId, link, sinceTakeId }: FolderCheckRequest,
     signal: AbortSignal,
     onProgress?: (progress: { read: number; total: number }) => void,
   ) {
@@ -81,12 +101,32 @@ export function createLocalDriveFolders({
       error_code: "FOLDER_NOT_ACCESSIBLE",
     };
     if ("error_code" in sample) return { status: "FAILED", error_code: sample.error_code };
-    for (let read = 1; read <= sample.files.length; read++) {
+    const later = touched.has(touchKey(procurementId, target.folderId)) && sample.later;
+    const content = later || sample.files;
+    let files = content;
+    if (sinceTakeId !== null) {
+      const take = taken.get(sinceTakeId);
+      if (!take) throw new Error("Pengambilan tidak ditemukan.");
+      const before = new Map(take.content.map((file) => [file.id, file.version]));
+      // Only what is new or changed since that pengambilan is read again.
+      files = content.flatMap((file) => {
+        const version = before.get(file.id);
+        if (version === file.version) return [];
+        return [{ ...file, change: version === undefined ? "NEW" : "CHANGED" }];
+      });
+    }
+    for (let read = 1; read <= files.length; read++) {
       await pause(fileDelay, signal);
-      onProgress?.({ read, total: sample.files.length });
+      onProgress?.({ read, total: files.length });
     }
     const checkId = `drive-check-${++checks}`;
-    answered.set(checkId, { sample, failed: false });
+    answered.set(checkId, {
+      sample,
+      procurementId,
+      folderId: target.folderId,
+      content,
+      failed: false,
+    });
     return {
       status: "READY",
       check_id: checkId,
@@ -96,7 +136,7 @@ export function createLocalDriveFolders({
         url: `https://drive.google.com/drive/folders/${target.folderId}`,
       },
       used_by: sample.used_by ?? [],
-      files: sample.files,
+      files,
     };
   }
   return {
@@ -104,7 +144,7 @@ export function createLocalDriveFolders({
       const controller = new AbortController();
       running.set(requestId, controller);
       try {
-        return readFolderCheck(await answer(request.link, controller.signal, onProgress));
+        return readFolderCheck(await answer(request, controller.signal, onProgress));
       } finally {
         if (running.get(requestId) === controller) running.delete(requestId);
       }
@@ -118,7 +158,10 @@ export function createLocalDriveFolders({
         known.failed = true;
         throw new Error("Berkas belum tersimpan.");
       }
-      return readFolderTake({ batch_id: `drive-batch-${++takes}` });
+      const batchId = `drive-batch-${++takes}`;
+      taken.set(batchId, { folderId: known.folderId, content: known.content });
+      touched.add(touchKey(known.procurementId, known.folderId));
+      return readFolderTake({ batch_id: batchId });
     },
     source: async (file): Promise<BinarySource> => {
       if (!file.sourceUrl) throw new Error("Berkas tidak tersimpan.");

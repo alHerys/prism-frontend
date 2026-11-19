@@ -185,4 +185,44 @@ describe("previewing a Folder Pengadaan", () => {
       missing: 1,
     });
   });
+
+  describe("after Periksa lagi", () => {
+    it("counts the documents the Pengadaan already has as present", () => {
+      const files = [
+        offer("PT Karang Bahari Wiratama", { change: "CHANGED", alreadyPresent: true }),
+        formA5("CV Baru Contoh", { change: "NEW" }),
+      ];
+      const preview = folderPreview(files, null, {
+        oe: true,
+        vendors: [{ name: "pt karang bahari wiratama", formA5: true, offer: true }],
+      });
+      expect(preview.oeInProcurement).toBe(true);
+      expect(preview.vendors).toEqual([
+        {
+          name: "PT Karang Bahari Wiratama",
+          formA5: null,
+          offer: files[0],
+          inProcurement: { formA5: true, offer: true },
+        },
+        {
+          name: "CV Baru Contoh",
+          formA5: files[1],
+          offer: null,
+          inProcurement: { formA5: false, offer: false },
+        },
+      ]);
+      // Only the new Vendor lacks its Rincian Penawaran.
+      expect(preview.missing).toBe(1);
+      expect(preview.taken).toEqual([files[1]]);
+    });
+
+    it("counts a missing OE when neither the folder nor the Pengadaan has one", () => {
+      const preview = folderPreview([formA5("CV Baru Contoh"), offer("CV Baru Contoh")], null, {
+        oe: false,
+        vendors: [],
+      });
+      expect(preview.oeInProcurement).toBe(false);
+      expect(preview.missing).toBe(1);
+    });
+  });
 });

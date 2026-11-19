@@ -39,19 +39,36 @@ export function FileName({ file }: { file: FolderFile }) {
       {file.byteSize !== null && (
         <span className="folder-preview-file-size">{fileSize(file.byteSize)}</span>
       )}
+      {file.change && (
+        <span className="badge info">{file.change === "NEW" ? "Baru" : "Berubah"}</span>
+      )}
     </span>
   );
 }
 
-/** Like a document chip on a Vendor card: green when the folder has it, red when it does not. */
-export function DocumentChip({ label, file }: { label: string; file: FolderFile | null }) {
-  const Icon = file ? CheckCircle : XCircle;
-  const tone = !file ? "error" : file.alreadyPresent ? "" : "success";
+/**
+ * Like a document chip on a Vendor card: green when the folder has it, grey when the Pengadaan
+ * already has it, red when neither does.
+ */
+export function DocumentChip({
+  label,
+  file,
+  inProcurement = false,
+}: {
+  label: string;
+  file: FolderFile | null;
+  /** After "Periksa lagi": the Pengadaan has this document, though the folder did not change it. */
+  inProcurement?: boolean;
+}) {
+  const present = file !== null || inProcurement;
+  const existing = file ? file.alreadyPresent : inProcurement;
+  const Icon = present ? CheckCircle : XCircle;
+  const tone = !present ? "error" : existing ? "" : "success";
   return (
     <span className={`badge ${tone} folder-preview-chip`}>
       <Icon size={14} aria-hidden="true" /> {label}
-      {file?.alreadyPresent && " · sudah ada"}
-      {!file && <span className="sr-only">, belum ada</span>}
+      {existing && " · sudah ada"}
+      {!present && <span className="sr-only">, belum ada</span>}
     </span>
   );
 }
@@ -59,10 +76,13 @@ export function DocumentChip({ label, file }: { label: string; file: FolderFile 
 export function OeSection({
   options,
   chosen,
+  inProcurement,
   onChoose,
 }: {
   options: FolderFile[];
   chosen: FolderFile | null;
+  /** After "Periksa lagi": the Pengadaan already has an OE. */
+  inProcurement?: boolean;
   onChoose: (fileId: string) => void;
 }) {
   const titleId = useId();
@@ -92,7 +112,7 @@ export function OeSection({
           {chosen.alreadyPresent && <span className="badge">Sudah ada</span>}
         </div>
       ) : (
-        <DocumentChip label="OE" file={null} />
+        <DocumentChip label="OE" file={null} inProcurement={inProcurement} />
       )}
     </section>
   );
@@ -117,8 +137,16 @@ export function VendorCard({ vendor }: { vendor: FolderPreviewVendor }) {
       <BuildingOffice size={22} aria-hidden="true" />
       <h4>{vendor.name}</h4>
       <div className="folder-preview-chips">
-        <DocumentChip label="Form A5" file={vendor.formA5} />
-        <DocumentChip label="Rincian Penawaran" file={vendor.offer} />
+        <DocumentChip
+          label="Form A5"
+          file={vendor.formA5}
+          inProcurement={vendor.inProcurement?.formA5}
+        />
+        <DocumentChip
+          label="Rincian Penawaran"
+          file={vendor.offer}
+          inProcurement={vendor.inProcurement?.offer}
+        />
       </div>
       <FileList files={files} />
     </article>

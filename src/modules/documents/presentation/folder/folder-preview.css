@@ -118,6 +118,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* "Baru" or "Berubah" after "Periksa lagi". */
+.folder-preview-file .badge {
+  flex-shrink: 0;
+}
+
 .folder-preview-oe {
   display: flex;
   align-items: center;

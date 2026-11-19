@@ -6,21 +6,27 @@ import { Button } from "../../../../shared/ui/button";
 import { Modal } from "../../../../shared/ui/modal";
 import type { ReadyFolderCheck } from "../../domain/folder";
 import { folderPreview } from "../../domain/folder-preview";
+import type { ProcurementDocuments } from "../../domain/folder-preview";
 import { OeSection, UnknownVendorCard, UnusedFiles, VendorCard } from "./FolderPreviewParts";
 import "./folder-preview.css";
 
 /**
  * The checked folder, the size of "Pilih Dokumen", arranged like a Pengadaan that has its
  * documents. Closing it or "Batal" drops the check; neither works while the files are taken.
+ * After "Periksa lagi" it holds only the files new or changed since the last pengambilan; the
+ * documents the Pengadaan already has count as present.
  */
 export function FolderPreviewDialog({
   check,
+  recheck,
   taking,
   takeFailed,
   onTake,
   onClose,
 }: {
   check: ReadyFolderCheck;
+  /** "Periksa lagi": the files taken from this folder before, and what the Pengadaan has. */
+  recheck?: { alreadyTaken: number; documents: ProcurementDocuments };
   taking: boolean;
   takeFailed: boolean;
   onTake: (oeFileId: string | null) => void;
@@ -28,9 +34,14 @@ export function FolderPreviewDialog({
 }) {
   const vendorTitle = useId();
   const [oeFileId, setOeFileId] = useState<string | null>(null);
-  const preview = useMemo(() => folderPreview(check.files, oeFileId), [check.files, oeFileId]);
+  const documents = recheck?.documents;
+  const preview = useMemo(
+    () => folderPreview(check.files, oeFileId, documents),
+    [check.files, oeFileId, documents],
+  );
   const { oeOptions, vendors, unknownVendor, unused, taken, missing } = preview;
   const noInput = !oeOptions.length && !vendors.length && !unknownVendor.length;
+  const unchanged = recheck && !check.files.length;
   const take = () => onTake(preview.oe?.id ?? null);
   return (
     <Modal
@@ -45,7 +56,11 @@ export function FolderPreviewDialog({
           {check.folder.name}
         </span>
       }
-      description={`${check.files.length} berkas · ${vendors.length} Vendor`}
+      description={
+        recheck
+          ? `${check.files.length} berkas baru atau berubah · ${vendors.length} Vendor · ${recheck.alreadyTaken} berkas sudah diambil sebelumnya`
+          : `${check.files.length} berkas · ${vendors.length} Vendor`
+      }
     >
       <button
         type="button"
@@ -66,11 +81,18 @@ export function FolderPreviewDialog({
         </div>
       )}
       <div className="folder-preview-body">
-        {noInput ? (
+        {unchanged ? (
+          <p className="folder-preview-empty">Tidak ada berkas baru atau berubah.</p>
+        ) : noInput ? (
           <p className="folder-preview-empty">Tidak ada OE, Form A5, atau Rincian Penawaran.</p>
         ) : (
           <>
-            <OeSection options={oeOptions} chosen={preview.oe} onChoose={setOeFileId} />
+            <OeSection
+              options={oeOptions}
+              chosen={preview.oe}
+              inProcurement={preview.oeInProcurement}
+              onChoose={setOeFileId}
+            />
             {(vendors.length > 0 || unknownVendor.length > 0) && (
               <section className="folder-preview-section" aria-labelledby={vendorTitle}>
                 <h3 id={vendorTitle}>Vendor</h3>

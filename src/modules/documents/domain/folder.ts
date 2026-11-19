@@ -90,9 +90,10 @@ export interface FolderCheckProgress {
 
 /**
  * The link card of one Pengadaan. The link stays in every phase, so the Evaluator can correct it.
- * "in-use" waits for "Tetap pakai"; "ready" is the open preview.
+ * "in-use" waits for "Tetap pakai"; "ready" is the open preview. `sinceTakeId` marks "Periksa
+ * lagi": a check of the linked folder for the files new or changed since that pengambilan.
  */
-export type FolderCheckState = { procurementId: string; link: string } & (
+export type FolderCheckState = { procurementId: string; link: string; sinceTakeId?: string } & (
   | { phase: "idle" }
   | { phase: "checking"; progress?: FolderCheckProgress }
   | { phase: "failed"; error: FolderCheckError }
@@ -107,6 +108,19 @@ export type FolderCheckState = { procurementId: string; link: string } & (
     }
 );
 
+/** The Folder Pengadaan a Pengadaan took files from. Taking from another folder replaces it. */
+export interface FolderLink {
+  procurementId: string;
+  /** The link the Evaluator pasted; "Periksa lagi" checks it again. */
+  link: string;
+  folder: DriveFolder;
+  /** "Periksa lagi" shows only the files new or changed since this pengambilan. */
+  lastTake: { id: string; at: string };
+  /** Drive file IDs taken from this folder so far. */
+  taken: string[];
+}
+
 export interface FolderCheckData {
   checks: FolderCheckState[];
+  links: FolderLink[];
 }

@@ -86,10 +86,31 @@ function setup() {
       arrayBuffer: async () => new ArrayBuffer(100),
     })),
   };
-  const commands = createFolderIntakeUseCases({ store, drive, batches, assets });
+  const clock = { now: new Date("2026-11-19T03:12:00.000Z") };
+  const commands = createFolderIntakeUseCases({
+    store,
+    drive,
+    batches,
+    assets,
+    now: () => clock.now,
+  });
   const state = (procurementId = "proc") =>
     store.getSnapshot().checks.find((check) => check.procurementId === procurementId);
-  return { store, batches, drive, assets, unreadable, calls, takes, commands, state };
+  const linked = (procurementId = "proc") =>
+    store.getSnapshot().links.find((link) => link.procurementId === procurementId);
+  return {
+    store,
+    batches,
+    drive,
+    assets,
+    unreadable,
+    calls,
+    takes,
+    commands,
+    state,
+    linked,
+    clock,
+  };
 }
 
 describe("checking a Folder Pengadaan", () => {
@@ -346,7 +367,7 @@ describe("taking the files of a Folder Pengadaan", () => {
       ["OFFER", "rp-arus", "PT Arus Contoh"],
       ["FORM_A5", "a5-bayu", "CV Bayu Contoh"],
     ]);
-    expect(s.state()).toEqual({ procurementId: "proc", link: LINK, phase: "idle" });
+    expect(s.state()).toBeUndefined();
   });
 
   it("keeps nothing when the pengambilan fails, and takes again on Coba lagi", async () => {
@@ -398,7 +419,8 @@ describe("taking the files of a Folder Pengadaan", () => {
     expect(await taking).toBe("batch-1");
     expect(s.drive.take).toHaveBeenCalledTimes(1);
     expect(s.batches.getSnapshot().batches.map((batch) => batch.id)).toEqual(["batch-1"]);
-    expect(s.state()).toEqual({ procurementId: "proc", link: LINK, phase: "idle" });
+    expect(s.state()).toBeUndefined();
+    expect(s.linked()?.lastTake.id).toBe("batch-1");
   });
 
   it("does not reopen the preview when a pengambilan fails after the page is left", async () => {
@@ -469,5 +491,331 @@ describe("taking the files of a Folder Pengadaan", () => {
     s.takes[0].resolve({ batchId: "batch-1" });
     await taking;
     expect(s.batches.getSnapshot().batches[0].items.map((item) => item.vendor)).toEqual(vendors);
+  });
+});
+
+/** Takes the open preview as this review batch. */
+async function takeAs(
+  s: ReturnType<typeof setup>,
+  batchId: string,
+  oeFileId: string | null = null,
+) {
+  const taking = s.commands.take("proc", oeFileId);
+  await vi.waitFor(() => expect(s.takes.length).toBeGreaterThan(0));
+  s.takes.at(-1)!.resolve({ batchId });
+  s.takes.length = 0;
+  return taking;
+}
+
+/** Confirms every document of the review batches, as the Evaluator does on the review page. */
+function reviewAll(s: ReturnType<typeof setup>) {
+  s.batches.replace({
+    batches: s.batches.getSnapshot().batches.map((batch) => ({
+      ...batch,
+      items: batch.items.map((item) => ({ ...item, phase: "confirmed" as const })),
+    })),
+  });
+}
+
+/** Links the Pengadaan to the folder by taking these files as this review batch, then reviews it. */
+async function linkedTo(s: ReturnType<typeof setup>, files: FolderFile[], batchId = "batch-1") {
+  await previewOf(s, files);
+  await takeAs(s, batchId);
+  reviewAll(s);
+}
+
+describe("the linked Folder Pengadaan", () => {
+  it("keeps the folder and its last pengambilan for the Pengadaan after taking", async () => {
+    const s = setup();
+    s.commands.edit("proc", `  ${LINK}  `);
+    const checking = s.commands.check("proc");
+    s.calls[0].resolve(
+      ready({
+        files: [
+          oe("oe-1"),
+          formA5("a5-arus", "PT Arus Contoh"),
+          formA5("a5-lama", "PT Lama", { alreadyPresent: true }),
+        ],
+      }),
+    );
+    await checking;
+    expect(s.linked()).toBeUndefined();
+    expect(await takeAs(s, "batch-1")).toBe("batch-1");
+    expect(s.linked()).toEqual({
+      procurementId: "proc",
+      link: LINK,
+      folder: { id: "contoh", name: "Pengadaan Contoh", url: LINK },
+      lastTake: { id: "batch-1", at: "2026-11-19T03:12:00.000Z" },
+      taken: ["oe-1", "a5-arus"],
+    });
+    // The card shows the linked folder again.
+    expect(s.state()).toBeUndefined();
+    expect(s.linked("proc-lain")).toBeUndefined();
+  });
+
+  it("checks the linked folder again since its last pengambilan, without the in-use warning", async () => {
+    const s = setup();
+    await linkedTo(s, [oe("oe-1")]);
+    const checking = s.commands.recheck("proc");
+    expect(s.state()).toEqual({
+      procurementId: "proc",
+      link: LINK,
+      sinceTakeId: "batch-1",
+      phase: "checking",
+    });
+    expect(s.calls[1].request).toEqual({
+      procurementId: "proc",
+      link: LINK,
+      sinceTakeId: "batch-1",
+    });
+    s.calls[1].progress?.({ read: 1, total: 2 });
+    expect(s.state()).toMatchObject({ phase: "checking", progress: { read: 1, total: 2 } });
+    const changes = ready({
+      checkId: "check-2",
+      usedBy: [{ procurementId: "proc-lain", name: "Perbaikan Dermaga" }],
+      files: [formA5("a5-baru", "PT Baru", { change: "NEW" })],
+    });
+    s.calls[1].resolve(changes);
+    await checking;
+    expect(s.state()).toEqual({
+      procurementId: "proc",
+      link: LINK,
+      sinceTakeId: "batch-1",
+      phase: "ready",
+      check: changes,
+    });
+  });
+
+  it("checks again only for a linked folder, once at a time", async () => {
+    const s = setup();
+    await s.commands.recheck("proc");
+    expect(s.drive.check).not.toHaveBeenCalled();
+    await linkedTo(s, [oe("oe-1")]);
+    void s.commands.recheck("proc");
+    void s.commands.recheck("proc");
+    expect(s.drive.check).toHaveBeenCalledTimes(2);
+  });
+
+  it("returns to the linked folder when Periksa lagi is cancelled or its preview closes", async () => {
+    const s = setup();
+    await linkedTo(s, [oe("oe-1")]);
+    const linked = s.linked();
+    const cancelled = s.commands.recheck("proc");
+    s.commands.cancel("proc");
+    expect(s.drive.cancel).toHaveBeenCalledWith(s.calls[1].requestId);
+    expect(s.state()).toBeUndefined();
+    s.calls[1].resolve(ready({ checkId: "check-2", files: [] }));
+    await cancelled;
+    expect(s.state()).toBeUndefined();
+    const closed = s.commands.recheck("proc");
+    s.calls[2].resolve(ready({ checkId: "check-3", files: [] }));
+    await closed;
+    s.commands.discard("proc");
+    expect(s.state()).toBeUndefined();
+    expect(s.linked()).toEqual(linked);
+  });
+
+  it("keeps the linked folder when Periksa lagi fails, and Coba lagi checks since it again", async () => {
+    const s = setup();
+    await linkedTo(s, [oe("oe-1")]);
+    const failing = s.commands.recheck("proc");
+    s.calls[1].resolve({ status: "FAILED", errorCode: "FOLDER_NOT_ACCESSIBLE" });
+    await failing;
+    expect(s.state()).toEqual({
+      procurementId: "proc",
+      link: LINK,
+      sinceTakeId: "batch-1",
+      phase: "failed",
+      error: "FOLDER_NOT_ACCESSIBLE",
+    });
+    expect(s.linked()?.lastTake.id).toBe("batch-1");
+    void s.commands.check("proc");
+    expect(s.calls[2].request).toEqual({
+      procurementId: "proc",
+      link: LINK,
+      sinceTakeId: "batch-1",
+    });
+    s.calls[2].reject(new Error("Failed to fetch"));
+    await vi.waitFor(() => expect(s.state()).toMatchObject({ phase: "failed" }));
+    expect(s.state()).toMatchObject({ sinceTakeId: "batch-1", error: "CHECK_INTERRUPTED" });
+  });
+
+  it("takes only the new files of Periksa lagi, leaving a changed document the Pengadaan has", async () => {
+    const s = setup();
+    await linkedTo(s, [
+      oe("oe-1"),
+      formA5("a5-arus", "PT Arus Contoh"),
+      offer("rp-arus", "PT Arus Contoh"),
+    ]);
+    s.clock.now = new Date("2026-11-20T01:30:00.000Z");
+    const checking = s.commands.recheck("proc");
+    s.calls[1].resolve(
+      ready({
+        checkId: "check-2",
+        files: [
+          {
+            ...offer("rp-arus", "PT Arus Contoh"),
+            version: "2",
+            change: "CHANGED",
+            alreadyPresent: true,
+          },
+          formA5("a5-bayu", "CV Bayu Contoh", { change: "NEW" }),
+          { ...offer("rp-bayu", "CV Bayu Contoh"), change: "NEW" },
+        ],
+      }),
+    );
+    await checking;
+    expect(await takeAs(s, "batch-2")).toBe("batch-2");
+    expect(s.drive.take).toHaveBeenLastCalledWith({ checkId: "check-2", oeFileId: null });
+    const batch = s.batches.getSnapshot().batches.find((entry) => entry.id === "batch-2");
+    expect(batch?.items.map((item) => [item.kind, item.id])).toEqual([
+      ["FORM_A5", "a5-bayu"],
+      ["OFFER", "rp-bayu"],
+    ]);
+    expect(s.linked()).toEqual({
+      procurementId: "proc",
+      link: LINK,
+      folder: { id: "contoh", name: "Pengadaan Contoh", url: LINK },
+      lastTake: { id: "batch-2", at: "2026-11-20T01:30:00.000Z" },
+      taken: ["oe-1", "a5-arus", "rp-arus", "a5-bayu", "rp-bayu"],
+    });
+    expect(s.state()).toBeUndefined();
+  });
+
+  it("Ganti link empties the link field and keeps what was taken until another folder is taken", async () => {
+    const s = setup();
+    await linkedTo(s, [oe("oe-1")]);
+    s.commands.changeLink("proc");
+    expect(s.linked()).toBeUndefined();
+    expect(s.state()).toEqual({ procurementId: "proc", link: "", phase: "idle" });
+    expect(s.batches.getSnapshot().batches.map((batch) => batch.id)).toEqual(["batch-1"]);
+    const other = "https://drive.google.com/drive/folders/lain";
+    s.commands.edit("proc", other);
+    const checking = s.commands.check("proc");
+    expect(s.calls[1].request).toEqual({ procurementId: "proc", link: other, sinceTakeId: null });
+    const folder = { id: "lain", name: "Folder Lain", url: other };
+    s.calls[1].resolve(
+      ready({ checkId: "check-2", folder, files: [formA5("a5-baru", "PT Baru")] }),
+    );
+    await checking;
+    await takeAs(s, "batch-2");
+    expect(s.linked()).toEqual({
+      procurementId: "proc",
+      link: other,
+      folder,
+      lastTake: { id: "batch-2", at: "2026-11-19T03:12:00.000Z" },
+      taken: ["a5-baru"],
+    });
+    expect(s.batches.getSnapshot().batches.map((batch) => batch.id)).toEqual([
+      "batch-1",
+      "batch-2",
+    ]);
+  });
+
+  it("does not change the link while Periksa lagi runs", async () => {
+    const s = setup();
+    await linkedTo(s, [oe("oe-1")]);
+    void s.commands.recheck("proc");
+    s.commands.changeLink("proc");
+    expect(s.state()).toMatchObject({ phase: "checking", sinceTakeId: "batch-1" });
+    expect(s.linked()?.lastTake.id).toBe("batch-1");
+  });
+
+  it("stays a Periksa lagi while its files are taken and when that fails", async () => {
+    const s = setup();
+    await linkedTo(s, [oe("oe-1")]);
+    const checking = s.commands.recheck("proc");
+    s.calls[1].resolve(
+      ready({ checkId: "check-2", files: [formA5("a5-baru", "PT Baru", { change: "NEW" })] }),
+    );
+    await checking;
+    const taking = s.commands.take("proc", null);
+    expect(s.state()).toMatchObject({ phase: "ready", taking: true, sinceTakeId: "batch-1" });
+    await vi.waitFor(() => expect(s.takes).toHaveLength(1));
+    s.takes[0].reject(new Error("Gagal menyimpan"));
+    await taking;
+    expect(s.state()).toMatchObject({ phase: "ready", takeFailed: true, sinceTakeId: "batch-1" });
+    expect(s.linked()?.lastTake.id).toBe("batch-1");
+  });
+
+  it("does not change the link while files are taken", async () => {
+    const s = setup();
+    await linkedTo(s, [oe("oe-1")]);
+    const checking = s.commands.recheck("proc");
+    s.calls[1].resolve(
+      ready({ checkId: "check-2", files: [formA5("a5-baru", "PT Baru", { change: "NEW" })] }),
+    );
+    await checking;
+    const taking = s.commands.take("proc", null);
+    s.commands.changeLink("proc");
+    expect(s.state()).toMatchObject({ phase: "ready", taking: true });
+    await vi.waitFor(() => expect(s.takes).toHaveLength(1));
+    s.takes[0].resolve({ batchId: "batch-2" });
+    await taking;
+    expect(s.linked()?.taken).toEqual(["oe-1", "a5-baru"]);
+  });
+
+  it("adds to the files taken when the linked folder is checked in full and taken again", async () => {
+    const s = setup();
+    await linkedTo(s, [oe("oe-1")]);
+    // A full check of the same folder, as after a pengambilan that was left unfinished.
+    s.store.replace({
+      ...s.store.getSnapshot(),
+      checks: [{ procurementId: "proc", link: LINK, phase: "idle" }],
+    });
+    const checking = s.commands.check("proc");
+    expect(s.calls[1].request.sinceTakeId).toBeNull();
+    s.calls[1].resolve(
+      ready({ checkId: "check-2", files: [oe("oe-1"), formA5("a5-arus", "PT Arus Contoh")] }),
+    );
+    await checking;
+    await takeAs(s, "batch-2");
+    expect(s.linked()).toMatchObject({
+      lastTake: { id: "batch-2" },
+      taken: ["oe-1", "a5-arus"],
+    });
+  });
+
+  it("checks again only once the review batch of the Pengadaan is finished", async () => {
+    const s = setup();
+    await previewOf(s, [oe("oe-1"), formA5("a5-arus", "PT Arus Contoh")]);
+    await takeAs(s, "batch-1");
+    void s.commands.recheck("proc");
+    expect(s.drive.check).toHaveBeenCalledTimes(1);
+    expect(s.state()).toBeUndefined();
+    // Another Pengadaan has its own batch.
+    s.commands.edit("proc-lain", LINK);
+    void s.commands.check("proc-lain");
+    expect(s.drive.check).toHaveBeenCalledTimes(2);
+    reviewAll(s);
+    void s.commands.recheck("proc");
+    expect(s.drive.check).toHaveBeenCalledTimes(3);
+    expect(s.calls[2].request).toMatchObject({ procurementId: "proc", sinceTakeId: "batch-1" });
+  });
+
+  it("checks no folder at all while a Drive review batch of the Pengadaan is unfinished", async () => {
+    const s = setup();
+    await previewOf(s, [oe("oe-1"), formA5("a5-arus", "PT Arus Contoh")]);
+    await takeAs(s, "batch-1");
+    // After Ganti link, another folder waits for the review too.
+    s.commands.changeLink("proc");
+    s.commands.edit("proc", "https://drive.google.com/drive/folders/lain");
+    await s.commands.check("proc");
+    expect(s.drive.check).toHaveBeenCalledTimes(1);
+    expect(s.state()).toMatchObject({ phase: "idle" });
+    // A first check waits too, even without a linked folder.
+    s.batches.replace({
+      batches: [
+        ...s.batches.getSnapshot().batches,
+        { ...s.batches.getSnapshot().batches[0], id: "batch-baru", procurementId: "proc-baru" },
+      ],
+    });
+    s.commands.edit("proc-baru", LINK);
+    await s.commands.check("proc-baru");
+    expect(s.drive.check).toHaveBeenCalledTimes(1);
+    reviewAll(s);
+    void s.commands.check("proc");
+    expect(s.drive.check).toHaveBeenCalledTimes(2);
+    expect(s.calls[1].request).toMatchObject({ procurementId: "proc", sinceTakeId: null });
   });
 });

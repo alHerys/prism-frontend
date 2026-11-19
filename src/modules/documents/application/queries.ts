@@ -6,6 +6,7 @@ import {
   finishedStatus,
 } from "../domain/drive-batch";
 import type { DriveBatchData } from "../domain/drive-batch";
+import type { ProcurementDocuments } from "../domain/folder-preview";
 import type { DocumentRecord } from "../domain/models";
 import type { Procurement } from "../../procurement/domain/models";
 import type { Vendor } from "../../procurement/domain/models";
@@ -25,6 +26,32 @@ export function currentOwnerEstimate(documents: readonly DocumentRecord[], procu
       !document.supersededBy &&
       !document.removedAt,
   );
+}
+
+/**
+ * The OE and the current Form A5 and Rincian Penawaran of each Vendor of a Pengadaan, for the
+ * preview of "Periksa lagi".
+ */
+export function procurementDocuments(
+  data: DocumentsData,
+  procurementId: string,
+): ProcurementDocuments {
+  const current = data.documents.filter(
+    (document) =>
+      document.procurementId === procurementId && !document.supersededBy && !document.removedAt,
+  );
+  const has = (vendorId: string, kind: DocumentRecord["kind"]) =>
+    current.some((document) => document.vendorId === vendorId && document.kind === kind);
+  return {
+    oe: Boolean(currentOwnerEstimate(data.documents, procurementId)),
+    vendors: data.vendors
+      .filter((vendor) => vendor.procurementId === procurementId)
+      .map((vendor) => ({
+        name: vendor.name,
+        formA5: has(vendor.id, "FORM_A5"),
+        offer: has(vendor.id, "OFFER"),
+      })),
+  };
 }
 
 /** A document taken from a Folder Pengadaan and not finished yet; it counts as a Draft. */

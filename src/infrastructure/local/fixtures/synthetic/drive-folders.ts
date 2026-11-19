@@ -31,6 +31,8 @@ export interface SampleFolder {
   files: SampleFile[];
   /** The first pengambilan of each check keeps nothing, so "Coba lagi" can be tried. */
   take_fails_once?: boolean;
+  /** The folder once its files were taken, as if someone added or changed files on Drive. */
+  later?: SampleFile[];
 }
 /** A folder the backend could not read. */
 export interface SampleFailure {
@@ -268,6 +270,23 @@ export const DRIVE_SAMPLE_FOLDERS: Record<string, SampleFolder | SampleFailure> 
     ],
   },
   "contoh-gagal-simpan": { name: PIPELINE, files: pipelineFiles(), take_fails_once: true },
+  /** After the first pengambilan, a Vendor is added and a Rincian Penawaran changes. */
+  "contoh-periksa-lagi": {
+    name: JETTY,
+    files: [
+      oe("OE-Perbaikan-Dermaga.xlsx"),
+      formA5("PT Karang Bahari Wiratama"),
+      offer("PT Karang Bahari Wiratama"),
+    ],
+    later: [
+      oe("OE-Perbaikan-Dermaga.xlsx", { already_present: true }),
+      formA5("PT Karang Bahari Wiratama", { already_present: true }),
+      offer("PT Karang Bahari Wiratama", { version: "2", already_present: true }),
+      formA5("CV Lumut Samudra Catindo"),
+      offer("CV Lumut Samudra Catindo"),
+      leftOut("Notulen klarifikasi.docx", "OTHER", "UNSUPPORTED_FORMAT", 38_912),
+    ],
+  },
   "contoh-dipakai": {
     name: PIPELINE,
     used_by: [{ procurement_id: "proc-pipa-penyalur", name: PIPELINE }],
