@@ -148,7 +148,7 @@ export default function SignInPage() {
           {partnerLogos.map((logo) => (
             <li key={logo.name}>
               {logo.src ? (
-                <img src={logo.src} alt={logo.name} />
+                <img src={logo.src} alt={logo.name} width={logo.width} height={logo.height} />
               ) : (
                 <span className="sign-in-partner-pending" role="img" aria-label={logo.name}>
                   {logo.name}
