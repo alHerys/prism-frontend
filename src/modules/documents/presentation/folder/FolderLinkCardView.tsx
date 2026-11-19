@@ -106,9 +106,10 @@ export function FolderLinkCardView({
                 )}
               </Button>
             )}
+            {/* The folder stays until the documents taken from it are reviewed. */}
             <Button
               variant="quiet"
-              disabled={checking}
+              disabled={checking || Boolean(resume)}
               onClick={() => {
                 focusField.current = true;
                 onChangeLink();

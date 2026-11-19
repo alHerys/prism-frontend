@@ -792,4 +792,30 @@ describe("the linked Folder Pengadaan", () => {
     expect(s.drive.check).toHaveBeenCalledTimes(3);
     expect(s.calls[2].request).toMatchObject({ procurementId: "proc", sinceTakeId: "batch-1" });
   });
+
+  it("checks no folder at all while a Drive review batch of the Pengadaan is unfinished", async () => {
+    const s = setup();
+    await previewOf(s, [oe("oe-1"), formA5("a5-arus", "PT Arus Contoh")]);
+    await takeAs(s, "batch-1");
+    // After Ganti link, another folder waits for the review too.
+    s.commands.changeLink("proc");
+    s.commands.edit("proc", "https://drive.google.com/drive/folders/lain");
+    await s.commands.check("proc");
+    expect(s.drive.check).toHaveBeenCalledTimes(1);
+    expect(s.state()).toMatchObject({ phase: "idle" });
+    // A first check waits too, even without a linked folder.
+    s.batches.replace({
+      batches: [
+        ...s.batches.getSnapshot().batches,
+        { ...s.batches.getSnapshot().batches[0], id: "batch-baru", procurementId: "proc-baru" },
+      ],
+    });
+    s.commands.edit("proc-baru", LINK);
+    await s.commands.check("proc-baru");
+    expect(s.drive.check).toHaveBeenCalledTimes(1);
+    reviewAll(s);
+    void s.commands.check("proc");
+    expect(s.drive.check).toHaveBeenCalledTimes(2);
+    expect(s.calls[1].request).toMatchObject({ procurementId: "proc", sinceTakeId: null });
+  });
 });

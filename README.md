@@ -255,8 +255,9 @@ folder, waktu pengambilan terakhir, dan jumlah berkas yang diambil. **Periksa la
 folder yang sama dan popup hanya menampilkan berkas yang baru atau berubah sejak pengambilan
 terakhir; dokumen yang sudah ada di Pengadaan dihitung ada saat menghitung dokumen yang kurang.
 Tidak ada sinkron otomatis. Satu Pengadaan hanya punya satu batch review aktif: selama batch itu
-belum selesai, kartu menampilkan **Lanjutkan review** sebagai pengganti **Periksa lagi**. **Ganti
-link** melepas folder itu tanpa menghapus dokumen yang sudah diambil.
+belum selesai, kartu menampilkan **Lanjutkan review** sebagai pengganti **Periksa lagi**, **Ganti
+link** tidak aktif, dan tidak ada folder yang diperiksa. **Ganti link** melepas folder itu tanpa
+menghapus dokumen yang sudah diambil. Batch Form A5 dari unggahan manual tidak termasuk aturan ini.
 
 Berkas yang diambil terbuka di halaman review `/pengadaan/:id/impor-drive/:batchId` dengan satu tab
 untuk OE dan satu tab per Vendor. Form A5 memakai angka hasil pemeriksaan sebagai kandidat, lalu

@@ -58,6 +58,9 @@ export function createFolderIntakeUseCases({
     ...(sinceTakeId ? { sinceTakeId } : {}),
   });
   async function run(procurementId: string, link: string, sinceTakeId: string | undefined) {
+    // One Drive review batch at a time: its documents are finished before any folder is checked.
+    // The card offers "Lanjutkan review" instead, so this only guards the rule.
+    if (unfinishedDriveBatch(batches.getSnapshot(), procurementId)) return;
     const requestId = `folder-check-${++sequence}`;
     const waited = () => running.get(procurementId) === requestId;
     const base = baseOf(procurementId, link, sinceTakeId);
@@ -101,8 +104,6 @@ export function createFolderIntakeUseCases({
     recheck: async (procurementId) => {
       const linked = linkOf(procurementId);
       if (!linked || find(procurementId)?.phase === "checking") return;
-      // One review batch at a time: its documents are finished before new files are taken.
-      if (unfinishedDriveBatch(batches.getSnapshot(), procurementId)) return;
       await run(procurementId, linked.link, linked.lastTake.id);
     },
     cancel: (procurementId) => {

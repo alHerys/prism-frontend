@@ -1,11 +1,15 @@
 export interface FolderIntakeUseCases {
   /** Changes the link; an error or warning about the previous link disappears. */
   edit(procurementId: string, link: string): void;
-  /** Checks the current link. Does nothing without a link or while a check runs. */
+  /**
+   * Checks the current link. Does nothing without a link, while a check runs, or while a Drive
+   * review batch of the Pengadaan is unfinished.
+   */
   check(procurementId: string): Promise<void>;
   /**
    * "Periksa lagi": checks the linked folder for the files new or changed since the last
-   * pengambilan. Does nothing without a linked folder or while a check runs.
+   * pengambilan. Does nothing without a linked folder, while a check runs, or while a Drive review
+   * batch of the Pengadaan is unfinished.
    */
   recheck(procurementId: string): Promise<void>;
   /** Stops a running check; the link stays and no error shows. */

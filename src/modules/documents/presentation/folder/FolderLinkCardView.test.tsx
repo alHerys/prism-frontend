@@ -40,11 +40,13 @@ it("offers Lanjutkan review instead of Periksa lagi while the review batch is un
   expect(others).toEqual([]);
   fireEvent.click(resume);
   expect(handlers.onResume).toHaveBeenCalledTimes(1);
-  expect(screen.getByRole("button", { name: "Ganti link" })).toBeEnabled();
+  // The folder stays until that review is done.
+  expect(screen.getByRole("button", { name: "Ganti link" })).toBeDisabled();
 });
 
 it("offers Periksa lagi once the review batch is finished", () => {
   const handlers = card();
+  expect(screen.getByRole("button", { name: "Ganti link" })).toBeEnabled();
   expect(screen.queryByRole("button", { name: "Lanjutkan review" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Periksa lagi" }));
   expect(handlers.onRecheck).toHaveBeenCalledTimes(1);
