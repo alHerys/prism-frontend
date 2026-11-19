@@ -151,11 +151,20 @@ export function FolderLinkCardView({
             />
           </div>
           {/* One button that turns into Batal, so focus stays on it. The second click of a
-            double-click on "Periksa folder" must not cancel the check it started. */}
+            double-click on "Periksa folder" must not cancel the check it started. Batal turns
+            the button back into "Periksa folder" before the click ends, so the click must not
+            go on to submit the form. */}
           <Button
             type={checking ? "button" : "submit"}
             disabled={!checking && !state.link.trim()}
-            onClick={checking ? (event) => event.detail < 2 && onCancel() : undefined}
+            onClick={
+              checking
+                ? (event) => {
+                    event.preventDefault();
+                    if (event.detail < 2) onCancel();
+                  }
+                : undefined
+            }
           >
             {checking ? "Batal" : "Periksa folder"}
           </Button>

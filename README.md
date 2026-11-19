@@ -264,8 +264,10 @@ untuk OE dan satu tab per Vendor. Form A5 memakai angka hasil pemeriksaan sebaga
 **Simpan** memakai publikasi Form A5 yang sama dengan unggahan Form A5, termasuk pilihan bila
 Vendor sudah ada. Form A5 yang belum terbaca diisi dari PDF; **Coba lagi** memintanya ke layanan
 ekstraksi Form A5. Batch bertahan selama sesi; Detail Pengadaan menampilkan **Lanjutkan review**
-dan dokumen yang belum selesai muncul di "Perlu tindakan" Dashboard. Isi tab OE dan Rincian
-Penawaran belum tersedia.
+dan dokumen yang belum selesai muncul di "Perlu tindakan" Dashboard. OE dan Rincian Penawaran
+tampil sebagai pohon uraian pekerjaan dengan pilihan sheet, lalu terkonfirmasi setelah dibuka dan
+ditinggalkan. Rincian Penawaran menunggu Form A5 Vendor-nya dan ikut dilewati bila Form A5 itu
+dilewati. `npm run test:drive` menguji alur ini di browser.
 
 Runtime lokal memakai adapter tiruan yang menjawab link contoh di bawah. Adapter menunggu
 sebelum menjawab, membaca berkas satu per satu agar kemajuan terlihat, dan berhenti saat
