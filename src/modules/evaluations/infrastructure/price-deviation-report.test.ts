@@ -6,6 +6,7 @@ const snapshotOf = (rows: ResultRow[], summary?: PriceSummary): Snapshot => ({
   id: "r1",
   procurementId: "p1",
   module: "PRICE_DEVIATION",
+  actor: null,
   createdAt: "2026-11-06T00:00:00Z",
   status: "COMPLETE",
   policy: "saved",

@@ -99,3 +99,19 @@ export function attributeExampleActivities(events: { actor: Actor | null }[]) {
     event.actor = { ...EXAMPLE_ACTORS[index % EXAMPLE_ACTORS.length] };
   });
 }
+
+/**
+ * Gives each example Hasil Evaluasi present when PRISM opens the example member of the Aktivitas
+ * that records its calculation, so the result and its Aktivitas name the same Akun.
+ */
+export function attributeExampleResults(
+  results: { id: string; actor: Actor | null }[],
+  events: { type: string; snapshotId?: string; actor: Actor | null }[],
+) {
+  for (const result of results) {
+    const evaluated = events.find(
+      (event) => event.type === "EVALUATED" && event.snapshotId === result.id,
+    );
+    result.actor = evaluated?.actor ? { ...evaluated.actor } : null;
+  }
+}

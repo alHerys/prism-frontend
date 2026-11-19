@@ -12,6 +12,7 @@ const snapshot: Snapshot = {
   id: "price-report-test",
   procurementId: "p1",
   module: "PRICE_DEVIATION",
+  actor: null,
   createdAt: "2026-10-15T00:00:00Z",
   status: "PARTIAL",
   policy: "saved-policy",

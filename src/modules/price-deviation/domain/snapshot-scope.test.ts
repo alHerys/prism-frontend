@@ -5,6 +5,7 @@ const legacy = (): Snapshot => ({
   id: "s",
   procurementId: "p",
   module: "PRICE_DEVIATION",
+  actor: null,
   status: "COMPLETE",
   createdAt: "",
   policy: "",

@@ -15,7 +15,7 @@ export interface HEAGateway {
 
 /** Where Skenario Tersimpan are kept, for every user of the Pengadaan. */
 export interface SavedScenarioGateway {
-  /** Stores the record as it is, with a new id and the time it was saved. */
+  /** Stores the record as it is, with a new id, the time it was saved and the Akun saving it. */
   save(draft: SavedScenarioDraft): Promise<SavedScenario>;
   remove(id: string): Promise<void>;
 }
