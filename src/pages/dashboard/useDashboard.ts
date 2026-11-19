@@ -9,6 +9,7 @@ import {
   greetingFor,
   hourIn,
   longDate,
+  pendingWork,
   recentProcurements,
 } from "./dashboard-data";
 
@@ -38,6 +39,7 @@ export function useDashboard(): DashboardModel {
       { label: "Hasil Evaluasi", value: state.snapshots.length, to: "/riwayat" },
     ],
     recent: recentProcurements(state, 3),
+    pending: pendingWork(state),
     activities: activityRows(state, 5),
     documents,
     activityTime(value) {

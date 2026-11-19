@@ -45,11 +45,41 @@ export interface DocumentSummary {
   kinds: DocumentKindCount[];
 }
 
+export type PendingTone = "pending" | "error" | "confirmed";
+
+/** One piece of unfinished work and the screen where it is done. */
+export interface PendingTask {
+  key: string;
+  title: string;
+  tags: string[];
+  tone: PendingTone;
+  action: string;
+  to: string;
+}
+
+/** A Pengadaan that still has work left, with what it lacks in short. */
+export interface PendingProcurement {
+  id: string;
+  name: string;
+  number: string;
+  functionName: string;
+  to: string;
+  chips: { text: string; tone: PendingTone }[];
+  tasks: PendingTask[];
+}
+
+export interface PendingWork {
+  /** Pieces of work across every Pengadaan. */
+  total: number;
+  procurements: PendingProcurement[];
+}
+
 export interface DashboardModel {
   date: string;
   greeting: string;
   hero: HeroCount[];
   recent: RecentProcurement[];
+  pending: PendingWork;
   activities: ActivityRow[];
   documents: DocumentSummary;
   /** Date and time of an activity in the Evaluator's time zone. */

@@ -8,6 +8,9 @@ import type {
   ActivityRow,
   DocumentKindCount,
   DocumentSummary,
+  PendingProcurement,
+  PendingTask,
+  PendingWork,
   RecentProcurement,
 } from "./view-models";
 
@@ -99,6 +102,111 @@ export function documentSummary(documents: readonly DocumentRecord[]): DocumentS
       const all = active.filter((document) => document.kind === kind);
       return { kind, label, confirmed: all.filter(confirmed).length, total: all.length };
     }),
+  };
+}
+
+const documentKindLabels: Record<string, string> = {
+  FORM_A5: "Form A5",
+  OE: "OE",
+  OFFER: "Rincian Penawaran",
+};
+
+/**
+ * Unfinished work per Pengadaan: Draft documents, Vendor without Form A5 or Rincian Penawaran,
+ * a missing Vendor or OE, and a complete Pengadaan that has no HEA result yet.
+ */
+export function pendingWork(state: ProcurementData): PendingWork {
+  const documents = activeProcurementDocuments(state.documents);
+  const procurements = state.procurements.flatMap((procurement): PendingProcurement[] => {
+    const to = `/pengadaan/${procurement.id}`;
+    const own = documents.filter((document) => document.procurementId === procurement.id);
+    const vendors = state.vendors.filter((vendor) => vendor.procurementId === procurement.id);
+    const has = (kind: string, vendorId?: string) =>
+      own.some((document) => document.kind === kind && document.vendorId === vendorId);
+
+    const review: PendingTask[] = own
+      .filter((document) => !confirmed(document))
+      .map((document) => ({
+        key: `review-${document.id}`,
+        title: document.name,
+        tags: [documentKindLabels[document.kind] ?? document.kind],
+        tone: "pending",
+        action: "Review",
+        to: `${to}/review/${document.id}`,
+      }));
+    const incomplete: PendingTask[] = vendors.flatMap((vendor) => {
+      const tags = [
+        ...(has("FORM_A5", vendor.id) ? [] : ["Form A5"]),
+        ...(has("OFFER", vendor.id) ? [] : ["Rincian Penawaran"]),
+      ];
+      return tags.length
+        ? [
+            {
+              key: `vendor-${vendor.id}`,
+              title: vendor.name,
+              tags,
+              tone: "error" as const,
+              action: "Lengkapi",
+              to: `${to}/vendor/${vendor.id}`,
+            },
+          ]
+        : [];
+    });
+    const missing: PendingTask[] = [
+      ...(vendors.length ? [] : [{ title: "Vendor", action: "Tambah vendor" }]),
+      ...(own.some((document) => document.kind === "OE")
+        ? []
+        : [{ title: "OE", action: "Unggah OE" }]),
+    ].map((item) => ({
+      ...item,
+      key: `missing-${item.title}`,
+      tags: [],
+      tone: "error",
+      to,
+    }));
+    const ready =
+      !review.length &&
+      !incomplete.length &&
+      !missing.length &&
+      currentProcurementStage(procurement.id, state.snapshots) !== "hea";
+    const tasks: PendingTask[] = ready
+      ? [
+          {
+            key: `evaluate-${procurement.id}`,
+            title: "HEA",
+            tags: [],
+            tone: "confirmed",
+            action: "Evaluasi",
+            to,
+          },
+        ]
+      : [...review, ...incomplete, ...missing];
+    if (!tasks.length) return [];
+    return [
+      {
+        id: procurement.id,
+        name: procurement.name,
+        number: procurement.number,
+        functionName: procurement.functionName,
+        to,
+        chips: [
+          ...(review.length
+            ? [{ text: `${review.length} dokumen direview`, tone: "pending" as const }]
+            : []),
+          ...(incomplete.length
+            ? [{ text: `${incomplete.length} Vendor belum lengkap`, tone: "error" as const }]
+            : []),
+          ...missing.map((task) => ({ text: `Belum ada ${task.title}`, tone: "error" as const })),
+          ...(ready ? [{ text: "Siap dievaluasi", tone: "confirmed" as const }] : []),
+        ],
+        tasks,
+      },
+    ];
+  });
+  return {
+    total: procurements.reduce((sum, item) => sum + item.tasks.length, 0),
+    // Array.prototype.sort is stable, so equally busy Pengadaan keep their order.
+    procurements: procurements.sort((a, b) => b.tasks.length - a.tasks.length),
   };
 }
 

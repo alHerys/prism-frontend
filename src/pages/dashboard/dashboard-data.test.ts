@@ -8,6 +8,7 @@ import {
   documentSummary,
   greetingFor,
   hourIn,
+  pendingWork,
   recentProcurements,
   vendorInitials,
 } from "./dashboard-data";
@@ -177,4 +178,120 @@ it("shows Vendor initials without the legal form", () => {
   expect(vendorInitials("PT Lumut Samudra Catindo")).toBe("LS");
   expect(vendorInitials("CV. karang")).toBe("K");
   expect(vendorInitials("  ")).toBe("?");
+});
+
+describe("pending work", () => {
+  const state: ProcurementData = {
+    procurements: [
+      procurement("empty", "2026-11-01T00:00:00.000Z"),
+      procurement("busy", "2026-11-02T00:00:00.000Z"),
+      procurement("ready", "2026-11-03T00:00:00.000Z"),
+      procurement("done", "2026-11-04T00:00:00.000Z"),
+    ],
+    vendors: [
+      { id: "b1", procurementId: "busy", name: "PT Lumut Samudra" },
+      { id: "b2", procurementId: "busy", name: "CV Karang Bahari" },
+      { id: "r1", procurementId: "ready", name: "PT Arus Elektrindo" },
+      { id: "d1", procurementId: "done", name: "PT Daya Lentera" },
+    ],
+    documents: [
+      document({ id: "b-oe", procurementId: "busy", kind: "OE", name: "OE.xlsx" }),
+      document({ id: "b-a5", procurementId: "busy", vendorId: "b1", name: "A5.pdf" }),
+      document({
+        id: "b-offer",
+        procurementId: "busy",
+        vendorId: "b1",
+        kind: "OFFER",
+        status: "CONFIRMED",
+      }),
+      document({ id: "b-old", procurementId: "busy", vendorId: "b2", supersededBy: "x" }),
+      document({ id: "bank", procurementId: "busy", kind: "HISTORICAL_OE" }),
+      ...(["ready", "done"] as const).flatMap((id) => [
+        document({ id: `${id}-oe`, procurementId: id, kind: "OE", status: "CONFIRMED" }),
+        document({ id: `${id}-a5`, procurementId: id, vendorId: id[0] + "1", status: "CONFIRMED" }),
+        document({
+          id: `${id}-offer`,
+          procurementId: id,
+          vendorId: id[0] + "1",
+          kind: "OFFER",
+          status: "CONFIRMED",
+        }),
+      ]),
+    ],
+    snapshots: [
+      { procurementId: "done", module: "HEA" },
+    ] as unknown as ProcurementData["snapshots"],
+    events: [],
+  };
+
+  it("lists each Pengadaan with unfinished work, the busiest first", () => {
+    const work = pendingWork(state);
+    expect(work.total).toBe(6);
+    expect(work.procurements.map((item) => item.id)).toEqual(["busy", "empty", "ready"]);
+  });
+
+  it("says what a Pengadaan lacks and where each piece of work is done", () => {
+    const [busy, empty, ready] = pendingWork(state).procurements;
+    expect(busy).toMatchObject({
+      name: "Pengadaan busy",
+      number: "PRC-busy",
+      to: "/pengadaan/busy",
+    });
+    expect(busy.chips).toEqual([
+      { text: "2 dokumen direview", tone: "pending" },
+      { text: "1 Vendor belum lengkap", tone: "error" },
+    ]);
+    expect(busy.tasks).toEqual([
+      {
+        key: "review-b-oe",
+        title: "OE.xlsx",
+        tags: ["OE"],
+        tone: "pending",
+        action: "Review",
+        to: "/pengadaan/busy/review/b-oe",
+      },
+      {
+        key: "review-b-a5",
+        title: "A5.pdf",
+        tags: ["Form A5"],
+        tone: "pending",
+        action: "Review",
+        to: "/pengadaan/busy/review/b-a5",
+      },
+      {
+        key: "vendor-b2",
+        title: "CV Karang Bahari",
+        tags: ["Form A5", "Rincian Penawaran"],
+        tone: "error",
+        action: "Lengkapi",
+        to: "/pengadaan/busy/vendor/b2",
+      },
+    ]);
+    expect(empty.chips).toEqual([
+      { text: "Belum ada Vendor", tone: "error" },
+      { text: "Belum ada OE", tone: "error" },
+    ]);
+    expect(empty.tasks.map(({ title, action, to }) => ({ title, action, to }))).toEqual([
+      { title: "Vendor", action: "Tambah vendor", to: "/pengadaan/empty" },
+      { title: "OE", action: "Unggah OE", to: "/pengadaan/empty" },
+    ]);
+    expect(ready.chips).toEqual([{ text: "Siap dievaluasi", tone: "confirmed" }]);
+    expect(ready.tasks).toEqual([
+      {
+        key: "evaluate-ready",
+        title: "HEA",
+        tags: [],
+        tone: "confirmed",
+        action: "Evaluasi",
+        to: "/pengadaan/ready",
+      },
+    ]);
+  });
+
+  it("is empty when nothing is left to do", () => {
+    expect(pendingWork({ ...state, procurements: [state.procurements[3]] })).toEqual({
+      total: 0,
+      procurements: [],
+    });
+  });
 });

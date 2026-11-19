@@ -6,6 +6,7 @@ import { ActivityIcon } from "../../shared/ui/activity-icon";
 import { functionAccent } from "../../shared/ui/function-accent";
 import { DashboardAddCard, DashboardProcurementCard } from "./DashboardProcurementCard";
 import { DashboardDocuments } from "./DashboardDocuments";
+import { DashboardPendingWork } from "./DashboardPendingWork";
 import type { ActivityRow, DashboardModel } from "./view-models";
 import "./dashboard.css";
 
@@ -46,6 +47,7 @@ export function DashboardView({
   greeting,
   hero,
   recent,
+  pending,
   activities,
   documents,
   activityTime,
@@ -93,6 +95,8 @@ export function DashboardView({
           <DashboardAddCard />
         </div>
       </section>
+
+      <DashboardPendingWork pending={pending} />
 
       <div className="dashboard-bottom">
         <section className="dashboard-panel" aria-labelledby="dashboard-activity-title">

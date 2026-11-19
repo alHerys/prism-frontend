@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, it } from "vitest";
 import { createLocalRuntime } from "../../infrastructure/local/runtime";
@@ -101,4 +101,56 @@ it("offers only the add card and an empty activity list in an empty workspace", 
   expect(
     screen.getByRole("img", { name: "0 dokumen: 0 terkonfirmasi, 0 Draft" }),
   ).toBeInTheDocument();
+});
+
+it("lists every Pengadaan with unfinished work between the recent cards and the activity", () => {
+  const runtime = createLocalRuntime(true, true);
+  const state = runtime.procurement.queries.getSnapshot();
+  renderDashboard(runtime);
+
+  const pending = screen.getByRole("region", { name: /^Perlu tindakan/ });
+  const recent = screen.getByRole("region", { name: "Terakhir diperbarui" });
+  const activity = screen.getByRole("region", { name: "Aktivitas" });
+  expect(recent.compareDocumentPosition(pending)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(pending.compareDocumentPosition(activity)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+  const drafts = state.documents.filter(
+    (item) => item.procurementId === "proc-dermaga" && item.status !== "CONFIRMED",
+  );
+  const row = within(pending).getByText("Perbaikan Dermaga dan Pengecatan").closest("li")!;
+  expect(within(row).getByText(`${drafts.length} dokumen direview`)).toBeInTheDocument();
+  expect(hrefOf("Buka Perbaikan Dermaga dan Pengecatan", row)).toBe("/pengadaan/proc-dermaga");
+});
+
+it("opens the work of a Pengadaan from anywhere on its row, and closes it again", () => {
+  renderDashboard(createLocalRuntime(true, true));
+
+  const pending = screen.getByRole("region", { name: /^Perlu tindakan/ });
+  const name = within(pending).getByText("Pemeliharaan Tangki Timbun");
+  const row = name.closest("li")!;
+  const toggle = within(row).getByRole("button", { name: "Pekerjaan Pemeliharaan Tangki Timbun" });
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+  expect(within(row).queryByRole("link", { name: /Lengkapi/ })).toBeNull();
+
+  fireEvent.click(name);
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
+  const vendor = within(row).getByText("PT Sungai Lebar Rekatama").closest("li")!;
+  expect(within(vendor).getByText("Rincian Penawaran")).toBeInTheDocument();
+  expect(hrefOf(/Lengkapi/, vendor)).toBe(
+    "/pengadaan/proc-tangki-timbun/vendor/vendor-sungai-lebar",
+  );
+  expect(hrefOf(/Unggah OE/, row)).toBe("/pengadaan/proc-tangki-timbun");
+
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+  expect(within(row).queryByRole("link", { name: /Lengkapi/ })).toBeNull();
+});
+
+it("says nothing is left when no Pengadaan has unfinished work", () => {
+  renderDashboard(createLocalRuntime(false));
+
+  const pending = screen.getByRole("region", { name: /^Perlu tindakan/ });
+  expect(within(pending).getByRole("heading", { level: 2 }).textContent).toBe("Perlu tindakan0");
+  expect(within(pending).getByText("Tidak ada")).toBeInTheDocument();
+  expect(within(pending).queryAllByRole("listitem")).toHaveLength(0);
 });
