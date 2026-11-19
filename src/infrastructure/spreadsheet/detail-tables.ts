@@ -2,6 +2,7 @@ import type {
   SpreadsheetAmount,
   SpreadsheetRow,
   SpreadsheetSheet,
+  SpreadsheetText,
 } from "../../modules/documents/domain/spreadsheet";
 import { columnName, columnNumber, decimalLexeme, elements, openOOXML, readCells } from "./ooxml";
 import type { XMLCell } from "./ooxml";
@@ -16,6 +17,10 @@ interface Layout {
   descriptionEnd: number;
   material: number;
   services: number;
+  /** Read-only columns, when the table prints them. */
+  volume?: number;
+  unit?: number;
+  unitPrice?: { material: number; services: number };
 }
 const label = (text: string) =>
   text
@@ -32,16 +37,28 @@ function findLayouts(rows: Map<number, XMLCell[]>, merges: string[]): Layout[] {
     if (!no || !description || !amount) continue;
     // A detail table includes the source's Volume / Harga Satuan groups.
     if (!cells.some((c) => /VOLUME|HARGA SATUAN/.test(label(c.text)))) continue;
-    const group = merges.find((range) => range.split(":")[0] === amount.address);
-    const right = group ? columnNumber(group.split(":")[1]) : amount.column + 1;
-    const headers = [row + 1, row + 2]
-      .flatMap((r) => rows.get(r) ?? [])
-      .filter((c) => c.column >= amount.column && c.column <= right);
-    const material = headers.find((c) => /^(MATERIAL|BARANG)$/.test(label(c.text)));
-    const services = headers.find((c) => label(c.text) === "JASA");
-    if (!material || !services) continue;
+    const below = [row + 1, row + 2].flatMap((r) => rows.get(r) ?? []);
+    /** Last column of a merged header. */
+    const span = (header: XMLCell) => {
+      const group = merges.find((range) => range.split(":")[0] === header.address);
+      return group ? columnNumber(group.split(":")[1]) : undefined;
+    };
+    // Material and Jasa in the header rows below a group header such as "JUMLAH HARGA".
+    const split = (header: XMLCell) => {
+      const right = span(header) ?? header.column + 1;
+      const headers = below.filter((c) => c.column >= header.column && c.column <= right);
+      const material = headers.find((c) => /^(MATERIAL|BARANG)$/.test(label(c.text)));
+      const services = headers.find((c) => label(c.text) === "JASA");
+      return material && services ? { material, services } : undefined;
+    };
+    const amounts = split(amount);
+    if (!amounts) continue;
+    const price = cells.find((c) => label(c.text) === "HARGA SATUAN");
+    const unitPrice = price ? split(price) : undefined;
+    const volume = cells.find((c) => label(c.text) === "VOLUME");
+    const volumeEnd = volume ? span(volume) : undefined;
     const descriptionMerge = merges.find((range) => range.split(":")[0] === description.address);
-    const end = descriptionMerge
+    const descriptionEnd = descriptionMerge
       ? columnNumber(descriptionMerge.split(":")[1])
       : Math.min(...cells.filter((c) => c.column > description.column).map((c) => c.column)) - 1;
     const headerEnd = Math.max(
@@ -51,26 +68,45 @@ function findLayouts(rows: Map<number, XMLCell[]>, merges: string[]): Layout[] {
           (range) =>
             range.startsWith(no.address + ":") ||
             range.startsWith(description.address + ":") ||
-            range.startsWith(material.address + ":"),
+            range.startsWith(amounts.material.address + ":"),
         )
         .map((range) => Number(range.split(":")[1].replace(/\D/g, ""))),
     );
+    // Satuan has its own header, or is the second column under a two-column "VOLUME".
+    const headerCells = [
+      ...cells,
+      ...below.filter((c) => Number(c.address.replace(/\D/g, "")) <= headerEnd),
+    ];
+    const unit =
+      headerCells.find((c) => /^SAT(UAN)?\s*$/.test(label(c.text)))?.column ??
+      (volume && volumeEnd !== undefined && volumeEnd > volume.column
+        ? volume.column + 1
+        : undefined);
     layouts.push({
       headerRow: row,
       firstRow: headerEnd + 1,
       no: no.column,
-      descriptionEnd: end,
-      material: material.column,
-      services: services.column,
+      descriptionEnd,
+      material: amounts.material.column,
+      services: amounts.services.column,
+      ...(volume ? { volume: volume.column } : {}),
+      ...(unit !== undefined ? { unit } : {}),
+      ...(unitPrice
+        ? {
+            unitPrice: { material: unitPrice.material.column, services: unitPrice.services.column },
+          }
+        : {}),
     });
   }
   return layouts;
 }
 
-function amount(cell: XMLCell | undefined, address: string): SpreadsheetAmount {
+function amount(cell: XMLCell | undefined, address: string, styled = true): SpreadsheetAmount {
   const source = {
     cell: address,
-    ...(cell?.style ? { format: cell.style.numberFormat, appearance: cell.style.appearance } : {}),
+    ...(styled && cell?.style
+      ? { format: cell.style.numberFormat, appearance: cell.style.appearance }
+      : {}),
     ...(cell?.formula !== undefined ? { formula: cell.formula } : {}),
   };
   if (!cell) return { ...source, state: "BLANK", value: null };
@@ -80,6 +116,37 @@ function amount(cell: XMLCell | undefined, address: string): SpreadsheetAmount {
   const value =
     cell.type === "n" || cell.type === "str" ? decimalLexeme(cell.raw ?? cell.text) : undefined;
   return { ...source, state: value === undefined ? "UNAVAILABLE" : "VALUE", value: value ?? null };
+}
+
+function text(cell: XMLCell | undefined, address: string): SpreadsheetText {
+  if (cell && (cell.type === "e" || (cell.formula !== undefined && !cell.cached)))
+    return { cell: address, state: "UNAVAILABLE", value: null };
+  const value = cell?.text.trim();
+  return value
+    ? { cell: address, state: "VALUE", value }
+    : { cell: address, state: "BLANK", value: null };
+}
+
+/** Satuan, Volume and Harga Satuan of a work line, as far as the table prints them; not styled. */
+function printed(
+  cells: XMLCell[],
+  row: number,
+  layout: Layout,
+): Pick<SpreadsheetRow, "unit" | "volume" | "unitPrice"> {
+  const at = (column: number) =>
+    [cells.find((c) => c.column === column), `${columnName(column)}${row}`] as const;
+  return {
+    ...(layout.unit !== undefined ? { unit: text(...at(layout.unit)) } : {}),
+    ...(layout.volume !== undefined ? { volume: amount(...at(layout.volume), false) } : {}),
+    ...(layout.unitPrice
+      ? {
+          unitPrice: {
+            material: amount(...at(layout.unitPrice.material), false),
+            services: amount(...at(layout.unitPrice.services), false),
+          },
+        }
+      : {}),
+  };
 }
 
 function offerBlock(
@@ -248,6 +315,9 @@ function parseRows(
       material,
       services,
       ...(scope === "COMBINED" ? { combined: services } : {}),
+      ...(scope === "SPLIT" && (kind === "ITEM" || kind === "NOTE")
+        ? printed(cells, r, layout)
+        : {}),
     };
     result.push(row);
     if (isRoman) roman = row;

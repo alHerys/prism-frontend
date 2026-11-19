@@ -118,6 +118,26 @@ it("keeps cached blanks, unavailable formulas, exact decimals and renamed sheets
   );
 });
 
+it("reads Satuan under a two-column Volume header, on unnumbered lines too, and leaves out columns the table lacks", async () => {
+  const zip = await JSZip.loadAsync(file());
+  let xml = await zip.file(DETAIL)!.async("string");
+  // Volume and Satuan under one merged "VOLUME" header, and no Harga Satuan header.
+  xml = xml
+    .replace('<mergeCell ref="E8:E9"/><mergeCell ref="F8:F9"/>', '<mergeCell ref="E8:F9"/>')
+    .replace(/<c r="F8"[^>]*><v>\d+<\/v><\/c>/, '<c r="F8"/>')
+    .replace(/<c r="G8"[^>]*><v>\d+<\/v><\/c>/, '<c r="G8"/>')
+    // A priced line without a number, as some OE list the parts of one item.
+    .replace(/<c r="A12"[^>]*><v>\d+<\/v><\/c>/, '<c r="A12"/>');
+  zip.file(DETAIL, xml);
+  const [sheet] = await parseOwnerEstimate(await zip.generateAsync({ type: "arraybuffer" }));
+  const row = sheet.rows.find((row) => row.sourceRow === 12)!;
+  expect([row.number, row.kind]).toEqual(["", "NOTE"]);
+  expect(row.volume).toEqual({ cell: "E12", state: "VALUE", value: "1" });
+  expect(row.unit).toEqual({ cell: "F12", state: "VALUE", value: "ls" });
+  expect(row.unitPrice).toBeUndefined();
+  expect(row.services.value).toBe("15137500");
+});
+
 it("exposes multiple detail sheets for explicit selection and rejects malformed workbooks", async () => {
   const zip = await JSZip.loadAsync(file());
   const wb = await zip.file("xl/workbook.xml")!.async("string");
