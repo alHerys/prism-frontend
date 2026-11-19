@@ -5,6 +5,7 @@ import type { DocumentRecord } from "../../modules/documents/domain/models";
 import { UploadPanel } from "../../modules/documents/presentation/UploadPanel";
 import { VendorCollection } from "../../modules/procurement/presentation/VendorCollection";
 import { A5DropArea } from "../../modules/documents/presentation/A5DropArea";
+import { FolderLinkCard } from "../../modules/documents/presentation/FolderLinkCard";
 
 export function ProcurementWorkspace({
   procurement,
@@ -29,30 +30,33 @@ export function ProcurementWorkspace({
     setParams(next);
   };
   return (
-    <div className="procurement-summary-layout">
-      {selectedVendor && (
-        <VendorDocumentDialog
-          key={selectedVendor.id}
-          vendor={selectedVendor}
-          documents={documents}
-          onClose={closeDocuments}
-        />
-      )}
-      <UploadPanel procurementId={procurement.id} scope="procurement" />
-      <A5DropArea procurementId={procurement.id} onManualAdd={onAddVendor}>
-        {(addButton, emptyUpload) => (
-          <VendorCollection
-            vendors={vendors}
+    <>
+      <FolderLinkCard procurementId={procurement.id} />
+      <div className="procurement-summary-layout">
+        {selectedVendor && (
+          <VendorDocumentDialog
+            key={selectedVendor.id}
+            vendor={selectedVendor}
             documents={documents}
-            heading={{
-              title: "Identitas & vendor",
-              description: "Tambahkan vendor dan periksa dokumennya sebelum evaluasi.",
-            }}
-            actions={addButton}
-            empty={emptyUpload}
+            onClose={closeDocuments}
           />
         )}
-      </A5DropArea>
-    </div>
+        <UploadPanel procurementId={procurement.id} scope="procurement" />
+        <A5DropArea procurementId={procurement.id} onManualAdd={onAddVendor}>
+          {(addButton, emptyUpload) => (
+            <VendorCollection
+              vendors={vendors}
+              documents={documents}
+              heading={{
+                title: "Identitas & vendor",
+                description: "Tambahkan vendor dan periksa dokumennya sebelum evaluasi.",
+              }}
+              actions={addButton}
+              empty={emptyUpload}
+            />
+          )}
+        </A5DropArea>
+      </div>
+    </>
   );
 }

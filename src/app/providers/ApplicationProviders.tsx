@@ -1,7 +1,11 @@
 import type { ReactNode } from "react";
 import type { Application } from "../bootstrap/contracts";
 import { ProcurementProvider } from "../../modules/procurement/presentation/binding";
-import { DocumentsProvider, A5IntakeProvider } from "../../modules/documents/presentation/binding";
+import {
+  DocumentsProvider,
+  A5IntakeProvider,
+  FolderIntakeProvider,
+} from "../../modules/documents/presentation/binding";
 import { HEAProvider } from "../../modules/hea/presentation/binding";
 import { PriceDeviationProvider } from "../../modules/price-deviation/presentation/binding";
 import { HistoricalPricesProvider } from "../../modules/historical-prices/presentation/binding";
@@ -24,15 +28,17 @@ export function ApplicationProviders({
         <ProcurementProvider value={application.procurement}>
           <DocumentsProvider value={application.documents}>
             <A5IntakeProvider value={application.intake}>
-              <HEAProvider value={application.hea}>
-                <PriceDeviationProvider value={application.priceDeviation}>
-                  <HistoricalPricesProvider value={application.historicalPrices}>
-                    <EvaluationsProvider value={application.evaluations}>
-                      {children}
-                    </EvaluationsProvider>
-                  </HistoricalPricesProvider>
-                </PriceDeviationProvider>
-              </HEAProvider>
+              <FolderIntakeProvider value={application.folders}>
+                <HEAProvider value={application.hea}>
+                  <PriceDeviationProvider value={application.priceDeviation}>
+                    <HistoricalPricesProvider value={application.historicalPrices}>
+                      <EvaluationsProvider value={application.evaluations}>
+                        {children}
+                      </EvaluationsProvider>
+                    </HistoricalPricesProvider>
+                  </PriceDeviationProvider>
+                </HEAProvider>
+              </FolderIntakeProvider>
             </A5IntakeProvider>
           </DocumentsProvider>
         </ProcurementProvider>

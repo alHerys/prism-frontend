@@ -89,10 +89,19 @@ function readCostComponents(data: unknown): { table: CostComponents; sources: So
   return { table, sources };
 }
 export function readCandidate(data: unknown): A5Candidate {
-  const root = object(data),
-    c = object(root.candidate);
+  const root = object(data);
   if (typeof root.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(root.sha256))
     throw new Error("Invalid source hash");
+  if (!Array.isArray(root.warnings) || root.warnings.some((w) => typeof w !== "string"))
+    throw new Error("Invalid warnings");
+  return { sha256: root.sha256, ...readA5Candidate(root.candidate, root.warnings as string[]) };
+}
+/** One Form A5 candidate: vendor identity, the five figures, and the optional table. */
+export function readA5Candidate(
+  data: unknown,
+  readWarnings: readonly string[] = [],
+): Omit<A5Candidate, "sha256"> {
+  const c = object(data);
   if (c.vendor_name !== null && (typeof c.vendor_name !== "string" || c.vendor_name.length > 200))
     throw new Error("Invalid identity");
   if (
@@ -107,14 +116,12 @@ export function readCandidate(data: unknown): A5Candidate {
     values[key] = read.value ?? "";
     sources.push({ field: key, location: read.location, quote: read.quote });
   }
-  if (!Array.isArray(root.warnings) || root.warnings.some((w) => typeof w !== "string"))
-    throw new Error("Invalid warnings");
   sources.push({
     field: "vendor_name",
     location: "Identitas vendor pada Form A5",
     quote: (c.vendor_quote as string | null) ?? "",
   });
-  const warnings = [...root.warnings];
+  const warnings = [...readWarnings];
   // A table not shaped like Form A5 is dropped; review continues with the five figures.
   if (c.komponen_biaya !== undefined && c.komponen_biaya !== null)
     try {
@@ -125,7 +132,6 @@ export function readCandidate(data: unknown): A5Candidate {
       warnings.push("Tabel Komponen Biaya belum dapat dibaca; periksa Form A5.");
     }
   return {
-    sha256: root.sha256,
     vendorName: (c.vendor_name as string | null) ?? "",
     values,
     sources,

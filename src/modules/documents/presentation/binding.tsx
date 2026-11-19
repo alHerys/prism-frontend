@@ -12,3 +12,10 @@ const intake = createModuleBinding<A5IntakeUseCases, IntakeData>("A5 intake");
 export const A5IntakeProvider = intake.Provider;
 export const useA5IntakeCommands = intake.useCommands;
 export const useA5IntakeData = intake.useData;
+
+import type { FolderIntakeUseCases } from "../application/folder-commands";
+import type { FolderCheckData } from "../domain/folder";
+const folders = createModuleBinding<FolderIntakeUseCases, FolderCheckData>("Folder intake");
+export const FolderIntakeProvider = folders.Provider;
+export const useFolderIntakeCommands = folders.useCommands;
+export const useFolderIntakeData = folders.useData;

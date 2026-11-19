@@ -1,0 +1,187 @@
+/* "Link Google Drive" card on Detail Pengadaan, full width above OE and Identitas & vendor. */
+.panel.folder-link-card {
+  margin: 0;
+}
+
+.folder-link-card h2 {
+  margin: 0 0 12px;
+  color: var(--prism-color-ink);
+  font-size: var(--prism-text-panel-size);
+  line-height: var(--prism-text-panel-line);
+  font-weight: var(--prism-text-panel-weight);
+  letter-spacing: var(--prism-text-panel-tracking);
+}
+
+.folder-link-form {
+  display: flex;
+  gap: 12px;
+}
+
+.folder-link-input {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.folder-link-input svg {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  color: var(--prism-color-muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.folder-link-input input:not([type="checkbox"]) {
+  width: 100%;
+  padding-left: 38px;
+}
+
+.folder-link-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  color: var(--prism-color-muted);
+  font-size: var(--prism-text-body-size);
+  line-height: var(--prism-text-body-line);
+  font-variant-numeric: tabular-nums;
+}
+
+.folder-link-meter {
+  overflow: hidden;
+  width: 160px;
+  height: 4px;
+  border-radius: var(--prism-radius-control);
+  background: var(--prism-color-selected);
+}
+
+.folder-link-meter span {
+  display: block;
+  height: 100%;
+  border-radius: var(--prism-radius-control);
+  background: var(--prism-color-brand);
+  transition: width 200ms cubic-bezier(.22, 1, .36, 1);
+}
+
+.folder-link-message {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  color: var(--prism-color-error);
+  font-size: var(--prism-text-body-size);
+  line-height: var(--prism-text-body-line);
+}
+
+.folder-link-message[data-tone="warning"] {
+  color: var(--prism-color-pending);
+}
+
+.folder-link-message > span:first-of-type {
+  color: var(--prism-color-ink);
+}
+
+.folder-link-actions {
+  display: inline-flex;
+  gap: 8px;
+}
+
+.folder-link-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--prism-color-error);
+  border-radius: var(--prism-radius-card);
+  background: var(--prism-color-error-soft);
+  color: var(--prism-color-error);
+  font-size: var(--prism-text-body-size);
+  line-height: var(--prism-text-body-line);
+}
+
+.folder-link-banner[data-tone="warning"] {
+  border-color: var(--prism-color-pending);
+  background: var(--prism-color-pending-soft);
+  color: var(--prism-color-pending);
+}
+
+.folder-link-banner > span {
+  flex: 1;
+  color: var(--prism-color-ink);
+  font-weight: 600;
+}
+
+.folder-link-or {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  color: var(--prism-color-muted);
+  font-size: var(--prism-text-body-size);
+  line-height: var(--prism-text-body-line);
+}
+
+.folder-link-or::before,
+.folder-link-or::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--prism-color-line);
+}
+
+/* Preview of the checked folder, the width of "Pilih Dokumen". */
+.modal.folder-preview-dialog {
+  width: 860px;
+}
+
+.folder-preview-dialog h2 {
+  padding-right: 48px;
+  font-size: var(--prism-text-title-size);
+  line-height: var(--prism-text-title-line);
+  font-weight: var(--prism-text-title-weight);
+  letter-spacing: var(--prism-text-title-tracking);
+}
+
+.folder-preview-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.folder-preview-title svg {
+  flex-shrink: 0;
+  color: var(--prism-color-brand);
+}
+
+.folder-preview-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 40px;
+  height: 40px;
+}
+
+.modal.folder-preview-dialog .folder-preview-meta {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 639px) {
+  .folder-link-form {
+    flex-direction: column;
+  }
+
+  .folder-preview-close {
+    top: 12px;
+    right: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .folder-link-meter span {
+    transition: none;
+  }
+}
