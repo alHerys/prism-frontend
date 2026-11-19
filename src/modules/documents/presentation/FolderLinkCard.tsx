@@ -30,7 +30,11 @@ export function FolderLinkCard({ procurementId }: { procurementId: string }) {
         onDiscard={() => commands.discard(procurementId)}
       />
       {state.phase === "ready" && (
-        <FolderPreviewDialog check={state.check} onClose={() => commands.discard(procurementId)} />
+        <FolderPreviewDialog
+          key={state.check.checkId}
+          check={state.check}
+          onClose={() => commands.discard(procurementId)}
+        />
       )}
       <div className="folder-link-or" role="separator">
         <span>atau</span>

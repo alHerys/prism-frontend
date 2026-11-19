@@ -132,51 +132,9 @@
   background: var(--prism-color-line);
 }
 
-/* Preview of the checked folder, the width of "Pilih Dokumen". */
-.modal.folder-preview-dialog {
-  width: 860px;
-}
-
-.folder-preview-dialog h2 {
-  padding-right: 48px;
-  font-size: var(--prism-text-title-size);
-  line-height: var(--prism-text-title-line);
-  font-weight: var(--prism-text-title-weight);
-  letter-spacing: var(--prism-text-title-tracking);
-}
-
-.folder-preview-title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.folder-preview-title svg {
-  flex-shrink: 0;
-  color: var(--prism-color-brand);
-}
-
-.folder-preview-close {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  width: 40px;
-  height: 40px;
-}
-
-.modal.folder-preview-dialog .folder-preview-meta {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-}
-
 @media (max-width: 639px) {
   .folder-link-form {
     flex-direction: column;
-  }
-
-  .folder-preview-close {
-    top: 12px;
-    right: 12px;
   }
 }
 
