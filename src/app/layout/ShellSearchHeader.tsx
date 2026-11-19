@@ -7,14 +7,14 @@ export function ShellSearchHeader({
   onQueryChange,
   searchInput,
   initials,
-  profile,
+  name,
 }: {
   showSearch: boolean;
   query: string;
   onQueryChange: (query: string) => void;
   searchInput: RefObject<HTMLInputElement | null>;
   initials: string;
-  profile: { name: string; role: string };
+  name: string;
 }) {
   return (
     <>
@@ -36,10 +36,7 @@ export function ShellSearchHeader({
           <span className="workspace-avatar" aria-hidden="true">
             {initials}
           </span>
-          <span className="workspace-profile-name">
-            {profile.name || "Ruang kerja PRISM"}
-            <small>{profile.role || "Evaluasi pengadaan"}</small>
-          </span>
+          <span className="workspace-profile-name">{name}</span>
         </Link>
       </div>
     </>

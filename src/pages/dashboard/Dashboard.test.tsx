@@ -1,20 +1,33 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { createLocalRuntime } from "../../infrastructure/local/runtime";
 import { createTestApplication as createApplication } from "../../testing/application";
 import { ApplicationProviders } from "../../app/providers/ApplicationProviders";
+import { SessionProvider } from "../../shared/ui/session";
+import type { SessionPort } from "../../shared/kernel/session";
 import { Dashboard } from "./Dashboard";
 
 afterEach(cleanup);
 
+/** The Akun is still being checked, so the greeting carries no name here. */
+const checking: SessionPort = {
+  current: () => new Promise(() => {}),
+  signIn: vi.fn(),
+  signInAgain: vi.fn(),
+  signOut: vi.fn(),
+  onSessionEnd: () => () => {},
+};
+
 function renderDashboard(runtime: ReturnType<typeof createLocalRuntime>) {
   render(
-    <ApplicationProviders application={createApplication(runtime)}>
-      <MemoryRouter>
-        <Dashboard />
-      </MemoryRouter>
-    </ApplicationProviders>,
+    <SessionProvider port={checking}>
+      <ApplicationProviders application={createApplication(runtime)}>
+        <MemoryRouter>
+          <Dashboard />
+        </MemoryRouter>
+      </ApplicationProviders>
+    </SessionProvider>,
   );
 }
 

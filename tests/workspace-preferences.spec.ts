@@ -15,9 +15,10 @@ async function storeOlderPreferences(page: Page, accent: string) {
       JSON.stringify({
         version: 1,
         preferences: {
+          // Older Profil data still held a local name, email, role and bio.
           profile: {
-            name: "Rina Evaluator",
-            email: "rina@example.test",
+            name: "Bayu Pratama",
+            email: "bayu@contoh.test",
             role: "Evaluator",
             bio: "Profil lama",
             timeZone: "Europe/London",
@@ -31,40 +32,35 @@ async function storeOlderPreferences(page: Page, accent: string) {
 }
 async function profile(page: Page) {
   await ready(page, "/pengaturan");
-  await page.getByLabel("Nama lengkap").fill("Rina Evaluator");
-  await page.getByLabel("Email").fill("rina@example.test");
-  await page.getByLabel("Peran atau jabatan").fill("Evaluator");
+  await page.getByLabel("Zona waktu").selectOption("Europe/London");
   await page.getByRole("button", { name: "Simpan perubahan", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("Profil disimpan.");
+}
+/** Name and email (or username) of the Akun, shown as text in Profil. */
+async function expectAccount(page: Page, name: string, identity: [string, string]) {
+  const panel = page.getByRole("tabpanel", { name: "Profil", exact: true });
+  await expect(panel.locator("dt")).toHaveText(["Nama lengkap", identity[0]]);
+  await expect(panel.locator("dd")).toHaveText([name, identity[1]]);
+  await expect(panel.getByRole("textbox")).toHaveCount(0);
 }
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-10-02T02:00:00Z"));
 });
 
-test("profile validates, saves, discards, protects drafts and persists UI only", async ({
+test("Profil shows the Akun, keeps the time zone, protects drafts and persists UI only", async ({
   page,
 }, info) => {
   await ready(page, "/pengaturan");
-  await page.getByLabel("Nama lengkap").fill("Rina Evaluator");
-  await page.getByLabel("Email").fill("invalid");
-  await page.getByRole("button", { name: "Simpan perubahan", exact: true }).click();
-  expect(
-    await page.getByLabel("Email").evaluate((e: HTMLInputElement) => e.validity.typeMismatch),
-  ).toBe(true);
-  await expect(page.locator(".workspace-avatar")).toHaveText("PR");
-  await page.getByLabel("Email").fill("rina@example.test");
-  await page.getByLabel("Zona waktu").selectOption("Europe/London");
-  await page.getByRole("button", { name: "Simpan perubahan", exact: true }).click();
-  await expect(page.locator(".workspace-avatar")).toHaveText("RE");
-  await page.getByLabel("Nama lengkap").fill("Draft belum disimpan");
+  await expectAccount(page, "Dewi Anggraini", ["Email", "dewi@contoh.test"]);
+  await expect(page.getByText(/Peran|Bio/)).toHaveCount(0);
+  await expect(page.locator(".workspace-avatar")).toHaveText("DA");
+  await expect(page.locator(".workspace-profile-name")).toHaveText("Dewi Anggraini");
+  const timeZone = page.getByLabel("Zona waktu");
+  await timeZone.selectOption("Europe/London");
+  await expect(page.getByText("Perubahan profil belum disimpan.", { exact: true })).toBeVisible();
   await page.getByRole("tab", { name: "Notifikasi", exact: true }).click();
   await page.getByRole("tab", { name: "Profil", exact: true }).click();
-  await expect(page.getByLabel("Nama lengkap")).toHaveValue("Draft belum disimpan");
-  await page.getByLabel("Nama lengkap").focus();
-  await page.keyboard.press("g");
-  await page.keyboard.press("h");
-  // Typing inside form must not navigate.
-  await expect(page).toHaveURL(/\/pengaturan$/);
+  await expect(timeZone).toHaveValue("Europe/London");
   await page.getByRole("heading", { name: "Pengaturan", exact: true }).click();
   await page.keyboard.press("g");
   await page.keyboard.press("h");
@@ -72,29 +68,42 @@ test("profile validates, saves, discards, protects drafts and persists UI only",
   await expect(guard).toBeVisible();
   await guard.getByRole("button", { name: "Tetap di pengaturan" }).click();
   await page.getByRole("button", { name: "Batalkan perubahan" }).click();
-  await expect(page.getByLabel("Nama lengkap")).toHaveValue("Rina Evaluator");
-  await page.getByLabel("Bio").fill("Draft yang dibuang saat meninggalkan halaman");
+  await expect(timeZone).toHaveValue("Asia/Jakarta");
+  await timeZone.selectOption("America/New_York");
   await page.getByRole("heading", { name: "Pengaturan", exact: true }).click();
   await page.keyboard.press("g");
   await page.keyboard.press("h");
   await guard.getByRole("button", { name: "Buang dan tinggalkan", exact: true }).click();
   await expect(page).toHaveURL(/\/bantuan$/);
   await ready(page, "/pengaturan");
-  await expect(page.getByLabel("Bio")).toHaveValue("");
+  await expect(timeZone).toHaveValue("Asia/Jakarta");
+  await timeZone.selectOption("Europe/London");
+  await page.getByRole("button", { name: "Simpan perubahan", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText("Profil disimpan.");
   await page.reload();
-  await expect(page.getByLabel("Nama lengkap")).toHaveValue("Rina Evaluator");
+  await expect(timeZone).toHaveValue("Europe/London");
   await ready(page, "/riwayat");
   await expect(page.locator(".history-table time").first()).toContainText(/GMT/);
   const stored = await page.evaluate(() =>
     JSON.parse(localStorage.getItem("prism.ui-preferences.v1")!),
   );
   expect(Object.keys(stored.preferences).sort()).toEqual(["notifications", "profile"]);
-  expect(stored.preferences.profile.timeZone).toBe("Europe/London");
+  expect(stored.preferences.profile).toEqual({ timeZone: "Europe/London" });
   await page.screenshot({
     path: info.outputPath("profile-timezone.png"),
     fullPage: true,
     animations: "disabled",
   });
+});
+
+test("the Admin PRISM sees the username in Profil and the topbar", async ({ page }) => {
+  await ready(page, "/pengaturan");
+  // This tab was signed in as Dewi; the mock keeps the Akun ID per tab.
+  await page.evaluate(() => sessionStorage.setItem("prism.session.v1", "akun-admin"));
+  await page.reload();
+  await expect(page.getByText("Menyiapkan ruang kerja", { exact: true })).toHaveCount(0);
+  await expectAccount(page, "Admin PRISM Pertamina", ["Username", "Admin PRISM Pertamina"]);
+  await expect(page.locator(".workspace-avatar")).toHaveText("AP");
 });
 
 test("notification controls affect actual creation while safety errors remain visible", async ({
@@ -159,7 +168,7 @@ test("Settings has only Profil and Notifikasi, and both keep working", async ({ 
   await control.click();
   await expect(control).toHaveAttribute("aria-checked", "false");
   await page.reload();
-  await expect(page.getByLabel("Nama lengkap")).toHaveValue("Rina Evaluator");
+  await expect(page.getByLabel("Zona waktu")).toHaveValue("Europe/London");
   await page.getByRole("tab", { name: "Notifikasi", exact: true }).click();
   await expect(control).toHaveAttribute("aria-checked", "false");
 });
@@ -181,10 +190,11 @@ test("older saved colours keep profile and notifications and change no colour", 
     await storeOlderPreferences(page, accent);
     await ready(page, "/pengaturan");
     await expect(page.getByRole("status")).toHaveText("Pengaturan tersimpan di perangkat ini.");
-    await expect(page.getByLabel("Nama lengkap")).toHaveValue("Rina Evaluator");
-    await expect(page.getByLabel("Bio")).toHaveValue("Profil lama");
+    // The local name, role and bio are dropped; the Akun that is signed in stays.
+    await expectAccount(page, "Dewi Anggraini", ["Email", "dewi@contoh.test"]);
+    await expect(page.getByText(/Bayu|Profil lama/)).toHaveCount(0);
     await expect(page.getByLabel("Zona waktu")).toHaveValue("Europe/London");
-    await expect(page.locator(".workspace-avatar")).toHaveText("RE");
+    await expect(page.locator(".workspace-avatar")).toHaveText("DA");
     const notifications = page.getByRole("tab", { name: "Notifikasi", exact: true });
     await notifications.click();
     await expect(
@@ -295,14 +305,13 @@ test("denied browser storage stays usable and reports session-only profile chang
   });
   await ready(page, "/pengaturan");
   await expect(page.getByRole("status")).toContainText("tidak dapat dimuat");
-  await page.getByLabel("Nama lengkap").fill("Rina Evaluator");
-  await page.getByLabel("Email").fill("rina@example.test");
+  await page.getByLabel("Zona waktu").selectOption("Europe/London");
   await page.getByRole("button", { name: "Simpan perubahan", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("hanya berlaku selama sesi ini");
-  await expect(page.locator(".workspace-avatar")).toHaveText("RE");
+  await expect(page.locator(".workspace-avatar")).toHaveText("DA");
   await page.reload();
-  await expect(page.getByLabel("Nama lengkap")).toHaveValue("");
-  await expect(page.locator(".workspace-avatar")).toHaveText("PR");
+  await expect(page.getByLabel("Zona waktu")).toHaveValue("Asia/Jakarta");
+  await expect(page.locator(".workspace-avatar")).toHaveText("DA");
 });
 
 test("Help search intersects topics, preserves search on reset and opens multiple FAQs", async ({
@@ -342,9 +351,9 @@ test("General navigation and keyboard shortcuts preserve focus, and Keluar leave
   await profile(page);
   // Pengaturan has no search: the topbar search is only on Bantuan and the shortcut leaves focus.
   await expect(page.locator(".shell-search")).toHaveCount(0);
-  await page.getByLabel("Nama lengkap").focus();
+  await page.getByLabel("Zona waktu").focus();
   await page.keyboard.press("Control+k");
-  await expect(page.getByLabel("Nama lengkap")).toBeFocused();
+  await expect(page.getByLabel("Zona waktu")).toBeFocused();
   await expect(page).toHaveURL(/\/pengaturan$/);
   // A page with its own search receives the shortcut; typed shortcuts stay text there.
   await page.goto("/riwayat");
@@ -489,8 +498,9 @@ test("breakpoint boundaries have readable forms, contained dialogs and no docume
         .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
         .toBe(true);
       if (route === "/pengaturan") {
+        // Nama lengkap and Email (or the time zone below them) share one row from 640 px.
         const fields = await page
-          .locator(".settings-profile-fields input")
+          .locator(".settings-profile-fields .field")
           .evaluateAll((es) =>
             es.map((e) => ({ x: e.getBoundingClientRect().x, w: e.getBoundingClientRect().width })),
           );

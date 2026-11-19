@@ -19,7 +19,7 @@ export const HELP_FAQS = [
     topic: "start",
     title: "Bagaimana mengatur profil dan notifikasi?",
     answer:
-      "Buka Pengaturan. Isi Profil lalu pilih Simpan perubahan; Batalkan perubahan mengembalikan profil terakhir. Pilih tab Notifikasi untuk menentukan pemberitahuan yang ingin Anda terima. Pengaturan tersimpan di perangkat ini, tanpa mengubah hak akses atau identitas evaluator.",
+      "Buka Pengaturan. Profil menampilkan nama dan email (atau username) Akun Anda; pilih zona waktu lalu Simpan perubahan, atau Batalkan perubahan untuk kembali ke zona waktu terakhir. Pilih tab Notifikasi untuk menentukan pemberitahuan yang ingin Anda terima. Zona waktu dan notifikasi tersimpan di perangkat ini.",
     link: "/pengaturan",
     action: "Buka Pengaturan",
   },
