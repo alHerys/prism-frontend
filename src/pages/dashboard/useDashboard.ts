@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import type { DashboardModel } from "./view-models";
 import { useProcurementData } from "../../modules/procurement/presentation/binding";
+import { useDriveBatchData } from "../../modules/documents/presentation/binding";
+import { driveDrafts } from "../../modules/documents/application/queries";
 import { useWorkspacePreferences } from "../../shared/ui/workspace-preferences";
 import { dateTimeParts } from "../../shared/formatting/display";
 import {
@@ -25,6 +27,7 @@ function useNow() {
 
 export function useDashboard(): DashboardModel {
   const state = useProcurementData();
+  const drafts = driveDrafts(useDriveBatchData());
   const { preferences } = useWorkspacePreferences();
   const { timeZone } = preferences.profile;
   const firstName = preferences.profile.name.trim().split(/\s+/)[0];
@@ -35,11 +38,11 @@ export function useDashboard(): DashboardModel {
     greeting: `${greetingFor(hourIn(now, timeZone))}${firstName ? `, ${firstName}` : ""}`,
     hero: [
       { label: "Pengadaan", value: state.procurements.length, to: "/pengadaan" },
-      { label: "Draft", value: documents.review, to: "/pengadaan" },
+      { label: "Draft", value: documents.review + drafts.length, to: "/pengadaan" },
       { label: "Hasil Evaluasi", value: state.snapshots.length, to: "/riwayat" },
     ],
     recent: recentProcurements(state, 3),
-    pending: pendingWork(state),
+    pending: pendingWork(state, drafts),
     activities: activityRows(state, 5),
     documents,
     activityTime(value) {

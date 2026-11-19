@@ -1,0 +1,429 @@
+/* Review of the files taken from a Folder Pengadaan: one tab for the OE and one per Vendor. */
+.drive-review {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  background: var(--prism-color-canvas);
+}
+
+.drive-review-head {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 12px;
+  min-height: 72px;
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--prism-color-line);
+  background: var(--prism-color-surface);
+}
+
+.drive-review-back {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  color: var(--prism-color-brand);
+}
+
+.drive-review-icon {
+  flex-shrink: 0;
+  color: var(--prism-color-brand);
+}
+
+.drive-review-head h1 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--prism-text-title-size);
+  line-height: var(--prism-text-title-line);
+  font-weight: var(--prism-text-title-weight);
+  letter-spacing: var(--prism-text-title-tracking);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drive-review-progress {
+  color: var(--prism-color-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.drive-review-tabs {
+  display: flex;
+  flex-shrink: 0;
+  gap: 4px;
+  padding: 6px 12px 0;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--prism-color-line);
+  background: var(--prism-color-canvas);
+}
+
+.drive-review-tabs > button {
+  flex: 0 0 220px;
+  min-width: 0;
+  padding: 9px 14px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--prism-color-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.drive-review-tabs > button:hover,
+.drive-review-tabs > button[aria-selected="true"] {
+  background: var(--prism-color-surface);
+}
+
+.drive-review-tabs > button[aria-selected="true"] {
+  border-bottom-color: var(--prism-color-brand);
+}
+
+.drive-review-tabs strong {
+  display: block;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drive-review-tabs span {
+  display: block;
+  margin-top: 4px;
+  color: var(--prism-color-muted);
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
+  font-variant-numeric: tabular-nums;
+}
+
+.drive-review-tabs span[data-done] {
+  color: var(--prism-color-confirmed);
+}
+
+.drive-review-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.drive-review-documents {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--prism-color-line);
+  background: var(--prism-color-surface);
+}
+
+.drive-review-documents > button {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 360px;
+  padding: 8px 12px 8px 8px;
+  border: 1px solid var(--prism-color-line);
+  border-radius: var(--prism-radius-control);
+  background: none;
+  color: var(--prism-color-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.drive-review-documents > button:hover,
+.drive-review-documents > button[aria-pressed="true"] {
+  background: var(--prism-color-selected);
+}
+
+.drive-review-documents > button[aria-pressed="true"] {
+  border-color: var(--prism-color-brand);
+}
+
+.drive-review-documents svg,
+.drive-status-dot {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.drive-review-documents svg[data-status="terkonfirmasi"] {
+  color: var(--prism-color-confirmed);
+}
+
+.drive-review-documents svg[data-status="gagal"] {
+  color: var(--prism-color-error);
+}
+
+.drive-status-dot {
+  width: 12px;
+  height: 12px;
+  margin: 4px 3px 0;
+  border: 2px solid var(--prism-color-line-strong);
+  border-radius: var(--prism-radius-pill);
+}
+
+.drive-status-dot[data-status="menunggu-a5"] {
+  border-color: var(--prism-color-pending);
+}
+
+.drive-status-dot[data-status="dilewati"] {
+  border-style: dashed;
+}
+
+.drive-review-document {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.drive-review-document strong {
+  font-weight: 600;
+}
+
+.drive-review-file,
+.drive-review-status {
+  overflow: hidden;
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drive-review-file {
+  color: var(--prism-color-muted);
+}
+
+.drive-review-status {
+  color: var(--prism-color-muted);
+}
+
+.drive-review-status[data-status="terkonfirmasi"] {
+  color: var(--prism-color-confirmed);
+}
+
+.drive-review-status[data-status="gagal"] {
+  color: var(--prism-color-error);
+}
+
+.drive-review-status[data-status="menunggu-a5"] {
+  color: var(--prism-color-pending);
+}
+
+.drive-review-main {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.drive-review-main:focus {
+  outline: none;
+}
+
+/* Form A5: the PDF beside the Vendor name and figures. */
+.drive-a5 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 400px;
+  height: 100%;
+}
+
+.drive-a5-pdf {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: var(--prism-color-line-strong);
+}
+
+.drive-a5-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 20px;
+  overflow-y: auto;
+  border-left: 1px solid var(--prism-color-line);
+  background: var(--prism-color-surface);
+}
+
+.drive-a5-editor fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.drive-a5-editor .review-values {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin: 0;
+}
+
+.drive-a5-editor .alert {
+  margin: 0;
+}
+
+.drive-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border: 1px solid var(--prism-color-error);
+  border-radius: var(--prism-radius-card);
+  background: var(--prism-color-error-soft);
+  color: var(--prism-color-error);
+}
+
+.drive-banner > span {
+  flex: 1;
+  color: var(--prism-color-ink);
+  font-weight: 600;
+}
+
+.drive-a5-target {
+  margin: 0;
+  color: var(--prism-color-muted);
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
+}
+
+.drive-a5-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 16px;
+}
+
+.drive-a5-done,
+.drive-a5-skipped {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.drive-a5-done {
+  color: var(--prism-color-confirmed);
+}
+
+.drive-a5-skipped {
+  color: var(--prism-color-muted);
+}
+
+/* OE and Rincian Penawaran: the Vendor and the table chosen above the uraian pekerjaan tree. */
+.drive-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 20px 24px;
+}
+
+.drive-sheet-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+}
+
+.drive-sheet-vendor {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--prism-text-panel-size);
+  line-height: var(--prism-text-panel-line);
+  font-weight: var(--prism-text-panel-weight);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drive-sheet-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.drive-sheet-field label {
+  color: var(--prism-color-muted);
+}
+
+.drive-sheet-field input {
+  width: min(320px, 60vw);
+}
+
+.drive-sheet-field .select-trigger {
+  min-width: 200px;
+}
+
+.drive-sheet-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  color: var(--prism-color-confirmed);
+  font-weight: 600;
+}
+
+.drive-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--prism-radius-card);
+  background: var(--prism-color-info-soft);
+  color: var(--prism-color-info);
+}
+
+.drive-note span {
+  color: var(--prism-color-ink);
+}
+
+.drive-sheet .alert {
+  margin: 0;
+}
+
+@media (max-width: 899px) {
+  .drive-review {
+    height: auto;
+    min-height: 100dvh;
+  }
+
+  .drive-review-head {
+    flex-wrap: wrap;
+    padding: 8px 12px;
+  }
+
+  .drive-review-head h1 {
+    flex-basis: calc(100% - 100px);
+  }
+
+  .drive-review-tabs > button {
+    flex-basis: 180px;
+  }
+
+  .drive-review-main {
+    overflow: visible;
+  }
+
+  .drive-a5 {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+
+  .drive-a5-pdf {
+    height: 60vh;
+  }
+
+  .drive-a5-editor {
+    overflow: visible;
+    border-top: 1px solid var(--prism-color-line);
+    border-left: 0;
+  }
+}

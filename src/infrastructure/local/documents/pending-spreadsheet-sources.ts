@@ -48,7 +48,7 @@ export function createPendingSpreadsheetSources(profile: PreparationProfile) {
       return {
         id,
         name: file.name,
-        sheets: sheets.map((s) => ({ id: s.id, name: s.name, rows: s.rows.length })),
+        sheets: sheets.map((s) => ({ id: s.id, name: s.name, rows: s.rows.length, table: s })),
       };
     },
   };
