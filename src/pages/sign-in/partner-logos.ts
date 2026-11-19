@@ -1,6 +1,6 @@
 /**
  * The parties behind PRISM, shown in their own colours under the Masuk form. Each `src` is a
- * static file in `public/logos/`; while a file is missing the page shows a box with the name.
+ * static file in `public/`; while a file is missing the page shows a box with the name.
  */
 export const partnerLogos: readonly {
   name: string;
@@ -8,7 +8,7 @@ export const partnerLogos: readonly {
   width?: number;
   height?: number;
 }[] = [
-  { name: "Pertamina Patra Niaga", src: null },
+  { name: "Pertamina Patra Niaga", src: "/pertamina.svg", width: 168, height: 50 },
   {
     name: "Universitas Brawijaya",
     src: "/logos/universitas-brawijaya.png",
