@@ -371,3 +371,93 @@ describe("local Drive folder adapter", () => {
     }
   });
 });
+
+describe("local Drive folder adapter, checking since a pengambilan", () => {
+  const RECHECK = "https://drive.google.com/drive/folders/contoh-periksa-lagi";
+  const quick = () => createLocalDriveFolders({ listingDelay: 0, fileDelay: 0, takeDelay: 0 });
+  async function take(drive: ReturnType<typeof quick>, checkId: string) {
+    const taking = drive.take({ checkId, oeFileId: null });
+    await vi.runAllTimersAsync();
+    return (await taking).batchId;
+  }
+  async function since(drive: ReturnType<typeof quick>, link: string, sinceTakeId: string) {
+    const pending = drive.check({ procurementId: "proc", link, sinceTakeId }, "since");
+    await vi.runAllTimersAsync();
+    const check = await pending;
+    if (check.status !== "READY") throw new Error("Folder contoh tidak terbaca.");
+    return check;
+  }
+
+  it("answers only the files new or changed since the pengambilan, marked as such", async () => {
+    const drive = quick();
+    const first = await checked(drive, RECHECK);
+    expect(first.files.map((file) => [file.name, file.change])).toEqual([
+      ["OE-Perbaikan-Dermaga.xlsx", undefined],
+      ["Form-A5-Karang-Bahari-Wiratama.pdf", undefined],
+      ["Penawaran-Karang-Bahari-Wiratama.xlsx", undefined],
+    ]);
+    const batchId = await take(drive, first.checkId);
+    const again = await since(drive, RECHECK, batchId);
+    expect(again.checkId).not.toBe(first.checkId);
+    expect(again.folder).toEqual(first.folder);
+    expect(again.files.map((file) => [file.name, file.change, file.alreadyPresent])).toEqual([
+      ["Penawaran-Karang-Bahari-Wiratama.xlsx", "CHANGED", true],
+      ["Form-A5-Lumut-Samudra-Catindo.pdf", "NEW", false],
+      ["Penawaran-Lumut-Samudra-Catindo.xlsx", "NEW", false],
+      ["Notulen klarifikasi.docx", "NEW", false],
+    ]);
+    expect(again.files[0].id).toBe(first.files[2].id);
+    expect(again.files[0].version).not.toBe(first.files[2].version);
+    expect(again.files[1].formA5?.values.hpb).toMatch(/^\d+(\.\d+)?$/);
+  });
+
+  it("reads only the new or changed files", async () => {
+    const drive = createLocalDriveFolders({
+      listingDelay: LISTING,
+      fileDelay: PER_FILE,
+      takeDelay: 0,
+    });
+    const batchId = await take(drive, (await checked(drive, RECHECK)).checkId);
+    const progress = vi.fn();
+    void drive.check({ procurementId: "proc", link: RECHECK, sinceTakeId: batchId }, "r", progress);
+    await vi.runAllTimersAsync();
+    expect(progress).toHaveBeenLastCalledWith({ read: 4, total: 4 });
+  });
+
+  it("answers no file when nothing changed since the pengambilan", async () => {
+    const drive = quick();
+    const complete = await take(drive, (await checked(drive, COMPLETE)).checkId);
+    expect((await since(drive, COMPLETE, complete)).files).toEqual([]);
+    const first = await take(drive, (await checked(drive, RECHECK)).checkId);
+    const changes = await since(drive, RECHECK, first);
+    const second = await take(drive, changes.checkId);
+    expect((await since(drive, RECHECK, second)).files).toEqual([]);
+  });
+
+  it("refuses a pengambilan it does not know", async () => {
+    const pending = quick().check(
+      { procurementId: "proc", link: RECHECK, sinceTakeId: "drive-batch-lain" },
+      "since",
+    );
+    const outcome = expect(pending).rejects.toThrow();
+    await vi.runAllTimersAsync();
+    await outcome;
+  });
+
+  it("shows the later folder only to the Pengadaan that took its files", async () => {
+    const drive = quick();
+    await take(drive, (await checked(drive, RECHECK)).checkId);
+    const other = drive.check(
+      { procurementId: "proc-lain", link: RECHECK, sinceTakeId: null },
+      "x",
+    );
+    await vi.runAllTimersAsync();
+    const check = await other;
+    if (check.status !== "READY") throw new Error("Folder contoh tidak terbaca.");
+    expect(check.files.map((file) => [file.name, file.alreadyPresent])).toEqual([
+      ["OE-Perbaikan-Dermaga.xlsx", false],
+      ["Form-A5-Karang-Bahari-Wiratama.pdf", false],
+      ["Penawaran-Karang-Bahari-Wiratama.xlsx", false],
+    ]);
+  });
+});

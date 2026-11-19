@@ -39,6 +39,9 @@ export function FileName({ file }: { file: FolderFile }) {
       {file.byteSize !== null && (
         <span className="folder-preview-file-size">{fileSize(file.byteSize)}</span>
       )}
+      {file.change && (
+        <span className="badge info">{file.change === "NEW" ? "Baru" : "Berubah"}</span>
+      )}
     </span>
   );
 }
@@ -110,15 +113,24 @@ function FileList({ files }: { files: FolderFile[] }) {
   );
 }
 
-export function VendorCard({ vendor }: { vendor: FolderPreviewVendor }) {
+/** After "Periksa lagi", a document without a new or changed file is not shown as missing. */
+export function VendorCard({
+  vendor,
+  recheck = false,
+}: {
+  vendor: FolderPreviewVendor;
+  recheck?: boolean;
+}) {
   const files = [vendor.formA5, vendor.offer].filter((file): file is FolderFile => file !== null);
   return (
     <article className="folder-preview-vendor">
       <BuildingOffice size={22} aria-hidden="true" />
       <h4>{vendor.name}</h4>
       <div className="folder-preview-chips">
-        <DocumentChip label="Form A5" file={vendor.formA5} />
-        <DocumentChip label="Rincian Penawaran" file={vendor.offer} />
+        {(!recheck || vendor.formA5) && <DocumentChip label="Form A5" file={vendor.formA5} />}
+        {(!recheck || vendor.offer) && (
+          <DocumentChip label="Rincian Penawaran" file={vendor.offer} />
+        )}
       </div>
       <FileList files={files} />
     </article>

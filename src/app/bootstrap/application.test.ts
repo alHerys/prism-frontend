@@ -85,7 +85,11 @@ it("composes only supplied ports and preserves query identity, errors and delay 
       publication: { existing: () => [], publish: reject },
     },
     folders: {
-      store: { getSnapshot: () => ({ checks: [] }), subscribe: read.subscribe, replace: vi.fn() },
+      store: {
+        getSnapshot: () => ({ checks: [], links: [] }),
+        subscribe: read.subscribe,
+        replace: vi.fn(),
+      },
       drive: { check: reject, cancel: vi.fn(), take: reject, source: vi.fn() },
       batches: {
         getSnapshot: () => ({ batches: [] }),

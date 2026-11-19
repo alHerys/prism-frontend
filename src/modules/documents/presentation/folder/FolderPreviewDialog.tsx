@@ -12,15 +12,20 @@ import "./folder-preview.css";
 /**
  * The checked folder, the size of "Pilih Dokumen", arranged like a Pengadaan that has its
  * documents. Closing it or "Batal" drops the check; neither works while the files are taken.
+ * After "Periksa lagi" it holds only the files new or changed since the last pengambilan, so it
+ * does not count documents as missing.
  */
 export function FolderPreviewDialog({
   check,
+  alreadyTaken,
   taking,
   takeFailed,
   onTake,
   onClose,
 }: {
   check: ReadyFolderCheck;
+  /** "Periksa lagi": the files taken from this folder before. */
+  alreadyTaken?: number;
   taking: boolean;
   takeFailed: boolean;
   onTake: (oeFileId: string | null) => void;
@@ -31,6 +36,7 @@ export function FolderPreviewDialog({
   const preview = useMemo(() => folderPreview(check.files, oeFileId), [check.files, oeFileId]);
   const { oeOptions, vendors, unknownVendor, unused, taken, missing } = preview;
   const noInput = !oeOptions.length && !vendors.length && !unknownVendor.length;
+  const recheck = alreadyTaken !== undefined;
   const take = () => onTake(preview.oe?.id ?? null);
   return (
     <Modal
@@ -45,7 +51,7 @@ export function FolderPreviewDialog({
           {check.folder.name}
         </span>
       }
-      description={`${check.files.length} berkas · ${vendors.length} Vendor`}
+      description={`${check.files.length} berkas${recheck ? " baru atau berubah" : ""} · ${vendors.length} Vendor`}
     >
       <button
         type="button"
@@ -70,13 +76,15 @@ export function FolderPreviewDialog({
           <p className="folder-preview-empty">Tidak ada OE, Form A5, atau Rincian Penawaran.</p>
         ) : (
           <>
-            <OeSection options={oeOptions} chosen={preview.oe} onChoose={setOeFileId} />
+            {(!recheck || oeOptions.length > 0) && (
+              <OeSection options={oeOptions} chosen={preview.oe} onChoose={setOeFileId} />
+            )}
             {(vendors.length > 0 || unknownVendor.length > 0) && (
               <section className="folder-preview-section" aria-labelledby={vendorTitle}>
                 <h3 id={vendorTitle}>Vendor</h3>
                 <div className="folder-preview-vendors">
                   {vendors.map((vendor) => (
-                    <VendorCard key={vendor.name} vendor={vendor} />
+                    <VendorCard key={vendor.name} vendor={vendor} recheck={recheck} />
                   ))}
                   {unknownVendor.length > 0 && <UnknownVendorCard files={unknownVendor} />}
                 </div>
@@ -87,7 +95,13 @@ export function FolderPreviewDialog({
         {unused.length > 0 && <UnusedFiles files={unused} open={noInput} />}
       </div>
       <div className="folder-preview-footer">
-        {missing > 0 && <span className="folder-preview-missing">{missing} dokumen kurang</span>}
+        {recheck ? (
+          <span className="folder-preview-note">
+            {alreadyTaken} berkas sudah diambil sebelumnya
+          </span>
+        ) : (
+          missing > 0 && <span className="folder-preview-missing">{missing} dokumen kurang</span>
+        )}
         <Button disabled={taking} onClick={onClose}>
           Batal
         </Button>

@@ -250,6 +250,12 @@ Bila folder terbaca, popup menampilkan isinya per OE dan Vendor. Menutup popup m
 pemeriksaan. **Ambil N berkas** menyimpan semua berkas yang diambil atau tidak sama sekali; bila
 gagal, Pengadaan tidak berubah dan popup menawarkan **Coba lagi**.
 
+Setelah berkas diambil, Pengadaan terhubung dengan folder itu selama sesi. Kartu menampilkan nama
+folder, waktu pengambilan terakhir, dan jumlah berkas yang diambil. **Periksa lagi** memeriksa
+folder yang sama dan popup hanya menampilkan berkas yang baru atau berubah sejak pengambilan
+terakhir; tidak ada sinkron otomatis. **Ganti link** melepas folder itu tanpa menghapus dokumen yang
+sudah diambil.
+
 Berkas yang diambil terbuka di halaman review `/pengadaan/:id/impor-drive/:batchId` dengan satu tab
 untuk OE dan satu tab per Vendor. Form A5 memakai angka hasil pemeriksaan sebagai kandidat, lalu
 **Simpan** memakai publikasi Form A5 yang sama dengan unggahan Form A5, termasuk pilihan bila
@@ -273,6 +279,7 @@ berkas sintetis di `public/files/`; berkas yang bukan input (foto, notulen, subf
 | `https://drive.google.com/drive/folders/contoh-tanpa-berkas`      | Tidak ada OE, Form A5, atau Rincian Penawaran                                                                                |
 | `https://drive.google.com/drive/folders/contoh-dipakai`           | Folder sudah dipakai Pengadaan lain                                                                                          |
 | `https://drive.google.com/drive/folders/contoh-gagal-simpan`      | Ambil gagal sekali, lalu berhasil dengan Coba lagi                                                                           |
+| `https://drive.google.com/drive/folders/contoh-periksa-lagi`      | Ambil dulu, lalu Periksa lagi: satu Vendor baru dan satu Rincian Penawaran berubah                                           |
 | `https://bit.ly/folder-pengadaan`                                 | Bukan link Drive                                                                                                             |
 | `https://drive.google.com/file/d/contoh-berkas/view`              | Link berkas, bukan folder                                                                                                    |
 | `https://drive.google.com/drive/my-drive`                         | Link tanpa folder                                                                                                            |

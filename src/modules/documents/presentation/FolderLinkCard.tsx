@@ -16,9 +16,13 @@ export function FolderLinkCard({ procurementId }: { procurementId: string }) {
   const commands = useFolderIntakeCommands();
   const navigate = useNavigate();
   const mounted = useRef(true);
-  const state: FolderCheckState = useFolderIntakeData().checks.find(
+  const data = useFolderIntakeData();
+  const state: FolderCheckState = data.checks.find(
     (check) => check.procurementId === procurementId,
   ) ?? { procurementId, link: "", phase: "idle" };
+  // The linked folder shows until "Ganti link"; "Periksa lagi" runs on it.
+  const saved = data.links.find((link) => link.procurementId === procurementId);
+  const linked = saved && (state.phase === "idle" || state.sinceTakeId) ? saved : undefined;
   const unfinished = unfinishedDriveBatch(useDriveBatchData(), procurementId);
   // Leaving the page stops the check and drops its result, like closing the preview.
   useEffect(() => {
@@ -37,6 +41,14 @@ export function FolderLinkCard({ procurementId }: { procurementId: string }) {
     <>
       <FolderLinkCardView
         state={state}
+        linked={
+          linked && {
+            name: linked.folder.name,
+            url: linked.folder.url,
+            takenAt: linked.lastTake.at,
+            files: linked.taken.length,
+          }
+        }
         resume={
           unfinished && {
             folder: unfinished.folder.name,
@@ -46,7 +58,9 @@ export function FolderLinkCard({ procurementId }: { procurementId: string }) {
         onResume={() => unfinished && navigate(reviewPath(procurementId, unfinished.id))}
         onEdit={(link) => commands.edit(procurementId, link)}
         onCheck={() => void commands.check(procurementId)}
+        onRecheck={() => void commands.recheck(procurementId)}
         onCancel={() => commands.cancel(procurementId)}
+        onChangeLink={() => commands.changeLink(procurementId)}
         onKeep={() => commands.keep(procurementId)}
         onDiscard={() => commands.discard(procurementId)}
       />
@@ -54,6 +68,7 @@ export function FolderLinkCard({ procurementId }: { procurementId: string }) {
         <FolderPreviewDialog
           key={state.check.checkId}
           check={state.check}
+          alreadyTaken={state.sinceTakeId ? saved?.taken.length : undefined}
           taking={Boolean(state.taking)}
           takeFailed={Boolean(state.takeFailed)}
           onTake={(oeFileId) => void take(oeFileId)}

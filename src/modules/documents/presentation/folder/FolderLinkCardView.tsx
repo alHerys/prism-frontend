@@ -1,10 +1,12 @@
+import { ArrowsClockwise } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
 import { CircleNotch } from "@phosphor-icons/react/dist/csr/CircleNotch";
 import { GoogleDriveLogo } from "@phosphor-icons/react/dist/csr/GoogleDriveLogo";
 import { LinkSimple } from "@phosphor-icons/react/dist/csr/LinkSimple";
 import { Warning } from "@phosphor-icons/react/dist/csr/Warning";
 import { WarningCircle } from "@phosphor-icons/react/dist/csr/WarningCircle";
-import { useId } from "react";
+import { useId, useRef } from "react";
 import type { ReactNode } from "react";
+import { dateTime } from "../../../../shared/formatting/display";
 import { Button } from "../../../../shared/ui/button";
 import type { FolderCheckState } from "../../domain/folder";
 import { folderCheckMessages } from "./messages";
@@ -33,26 +35,35 @@ function Notice({
 
 export function FolderLinkCardView({
   state,
+  linked,
   resume,
   onResume,
   onEdit,
   onCheck,
+  onRecheck,
   onCancel,
+  onChangeLink,
   onKeep,
   onDiscard,
 }: {
   state: FolderCheckState;
+  /** The linked folder, shown instead of the link field. */
+  linked?: { name: string; url: string; takenAt: string; files: number };
   /** The review batch that still has work, for "Lanjutkan review". */
   resume?: { folder: string; done: number; total: number };
   onResume: () => void;
   onEdit: (link: string) => void;
   onCheck: () => void;
+  onRecheck: () => void;
   onCancel: () => void;
+  onChangeLink: () => void;
   onKeep: () => void;
   onDiscard: () => void;
 }) {
   const titleId = useId();
   const messageId = useId();
+  // "Ganti link" removes its own button, so focus moves to the link field that replaces it.
+  const focusField = useRef(false);
   const checking = state.phase === "checking";
   const failure = state.phase === "failed" ? folderCheckMessages[state.error] : undefined;
   const inUse =
@@ -63,39 +74,87 @@ export function FolderLinkCardView({
   return (
     <section className="panel folder-link-card" aria-labelledby={titleId}>
       <h2 id={titleId}>Link Google Drive</h2>
-      <form
-        className="folder-link-form"
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!checking) onCheck();
-        }}
-      >
-        <div className="folder-link-input">
-          <LinkSimple size={18} aria-hidden="true" />
-          <input
-            aria-label="Link Google Drive"
-            placeholder="Tempel link folder Google Drive"
-            inputMode="url"
-            autoComplete="off"
-            spellCheck={false}
-            value={state.link}
-            readOnly={checking}
-            aria-invalid={failure?.place === "field" && failure.tone === "error" ? true : undefined}
-            aria-describedby={underField ? messageId : undefined}
-            onChange={(event) => onEdit(event.target.value)}
-          />
+      {linked ? (
+        <div className="folder-link-linked">
+          <GoogleDriveLogo size={24} aria-hidden="true" />
+          <div className="folder-link-linked-text">
+            <a href={linked.url} target="_blank" rel="noreferrer">
+              {linked.name}
+            </a>
+            <span>
+              Diambil {dateTime(linked.takenAt)} · {linked.files} berkas
+            </span>
+          </div>
+          <span className="folder-link-actions">
+            {/* Like "Periksa folder", it turns into Batal while the folder is checked. */}
+            <Button
+              onClick={(event) => {
+                if (!checking) onRecheck();
+                else if (event.detail < 2) onCancel();
+              }}
+            >
+              {checking ? (
+                "Batal"
+              ) : (
+                <>
+                  <ArrowsClockwise size={18} aria-hidden="true" /> Periksa lagi
+                </>
+              )}
+            </Button>
+            <Button
+              variant="quiet"
+              disabled={checking}
+              onClick={() => {
+                focusField.current = true;
+                onChangeLink();
+              }}
+            >
+              Ganti link
+            </Button>
+          </span>
         </div>
-        {/* One button that turns into Batal, so focus stays on it. The second click of a
-            double-click on "Periksa folder" must not cancel the check it started. */}
-        <Button
-          type={checking ? "button" : "submit"}
-          disabled={!checking && !state.link.trim()}
-          onClick={checking ? (event) => event.detail < 2 && onCancel() : undefined}
+      ) : (
+        <form
+          className="folder-link-form"
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!checking) onCheck();
+          }}
         >
-          {checking ? "Batal" : "Periksa folder"}
-        </Button>
-      </form>
+          <div className="folder-link-input">
+            <LinkSimple size={18} aria-hidden="true" />
+            <input
+              ref={(node) => {
+                if (!node || !focusField.current) return;
+                focusField.current = false;
+                node.focus();
+              }}
+              aria-label="Link Google Drive"
+              placeholder="Tempel link folder Google Drive"
+              inputMode="url"
+              autoComplete="off"
+              spellCheck={false}
+              value={state.link}
+              readOnly={checking}
+              aria-invalid={
+                failure?.place === "field" && failure.tone === "error" ? true : undefined
+              }
+              aria-describedby={underField ? messageId : undefined}
+              onChange={(event) => onEdit(event.target.value)}
+            />
+          </div>
+          {/* One button that turns into Batal, so focus stays on it. The second click of a
+            double-click on "Periksa folder" must not cancel the check it started. */}
+          <Button
+            type={checking ? "button" : "submit"}
+            disabled={!checking && !state.link.trim()}
+            onClick={checking ? (event) => event.detail < 2 && onCancel() : undefined}
+          >
+            {checking ? "Batal" : "Periksa folder"}
+          </Button>
+        </form>
+      )}
       {state.phase === "checking" && (
         <div className="folder-link-progress" role="status">
           {state.progress ? (
@@ -121,7 +180,8 @@ export function FolderLinkCardView({
           message={failure}
           className={failure.place === "banner" ? "folder-link-banner" : "folder-link-message"}
         >
-          {failure.action && (
+          {/* A linked folder already offers "Periksa lagi" next to its name. */}
+          {failure.action && !(linked && failure.action === "Periksa lagi") && (
             <Button className="small" onClick={onCheck}>
               {failure.action}
             </Button>
