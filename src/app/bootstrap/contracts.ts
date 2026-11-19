@@ -44,10 +44,13 @@ import type { OwnerEstimatePort } from "../../modules/documents/application/owne
 import type { OfferSpreadsheetPort } from "../../modules/documents/application/offer-spreadsheet-ports";
 import type { FolderIntakeUseCases } from "../../modules/documents/application/folder-commands";
 import type {
+  DriveBatchStore,
   DriveFolderPort,
   FolderCheckStore,
 } from "../../modules/documents/application/folder-ports";
 import type { FolderCheckData } from "../../modules/documents/domain/folder";
+import type { DriveBatchUseCases } from "../../modules/documents/application/drive-batch-commands";
+import type { DriveBatchData } from "../../modules/documents/domain/drive-batch";
 interface ModuleAccess<Commands, Data> {
   readonly commands: Commands;
   readonly queries: ReadStore<Data>;
@@ -70,7 +73,7 @@ export interface ApplicationDependencies {
     extraction: A5ExtractionPort;
     publication: A5PublicationPort;
   };
-  folders: { store: FolderCheckStore; drive: DriveFolderPort };
+  folders: { store: FolderCheckStore; drive: DriveFolderPort; batches: DriveBatchStore };
   processing: DocumentProcessing;
   ownerEstimate: OwnerEstimatePort;
   offerSpreadsheet: OfferSpreadsheetPort;
@@ -86,4 +89,5 @@ export interface Application {
   evaluations: ModuleAccess<EvaluationsUseCases, EvaluationsData>;
   intake: ModuleAccess<A5IntakeUseCases, IntakeData>;
   folders: ModuleAccess<FolderIntakeUseCases, FolderCheckData>;
+  driveBatches: ModuleAccess<DriveBatchUseCases, DriveBatchData>;
 }

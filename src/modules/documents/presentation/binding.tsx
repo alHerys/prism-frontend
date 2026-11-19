@@ -19,3 +19,10 @@ const folders = createModuleBinding<FolderIntakeUseCases, FolderCheckData>("Fold
 export const FolderIntakeProvider = folders.Provider;
 export const useFolderIntakeCommands = folders.useCommands;
 export const useFolderIntakeData = folders.useData;
+
+import type { DriveBatchUseCases } from "../application/drive-batch-commands";
+import type { DriveBatchData } from "../domain/drive-batch";
+const driveBatches = createModuleBinding<DriveBatchUseCases, DriveBatchData>("Drive batch");
+export const DriveBatchProvider = driveBatches.Provider;
+export const useDriveBatchCommands = driveBatches.useCommands;
+export const useDriveBatchData = driveBatches.useData;

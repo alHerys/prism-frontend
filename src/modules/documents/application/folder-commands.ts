@@ -9,4 +9,9 @@ export interface FolderIntakeUseCases {
   keep(procurementId: string): void;
   /** Drops the check result: "Batal" on the warning, or closing the preview. */
   discard(procurementId: string): void;
+  /**
+   * "Ambil N berkas": keeps the files the preview takes, with the chosen OE, and returns the review
+   * batch. Nothing changes when it fails; the preview stays open.
+   */
+  take(procurementId: string, oeFileId: string | null): Promise<string | undefined>;
 }

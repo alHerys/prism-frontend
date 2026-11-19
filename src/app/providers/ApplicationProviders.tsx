@@ -5,6 +5,7 @@ import {
   DocumentsProvider,
   A5IntakeProvider,
   FolderIntakeProvider,
+  DriveBatchProvider,
 } from "../../modules/documents/presentation/binding";
 import { HEAProvider } from "../../modules/hea/presentation/binding";
 import { PriceDeviationProvider } from "../../modules/price-deviation/presentation/binding";
@@ -29,15 +30,17 @@ export function ApplicationProviders({
           <DocumentsProvider value={application.documents}>
             <A5IntakeProvider value={application.intake}>
               <FolderIntakeProvider value={application.folders}>
-                <HEAProvider value={application.hea}>
-                  <PriceDeviationProvider value={application.priceDeviation}>
-                    <HistoricalPricesProvider value={application.historicalPrices}>
-                      <EvaluationsProvider value={application.evaluations}>
-                        {children}
-                      </EvaluationsProvider>
-                    </HistoricalPricesProvider>
-                  </PriceDeviationProvider>
-                </HEAProvider>
+                <DriveBatchProvider value={application.driveBatches}>
+                  <HEAProvider value={application.hea}>
+                    <PriceDeviationProvider value={application.priceDeviation}>
+                      <HistoricalPricesProvider value={application.historicalPrices}>
+                        <EvaluationsProvider value={application.evaluations}>
+                          {children}
+                        </EvaluationsProvider>
+                      </HistoricalPricesProvider>
+                    </PriceDeviationProvider>
+                  </HEAProvider>
+                </DriveBatchProvider>
               </FolderIntakeProvider>
             </A5IntakeProvider>
           </DocumentsProvider>

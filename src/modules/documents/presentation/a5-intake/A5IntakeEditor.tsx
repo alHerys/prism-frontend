@@ -1,12 +1,11 @@
 import type { IntakeItem } from "../../domain/intake";
 import { intakeWarnings } from "../../domain/intake";
-import type { A5Field } from "../../domain/models";
 import type { A5IntakeUseCases } from "../../application/intake-commands";
-import { toPercent, toRatio } from "../../../../shared/formatting/review-input";
 import { CheckCircle } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import { A5ValueFields } from "../common/A5ValueFields";
 import { CostComponentsTable } from "../common/CostComponentsTable";
 import { editedWarnings } from "../common/cost-totals";
+import { intakeValuePatch, typedIntakeValues } from "../common/intake-values";
 
 export function A5IntakeEditor({
   item,
@@ -31,25 +30,6 @@ export function A5IntakeEditor({
   onConfirm: () => void;
   error: string;
 }) {
-  const percent = item.percentInputs ?? {
-    tkdn_barang: item.values.tkdn_barang ? toPercent(item.values.tkdn_barang) : "",
-    tkdn_jasa: item.values.tkdn_jasa ? toPercent(item.values.tkdn_jasa) : "",
-  };
-  const displayed = { ...item.values, ...percent };
-  function changeValue(key: A5Field, value: string) {
-    if (key === "tkdn_barang" || key === "tkdn_jasa") {
-      let ratio: string;
-      try {
-        ratio = value ? toRatio(value) : "";
-      } catch {
-        ratio = "invalid";
-      }
-      onEdit({
-        values: { ...item.values, [key]: ratio },
-        percentInputs: { ...percent, [key]: value },
-      });
-    } else onEdit({ values: { ...item.values, [key]: value } });
-  }
   const fixed = item.phase === "confirmed" || item.phase === "skipped";
   const warnings = item.candidate
     ? editedWarnings(() => intakeWarnings(item), item.candidate.warnings)
@@ -106,9 +86,9 @@ export function A5IntakeEditor({
               )}
             </div>
             <A5ValueFields
-              values={displayed}
+              values={typedIntakeValues(item)}
               candidate={item.candidate.values}
-              onChange={changeValue}
+              onChange={(key, value) => onEdit(intakeValuePatch(item, key, value))}
               idPrefix="intake-"
             />
             {item.values.komponen_biaya && (

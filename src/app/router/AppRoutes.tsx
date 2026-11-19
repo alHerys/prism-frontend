@@ -26,6 +26,11 @@ const A5IntakeReview = lazy(() =>
     default: m.A5IntakeReview,
   })),
 );
+const DriveBatchReview = lazy(() =>
+  import("../../modules/documents/presentation/DriveBatchReview").then((m) => ({
+    default: m.DriveBatchReview,
+  })),
+);
 const Bank = lazy(() => import("../../modules/historical-prices/presentation/BankPage"));
 const HistoryPage = lazy(() => import("../../pages/history/HistoryPage"));
 const SettingsPage = lazy(() => import("../../pages/settings/SettingsPage"));
@@ -61,6 +66,10 @@ export function AppRoutes() {
         <Route
           path={secondLevelRoutes.a5IntakeReview}
           element={<A5IntakeReview key={location.pathname} />}
+        />
+        <Route
+          path={secondLevelRoutes.driveBatchReview}
+          element={<DriveBatchReview key={location.pathname} />}
         />
         <Route path="/what-if" element={<WhatIfListPage />} />
         <Route path={secondLevelRoutes.whatIf} element={<WhatIfPage key={location.pathname} />} />

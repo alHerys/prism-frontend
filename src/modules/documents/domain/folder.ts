@@ -97,7 +97,14 @@ export type FolderCheckState = { procurementId: string; link: string } & (
   | { phase: "checking"; progress?: FolderCheckProgress }
   | { phase: "failed"; error: FolderCheckError }
   | { phase: "in-use"; check: ReadyFolderCheck }
-  | { phase: "ready"; check: ReadyFolderCheck }
+  | {
+      phase: "ready";
+      check: ReadyFolderCheck;
+      /** "Ambil N berkas" is running. */
+      taking?: boolean;
+      /** The last pengambilan kept nothing. */
+      takeFailed?: boolean;
+    }
 );
 
 export interface FolderCheckData {

@@ -1,5 +1,7 @@
 import type { ProcurementData } from "../../modules/procurement/application/queries";
 import type { DocumentRecord } from "../../modules/documents/domain/models";
+import type { DriveDraft } from "../../modules/documents/application/queries";
+import { vendorNameKey } from "../../shared/kernel/vendor-name";
 import {
   currentProcurementStage,
   procurementStageLabels,
@@ -113,31 +115,53 @@ const documentKindLabels: Record<string, string> = {
 
 /**
  * Unfinished work per Pengadaan: Draft documents, Vendor without Form A5 or Rincian Penawaran,
- * a missing Vendor or OE, and a complete Pengadaan that has no HEA result yet.
+ * a missing Vendor or OE, and a complete Pengadaan that has no HEA result yet. Documents taken from
+ * a Folder Pengadaan and not finished on their review page are Draft too.
  */
-export function pendingWork(state: ProcurementData): PendingWork {
+export function pendingWork(
+  state: ProcurementData,
+  driveDrafts: readonly DriveDraft[] = [],
+): PendingWork {
   const documents = activeProcurementDocuments(state.documents);
   const procurements = state.procurements.flatMap((procurement): PendingProcurement[] => {
     const to = `/pengadaan/${procurement.id}`;
     const own = documents.filter((document) => document.procurementId === procurement.id);
     const vendors = state.vendors.filter((vendor) => vendor.procurementId === procurement.id);
-    const has = (kind: string, vendorId?: string) =>
-      own.some((document) => document.kind === kind && document.vendorId === vendorId);
+    const taken = driveDrafts.filter((draft) => draft.procurementId === procurement.id);
+    // A Draft counts as the document its Vendor has, whether uploaded or taken from a folder.
+    const has = (kind: string, vendor: { id: string; name: string }) =>
+      own.some((document) => document.kind === kind && document.vendorId === vendor.id) ||
+      taken.some(
+        (draft) =>
+          draft.kind === kind &&
+          draft.vendorName !== undefined &&
+          vendorNameKey(draft.vendorName) === vendorNameKey(vendor.name),
+      );
 
-    const review: PendingTask[] = own
-      .filter((document) => !confirmed(document))
-      .map((document) => ({
-        key: `review-${document.id}`,
-        title: document.name,
-        tags: [documentKindLabels[document.kind] ?? document.kind],
-        tone: "pending",
+    const review: PendingTask[] = [
+      ...own
+        .filter((document) => !confirmed(document))
+        .map((document) => ({
+          key: `review-${document.id}`,
+          title: document.name,
+          tags: [documentKindLabels[document.kind] ?? document.kind],
+          tone: "pending" as const,
+          action: "Review",
+          to: `${to}/review/${document.id}`,
+        })),
+      ...taken.map((draft) => ({
+        key: `drive-${draft.batchId}-${draft.itemId}`,
+        title: draft.name,
+        tags: [documentKindLabels[draft.kind]],
+        tone: "pending" as const,
         action: "Review",
-        to: `${to}/review/${document.id}`,
-      }));
+        to: `${to}/impor-drive/${encodeURIComponent(draft.batchId)}?dokumen=${encodeURIComponent(draft.itemId)}`,
+      })),
+    ];
     const incomplete: PendingTask[] = vendors.flatMap((vendor) => {
       const tags = [
-        ...(has("FORM_A5", vendor.id) ? [] : ["Form A5"]),
-        ...(has("OFFER", vendor.id) ? [] : ["Rincian Penawaran"]),
+        ...(has("FORM_A5", vendor) ? [] : ["Form A5"]),
+        ...(has("OFFER", vendor) ? [] : ["Rincian Penawaran"]),
       ];
       return tags.length
         ? [
@@ -154,7 +178,9 @@ export function pendingWork(state: ProcurementData): PendingWork {
     });
     const missing: PendingTask[] = [
       ...(vendors.length ? [] : [{ title: "Vendor", action: "Tambah vendor" }]),
-      ...(own.some((document) => document.kind === "OE")
+      // A Draft OE counts as an OE, whether uploaded or taken from a Folder Pengadaan.
+      ...(own.some((document) => document.kind === "OE") ||
+      taken.some((draft) => draft.kind === "OE")
         ? []
         : [{ title: "OE", action: "Unggah OE" }]),
     ].map((item) => ({

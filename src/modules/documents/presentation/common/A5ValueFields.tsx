@@ -11,12 +11,15 @@ export function A5ValueFields({
   onChange,
   onFocus,
   idPrefix = "",
+  markUnread = false,
 }: {
   values: A5Values;
   candidate: A5Values;
   onChange: (key: A5Field, value: string) => void;
   onFocus?: (key: A5Field) => void;
   idPrefix?: string;
+  /** Marks the fields extraction left empty and the Evaluator has not filled yet. */
+  markUnread?: boolean;
 }) {
   // With a table, HPB and HPJ follow it and are corrected through its lines.
   const computed = computedPrices(values);
@@ -65,6 +68,11 @@ export function A5ValueFields({
             {value !== original && !(followsTable && !value) && (
               <div className="review-field-meta">
                 <span className="badge info">Dikoreksi</span>
+              </div>
+            )}
+            {markUnread && !original && !value && (
+              <div className="review-field-meta">
+                <span className="badge warning">Belum terbaca</span>
               </div>
             )}
           </div>

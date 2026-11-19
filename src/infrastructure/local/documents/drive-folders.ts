@@ -1,6 +1,7 @@
 import type { DriveFolderPort } from "../../../modules/documents/application/folder-ports";
-import type { FolderCheckError } from "../../../modules/documents/domain/folder";
-import { readFolderCheck } from "../../http/folder-check";
+import type { FolderCheckError, FolderFile } from "../../../modules/documents/domain/folder";
+import type { BinarySource } from "../../../shared/kernel/binary-source";
+import { readFolderCheck, readFolderTake } from "../../http/folder-check";
 import { DRIVE_SAMPLE_FOLDERS } from "../fixtures/synthetic/drive-folders";
 import type { SampleFailure, SampleFolder } from "../fixtures/synthetic/drive-folders";
 
@@ -26,6 +27,12 @@ function folderOf(link: string): { folderId: string } | { error: FolderCheckErro
   return folderId ? { folderId } : { error: "NO_FOLDER_IN_LINK" };
 }
 
+/** Drive names need no extension; the stored bytes are named for their format. */
+function storedName(file: FolderFile) {
+  const extension = file.format === "PDF" ? ".pdf" : ".xlsx";
+  return file.name.toLowerCase().endsWith(extension) ? file.name : `${file.name}${extension}`;
+}
+
 /** Waits, unless the check is cancelled first. */
 function pause(milliseconds: number, signal: AbortSignal) {
   return new Promise<void>((resolve, reject) => {
@@ -44,19 +51,24 @@ function pause(milliseconds: number, signal: AbortSignal) {
 
 /**
  * Answers demo links the way the PRISM backend would: it lists the folder, then reads the files one
- * by one, so the progress and Batal can be tried.
+ * by one, so the progress and Batal can be tried. Taken files are the synthetic files it serves.
  */
 export function createLocalDriveFolders({
   listingDelay = 700,
   fileDelay = 150,
+  takeDelay = 600,
   folders = DRIVE_SAMPLE_FOLDERS,
 }: {
   listingDelay?: number;
   fileDelay?: number;
+  takeDelay?: number;
   folders?: Record<string, SampleFolder | SampleFailure>;
 } = {}): DriveFolderPort {
   let checks = 0;
+  let takes = 0;
   const running = new Map<string, AbortController>();
+  /** The sample folder of each check answered, and whether its pengambilan failed once. */
+  const answered = new Map<string, { sample: SampleFolder; failed: boolean }>();
   async function answer(
     link: string,
     signal: AbortSignal,
@@ -73,9 +85,11 @@ export function createLocalDriveFolders({
       await pause(fileDelay, signal);
       onProgress?.({ read, total: sample.files.length });
     }
+    const checkId = `drive-check-${++checks}`;
+    answered.set(checkId, { sample, failed: false });
     return {
       status: "READY",
-      check_id: `drive-check-${++checks}`,
+      check_id: checkId,
       folder: {
         id: target.folderId,
         name: sample.name,
@@ -96,5 +110,23 @@ export function createLocalDriveFolders({
       }
     },
     cancel: (requestId) => running.get(requestId)?.abort(),
+    take: async (request) => {
+      await pause(takeDelay, new AbortController().signal);
+      const known = answered.get(request.checkId);
+      if (!known) throw new Error("Pemeriksaan tidak ditemukan.");
+      if (known.sample.take_fails_once && !known.failed) {
+        known.failed = true;
+        throw new Error("Berkas belum tersimpan.");
+      }
+      return readFolderTake({ batch_id: `drive-batch-${++takes}` });
+    },
+    source: async (file): Promise<BinarySource> => {
+      if (!file.sourceUrl) throw new Error("Berkas tidak tersimpan.");
+      const response = await fetch(file.sourceUrl);
+      if (!response.ok) throw new Error("Berkas tidak dapat dibuka.");
+      // Drive's size of an exported Google Sheet is not the size of the stored bytes.
+      const bytes = await response.arrayBuffer();
+      return { name: storedName(file), size: bytes.byteLength, arrayBuffer: async () => bytes };
+    },
   };
 }

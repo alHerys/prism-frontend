@@ -1,4 +1,5 @@
 import { CircleNotch } from "@phosphor-icons/react/dist/csr/CircleNotch";
+import { GoogleDriveLogo } from "@phosphor-icons/react/dist/csr/GoogleDriveLogo";
 import { LinkSimple } from "@phosphor-icons/react/dist/csr/LinkSimple";
 import { Warning } from "@phosphor-icons/react/dist/csr/Warning";
 import { WarningCircle } from "@phosphor-icons/react/dist/csr/WarningCircle";
@@ -32,6 +33,8 @@ function Notice({
 
 export function FolderLinkCardView({
   state,
+  resume,
+  onResume,
   onEdit,
   onCheck,
   onCancel,
@@ -39,6 +42,9 @@ export function FolderLinkCardView({
   onDiscard,
 }: {
   state: FolderCheckState;
+  /** The review batch that still has work, for "Lanjutkan review". */
+  resume?: { folder: string; done: number; total: number };
+  onResume: () => void;
   onEdit: (link: string) => void;
   onCheck: () => void;
   onCancel: () => void;
@@ -121,6 +127,18 @@ export function FolderLinkCardView({
             </Button>
           )}
         </Notice>
+      )}
+      {resume && (
+        <div className="folder-link-resume">
+          <GoogleDriveLogo size={20} aria-hidden="true" />
+          <strong>{resume.folder}</strong>
+          <span>
+            {resume.done} dari {resume.total} selesai
+          </span>
+          <Button className="small" onClick={onResume}>
+            Lanjutkan review
+          </Button>
+        </div>
       )}
       {inUse && (
         <Notice

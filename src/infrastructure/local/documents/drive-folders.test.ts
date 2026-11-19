@@ -15,6 +15,15 @@ const COMPLETE = "https://drive.google.com/drive/folders/contoh-lengkap";
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
+/** Checks a sample folder that answers READY, running the pauses. */
+async function checked(drive: ReturnType<typeof createLocalDriveFolders>, link: string) {
+  const pending = drive.check(request(link), "request");
+  await vi.runAllTimersAsync();
+  const check = await pending;
+  if (check.status !== "READY") throw new Error("Folder contoh tidak terbaca.");
+  return check;
+}
+
 /** Runs a check to its answer, noting whether it answered before the listing pause. */
 async function answer(link: string) {
   const drive = adapter();
@@ -286,6 +295,79 @@ describe("local Drive folder adapter", () => {
           file.name,
         ).toBe(true);
       }
+    }
+  });
+
+  it("keeps the taken files of a check after a pause", async () => {
+    const drive = createLocalDriveFolders({ listingDelay: 0, fileDelay: 0, takeDelay: 400 });
+    const check = await checked(drive, COMPLETE);
+    let taken: { batchId: string } | undefined;
+    const taking = drive
+      .take({ checkId: check.checkId, oeFileId: null })
+      .then((result) => (taken = result));
+    await vi.advanceTimersByTimeAsync(399);
+    expect(taken).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1);
+    await taking;
+    expect(taken?.batchId).toMatch(/\S/);
+    const again = drive.take({ checkId: check.checkId, oeFileId: null });
+    await vi.runAllTimersAsync();
+    expect((await again).batchId).not.toBe(taken?.batchId);
+  });
+
+  it("refuses to take files of a check it does not know", async () => {
+    const taking = adapter().take({ checkId: "drive-check-lain", oeFileId: null });
+    const outcome = expect(taking).rejects.toThrow();
+    await vi.runAllTimersAsync();
+    await outcome;
+  });
+
+  it("fails the first pengambilan of the gagal-simpan sample, then keeps the files", async () => {
+    const drive = createLocalDriveFolders({ listingDelay: 0, fileDelay: 0, takeDelay: 0 });
+    const check = await checked(
+      drive,
+      "https://drive.google.com/drive/folders/contoh-gagal-simpan",
+    );
+    expect(check.files.length).toBeGreaterThan(0);
+    const first = drive.take({ checkId: check.checkId, oeFileId: null });
+    const outcome = expect(first).rejects.toThrow();
+    await vi.runAllTimersAsync();
+    await outcome;
+    const second = drive.take({ checkId: check.checkId, oeFileId: null });
+    await vi.runAllTimersAsync();
+    expect((await second).batchId).toMatch(/\S/);
+  });
+
+  it("reads the stored bytes of a file from its PRISM address, named for its format", async () => {
+    const bytes = new Uint8Array([37, 80, 68, 70, 45]).buffer;
+    const fetch = vi.fn(async () => new Response(bytes));
+    vi.stubGlobal("fetch", fetch);
+    try {
+      const drive = adapter();
+      const file: FolderFile = {
+        id: "drv-sheet",
+        name: "Penawaran Lumut Samudra Catindo",
+        format: "GOOGLE_SHEET",
+        // Drive's size of a Google Sheet is not the size of the stored export.
+        byteSize: null,
+        version: "1",
+        role: "VENDOR_BID",
+        vendorName: "CV Lumut Samudra Catindo",
+        problem: null,
+        alreadyPresent: false,
+        sourceUrl: "/files/Penawaran-Lumut-Samudra-Catindo.xlsx",
+      };
+      const sheet = await drive.source(file);
+      expect(sheet).toMatchObject({ name: "Penawaran Lumut Samudra Catindo.xlsx", size: 5 });
+      expect(fetch).toHaveBeenCalledWith("/files/Penawaran-Lumut-Samudra-Catindo.xlsx");
+      expect(new Uint8Array(await sheet.arrayBuffer())).toEqual(new Uint8Array(bytes));
+      const pdf = await drive.source({ ...file, name: "A5.PDF", format: "PDF", byteSize: 9 });
+      expect(pdf).toMatchObject({ name: "A5.PDF", size: 5 });
+      fetch.mockResolvedValueOnce(new Response("", { status: 404 }));
+      await expect(drive.source(file)).rejects.toThrow();
+      await expect(drive.source({ ...file, sourceUrl: null })).rejects.toThrow();
+    } finally {
+      vi.unstubAllGlobals();
     }
   });
 });

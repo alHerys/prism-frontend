@@ -1,8 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
 import { createFolderIntakeUseCases } from "./folder-use-cases";
 import { createFolderCheckStore } from "../../../infrastructure/local/documents/folder-check-store";
-import type { DriveFolderPort, FolderCheckRequest } from "./folder-ports";
-import type { FolderCheck, FolderCheckProgress, ReadyFolderCheck } from "../domain/folder";
+import { createDriveBatchStore } from "../../../infrastructure/local/documents/drive-batch-store";
+import type { DriveFolderPort, FolderCheckRequest, FolderTakeRequest } from "./folder-ports";
+import type { IntakeAssets } from "./intake-ports";
+import type {
+  FolderCheck,
+  FolderCheckProgress,
+  FolderFile,
+  ReadyFolderCheck,
+} from "../domain/folder";
+import type { IntakeSource } from "../domain/intake";
 
 const LINK = "https://drive.google.com/drive/folders/contoh";
 const ready = (patch: Partial<ReadyFolderCheck> = {}): ReadyFolderCheck => ({
@@ -30,6 +38,27 @@ const ready = (patch: Partial<ReadyFolderCheck> = {}): ReadyFolderCheck => ({
 
 function setup() {
   const store = createFolderCheckStore();
+  const batches = createDriveBatchStore();
+  const takes: {
+    request: FolderTakeRequest;
+    resolve: (taken: { batchId: string }) => void;
+    reject: (error: Error) => void;
+  }[] = [];
+  const unreadable = new Set<string>();
+  let prepared = 0;
+  const assets: Pick<IntakeAssets, "prepare" | "release"> = {
+    prepare: vi.fn(async (file) => {
+      if (unreadable.has(file.name)) throw new Error("Berkas bukan PDF yang valid.");
+      const id = `source-${++prepared}`;
+      return {
+        id,
+        name: file.name,
+        path: `blob:${id}`,
+        sha256: `sha-${file.name}`,
+      } as IntakeSource;
+    }),
+    release: vi.fn(),
+  };
   const calls: {
     request: FolderCheckRequest;
     requestId: string;
@@ -45,11 +74,22 @@ function setup() {
         }),
     ),
     cancel: vi.fn(),
+    take: vi.fn(
+      (request) =>
+        new Promise<{ batchId: string }>((resolve, reject) => {
+          takes.push({ request, resolve, reject });
+        }),
+    ),
+    source: vi.fn(async (file: FolderFile) => ({
+      name: file.name,
+      size: 100,
+      arrayBuffer: async () => new ArrayBuffer(100),
+    })),
   };
-  const commands = createFolderIntakeUseCases({ store, drive });
+  const commands = createFolderIntakeUseCases({ store, drive, batches, assets });
   const state = (procurementId = "proc") =>
     store.getSnapshot().checks.find((check) => check.procurementId === procurementId);
-  return { store, drive, calls, commands, state };
+  return { store, batches, drive, assets, unreadable, calls, takes, commands, state };
 }
 
 describe("checking a Folder Pengadaan", () => {
@@ -234,5 +274,200 @@ describe("checking a Folder Pengadaan", () => {
     s.calls[0].resolve(ready());
     await checking;
     expect(s.state()).toMatchObject({ phase: "ready", link: LINK });
+  });
+});
+
+const candidate = {
+  vendorName: "PT Arus Contoh",
+  values: { hpb: "1000", hpj: "300", knb: "", tkdn_barang: "0.4", tkdn_jasa: "0.3" },
+  sources: [],
+  warnings: [],
+};
+function folderFile(id: string, patch: Partial<FolderFile>): FolderFile {
+  return {
+    id,
+    name: `${id}.pdf`,
+    format: "PDF",
+    byteSize: 100,
+    version: "1",
+    role: "FORM_A5",
+    vendorName: null,
+    problem: null,
+    alreadyPresent: false,
+    sourceUrl: `/files/${id}`,
+    ...patch,
+  };
+}
+const oe = (id: string) =>
+  folderFile(id, { name: `${id}.xlsx`, format: "XLSX", role: "OE", sheets: ["Rekap", "Rincian"] });
+const formA5 = (id: string, vendorName: string, patch: Partial<FolderFile> = {}) =>
+  folderFile(id, { vendorName, formA5: { ...candidate, vendorName }, ...patch });
+const offer = (id: string, vendorName: string) =>
+  folderFile(id, {
+    name: `${id}.xlsx`,
+    format: "XLSX",
+    role: "VENDOR_BID",
+    vendorName,
+    sheets: ["BOQ"],
+  });
+
+/** Checks the link and leaves the preview open for these files. */
+async function previewOf(s: ReturnType<typeof setup>, files: FolderFile[]) {
+  s.commands.edit("proc", LINK);
+  const checking = s.commands.check("proc");
+  s.calls[0].resolve(ready({ files }));
+  await checking;
+}
+
+describe("taking the files of a Folder Pengadaan", () => {
+  it("opens one review batch with the files the preview takes, in preview order", async () => {
+    const s = setup();
+    await previewOf(s, [
+      offer("rp-arus", "PT Arus Contoh"),
+      oe("oe-1"),
+      formA5("a5-bayu", "CV Bayu Contoh"),
+      oe("oe-2"),
+      formA5("a5-arus", "pt arus contoh"),
+      offer("rp-tanpa-nama", ""),
+      formA5("a5-lama", "PT Lama", { alreadyPresent: true }),
+      folderFile("foto", { role: "OTHER", format: "OTHER", problem: "UNSUPPORTED_FORMAT" }),
+    ]);
+    const taking = s.commands.take("proc", "oe-2");
+    expect(s.state()).toMatchObject({ phase: "ready", taking: true });
+    await vi.waitFor(() => expect(s.takes).toHaveLength(1));
+    expect(s.takes[0].request).toEqual({ checkId: "check-1", oeFileId: "oe-2" });
+    s.takes[0].resolve({ batchId: "batch-1" });
+    expect(await taking).toBe("batch-1");
+    const [batch] = s.batches.getSnapshot().batches;
+    expect(batch).toMatchObject({ id: "batch-1", procurementId: "proc", folder: { id: "contoh" } });
+    expect(batch.items.map((item) => [item.kind, item.id, item.vendor])).toEqual([
+      ["OE", "oe-2", undefined],
+      ["FORM_A5", "a5-arus", "PT Arus Contoh"],
+      ["OFFER", "rp-arus", "PT Arus Contoh"],
+      ["FORM_A5", "a5-bayu", "CV Bayu Contoh"],
+    ]);
+    expect(s.state()).toEqual({ procurementId: "proc", link: LINK, phase: "idle" });
+  });
+
+  it("keeps nothing when the pengambilan fails, and takes again on Coba lagi", async () => {
+    const s = setup();
+    const files = [oe("oe-1"), formA5("a5-arus", "PT Arus Contoh"), offer("rp-arus", "PT Arus")];
+    await previewOf(s, files);
+    const taking = s.commands.take("proc", null);
+    await vi.waitFor(() => expect(s.takes).toHaveLength(1));
+    s.takes[0].reject(new Error("Gagal menyimpan"));
+    expect(await taking).toBeUndefined();
+    expect(s.batches.getSnapshot().batches).toEqual([]);
+    expect(s.assets.release).toHaveBeenCalledWith("source-1");
+    expect(s.state()).toEqual({
+      procurementId: "proc",
+      link: LINK,
+      phase: "ready",
+      check: ready({ files }),
+      takeFailed: true,
+    });
+    const retry = s.commands.take("proc", null);
+    expect(s.state()).toMatchObject({ phase: "ready", taking: true });
+    expect(s.state()).not.toHaveProperty("takeFailed");
+    await vi.waitFor(() => expect(s.takes).toHaveLength(2));
+    s.takes[1].resolve({ batchId: "batch-2" });
+    expect(await retry).toBe("batch-2");
+    expect(s.batches.getSnapshot().batches.map((batch) => batch.id)).toEqual(["batch-2"]);
+  });
+
+  it("keeps nothing when a Form A5 cannot be kept", async () => {
+    const s = setup();
+    await previewOf(s, [formA5("a5-arus", "PT Arus Contoh"), formA5("a5-bayu", "CV Bayu")]);
+    s.unreadable.add("a5-bayu.pdf");
+    expect(await s.commands.take("proc", null)).toBeUndefined();
+    expect(s.drive.take).not.toHaveBeenCalled();
+    expect(s.assets.release).toHaveBeenCalledWith("source-1");
+    expect(s.batches.getSnapshot().batches).toEqual([]);
+    expect(s.state()).toMatchObject({ phase: "ready", takeFailed: true });
+  });
+
+  it("takes once at a time and keeps the files when the page is left meanwhile", async () => {
+    const s = setup();
+    await previewOf(s, [oe("oe-1")]);
+    const taking = s.commands.take("proc", null);
+    expect(await s.commands.take("proc", null)).toBeUndefined();
+    s.commands.discard("proc");
+    expect(s.state()).toEqual({ procurementId: "proc", link: LINK, phase: "idle" });
+    await vi.waitFor(() => expect(s.takes).toHaveLength(1));
+    s.takes[0].resolve({ batchId: "batch-1" });
+    expect(await taking).toBe("batch-1");
+    expect(s.drive.take).toHaveBeenCalledTimes(1);
+    expect(s.batches.getSnapshot().batches.map((batch) => batch.id)).toEqual(["batch-1"]);
+    expect(s.state()).toEqual({ procurementId: "proc", link: LINK, phase: "idle" });
+  });
+
+  it("does not reopen the preview when a pengambilan fails after the page is left", async () => {
+    const s = setup();
+    await previewOf(s, [oe("oe-1")]);
+    const taking = s.commands.take("proc", null);
+    s.commands.discard("proc");
+    await vi.waitFor(() => expect(s.takes).toHaveLength(1));
+    s.takes[0].reject(new Error("Gagal menyimpan"));
+    await taking;
+    expect(s.state()).toEqual({ procurementId: "proc", link: LINK, phase: "idle" });
+  });
+
+  it("takes nothing from a folder without OE, Form A5, or Rincian Penawaran", async () => {
+    const s = setup();
+    await previewOf(s, [
+      folderFile("notulen", { role: "OTHER", format: "OTHER", problem: "UNSUPPORTED_FORMAT" }),
+    ]);
+    expect(await s.commands.take("proc", null)).toBeUndefined();
+    expect(s.drive.take).not.toHaveBeenCalled();
+    expect(s.state()).toMatchObject({ phase: "ready" });
+  });
+
+  it("starts each Form A5 from the figures the check read, without a second reading", async () => {
+    const s = setup();
+    await previewOf(s, [
+      formA5("a5-arus", "PT Arus Contoh"),
+      formA5("a5-bayu", "CV Bayu Contoh", { formA5: null }),
+    ]);
+    const taking = s.commands.take("proc", null);
+    await vi.waitFor(() => expect(s.takes).toHaveLength(1));
+    s.takes[0].resolve({ batchId: "batch-1" });
+    await taking;
+    const [arus, bayu] = s.batches.getSnapshot().batches[0].items;
+    expect(arus).toMatchObject({
+      kind: "FORM_A5",
+      phase: "ready",
+      unread: false,
+      vendorName: "PT Arus Contoh",
+      values: candidate.values,
+      source: { id: "source-1", name: "a5-arus.pdf", sha256: "sha-a5-arus.pdf" },
+      candidate: { ...candidate, sha256: "sha-a5-arus.pdf" },
+      acknowledged: false,
+    });
+    expect(bayu).toMatchObject({
+      kind: "FORM_A5",
+      phase: "ready",
+      unread: true,
+      vendorName: "CV Bayu Contoh",
+      values: { hpb: "", hpj: "", knb: "", tkdn_barang: "", tkdn_jasa: "" },
+      candidate: {
+        vendorName: "",
+        values: { hpb: "", hpj: "", knb: "", tkdn_barang: "", tkdn_jasa: "" },
+        sha256: "sha-a5-bayu.pdf",
+      },
+    });
+  });
+
+  it("takes every Form A5 of a large folder into one batch", async () => {
+    const s = setup();
+    const vendors = Array.from({ length: 12 }, (_, index) => `PT Vendor ${index + 1}`);
+    await previewOf(
+      s,
+      vendors.map((name, index) => formA5(`a5-${index + 1}`, name)),
+    );
+    const taking = s.commands.take("proc", null);
+    await vi.waitFor(() => expect(s.takes).toHaveLength(1));
+    s.takes[0].resolve({ batchId: "batch-1" });
+    await taking;
+    expect(s.batches.getSnapshot().batches[0].items.map((item) => item.vendor)).toEqual(vendors);
   });
 });
