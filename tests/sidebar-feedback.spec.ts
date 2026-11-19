@@ -296,6 +296,7 @@ const secondLevelUrls = (review: string) => [
   review,
   `/pengadaan/${JETTY.id}/review/tidak-ada`,
   `/pengadaan/${JETTY.id}/impor-a5/tidak-ada`,
+  `/pengadaan/${JETTY.id}/impor-drive/tidak-ada`,
   `/what-if/${PIPELINE.id}`,
   `/what-if/${JETTY.id}`,
   "/what-if/tidak-ada",
@@ -309,7 +310,7 @@ for (const [device, width, height] of [
     page,
     context,
   }) => {
-    // Seventeen routes, then the ways back.
+    // Eighteen routes, then the ways back.
     test.slow();
     await page.setViewportSize({ width, height });
     const shellEntry =

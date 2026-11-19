@@ -118,3 +118,8 @@ export function readFolderCheck(data: unknown): FolderCheck {
     files: list(root.files).map(readFile),
   };
 }
+
+/** Reads the answer to taking the files of a check. */
+export function readFolderTake(data: unknown): { batchId: string } {
+  return { batchId: text(object(data).batch_id, 200) };
+}

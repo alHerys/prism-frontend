@@ -3,6 +3,7 @@ import { createIntakeAssets } from "./intake/intake-assets";
 import { createA5Publication } from "./intake/intake-publication";
 import { createA5Intelligence } from "../http/a5-intelligence";
 import { createFolderCheckStore } from "./documents/folder-check-store";
+import { createDriveBatchStore } from "./documents/drive-batch-store";
 import { createLocalDriveFolders } from "./documents/drive-folders";
 import type { A5ExtractionPort } from "../../modules/documents/application/intake-ports";
 import { toDocument, toLocalUpload } from "./documents/document-mapping";
@@ -59,7 +60,11 @@ export function createLocalServices(store: LocalStore, extraction?: A5Extraction
     publication: createA5Publication(store, recalculateHEA),
     extraction: extraction ?? createA5Intelligence(import.meta.env.VITE_DOCUMENT_API_URL || "/api"),
   };
-  const folders = { store: createFolderCheckStore(), drive: createLocalDriveFolders() };
+  const folders = {
+    store: createFolderCheckStore(),
+    drive: createLocalDriveFolders(),
+    batches: createDriveBatchStore(),
+  };
   const processing: DocumentProcessing = {
     process: async (file, kind, onProgress) => ({
       ...(await processLocalDocument(file, kind, onProgress)),

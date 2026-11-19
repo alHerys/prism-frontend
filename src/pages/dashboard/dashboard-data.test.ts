@@ -294,4 +294,59 @@ describe("pending work", () => {
       procurements: [],
     });
   });
+
+  it("lists documents taken from a Folder Pengadaan and not yet finished as Draft", () => {
+    const work = pendingWork(state, [
+      { procurementId: "empty", batchId: "batch-1", itemId: "drv-oe", name: "OE.xlsx", kind: "OE" },
+      {
+        procurementId: "empty",
+        batchId: "batch-1",
+        itemId: "drv-a5",
+        name: "Form A5.pdf",
+        kind: "FORM_A5",
+      },
+      { procurementId: "done", batchId: "batch-2", itemId: "rp", name: "RP.xlsx", kind: "OFFER" },
+    ]);
+    const empty = work.procurements.find((item) => item.id === "empty")!;
+    expect(empty.chips).toEqual([
+      { text: "2 dokumen direview", tone: "pending" },
+      { text: "Belum ada Vendor", tone: "error" },
+    ]);
+    expect(empty.tasks.slice(0, 2)).toEqual([
+      {
+        key: "drive-batch-1-drv-oe",
+        title: "OE.xlsx",
+        tags: ["OE"],
+        tone: "pending",
+        action: "Review",
+        to: "/pengadaan/empty/impor-drive/batch-1?dokumen=drv-oe",
+      },
+      {
+        key: "drive-batch-1-drv-a5",
+        title: "Form A5.pdf",
+        tags: ["Form A5"],
+        tone: "pending",
+        action: "Review",
+        to: "/pengadaan/empty/impor-drive/batch-1?dokumen=drv-a5",
+      },
+    ]);
+    expect(work.procurements.find((item) => item.id === "done")?.tasks).toEqual([
+      expect.objectContaining({ title: "RP.xlsx", tags: ["Rincian Penawaran"], action: "Review" }),
+    ]);
+  });
+
+  it("counts a Drive document waiting for review as the document its Vendor has", () => {
+    const busy = pendingWork(state, [
+      {
+        procurementId: "busy",
+        batchId: "batch-1",
+        itemId: "rp-karang",
+        name: "RP Karang.xlsx",
+        kind: "OFFER",
+        vendorName: "cv karang bahari",
+      },
+    ]).procurements.find((item) => item.id === "busy")!;
+    expect(busy.tasks.find((task) => task.key === "vendor-b2")?.tags).toEqual(["Form A5"]);
+    expect(busy.tasks.some((task) => task.key === "drive-batch-1-rp-karang")).toBe(true);
+  });
 });

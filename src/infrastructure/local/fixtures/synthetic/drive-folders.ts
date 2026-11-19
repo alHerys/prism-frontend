@@ -29,6 +29,8 @@ export interface SampleFolder {
   name: string;
   used_by?: { procurement_id: string; name: string }[];
   files: SampleFile[];
+  /** The first pengambilan of each check keeps nothing, so "Coba lagi" can be tried. */
+  take_fails_once?: boolean;
 }
 /** A folder the backend could not read. */
 export interface SampleFailure {
@@ -265,6 +267,7 @@ export const DRIVE_SAMPLE_FOLDERS: Record<string, SampleFolder | SampleFailure> 
       subfolder(),
     ],
   },
+  "contoh-gagal-simpan": { name: PIPELINE, files: pipelineFiles(), take_fails_once: true },
   "contoh-dipakai": {
     name: PIPELINE,
     used_by: [{ procurement_id: "proc-pipa-penyalur", name: PIPELINE }],

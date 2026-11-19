@@ -1,4 +1,5 @@
 import { GoogleDriveLogo } from "@phosphor-icons/react/dist/csr/GoogleDriveLogo";
+import { WarningCircle } from "@phosphor-icons/react/dist/csr/WarningCircle";
 import { X } from "@phosphor-icons/react/dist/csr/X";
 import { useId, useMemo, useState } from "react";
 import { Button } from "../../../../shared/ui/button";
@@ -10,13 +11,19 @@ import "./folder-preview.css";
 
 /**
  * The checked folder, the size of "Pilih Dokumen", arranged like a Pengadaan that has its
- * documents. Closing it or "Batal" drops the check.
+ * documents. Closing it or "Batal" drops the check; neither works while the files are taken.
  */
 export function FolderPreviewDialog({
   check,
+  taking,
+  takeFailed,
+  onTake,
   onClose,
 }: {
   check: ReadyFolderCheck;
+  taking: boolean;
+  takeFailed: boolean;
+  onTake: (oeFileId: string | null) => void;
   onClose: () => void;
 }) {
   const vendorTitle = useId();
@@ -24,12 +31,13 @@ export function FolderPreviewDialog({
   const preview = useMemo(() => folderPreview(check.files, oeFileId), [check.files, oeFileId]);
   const { oeOptions, vendors, unknownVendor, unused, taken, missing } = preview;
   const noInput = !oeOptions.length && !vendors.length && !unknownVendor.length;
+  const take = () => onTake(preview.oe?.id ?? null);
   return (
     <Modal
       className="folder-preview-dialog"
       open
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open && !taking) onClose();
       }}
       title={
         <span className="folder-preview-title">
@@ -43,10 +51,20 @@ export function FolderPreviewDialog({
         type="button"
         className="icon-button folder-preview-close"
         aria-label="Tutup"
+        disabled={taking}
         onClick={onClose}
       >
         <X size={22} aria-hidden="true" />
       </button>
+      {takeFailed && !taking && (
+        <div className="folder-preview-banner" role="alert">
+          <WarningCircle size={20} weight="fill" aria-hidden="true" />
+          <span>Berkas belum tersimpan.</span>
+          <Button className="small" onClick={take}>
+            Coba lagi
+          </Button>
+        </div>
+      )}
       <div className="folder-preview-body">
         {noInput ? (
           <p className="folder-preview-empty">Tidak ada OE, Form A5, atau Rincian Penawaran.</p>
@@ -70,9 +88,11 @@ export function FolderPreviewDialog({
       </div>
       <div className="folder-preview-footer">
         {missing > 0 && <span className="folder-preview-missing">{missing} dokumen kurang</span>}
-        <Button onClick={onClose}>Batal</Button>
-        <Button variant="primary" disabled={!taken.length}>
-          Ambil {taken.length} berkas
+        <Button disabled={taking} onClick={onClose}>
+          Batal
+        </Button>
+        <Button variant="primary" disabled={!taken.length || taking} onClick={take}>
+          {taking ? "Menyimpan…" : `Ambil ${taken.length} berkas`}
         </Button>
       </div>
     </Modal>

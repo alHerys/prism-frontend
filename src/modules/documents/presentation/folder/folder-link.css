@@ -115,6 +115,36 @@
   font-weight: 600;
 }
 
+.folder-link-resume {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--prism-color-line);
+  font-size: var(--prism-text-body-size);
+  line-height: var(--prism-text-body-line);
+}
+
+.folder-link-resume > svg {
+  flex-shrink: 0;
+  color: var(--prism-color-brand);
+}
+
+.folder-link-resume > strong {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folder-link-resume > span {
+  flex: 1;
+  color: var(--prism-color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .folder-link-or {
   display: flex;
   align-items: center;
