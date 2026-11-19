@@ -253,8 +253,10 @@ gagal, Pengadaan tidak berubah dan popup menawarkan **Coba lagi**.
 Setelah berkas diambil, Pengadaan terhubung dengan folder itu selama sesi. Kartu menampilkan nama
 folder, waktu pengambilan terakhir, dan jumlah berkas yang diambil. **Periksa lagi** memeriksa
 folder yang sama dan popup hanya menampilkan berkas yang baru atau berubah sejak pengambilan
-terakhir; tidak ada sinkron otomatis. **Ganti link** melepas folder itu tanpa menghapus dokumen yang
-sudah diambil.
+terakhir; dokumen yang sudah ada di Pengadaan dihitung ada saat menghitung dokumen yang kurang.
+Tidak ada sinkron otomatis. Satu Pengadaan hanya punya satu batch review aktif: selama batch itu
+belum selesai, kartu menampilkan **Lanjutkan review** sebagai pengganti **Periksa lagi**. **Ganti
+link** melepas folder itu tanpa menghapus dokumen yang sudah diambil.
 
 Berkas yang diambil terbuka di halaman review `/pengadaan/:id/impor-drive/:batchId` dengan satu tab
 untuk OE dan satu tab per Vendor. Form A5 memakai angka hasil pemeriksaan sebagai kandidat, lalu

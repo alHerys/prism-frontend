@@ -6,6 +6,18 @@ export interface FolderPreviewVendor {
   name: string;
   formA5: FolderFile | null;
   offer: FolderFile | null;
+  /** Only after "Periksa lagi": the documents the Pengadaan already has for this Vendor. */
+  inProcurement?: { formA5: boolean; offer: boolean };
+}
+
+/**
+ * The documents a Pengadaan already has. "Periksa lagi" lists only new or changed files, so these
+ * count as present: nothing the Pengadaan has is reported missing.
+ */
+export interface ProcurementDocuments {
+  oe: boolean;
+  /** Vendor names, compared without letter case, with the documents each has. */
+  vendors: readonly { name: string; formA5: boolean; offer: boolean }[];
 }
 
 /** A file "Tidak dipakai", with the reason the preview shows. */
@@ -28,15 +40,19 @@ export interface FolderPreview {
   taken: FolderFile[];
   /** Documents the shown Pengadaan would still lack. */
   missing: number;
+  /** Only after "Periksa lagi": the Pengadaan already has an OE. */
+  oeInProcurement?: boolean;
 }
 
 /**
  * Arranges a checked folder for the preview. `oeFileId` is the OE the Evaluator chose when the
- * folder holds more than one; without a valid choice the first OE is used.
+ * folder holds more than one; without a valid choice the first OE is used. After "Periksa lagi",
+ * `inProcurement` holds what the Pengadaan already has.
  */
 export function folderPreview(
   files: readonly FolderFile[],
   oeFileId: string | null = null,
+  inProcurement?: ProcurementDocuments,
 ): FolderPreview {
   const oeOptions: FolderFile[] = [];
   const vendors = new Map<string, FolderPreviewVendor>();
@@ -62,12 +78,28 @@ export function folderPreview(
     }
   }
   const oe = oeOptions.find((entry) => entry.id === oeFileId) ?? oeOptions[0] ?? null;
+  if (inProcurement) {
+    const owned = new Map(
+      inProcurement.vendors.map((vendor) => [vendorNameKey(vendor.name), vendor]),
+    );
+    for (const [key, vendor] of vendors) {
+      const has = owned.get(key);
+      vendor.inProcurement = { formA5: Boolean(has?.formA5), offer: Boolean(has?.offer) };
+    }
+  }
   const cards = [...vendors.values()];
   const taken = [oe, ...cards.flatMap((vendor) => [vendor.formA5, vendor.offer])].filter(
     (entry): entry is FolderFile => entry !== null && !entry.alreadyPresent,
   );
   const missing =
-    (oe ? 0 : 1) +
-    cards.reduce((sum, vendor) => sum + (vendor.formA5 ? 0 : 1) + (vendor.offer ? 0 : 1), 0);
-  return { oeOptions, oe, vendors: cards, unknownVendor, unused, taken, missing };
+    (oe || inProcurement?.oe ? 0 : 1) +
+    cards.reduce(
+      (sum, vendor) =>
+        sum +
+        (vendor.formA5 || vendor.inProcurement?.formA5 ? 0 : 1) +
+        (vendor.offer || vendor.inProcurement?.offer ? 0 : 1),
+      0,
+    );
+  const preview = { oeOptions, oe, vendors: cards, unknownVendor, unused, taken, missing };
+  return inProcurement ? { ...preview, oeInProcurement: inProcurement.oe } : preview;
 }

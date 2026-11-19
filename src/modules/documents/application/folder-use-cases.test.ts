@@ -507,10 +507,21 @@ async function takeAs(
   return taking;
 }
 
-/** Links the Pengadaan to the folder by taking these files as this review batch. */
+/** Confirms every document of the review batches, as the Evaluator does on the review page. */
+function reviewAll(s: ReturnType<typeof setup>) {
+  s.batches.replace({
+    batches: s.batches.getSnapshot().batches.map((batch) => ({
+      ...batch,
+      items: batch.items.map((item) => ({ ...item, phase: "confirmed" as const })),
+    })),
+  });
+}
+
+/** Links the Pengadaan to the folder by taking these files as this review batch, then reviews it. */
 async function linkedTo(s: ReturnType<typeof setup>, files: FolderFile[], batchId = "batch-1") {
   await previewOf(s, files);
   await takeAs(s, batchId);
+  reviewAll(s);
 }
 
 describe("the linked Folder Pengadaan", () => {
@@ -763,5 +774,22 @@ describe("the linked Folder Pengadaan", () => {
       lastTake: { id: "batch-2" },
       taken: ["oe-1", "a5-arus"],
     });
+  });
+
+  it("checks again only once the review batch of the Pengadaan is finished", async () => {
+    const s = setup();
+    await previewOf(s, [oe("oe-1"), formA5("a5-arus", "PT Arus Contoh")]);
+    await takeAs(s, "batch-1");
+    void s.commands.recheck("proc");
+    expect(s.drive.check).toHaveBeenCalledTimes(1);
+    expect(s.state()).toBeUndefined();
+    // Another Pengadaan has its own batch.
+    s.commands.edit("proc-lain", LINK);
+    void s.commands.check("proc-lain");
+    expect(s.drive.check).toHaveBeenCalledTimes(2);
+    reviewAll(s);
+    void s.commands.recheck("proc");
+    expect(s.drive.check).toHaveBeenCalledTimes(3);
+    expect(s.calls[2].request).toMatchObject({ procurementId: "proc", sinceTakeId: "batch-1" });
   });
 });

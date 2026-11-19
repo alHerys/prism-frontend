@@ -3,6 +3,7 @@ import type { FolderCheck, FolderCheckState, FolderLink } from "../domain/folder
 import { folderPreview } from "../domain/folder-preview";
 import type { FolderIntakeUseCases } from "./folder-commands";
 import type { DriveBatchStore, DriveFolderPort, FolderCheckStore } from "./folder-ports";
+import { unfinishedDriveBatch } from "./queries";
 import type { IntakeAssets } from "./intake-ports";
 
 export interface FolderIntakeDependencies {
@@ -100,6 +101,8 @@ export function createFolderIntakeUseCases({
     recheck: async (procurementId) => {
       const linked = linkOf(procurementId);
       if (!linked || find(procurementId)?.phase === "checking") return;
+      // One review batch at a time: its documents are finished before new files are taken.
+      if (unfinishedDriveBatch(batches.getSnapshot(), procurementId)) return;
       await run(procurementId, linked.link, linked.lastTake.id);
     },
     cancel: (procurementId) => {

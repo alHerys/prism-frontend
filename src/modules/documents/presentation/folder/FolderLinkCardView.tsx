@@ -86,21 +86,26 @@ export function FolderLinkCardView({
             </span>
           </div>
           <span className="folder-link-actions">
-            {/* Like "Periksa folder", it turns into Batal while the folder is checked. */}
-            <Button
-              onClick={(event) => {
-                if (!checking) onRecheck();
-                else if (event.detail < 2) onCancel();
-              }}
-            >
-              {checking ? (
-                "Batal"
-              ) : (
-                <>
-                  <ArrowsClockwise size={18} aria-hidden="true" /> Periksa lagi
-                </>
-              )}
-            </Button>
+            {/* One review batch at a time: its documents are finished before checking again. */}
+            {resume && !checking ? (
+              <Button onClick={onResume}>Lanjutkan review</Button>
+            ) : (
+              // Like "Periksa folder", it turns into Batal while the folder is checked.
+              <Button
+                onClick={(event) => {
+                  if (!checking) onRecheck();
+                  else if (event.detail < 2) onCancel();
+                }}
+              >
+                {checking ? (
+                  "Batal"
+                ) : (
+                  <>
+                    <ArrowsClockwise size={18} aria-hidden="true" /> Periksa lagi
+                  </>
+                )}
+              </Button>
+            )}
             <Button
               variant="quiet"
               disabled={checking}
@@ -188,7 +193,7 @@ export function FolderLinkCardView({
           )}
         </Notice>
       )}
-      {resume && (
+      {resume && !linked && (
         <div className="folder-link-resume">
           <GoogleDriveLogo size={20} aria-hidden="true" />
           <strong>{resume.folder}</strong>

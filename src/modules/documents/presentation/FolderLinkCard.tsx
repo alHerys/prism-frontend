@@ -1,8 +1,13 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useNavigate } from "react-router";
 import { driveBatchProgress } from "../domain/drive-batch";
-import { unfinishedDriveBatch } from "../application/queries";
-import { useDriveBatchData, useFolderIntakeCommands, useFolderIntakeData } from "./binding";
+import { procurementDocuments, unfinishedDriveBatch } from "../application/queries";
+import {
+  useDocumentsData,
+  useDriveBatchData,
+  useFolderIntakeCommands,
+  useFolderIntakeData,
+} from "./binding";
 import { FolderLinkCardView } from "./folder/FolderLinkCardView";
 import { FolderPreviewDialog } from "./folder/FolderPreviewDialog";
 import type { FolderCheckState } from "../domain/folder";
@@ -24,6 +29,12 @@ export function FolderLinkCard({ procurementId }: { procurementId: string }) {
   const saved = data.links.find((link) => link.procurementId === procurementId);
   const linked = saved && (state.phase === "idle" || state.sinceTakeId) ? saved : undefined;
   const unfinished = unfinishedDriveBatch(useDriveBatchData(), procurementId);
+  const documentsData = useDocumentsData();
+  // What the Pengadaan already has counts as present in the "Periksa lagi" preview.
+  const documents = useMemo(
+    () => procurementDocuments(documentsData, procurementId),
+    [documentsData, procurementId],
+  );
   // Leaving the page stops the check and drops its result, like closing the preview.
   useEffect(() => {
     mounted.current = true;
@@ -68,7 +79,9 @@ export function FolderLinkCard({ procurementId }: { procurementId: string }) {
         <FolderPreviewDialog
           key={state.check.checkId}
           check={state.check}
-          alreadyTaken={state.sinceTakeId ? saved?.taken.length : undefined}
+          recheck={
+            state.sinceTakeId && saved ? { alreadyTaken: saved.taken.length, documents } : undefined
+          }
           taking={Boolean(state.taking)}
           takeFailed={Boolean(state.takeFailed)}
           onTake={(oeFileId) => void take(oeFileId)}

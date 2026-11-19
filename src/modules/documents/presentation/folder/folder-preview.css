@@ -283,15 +283,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* "N berkas sudah diambil sebelumnya" after "Periksa lagi". */
-.folder-preview-note {
-  margin-right: auto;
-  color: var(--prism-color-muted);
-  font-size: var(--prism-text-body-size);
-  line-height: var(--prism-text-body-line);
-  font-variant-numeric: tabular-nums;
-}
-
 @media (max-width: 639px) {
   .modal.folder-preview-dialog > h2 {
     padding: 16px 56px 0 16px;
