@@ -81,6 +81,11 @@ it.each([
     "src/modules/documents/presentation/bad.ts",
     'import { value } from "../../hea/application/internal";',
   ],
+  [
+    "src/pages/sign-in/bad.ts",
+    'import { createMockSession } from "../../infrastructure/local/session/mock-session";',
+  ],
+  ["src/app/bootstrap/bad.ts", 'import { readSignIn } from "../../infrastructure/http/session";'],
 ])("rejects a forbidden dependency in %s", (file, code) => {
   expect(inspect(file, code).some((message) => message.ruleId === "prism/architecture")).toBe(true);
 });
@@ -101,6 +106,10 @@ it.each([
   [
     "src/app/bootstrap/valid.ts",
     'import { createLocalRuntime } from "../../infrastructure/local/runtime";',
+  ],
+  [
+    "src/app/bootstrap/valid.ts",
+    'import { createMockSession } from "../../infrastructure/local/session/mock-session";',
   ],
 ])("permits an intentional dependency in %s", (file, code) => {
   expect(inspect(file, code)).toEqual([]);

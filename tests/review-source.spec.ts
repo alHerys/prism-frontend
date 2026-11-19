@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./helpers/session";
 import { FIRE, JETTY, PIPELINE, reviewPath } from "./helpers/synthetic";
 
 const { karang, lumut } = JETTY.vendors;

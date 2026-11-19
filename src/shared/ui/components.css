@@ -75,6 +75,7 @@
 .table-sort:focus-visible,
 .table-open:focus-visible,
 .inline-link:focus-visible,
+.password-toggle:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
@@ -1043,4 +1044,36 @@ input[type="radio"] {
 .icon-button:hover {
   background: var(--prism-color-selected);
   color: var(--prism-color-brand);
+}
+
+.password-input {
+  position: relative;
+  display: flex;
+}
+
+.password-input input {
+  flex: 1;
+  min-width: 0;
+  padding-right: 44px;
+}
+
+.password-toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--prism-radius-control);
+  background: transparent;
+  color: var(--prism-color-muted);
+  cursor: pointer;
+}
+
+.password-toggle:hover {
+  color: var(--prism-color-ink);
 }

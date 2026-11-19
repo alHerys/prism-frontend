@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./helpers/session";
 import { FIRE, SYNTHETIC } from "./helpers/synthetic";
 
 test("history figures follow the activity filter and stay readable on short screens", async ({

@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./helpers/session";
 import type { Page } from "@playwright/test";
 import path from "node:path";
 import { JETTY, PIPELINE, reviewPath } from "./helpers/synthetic";
@@ -336,7 +336,7 @@ test("Help search intersects topics, preserves search on reset and opens multipl
   });
 });
 
-test("General navigation, keyboard shortcuts and UI-only Logout preserve focus and data", async ({
+test("General navigation and keyboard shortcuts preserve focus, and Keluar leaves for Masuk", async ({
   page,
 }, info) => {
   await profile(page);
@@ -407,9 +407,13 @@ test("General navigation, keyboard shortcuts and UI-only Logout preserve focus a
   if (narrow) await page.getByRole("button", { name: "Buka navigasi", exact: true }).click();
   await logout.click();
   await dialog.getByRole("button", { name: "Keluar", exact: true }).click();
-  await expect(page.locator(".toast")).toContainText("Fitur keluar belum tersedia");
-  await expect(page.locator(".workspace-avatar")).toHaveText("RE");
-  await expect(page).toHaveURL(/\/bantuan$/);
+  await expect(page).toHaveURL(/\/masuk$/);
+  await expect(page.getByRole("heading", { name: "Masuk ke PRISM", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Keluar", exact: true })).toHaveCount(0);
+  // Back after Keluar opens Masuk again, never the work page.
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Masuk ke PRISM", exact: true })).toBeVisible();
+  await expect(page.locator(".workspace-avatar")).toHaveCount(0);
 });
 
 test("Help text stays readable in every topic state", async ({ page }, info) => {

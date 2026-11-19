@@ -1,5 +1,5 @@
 import { selectPriceVendor } from "./helpers/price-vendor";
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./helpers/session";
 import type { Page, TestInfo } from "@playwright/test";
 import ExcelJS from "exceljs";
 import path from "node:path";

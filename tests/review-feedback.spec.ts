@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./helpers/session";
 import { JETTY, reviewPath } from "./helpers/synthetic";
 
 test("simplified review and vendor headers fit all layout boundaries with readable icon returns", async ({
