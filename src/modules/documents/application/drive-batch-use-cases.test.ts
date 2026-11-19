@@ -7,11 +7,14 @@ import {
   driveBatchTabs,
   driveItemStatus,
 } from "../domain/drive-batch";
-import type { DriveA5Item } from "../domain/drive-batch";
+import type { DriveA5Item, DriveSheetItem } from "../domain/drive-batch";
 import type { FolderFile } from "../domain/folder";
+import type { DocumentRecord } from "../domain/models";
+import type { SpreadsheetSheet } from "../domain/spreadsheet";
 import { folderPreview } from "../domain/folder-preview";
 import type { A5Candidate, ExistingA5Vendor, IntakeItem, IntakeSource } from "../domain/intake";
 import type { ReviewWorkflow } from "./ports";
+import type { PreparedSpreadsheet } from "./spreadsheet-ports";
 import { driveDrafts, unfinishedDriveBatch } from "./queries";
 
 const values = { hpb: "1000", hpj: "300", knb: "25", tkdn_barang: "0.4", tkdn_jasa: "0.3" };
@@ -40,6 +43,53 @@ const formA5 = (id: string, vendorName: string, read = true) =>
 const offer = (id: string, vendorName: string) =>
   folderFile(id, { name: `${id}.xlsx`, format: "XLSX", role: "VENDOR_BID", vendorName });
 const oe = folderFile("oe", { name: "oe.xlsx", format: "XLSX", role: "OE" });
+
+const table = (id: string): SpreadsheetSheet => ({ id, name: id, rows: [], warnings: [] });
+/** The tables the spreadsheet reader found in a workbook, the first one proposed. */
+const workbook = (name: string): PreparedSpreadsheet => ({
+  id: `pending-${name}`,
+  name,
+  sheets: ["RAB", "RAB Lanjutan"].map((id) => ({ id, name: id, rows: 0, table: table(id) })),
+});
+
+/** A spreadsheet port that keeps what was published and confirmed. */
+function spreadsheetPort(kind: "OE" | "OFFER") {
+  const documents: DocumentRecord[] = [];
+  return {
+    documents,
+    prepare: vi.fn(async (file: { name: string }) => workbook(file.name)),
+    publish: vi.fn(
+      async (input: {
+        pendingId: string;
+        sheetId: string;
+        procurementId: string;
+        vendorId?: string;
+      }) => {
+        const document = {
+          id: `doc-${input.pendingId}`,
+          procurementId: input.procurementId,
+          vendorId: input.vendorId,
+          kind,
+          name: input.pendingId,
+          revision: 1,
+          status: "REVIEW_REQUIRED",
+          sheetId: input.sheetId,
+        } as unknown as DocumentRecord;
+        documents.push(document);
+        return document;
+      },
+    ),
+    release: vi.fn(),
+    saveAndConfirm: vi.fn(
+      async (input: { documentId: string; expectedRevision: number; acknowledged: boolean }) => {
+        const document = documents.find((entry) => entry.id === input.documentId)!;
+        if (document.revision !== input.expectedRevision) throw new Error("Revisi berubah.");
+        Object.assign(document, { status: "CONFIRMED", revision: document.revision + 1 });
+        return document;
+      },
+    ),
+  };
+}
 
 function setup({
   files = [
@@ -75,7 +125,16 @@ function setup({
   const published: IntakeItem[] = [];
   const publish = vi.fn(async (_procurementId: string, item: IntakeItem) => {
     published.push(item);
-    return { documentId: `doc-${item.id}` };
+    const documentId = `doc-${item.id}`;
+    const document = { id: documentId, name: item.source.name, revision: 1 };
+    // Like the Form A5 publication: the Vendor is matched by name, or created.
+    const vendor = existing.find(
+      (entry) => entry.name.toLowerCase() === item.vendorName.trim().toLowerCase(),
+    );
+    existing = vendor
+      ? existing.map((entry) => (entry === vendor ? { ...entry, document } : entry))
+      : [...existing, { id: `vendor-${item.id}`, name: item.vendorName.trim(), document }];
+    return { documentId };
   });
   const reads: {
     sourceName: string;
@@ -91,6 +150,20 @@ function setup({
     ),
     cancel: vi.fn(),
   };
+  const ownerEstimate = spreadsheetPort("OE");
+  const offerSpreadsheet = spreadsheetPort("OFFER");
+  const drive = {
+    source: vi.fn(async (file: FolderFile) => ({
+      name: file.name,
+      size: 100,
+      arrayBuffer: async () => new ArrayBuffer(100),
+    })),
+  };
+  const addVendor = vi.fn(async (procurementId: string, name: string) => {
+    const vendor = { id: `vendor-${existing.length + 1}`, procurementId, name };
+    existing = [...existing, { id: vendor.id, name }];
+    return vendor;
+  });
   const commands = createDriveBatchUseCases({
     store,
     assets: {
@@ -98,11 +171,16 @@ function setup({
     },
     extraction,
     publication: { existing: () => existing, publish },
+    drive,
+    ownerEstimate,
+    offerSpreadsheet,
+    vendors: { addVendor },
     reviewWorkflow,
   });
   const batch = () => store.getSnapshot().batches[0];
   const item = (id: string) => batch().items.find((entry) => entry.id === id)!;
   const a5 = (id: string) => item(id) as DriveA5Item;
+  const sheet = (id: string) => item(id) as DriveSheetItem;
   const status = (id: string) => driveItemStatus(batch(), item(id));
   return {
     store,
@@ -113,7 +191,12 @@ function setup({
     extraction,
     reads,
     a5,
+    sheet,
     status,
+    drive,
+    ownerEstimate,
+    offerSpreadsheet,
+    addVendor,
     setExisting: (vendors: ExistingA5Vendor[]) => {
       existing = vendors;
     },
@@ -300,6 +383,172 @@ describe("reviewing the Form A5 of a Folder Pengadaan", () => {
       error: "Vendor tujuan telah berubah.",
     });
     expect(s.status("rp-arus")).toBe("menunggu-a5");
+  });
+});
+
+describe("reviewing the OE and Rincian Penawaran of a Folder Pengadaan", () => {
+  it("confirms the OE on the table chosen once it is opened and left", async () => {
+    const s = setup();
+    await s.commands.open("batch", "oe");
+    expect(s.drive.source).toHaveBeenCalledWith(oe);
+    expect(s.ownerEstimate.prepare).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "oe.xlsx" }),
+      expect.any(Function),
+    );
+    expect(s.sheet("oe")).toMatchObject({
+      sheetId: "RAB",
+      workbook: { id: "pending-oe.xlsx", sheets: [table("RAB"), table("RAB Lanjutan")] },
+    });
+    s.commands.chooseSheet("batch", "oe", "RAB Lanjutan");
+    expect(s.status("oe")).toBe("periksa");
+    await s.commands.leave("batch", "oe");
+    expect(s.ownerEstimate.publish).toHaveBeenCalledWith({
+      pendingId: "pending-oe.xlsx",
+      sheetId: "RAB Lanjutan",
+      procurementId: "proc",
+    });
+    expect(s.ownerEstimate.saveAndConfirm).toHaveBeenCalledWith({
+      documentId: "doc-pending-oe.xlsx",
+      expectedRevision: 1,
+      edits: [],
+      acknowledged: true,
+    });
+    expect(s.status("oe")).toBe("terkonfirmasi");
+    expect(driveBatchProgress(s.batch())).toEqual({ done: 1, total: 5 });
+  });
+
+  it("confirms nothing that was not read, and reads a failed table again", async () => {
+    const s = setup();
+    s.ownerEstimate.prepare.mockRejectedValueOnce(new Error("Tabel detail OE belum dikenali."));
+    await s.commands.open("batch", "oe");
+    expect(s.sheet("oe").error).toBe("Tabel detail OE belum dikenali.");
+    expect(s.status("oe")).toBe("gagal");
+    await s.commands.leave("batch", "oe");
+    expect(s.status("oe")).toBe("gagal");
+    // Left before its tables were shown: not opened yet.
+    const reading = s.commands.open("batch", "oe");
+    expect(s.sheet("oe")).toMatchObject({ reading: true, error: undefined });
+    expect(s.status("oe")).toBe("periksa");
+    await s.commands.leave("batch", "oe");
+    await reading;
+    expect(s.ownerEstimate.publish).not.toHaveBeenCalled();
+    expect(s.status("oe")).toBe("periksa");
+  });
+
+  it("confirms a saved OE on the next leave when confirming it failed", async () => {
+    const s = setup();
+    await s.commands.open("batch", "oe");
+    s.ownerEstimate.saveAndConfirm.mockRejectedValueOnce(new Error("Nilai belum tersedia."));
+    await s.commands.leave("batch", "oe");
+    expect(s.sheet("oe")).toMatchObject({
+      error: "Nilai belum tersedia.",
+      document: { id: "doc-pending-oe.xlsx", revision: 1 },
+    });
+    expect(s.status("oe")).toBe("periksa");
+    // The saved table stays the one saved.
+    s.commands.chooseSheet("batch", "oe", "RAB Lanjutan");
+    expect(s.sheet("oe").sheetId).toBe("RAB");
+    await s.commands.leave("batch", "oe");
+    expect(s.ownerEstimate.publish).toHaveBeenCalledTimes(1);
+    expect(s.status("oe")).toBe("terkonfirmasi");
+  });
+
+  it("saves a Rincian Penawaran opened while it waits once its Form A5 is saved", async () => {
+    const s = setup();
+    await s.commands.open("batch", "rp-arus");
+    s.commands.chooseSheet("batch", "rp-arus", "RAB Lanjutan");
+    await s.commands.leave("batch", "rp-arus");
+    expect(s.offerSpreadsheet.publish).not.toHaveBeenCalled();
+    expect(s.status("rp-arus")).toBe("menunggu-a5");
+    s.commands.edit("batch", "a5-arus", { vendorName: "PT Arus Contoh Tbk" });
+    expect(s.commands.offerVendor("batch", "rp-arus")).toEqual({
+      kind: "FORM_A5",
+      name: "PT Arus Contoh Tbk",
+    });
+    await s.commands.save("batch", "a5-arus");
+    expect(s.offerSpreadsheet.publish).toHaveBeenCalledWith({
+      pendingId: "pending-rp-arus.xlsx",
+      sheetId: "RAB Lanjutan",
+      procurementId: "proc",
+      vendorId: "vendor-a5-arus",
+    });
+    expect(s.status("rp-arus")).toBe("terkonfirmasi");
+
+    // Not opened yet: it waits to be opened and left like any other.
+    s.commands.edit("batch", "a5-bayu", { values });
+    await s.commands.save("batch", "a5-bayu");
+    expect(s.offerSpreadsheet.publish).toHaveBeenCalledTimes(1);
+    expect(s.status("rp-bayu")).toBe("periksa");
+  });
+
+  it("attaches a Rincian Penawaran without a Form A5 to the Vendor of the same name", async () => {
+    const s = setup({ files: [offer("rp-cakra", "PT Cakra Contoh")] });
+    s.setExisting([{ id: "vendor-cakra", name: "pt cakra contoh" }]);
+    expect(s.commands.offerVendor("batch", "rp-cakra")).toEqual({
+      kind: "EXISTING",
+      name: "pt cakra contoh",
+    });
+    await s.commands.open("batch", "rp-cakra");
+    await s.commands.leave("batch", "rp-cakra");
+    expect(s.addVendor).not.toHaveBeenCalled();
+    expect(s.offerSpreadsheet.publish).toHaveBeenCalledWith(
+      expect.objectContaining({ pendingId: "pending-rp-cakra.xlsx", vendorId: "vendor-cakra" }),
+    );
+    expect(s.status("rp-cakra")).toBe("terkonfirmasi");
+  });
+
+  it("creates the Vendor of a Rincian Penawaran without a Form A5 once it is confirmed", async () => {
+    const s = setup({ files: [offer("rp-cakra", "PT Cakra")] });
+    expect(s.commands.offerVendor("batch", "rp-cakra")).toEqual({ kind: "NEW", name: "PT Cakra" });
+    s.commands.nameVendor("batch", "rp-cakra", "PT Cakra Contoh");
+    expect(s.commands.offerVendor("batch", "rp-cakra")).toEqual({
+      kind: "NEW",
+      name: "PT Cakra Contoh",
+    });
+    expect(driveBatchTabs(s.batch()).map((tab) => tab.label)).toEqual(["PT Cakra Contoh"]);
+    await s.commands.open("batch", "rp-cakra");
+    expect(s.addVendor).not.toHaveBeenCalled();
+    s.offerSpreadsheet.publish.mockRejectedValueOnce(new Error("Penawaran belum tersimpan."));
+    await s.commands.leave("batch", "rp-cakra");
+    expect(s.addVendor).toHaveBeenCalledWith("proc", "PT Cakra Contoh");
+    expect(s.sheet("rp-cakra").error).toBe("Penawaran belum tersimpan.");
+    expect(s.status("rp-cakra")).toBe("periksa");
+    // The Vendor is made: its name no longer changes, and leaving again saves to it.
+    expect(s.commands.offerVendor("batch", "rp-cakra")).toEqual({
+      kind: "EXISTING",
+      name: "PT Cakra Contoh",
+    });
+    s.commands.nameVendor("batch", "rp-cakra", "PT Lain");
+    await s.commands.leave("batch", "rp-cakra");
+    expect(s.addVendor).toHaveBeenCalledTimes(1);
+    expect(s.offerSpreadsheet.publish).toHaveBeenLastCalledWith(
+      expect.objectContaining({ vendorId: "vendor-1" }),
+    );
+    expect(s.status("rp-cakra")).toBe("terkonfirmasi");
+  });
+
+  it("skips a Rincian Penawaran with its Form A5 and lets its tables go", async () => {
+    const s = setup();
+    await s.commands.open("batch", "rp-arus");
+    await s.commands.leave("batch", "rp-arus");
+    s.commands.skip("batch", "a5-arus");
+    expect(s.status("rp-arus")).toBe("dilewati");
+    expect(s.offerSpreadsheet.release).toHaveBeenCalledWith("pending-rp-arus.xlsx");
+    await s.commands.leave("batch", "rp-arus");
+    expect(s.offerSpreadsheet.publish).not.toHaveBeenCalled();
+    // A skipped Rincian Penawaran opened later is shown, never held for saving.
+    s.commands.skip("batch", "a5-bayu");
+    await s.commands.open("batch", "rp-bayu");
+    expect(s.sheet("rp-bayu").workbook?.sheets).toHaveLength(2);
+    expect(s.offerSpreadsheet.release).toHaveBeenCalledWith("pending-rp-bayu.xlsx");
+
+    // Keeping the Form A5 the Pengadaan already has skips the Rincian Penawaran of the folder too.
+    const kept = setup();
+    kept.setExisting([{ id: "vendor-bayu", name: "CV Bayu Contoh" }]);
+    await kept.commands.open("batch", "rp-bayu");
+    kept.commands.resolve("batch", "cv bayu contoh", "vendor-bayu");
+    expect(kept.status("rp-bayu")).toBe("dilewati");
+    expect(kept.offerSpreadsheet.release).toHaveBeenCalledWith("pending-rp-bayu.xlsx");
   });
 });
 

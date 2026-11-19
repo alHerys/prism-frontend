@@ -317,21 +317,76 @@
   color: var(--prism-color-muted);
 }
 
-/* OE and Rincian Penawaran. */
+/* OE and Rincian Penawaran: the Vendor and the table chosen above the uraian pekerjaan tree. */
 .drive-sheet {
-  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 20px 24px;
 }
 
-.drive-sheet h2 {
+.drive-sheet-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+}
+
+.drive-sheet-vendor {
+  min-width: 0;
   margin: 0;
+  overflow: hidden;
   font-size: var(--prism-text-panel-size);
   line-height: var(--prism-text-panel-line);
   font-weight: var(--prism-text-panel-weight);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.drive-sheet p {
-  margin: 4px 0 0;
+.drive-sheet-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.drive-sheet-field label {
   color: var(--prism-color-muted);
+}
+
+.drive-sheet-field input {
+  width: min(320px, 60vw);
+}
+
+.drive-sheet-field .select-trigger {
+  min-width: 200px;
+}
+
+.drive-sheet-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  color: var(--prism-color-confirmed);
+  font-weight: 600;
+}
+
+.drive-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--prism-radius-card);
+  background: var(--prism-color-info-soft);
+  color: var(--prism-color-info);
+}
+
+.drive-note span {
+  color: var(--prism-color-ink);
+}
+
+.drive-sheet .alert {
+  margin: 0;
 }
 
 @media (max-width: 899px) {
