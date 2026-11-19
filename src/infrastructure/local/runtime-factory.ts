@@ -25,6 +25,7 @@ export function createLocalRuntime(
     offerSpreadsheet,
     processing,
     intake,
+    folders,
     procurementGateway,
     documentsGateway,
     heaGateway,
@@ -39,6 +40,7 @@ export function createLocalRuntime(
     offerSpreadsheet,
     processing,
     intake,
+    folders,
     reviewWorkflow: services.reviewWorkflow,
     delay: (milliseconds: number) =>
       new Promise<void>((resolve) => setTimeout(resolve, milliseconds)),

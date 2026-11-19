@@ -240,3 +240,36 @@ kandidat, koreksi dan bukti sumber dipertahankan dalam sesi. Nilai impor tidak
 memakai hasil kalkulasi fixture; evaluasinya belum tersedia sampai backend
 kalkulasi diintegrasikan. `npm run test:intake` menguji alur dengan transport HTTP
 uji eksplisit, bukan panggilan LLM nyata.
+
+## Input dari link Google Drive
+
+Detail Pengadaan memuat kartu "Link Google Drive" di atas OE dan Identitas & vendor.
+Evaluator menempel link Folder Pengadaan lalu menekan **Periksa folder**. Frontend hanya
+mengenal kontrak PRISM untuk pemeriksaan folder; jawaban Google Drive diterjemahkan backend.
+Bila folder terbaca, popup menampilkan nama folder dan jumlah berkasnya. Menutup popup
+membuang hasil pemeriksaan.
+
+Runtime lokal memakai adapter tiruan yang menjawab link contoh di bawah. Adapter menunggu
+sebelum menjawab, membaca berkas satu per satu agar kemajuan terlihat, dan berhenti saat
+**Batal** ditekan. Link folder lain dijawab "Folder tidak bisa dibuka". Folder contoh memakai
+berkas sintetis di `public/files/`; berkas yang bukan input (foto, notulen, subfolder) dikarang.
+
+| Link contoh                                                        | Jawaban                                             |
+| ------------------------------------------------------------------ | --------------------------------------------------- |
+| `https://drive.google.com/drive/folders/contoh-campuran`           | OE, Vendor lengkap dan belum lengkap, Google Sheets, Vendor belum diketahui, Form A5 gagal dibaca, berkas yang tidak dipakai |
+| `https://drive.google.com/drive/folders/contoh-lengkap`            | OE dan empat Vendor lengkap                         |
+| `https://drive.google.com/drive/folders/contoh-dua-oe`             | Dua OE                                              |
+| `https://drive.google.com/drive/folders/contoh-sudah-ada`          | OE dan satu Form A5 sudah ada di Pengadaan          |
+| `https://drive.google.com/drive/folders/contoh-berkas-bermasalah`  | Berkas rusak, tidak bisa diunduh, berubah, shortcut rusak |
+| `https://drive.google.com/drive/folders/contoh-tanpa-berkas`       | Tidak ada OE, Form A5, atau Rincian Penawaran       |
+| `https://drive.google.com/drive/folders/contoh-dipakai`            | Folder sudah dipakai Pengadaan lain                 |
+| `https://bit.ly/folder-pengadaan`                                  | Bukan link Drive                                    |
+| `https://drive.google.com/file/d/contoh-berkas/view`               | Link berkas, bukan folder                           |
+| `https://drive.google.com/drive/my-drive`                          | Link tanpa folder                                   |
+| `https://drive.google.com/drive/folders/contoh-tidak-bisa-dibuka`  | Folder tidak bisa dibuka                            |
+| `https://drive.google.com/drive/folders/contoh-sampah`             | Folder di sampah                                    |
+| `https://drive.google.com/drive/folders/contoh-isi-tak-terbaca`    | Isi folder tidak bisa dibaca                        |
+| `https://drive.google.com/drive/folders/contoh-dibatasi-admin`     | Dibatasi pengaturan Google Workspace                |
+| `https://drive.google.com/drive/folders/contoh-kosong`             | Folder kosong                                       |
+| `https://drive.google.com/drive/folders/contoh-sibuk`              | Google Drive sibuk                                  |
+| `https://drive.google.com/drive/folders/contoh-terhenti`           | Pemeriksaan terhenti                                |

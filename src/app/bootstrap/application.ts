@@ -1,4 +1,5 @@
 import { createA5IntakeUseCases } from "../../modules/documents/application/intake-use-cases";
+import { createFolderIntakeUseCases } from "../../modules/documents/application/folder-use-cases";
 import type { SnapshotExporter } from "../../modules/evaluations/application/ports";
 import type { Application, ApplicationDependencies } from "./contracts";
 import { createProcurementUseCases } from "../../modules/procurement/application/use-cases";
@@ -39,6 +40,10 @@ export function createApplication(
         reviewWorkflow: runtime.reviewWorkflow,
       }),
       queries: runtime.intake.store,
+    },
+    folders: {
+      commands: createFolderIntakeUseCases(runtime.folders),
+      queries: runtime.folders.store,
     },
     documents: { commands: documents, queries: runtime.documents.queries },
     hea: {

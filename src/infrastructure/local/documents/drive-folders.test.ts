@@ -1,0 +1,291 @@
+import { readFileSync, statSync } from "node:fs";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createLocalDriveFolders } from "./drive-folders";
+import { DRIVE_SAMPLE_FOLDERS } from "../fixtures/synthetic/drive-folders";
+import type { SampleFile } from "../fixtures/synthetic/drive-folders";
+import { FOLDER_FILE_PROBLEMS } from "../../../modules/documents/domain/folder";
+import type { FolderCheck, FolderFile } from "../../../modules/documents/domain/folder";
+
+const request = (link: string) => ({ procurementId: "proc", link, sinceTakeId: null });
+const LISTING = 700;
+const PER_FILE = 100;
+const adapter = () => createLocalDriveFolders({ listingDelay: LISTING, fileDelay: PER_FILE });
+const COMPLETE = "https://drive.google.com/drive/folders/contoh-lengkap";
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
+
+/** Runs a check to its answer, noting whether it answered before the listing pause. */
+async function answer(link: string) {
+  const drive = adapter();
+  let settled: FolderCheck | undefined;
+  const pending = drive.check(request(link), "request").then((check) => (settled = check));
+  await vi.advanceTimersByTimeAsync(LISTING - 1);
+  const early = settled;
+  await vi.runAllTimersAsync();
+  await pending;
+  return { early, check: settled! };
+}
+
+describe("local Drive folder adapter", () => {
+  it("answers an unknown folder as not accessible, after a pause", async () => {
+    const { early, check } = await answer("https://drive.google.com/drive/folders/1AbCdEf");
+    expect(early).toBeUndefined();
+    expect(check).toEqual({ status: "FAILED", errorCode: "FOLDER_NOT_ACCESSIBLE" });
+  });
+
+  it.each([
+    ["contoh folder pengadaan", "NOT_A_DRIVE_LINK"],
+    ["https://bit.ly/folder-pengadaan", "NOT_A_DRIVE_LINK"],
+    ["https://drive.google.com/file/d/contoh-berkas/view?usp=sharing", "FILE_NOT_FOLDER"],
+    ["https://docs.google.com/spreadsheets/d/contoh-sheet/edit", "FILE_NOT_FOLDER"],
+    ["https://drive.google.com/drive/my-drive", "NO_FOLDER_IN_LINK"],
+    ["https://drive.google.com/drive/recent", "NO_FOLDER_IN_LINK"],
+    ["https://drive.google.com/drive/folders/contoh-tidak-bisa-dibuka", "FOLDER_NOT_ACCESSIBLE"],
+    ["https://drive.google.com/drive/folders/contoh-sampah", "FOLDER_TRASHED"],
+    ["https://drive.google.com/drive/folders/contoh-isi-tak-terbaca", "CONTENT_NOT_LISTABLE"],
+    ["https://drive.google.com/drive/folders/contoh-dibatasi-admin", "ADMIN_RESTRICTED"],
+    ["https://drive.google.com/drive/folders/contoh-kosong", "FOLDER_EMPTY"],
+    ["https://drive.google.com/drive/u/1/folders/contoh-sibuk?usp=sharing", "DRIVE_BUSY"],
+    ["https://drive.google.com/drive/folders/contoh-terhenti", "CHECK_INTERRUPTED"],
+  ])("answers %s with %s", async (link, errorCode) => {
+    const { early, check } = await answer(link);
+    expect(early).toBeUndefined();
+    expect(check).toEqual({ status: "FAILED", errorCode });
+  });
+
+  it("reads the files one by one after listing the folder", async () => {
+    const progress = vi.fn();
+    let settled: FolderCheck | undefined;
+    void adapter()
+      .check(request(COMPLETE), "request", progress)
+      .then((check) => (settled = check));
+    await vi.advanceTimersByTimeAsync(LISTING);
+    expect(progress).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(PER_FILE);
+    expect(progress).toHaveBeenLastCalledWith({ read: 1, total: 9 });
+    await vi.advanceTimersByTimeAsync(PER_FILE * 7);
+    expect(progress).toHaveBeenLastCalledWith({ read: 8, total: 9 });
+    expect(settled).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(PER_FILE);
+    expect(progress).toHaveBeenCalledTimes(9);
+    expect(settled?.status).toBe("READY");
+  });
+
+  it("stops when cancelled, while listing or while reading files", async () => {
+    const drive = adapter();
+    const listing = drive.check(request(COMPLETE), "listing");
+    const reading = vi.fn();
+    const read = drive.check(request(COMPLETE), "reading", reading);
+    const outcomes = Promise.allSettled([listing, read]);
+    await vi.advanceTimersByTimeAsync(LISTING / 2);
+    drive.cancel("listing");
+    await vi.advanceTimersByTimeAsync(LISTING / 2 + PER_FILE * 2);
+    drive.cancel("reading");
+    await vi.runAllTimersAsync();
+    const [first, second] = await outcomes;
+    expect(first.status).toBe("rejected");
+    expect(second.status).toBe("rejected");
+    expect(reading).toHaveBeenCalledTimes(2);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("answers a complete folder with every input file and the Form A5 candidates", async () => {
+    const { check } = await answer(COMPLETE);
+    if (check.status !== "READY") throw new Error("Folder tidak terbaca.");
+    expect(check.checkId).toMatch(/\S/);
+    expect(check.folder).toEqual({
+      id: "contoh-lengkap",
+      name: "Penggantian Pipa Penyalur BBM Terminal",
+      url: "https://drive.google.com/drive/folders/contoh-lengkap",
+    });
+    expect(check.usedBy).toEqual([]);
+    expect(check.files.map((file) => [file.name, file.role, file.vendorName])).toEqual([
+      ["OE-Penggantian-Pipa-Penyalur.xlsx", "OE", null],
+      ["Form-A5-Tanjung-Arus-Pipindo.pdf", "FORM_A5", "PT Tanjung Arus Pipindo"],
+      ["Penawaran-Tanjung-Arus-Pipindo.xlsx", "VENDOR_BID", "PT Tanjung Arus Pipindo"],
+      ["Form-A5-Selat-Baruna-Konstruksi.pdf", "FORM_A5", "PT Selat Baruna Konstruksi"],
+      ["Penawaran-Selat-Baruna-Konstruksi.xlsx", "VENDOR_BID", "PT Selat Baruna Konstruksi"],
+      ["Form-A5-Lintang-Pesisir-Mekanikal.pdf", "FORM_A5", "CV Lintang Pesisir Mekanikal"],
+      ["Penawaran-Lintang-Pesisir-Mekanikal.xlsx", "VENDOR_BID", "CV Lintang Pesisir Mekanikal"],
+      ["Form-A5-Bumi-Kenanga-Rekayasa.pdf", "FORM_A5", "PT Bumi Kenanga Rekayasa"],
+      ["Penawaran-Bumi-Kenanga-Rekayasa.xlsx", "VENDOR_BID", "PT Bumi Kenanga Rekayasa"],
+    ]);
+    expect(check.files[0]).toEqual({
+      id: expect.stringMatching(/\S/),
+      name: "OE-Penggantian-Pipa-Penyalur.xlsx",
+      format: "XLSX",
+      byteSize: 27025,
+      version: expect.stringMatching(/\S/),
+      role: "OE",
+      vendorName: null,
+      problem: null,
+      alreadyPresent: false,
+      sourceUrl: "/files/OE-Penggantian-Pipa-Penyalur.xlsx",
+      sheets: ["Rekapitulasi", "Rincian OE"],
+    });
+    expect(check.files[2].sheets).toEqual(["Rekapitulasi", "BOQ"]);
+    // Read as printed on the synthetic PDF, as decimal strings.
+    expect(check.files[1].formA5).toMatchObject({
+      vendorName: "PT Tanjung Arus Pipindo",
+      values: {
+        hpb: "3751691000",
+        hpj: "2156541000",
+        knb: "95000000",
+        tkdn_barang: "0.418",
+        tkdn_jasa: "0.364",
+      },
+      warnings: [],
+    });
+    expect(check.files[1].formA5?.values.komponen_biaya?.printed.offerTotal).toBe("6003232000");
+  });
+
+  it("gives every preview state a sample folder", async () => {
+    const ready = async (folder: string) => {
+      const { check } = await answer(`https://drive.google.com/drive/folders/${folder}`);
+      if (check.status !== "READY") throw new Error(`${folder} tidak terbaca.`);
+      return check;
+    };
+    const usable = (file: FolderFile) => !file.problem && file.role !== "OTHER";
+    const mixed = await ready("contoh-campuran");
+    expect(mixed.files.some((f) => f.format === "GOOGLE_SHEET" && f.role === "VENDOR_BID")).toBe(
+      true,
+    );
+    expect(mixed.files.some((f) => usable(f) && f.role === "FORM_A5" && f.formA5 === null)).toBe(
+      true,
+    );
+    expect(mixed.files.some((f) => usable(f) && f.role !== "OE" && !f.vendorName)).toBe(true);
+    expect(
+      (await ready("contoh-dua-oe")).files.filter((f) => usable(f) && f.role === "OE"),
+    ).toHaveLength(2);
+    expect((await ready("contoh-sudah-ada")).files.some((f) => f.alreadyPresent)).toBe(true);
+    expect((await ready("contoh-tanpa-berkas")).files.filter(usable)).toEqual([]);
+    expect((await ready("contoh-dipakai")).usedBy).toEqual([
+      { procurementId: "proc-pipa-penyalur", name: "Penggantian Pipa Penyalur BBM Terminal" },
+    ]);
+    const problems = new Set(
+      [mixed, await ready("contoh-berkas-bermasalah"), await ready("contoh-tanpa-berkas")]
+        .flatMap((check) => check.files)
+        .map((file) => file.problem),
+    );
+    expect([...FOLDER_FILE_PROBLEMS].filter((problem) => !problems.has(problem))).toEqual([]);
+  });
+
+  it("lists every demo link in the frontend README", () => {
+    const readme = readFileSync("README.md", "utf8");
+    const links = [
+      ...Object.keys(DRIVE_SAMPLE_FOLDERS).map(
+        (folderId) => `https://drive.google.com/drive/folders/${folderId}`,
+      ),
+      "https://bit.ly/folder-pengadaan",
+      "https://drive.google.com/file/d/contoh-berkas/view",
+      "https://drive.google.com/drive/my-drive",
+    ];
+    expect(links.filter((link) => !readme.includes(`\`${link}\``))).toEqual([]);
+  });
+
+  it("treats a Form A5 with amounts sent as numbers as not read, keeping the other files", async () => {
+    const complete = DRIVE_SAMPLE_FOLDERS["contoh-lengkap"];
+    if (!("files" in complete)) throw new Error("Folder contoh berubah.");
+    const [oe, formA5] = complete.files;
+    const candidate = formA5.form_a5 as Record<string, unknown>;
+    const drive = createLocalDriveFolders({
+      listingDelay: 0,
+      fileDelay: 0,
+      folders: {
+        uji: {
+          name: "Uji",
+          files: [
+            oe,
+            {
+              ...formA5,
+              form_a5: { ...candidate, hpb: { value: 2099221815, quote: null, page: 1 } },
+            },
+          ],
+        },
+      },
+    });
+    const pending = drive.check(request("https://drive.google.com/drive/folders/uji"), "uji");
+    void vi.runAllTimersAsync();
+    const check = await pending;
+    if (check.status !== "READY") throw new Error("Folder tidak terbaca.");
+    expect(check.files.map((file) => file.name)).toEqual([oe.name, formA5.name]);
+    expect(check.files[1].formA5).toBeNull();
+  });
+
+  it("accepts stored bytes on a PRISM address", async () => {
+    const complete = DRIVE_SAMPLE_FOLDERS["contoh-lengkap"];
+    if (!("files" in complete)) throw new Error("Folder contoh berubah.");
+    const drive = createLocalDriveFolders({
+      listingDelay: 0,
+      fileDelay: 0,
+      folders: {
+        uji: {
+          name: "Uji",
+          files: [{ ...complete.files[0], source_url: "https://api.prism.example/berkas/oe-1" }],
+        },
+      },
+    });
+    const pending = drive.check(request("https://drive.google.com/drive/folders/uji"), "uji");
+    void vi.runAllTimersAsync();
+    expect(await pending).toMatchObject({
+      files: [{ sourceUrl: "https://api.prism.example/berkas/oe-1" }],
+    });
+  });
+
+  it("refuses stored bytes on Drive", async () => {
+    const complete = DRIVE_SAMPLE_FOLDERS["contoh-lengkap"];
+    if (!("files" in complete)) throw new Error("Folder contoh berubah.");
+    const [oe, formA5] = complete.files;
+    const check = (files: SampleFile[]) => {
+      const drive = createLocalDriveFolders({
+        listingDelay: 0,
+        fileDelay: 0,
+        folders: { uji: { name: "Uji", files } },
+      });
+      const pending = drive.check(request("https://drive.google.com/drive/folders/uji"), "uji");
+      void vi.runAllTimersAsync();
+      return pending;
+    };
+    await expect(check([oe, formA5])).resolves.toMatchObject({ status: "READY" });
+    await expect(
+      check([{ ...oe, source_url: "https://drive.google.com/uc?id=drv-oe&export=download" }]),
+    ).rejects.toThrow();
+    await expect(
+      check([{ ...formA5, source_url: "https://lh3.googleusercontent.com/d/drv-a5" }]),
+    ).rejects.toThrow();
+  });
+
+  it("answers every sample folder with decimal strings and stored synthetic files", async () => {
+    const decimal = /^\d+(\.\d+)?$/;
+    for (const folderId of Object.keys(DRIVE_SAMPLE_FOLDERS)) {
+      const { check } = await answer(`https://drive.google.com/drive/folders/${folderId}`);
+      if (check.status !== "READY") continue;
+      expect(new Set(check.files.map((file) => file.id)).size, folderId).toBe(check.files.length);
+      for (const file of check.files) {
+        if (file.sourceUrl) {
+          expect(file.problem, file.name).toBeNull();
+          expect(statSync(`public${file.sourceUrl}`).size, file.name).toBe(file.byteSize);
+        } else expect(file.problem ?? file.role, file.name).not.toBe(null);
+        if (file.sourceUrl && file.format !== "PDF") expect(file.sheets?.length).toBeGreaterThan(0);
+        const values = file.formA5?.values;
+        if (!values) continue;
+        const { komponen_biaya: table, ...figures } = values;
+        expect(
+          Object.values(figures).every((value) => decimal.test(value)),
+          file.name,
+        ).toBe(true);
+        expect(Number(figures.tkdn_barang) <= 1 && Number(figures.tkdn_jasa) <= 1).toBe(true);
+        if (!table) continue;
+        const { goods, services, combined, offerTotal } = table.printed;
+        const amounts = [...table.goods, ...table.services, goods, services, combined]
+          .flatMap((line) => [line.domestic, line.foreign, line.total])
+          .concat(offerTotal);
+        expect(
+          amounts.every((amount) => decimal.test(amount)),
+          file.name,
+        ).toBe(true);
+      }
+    }
+  });
+});

@@ -84,6 +84,10 @@ it("composes only supplied ports and preserves query identity, errors and delay 
       extraction: { extract: reject, cancel: vi.fn() },
       publication: { existing: () => [], publish: reject },
     },
+    folders: {
+      store: { getSnapshot: () => ({ checks: [] }), subscribe: read.subscribe, replace: vi.fn() },
+      drive: { check: reject, cancel: vi.fn() },
+    },
     processing: { process: reject, availableSources: () => [] },
     ownerEstimate: spreadsheet,
     offerSpreadsheet: spreadsheet,
@@ -99,6 +103,7 @@ it("composes only supplied ports and preserves query identity, errors and delay 
   expect(read.subscribe).not.toHaveBeenCalled();
   expect(app.procurement.queries).toBe(read);
   expect(app.intake.queries).toBe(dependencies.intake.store);
+  expect(app.folders.queries).toBe(dependencies.folders.store);
   expect(app.documents.commands.reviewWorkflow).toBe("SAVE_CONFIRMS");
   expect(app.intake.commands.reviewWorkflow).toBe("SAVE_CONFIRMS");
   await expect(app.hea.commands.evaluateHEA("procurement", ["document"])).rejects.toBe(failure);

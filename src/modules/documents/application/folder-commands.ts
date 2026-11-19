@@ -1,0 +1,12 @@
+export interface FolderIntakeUseCases {
+  /** Changes the link; an error or warning about the previous link disappears. */
+  edit(procurementId: string, link: string): void;
+  /** Checks the current link. Does nothing without a link or while a check runs. */
+  check(procurementId: string): Promise<void>;
+  /** Stops a running check; the link stays and no error shows. */
+  cancel(procurementId: string): void;
+  /** "Tetap pakai": opens the preview of a folder another Pengadaan already uses. */
+  keep(procurementId: string): void;
+  /** Drops the check result: "Batal" on the warning, or closing the preview. */
+  discard(procurementId: string): void;
+}
