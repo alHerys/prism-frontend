@@ -317,6 +317,7 @@ export function ProcurementPreview({ overview }: { overview: ProcurementOverview
                   <div>
                     <span>{event.summary}</span>
                     <small>
+                      {event.actor && <>{event.actor.name} · </>}
                       <When value={event.createdAt} />
                     </small>
                   </div>

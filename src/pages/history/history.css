@@ -514,6 +514,6 @@
 
   /* The table scrolls inside its wrapper instead of squeezing the activity text. */
   .history-table {
-    min-width: 720px;
+    min-width: 840px;
   }
 }

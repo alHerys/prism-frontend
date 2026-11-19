@@ -705,6 +705,10 @@
   line-height: var(--prism-text-caption-line);
 }
 
+.dashboard-activity-actor {
+  flex: none;
+}
+
 .dashboard-activity time {
   flex-shrink: 0;
   color: var(--prism-color-muted);

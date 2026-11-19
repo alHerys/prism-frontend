@@ -25,11 +25,11 @@ function ActivityFileIcon({ activity }: { activity: ActivityRow }) {
   );
 }
 
-function ActivityContext({ activity }: { activity: ActivityRow }) {
-  if (!activity.procurement) return activity.module === "BANK" ? <small>Bank Data OE</small> : null;
+function ActivityPlace({ activity }: { activity: ActivityRow }) {
+  if (!activity.procurement) return activity.module === "BANK" ? <span>Bank Data OE</span> : null;
   const { accent, icon: FunctionIcon } = functionAccent(activity.procurement.functionName);
   return (
-    <small>
+    <>
       <FunctionIcon
         className="function-ink"
         data-accent={accent}
@@ -38,6 +38,19 @@ function ActivityContext({ activity }: { activity: ActivityRow }) {
         aria-hidden="true"
       />
       <span className="dashboard-ellipsis">{activity.procurement.name}</span>
+    </>
+  );
+}
+
+/** Who did it, then the Pengadaan or Bank Data OE it concerns. */
+function ActivityContext({ activity }: { activity: ActivityRow }) {
+  const hasPlace = Boolean(activity.procurement) || activity.module === "BANK";
+  if (!activity.actor && !hasPlace) return null;
+  return (
+    <small>
+      {activity.actor && <span className="dashboard-activity-actor">{activity.actor}</span>}
+      {activity.actor && hasPlace && <span aria-hidden="true">·</span>}
+      {hasPlace && <ActivityPlace activity={activity} />}
     </small>
   );
 }
