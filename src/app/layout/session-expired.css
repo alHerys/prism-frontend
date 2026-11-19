@@ -1,0 +1,30 @@
+/* "Sesi berakhir": signing in again over the page whose session ended. */
+
+/* Above every layer of the page, including its own dialogs, drawer and menus. */
+.session-expired-overlay.modal-overlay {
+  z-index: 150;
+}
+
+.session-expired-dialog.modal {
+  z-index: 151;
+  width: min(400px, calc(100vw - 32px));
+}
+
+.session-expired-dialog h2 {
+  margin-bottom: 16px;
+}
+
+/* The identity is locked to the Akun whose session ended. */
+.session-expired-dialog input[readonly]:not([type="checkbox"]):not([type="radio"]):not([type="file"]) {
+  border-color: var(--prism-color-line);
+  background-color: var(--prism-color-canvas);
+  color: var(--prism-color-muted);
+}
+
+.modal .session-expired-error {
+  margin: 0 0 16px;
+  padding: 8px 12px;
+  border-radius: var(--prism-radius-control);
+  background: var(--prism-color-error-soft);
+  color: var(--prism-color-error);
+}

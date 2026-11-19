@@ -4,10 +4,14 @@ import { Navigate, useLocation } from "react-router";
 import { LoadingState } from "../../shared/ui/loading-state";
 import { useSession } from "../../shared/ui/session";
 import { SIGN_IN_PATH, signInPathFor } from "../../pages/sign-in/return-path";
+import { SessionExpiredDialog } from "../layout/SessionExpiredDialog";
 
-/** Opens PRISM pages only with a session; without one, Masuk comes back here afterwards. */
+/**
+ * Opens PRISM pages only with a session; without one, Masuk comes back here afterwards. A session
+ * that expires while working asks for the password again over the page instead of leaving it.
+ */
 export function RequireSession({ children }: { children: ReactNode }) {
-  const { status } = useSession();
+  const { status, account, ended } = useSession();
   const location = useLocation();
   // Keluar leaves a work page for Masuk without coming back to it.
   const hadSession = useRef(false);
@@ -29,5 +33,10 @@ export function RequireSession({ children }: { children: ReactNode }) {
       />
     );
   hadSession.current = true;
-  return children;
+  return (
+    <>
+      {children}
+      {ended === "SESSION_EXPIRED" && account && <SessionExpiredDialog account={account} />}
+    </>
+  );
 }
