@@ -218,6 +218,22 @@ field kosong, acknowledgement, query immutable, publikasi atomik, revisi stale,
 dan kontrak/error/timeout HTTP. Respons uji tidak membuktikan akurasi Gemini;
 provider asli dan backend tidak diubah atau dijalankan oleh suite ini.
 
+## Input dari link Google Drive
+
+`npm run test:drive` memakai Chrome pada 1366×768 dan 390×844 dengan adapter Drive tiruan
+runtime standar; request ke `/api/` dan host lain diblokir. Alur lengkap memakai Pengadaan baru
+dan link `contoh-periksa-lagi`: kemajuan "Memeriksa folder…" lalu "Membaca berkas N dari 3",
+popup, Ambil 3 berkas, OE terkonfirmasi setelah ditinggalkan, Rincian Penawaran menunggu Form A5
+lalu terkonfirmasi saat Form A5 disimpan, PDF Form A5 tersimpan sebagai blob, Selesai, kartu
+folder terhubung, serta OE dan Vendor di Detail Pengadaan. Periksa lagi hanya mengambil berkas
+baru atau berubah, Lanjutkan review menggantikan Periksa lagi selama batch belum selesai, dan
+pemeriksaan tanpa perubahan menampilkan "Tidak ada berkas baru atau berubah.". Tes kedua
+memeriksa error kartu untuk link bukan Drive, folder tidak bisa dibuka dengan Coba lagi, Drive
+sibuk, dan Batal tanpa pesan error. Screenshot observasi berada di `test-results/drive-folder/`;
+tidak ada golden. Penampil PDF Chrome berjalan terpisah dari halaman, sehingga tombol di halaman
+review digulir ke layar dan digambar dulu sebelum diklik. Suite ini tidak menjalankan backend
+atau Google Drive sungguhan.
+
 ## Spreadsheet Owner Estimate
 
 `npm run test:oe` memakai 1520×842 dan 390×844. Suite memeriksa mode read-only,
