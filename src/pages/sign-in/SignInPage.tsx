@@ -7,8 +7,8 @@ import { Field } from "../../shared/ui/field";
 import { LoadingState } from "../../shared/ui/loading-state";
 import { PasswordInput } from "../../shared/ui/password-input";
 import { signInErrorMessage, useSession } from "../../shared/ui/session";
-import { partnerLogos } from "./partner-logos";
 import { returnPath } from "./return-path";
+import { signInLogos } from "./sign-in-logos";
 import "./sign-in.css";
 
 export default function SignInPage() {
@@ -135,16 +135,10 @@ export default function SignInPage() {
             <strong>Kebijakan Privasi</strong> PRISM.
           </p>
         </section>
-        <ul className="sign-in-partners" aria-label="Pihak yang terlibat">
-          {partnerLogos.map((logo) => (
+        <ul className="sign-in-logos" aria-label="Logo">
+          {signInLogos.map((logo) => (
             <li key={logo.name}>
-              {logo.src ? (
-                <img src={logo.src} alt={logo.name} width={logo.width} height={logo.height} />
-              ) : (
-                <span className="sign-in-partner-pending" role="img" aria-label={logo.name}>
-                  {logo.name}
-                </span>
-              )}
+              <img src={logo.src} alt={logo.name} width={logo.width} height={logo.height} />
             </li>
           ))}
         </ul>

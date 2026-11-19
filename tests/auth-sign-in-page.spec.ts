@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 
 const LOGOS = ["Pertamina Patra Niaga", "Universitas Brawijaya", "FILKOM UB", "PRISM"];
 
-const partners = (page: Page) => page.getByRole("list", { name: "Pihak yang terlibat" });
+const logos = (page: Page) => page.getByRole("list", { name: "Logo", exact: true });
 
 async function openSignIn(page: Page) {
   await page.goto("/masuk");
@@ -36,13 +36,14 @@ test("Masuk shows one card over the building photo with the logos on one row", a
   const form = page.getByRole("region", { name: "Masuk ke PRISM" });
   const tops = await Promise.all(
     LOGOS.map(async (name) => {
-      const logo = partners(page).getByRole("img", { name, exact: true });
+      const logo = logos(page).getByRole("img", { name, exact: true });
       await expect(logo).toBeVisible();
-      return (await logo.boundingBox())!.y + (await logo.boundingBox())!.height / 2;
+      const box = (await logo.boundingBox())!;
+      return box.y + box.height / 2;
     }),
   );
   expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(2);
-  const [formBox, logosBox] = await Promise.all([form.boundingBox(), partners(page).boundingBox()]);
+  const [formBox, logosBox] = await Promise.all([form.boundingBox(), logos(page).boundingBox()]);
   expect(logosBox!.y).toBeGreaterThan(formBox!.y + formBox!.height - 1);
   // The photo is decoration and stays out of the accessibility tree.
   await expect(page.locator(".sign-in-photo")).toHaveAttribute("alt", "");
@@ -57,6 +58,18 @@ test("Masuk shows one card over the building photo with the logos on one row", a
   await page.screenshot({ path: testInfo.outputPath("masuk.png"), fullPage: true });
 });
 
+test("Masuk keeps the logo row inside the card on a 320 px phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await openSignIn(page);
+  const card = (await page.locator(".sign-in-card").boundingBox())!;
+  for (const name of LOGOS) {
+    const box = (await logos(page).getByRole("img", { name, exact: true }).boundingBox())!;
+    expect(box.x, name).toBeGreaterThanOrEqual(card.x);
+    expect(box.x + box.width, name).toBeLessThanOrEqual(card.x + card.width);
+  }
+  expect(await clippedContent(page)).toEqual([]);
+});
+
 test("Masuk keeps every part whole with text at 200%", async ({ page }, testInfo) => {
   await openSignIn(page);
   await page.addStyleTag({ content: "html { font-size: 200%; }" });
@@ -65,7 +78,7 @@ test("Masuk keeps every part whole with text at 200%", async ({ page }, testInfo
 
   expect(await clippedContent(page)).toEqual([]);
   for (const name of LOGOS)
-    await expect(partners(page).getByRole("img", { name, exact: true })).toBeVisible();
+    await expect(logos(page).getByRole("img", { name, exact: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("masuk-200.png"), fullPage: true });
 });
 
