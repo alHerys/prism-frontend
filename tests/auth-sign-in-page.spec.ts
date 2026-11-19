@@ -1,9 +1,8 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-const PARTNERS = ["Pertamina Patra Niaga", "Universitas Brawijaya", "FILKOM UB"];
+const LOGOS = ["Pertamina Patra Niaga", "Universitas Brawijaya", "FILKOM UB", "PRISM"];
 
-const panel = (page: Page) => page.getByTestId("sign-in-panel");
 const partners = (page: Page) => page.getByRole("list", { name: "Pihak yang terlibat" });
 
 async function openSignIn(page: Page) {
@@ -29,32 +28,32 @@ const clippedContent = (page: Page) =>
       .map((element) => element.textContent?.trim() || element.tagName);
   });
 
-test("Masuk shows the PRISM panel beside the form on a wide screen and only the form below 1024 px", async ({
+test("Masuk shows one card over the building photo with the logos on one row", async ({
   page,
 }, testInfo) => {
   await openSignIn(page);
-  const wide = (page.viewportSize()?.width ?? 0) >= 1024;
 
-  if (wide) {
-    await expect(panel(page)).toBeVisible();
-    await expect(panel(page).getByRole("img", { name: "PRISM" })).toBeVisible();
-    const [panelBox, formBox] = await Promise.all([
-      panel(page).boundingBox(),
-      page.getByRole("region", { name: "Masuk ke PRISM" }).boundingBox(),
-    ]);
-    expect(panelBox!.x + panelBox!.width).toBeLessThanOrEqual(formBox!.x);
-    // Only the wide layout has an approved golden so far.
-    await expect(page).toHaveScreenshot("masuk-desktop.png", { fullPage: true });
-  } else {
-    await expect(panel(page)).toBeHidden();
-  }
+  const form = page.getByRole("region", { name: "Masuk ke PRISM" });
+  const tops = await Promise.all(
+    LOGOS.map(async (name) => {
+      const logo = partners(page).getByRole("img", { name, exact: true });
+      await expect(logo).toBeVisible();
+      return (await logo.boundingBox())!.y + (await logo.boundingBox())!.height / 2;
+    }),
+  );
+  expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(2);
+  const [formBox, logosBox] = await Promise.all([form.boundingBox(), partners(page).boundingBox()]);
+  expect(logosBox!.y).toBeGreaterThan(formBox!.y + formBox!.height - 1);
+  // The photo is decoration and stays out of the accessibility tree.
+  await expect(page.locator(".sign-in-photo")).toHaveAttribute("alt", "");
 
-  for (const name of PARTNERS)
-    await expect(partners(page).getByRole("img", { name, exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Masuk", exact: true })).toHaveClass(/primary/);
   await expect(page.locator(".btn.primary")).toHaveCount(1);
   expect(await clippedContent(page)).toEqual([]);
 
+  // Only the desktop layout has an approved golden so far.
+  if ((page.viewportSize()?.width ?? 0) >= 1024)
+    await expect(page).toHaveScreenshot("masuk-desktop.png", { fullPage: true });
   await page.screenshot({ path: testInfo.outputPath("masuk.png"), fullPage: true });
 });
 
@@ -65,7 +64,7 @@ test("Masuk keeps every part whole with text at 200%", async ({ page }, testInfo
   await expect(page.getByText("Hubungi Admin PRISM untuk mengatur ulang password.")).toBeVisible();
 
   expect(await clippedContent(page)).toEqual([]);
-  for (const name of PARTNERS)
+  for (const name of LOGOS)
     await expect(partners(page).getByRole("img", { name, exact: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("masuk-200.png"), fullPage: true });
 });

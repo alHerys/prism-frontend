@@ -1,6 +1,6 @@
 /**
- * The parties behind PRISM, shown in their own colours under the Masuk form. Each `src` is a
- * static file in `public/`; while a file is missing the page shows a box with the name.
+ * The parties behind PRISM and PRISM itself, in their own colours under the Masuk form. Each
+ * `src` is a static file in `public/`; while a file is missing the page shows a box with the name.
  */
 export const partnerLogos: readonly {
   name: string;
@@ -16,4 +16,5 @@ export const partnerLogos: readonly {
     height: 160,
   },
   { name: "FILKOM UB", src: "/logos/filkom-ub.png", width: 719, height: 160 },
+  { name: "PRISM", src: "/prism_expand.svg", width: 1200, height: 400 },
 ];

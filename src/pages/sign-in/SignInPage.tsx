@@ -53,17 +53,8 @@ export default function SignInPage() {
 
   return (
     <main className="sign-in" id="main-content">
-      <div className="sign-in-panel" data-testid="sign-in-panel">
-        <img
-          className="sign-in-logo"
-          src="/prism-white-expand.svg"
-          alt="PRISM"
-          width={2172}
-          height={724}
-        />
-        <SignInShapes />
-      </div>
-      <div className="sign-in-side">
+      <img className="sign-in-photo" src="/images/gedung-pertamina.jpg" alt="" />
+      <div className="sign-in-card">
         <section className="sign-in-form" aria-labelledby="sign-in-title">
           <h1 id="sign-in-title">Masuk ke PRISM</h1>
           <form noValidate onSubmit={submit}>
@@ -159,24 +150,5 @@ export default function SignInPage() {
         </ul>
       </div>
     </main>
-  );
-}
-
-/** Quiet brand shapes behind the PRISM logo; they carry no meaning. */
-function SignInShapes() {
-  return (
-    <svg
-      className="sign-in-shapes"
-      viewBox="0 0 640 800"
-      preserveAspectRatio="xMidYMid slice"
-      aria-hidden="true"
-    >
-      <rect className="deep" x="-70" y="440" width="230" height="480" rx="115" />
-      <rect className="lifted" x="470" y="310" width="240" height="560" rx="120" />
-      <rect className="lifted" x="96" y="112" width="56" height="56" rx="8" />
-      <rect className="outline" x="124" y="140" width="56" height="56" rx="8" />
-      <circle className="outline" cx="520" cy="150" r="64" />
-      <circle className="lifted" cx="340" cy="700" r="14" />
-    </svg>
   );
 }
