@@ -1,4 +1,17 @@
-import type { FolderCheckError } from "../../domain/folder";
+import type { FolderCheckError, FolderFileProblem } from "../../domain/folder";
+
+/** Why a file is "Tidak dipakai" in the preview. */
+export const unusedReasons: Record<FolderFileProblem, string> = {
+  UNSUPPORTED_FORMAT: "Format tidak didukung",
+  TOO_LARGE: "Lebih dari 10 MiB",
+  UNREADABLE: "Berkas rusak atau terkunci",
+  NOT_DOWNLOADABLE: "Tidak bisa diunduh dari Drive",
+  BROKEN_SHORTCUT: "Shortcut rusak",
+  SUBFOLDER: "Subfolder tidak dibaca",
+  DUPLICATE: "Berkas kembar",
+  NOT_INPUT: "Bukan OE, Form A5, atau Rincian Penawaran",
+  CHANGED_WHILE_READING: "Berkas berubah saat diambil",
+};
 
 export interface FolderCheckMessage {
   text: string;
