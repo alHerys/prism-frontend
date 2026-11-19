@@ -2,6 +2,7 @@ import type { DriveFolder, FolderFile } from "./folder";
 import type { FolderPreview } from "./folder-preview";
 import { emptyA5 } from "./intake";
 import type { IntakeBatch, IntakeItem, IntakeSource } from "./intake";
+import type { SpreadsheetSheet } from "./spreadsheet";
 
 /** A Form A5 from the folder, reviewed and saved like a Form A5 of the upload batch. */
 export interface DriveA5Item extends IntakeItem {
@@ -15,14 +16,33 @@ export interface DriveA5Item extends IntakeItem {
   reading?: boolean;
 }
 
-/** An OE or a Rincian Penawaran from the folder. */
+/**
+ * An OE or a Rincian Penawaran from the folder. Like on its own review screen, it is confirmed once
+ * opened and left; it is saved then, on the table chosen.
+ */
 export interface DriveSheetItem {
   kind: "OE" | "OFFER";
   id: string;
   file: FolderFile;
   /** Rincian Penawaran only: the Vendor tab, named as on the preview card. */
   vendor?: string;
+  /** Rincian Penawaran without a Form A5 in the batch: the name a new Vendor gets. */
+  vendorName?: string;
+  /** The Vendor made for it, before it was saved. */
+  vendorId?: string;
   phase: "ready" | "confirmed";
+  /** The detail tables the spreadsheet reader found, held until the item is saved. */
+  workbook?: { id: string; sheets: SpreadsheetSheet[] };
+  /** The table shown and saved; the reader proposes the first one. */
+  sheetId?: string;
+  /** The tables are being read. */
+  reading?: boolean;
+  /** Opened and left: a Rincian Penawaran waiting for its Form A5 is saved once that is saved. */
+  opened?: boolean;
+  saving?: boolean;
+  /** Saved but not yet confirmed. */
+  document?: { id: string; revision: number };
+  error?: string;
 }
 
 export type DriveBatchItem = DriveA5Item | DriveSheetItem;
@@ -109,12 +129,20 @@ export function asIntakeBatch(batch: DriveBatch): IntakeBatch {
   };
 }
 
+/** The Form A5 of the same Vendor in the batch, which a Rincian Penawaran follows. */
+export function formA5Of(batch: DriveBatch, item: DriveSheetItem) {
+  if (item.kind !== "OFFER") return undefined;
+  return batch.items.find(
+    (entry): entry is DriveA5Item => entry.kind === "FORM_A5" && entry.vendor === item.vendor,
+  );
+}
+
 /** What a document of the batch still needs. */
 export type DriveItemStatus = "periksa" | "terkonfirmasi" | "menunggu-a5" | "gagal" | "dilewati";
 
 /**
  * A Rincian Penawaran follows the Form A5 of its Vendor in the batch: it waits until that Form A5 is
- * saved and is skipped with it.
+ * saved and is skipped with it. An OE or Rincian Penawaran whose tables could not be read failed.
  */
 export function driveItemStatus(batch: DriveBatch, item: DriveBatchItem): DriveItemStatus {
   if (item.phase === "confirmed") return "terkonfirmasi";
@@ -122,14 +150,22 @@ export function driveItemStatus(batch: DriveBatch, item: DriveBatchItem): DriveI
     if (item.phase === "skipped") return "dilewati";
     return item.unread ? "gagal" : "periksa";
   }
-  if (item.kind === "OFFER") {
-    const formA5 = batch.items.find(
-      (entry) => entry.kind === "FORM_A5" && entry.vendor === item.vendor,
-    );
-    if (formA5?.phase === "skipped") return "dilewati";
-    if (formA5 && formA5.phase !== "confirmed") return "menunggu-a5";
-  }
+  const formA5 = formA5Of(batch, item);
+  if (formA5?.phase === "skipped") return "dilewati";
+  // Its tables could not be read, so there is nothing to look at.
+  if (item.error && !item.workbook && !item.reading) return "gagal";
+  if (formA5 && formA5.phase !== "confirmed") return "menunggu-a5";
   return "periksa";
+}
+
+/** An OE or Rincian Penawaran whose tables are on view is confirmed as it is left. */
+export function confirmsOnLeave(batch: DriveBatch, item: DriveBatchItem) {
+  return (
+    item.kind !== "FORM_A5" &&
+    Boolean(item.workbook) &&
+    !item.saving &&
+    driveItemStatus(batch, item) === "periksa"
+  );
 }
 
 export const finishedStatus = (status: DriveItemStatus) =>
@@ -154,6 +190,8 @@ export function driveBatchTabs(batch: DriveBatch): DriveBatchTab[] {
     if (!tab) tabs.push((tab = { key, label: item.vendor, items: [] }));
     tab.items.push(item);
     if (item.kind === "FORM_A5" && item.vendorName.trim()) tab.label = item.vendorName.trim();
+    if (item.kind === "OFFER" && item.vendorName?.trim() && !formA5Of(batch, item))
+      tab.label = item.vendorName.trim();
   }
   return tabs;
 }

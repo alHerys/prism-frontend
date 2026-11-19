@@ -16,6 +16,7 @@ import {
 import type { DriveBatchItem, DriveItemStatus } from "../../domain/drive-batch";
 import { A5ConflictDialog } from "../a5-intake/A5ConflictDialog";
 import { DriveA5Panel } from "./DriveA5Panel";
+import { DriveSheetPanel } from "./DriveSheetPanel";
 import type { DriveBatchReviewModel } from "./useDriveBatchReview";
 
 const statusLabels: Record<DriveItemStatus, string> = {
@@ -190,10 +191,15 @@ export function DriveBatchReviewView({
               onSkip={skip}
             />
           ) : (
-            <section className="drive-sheet" aria-labelledby="drive-sheet-name">
-              <h2 id="drive-sheet-name">{active.file.name}</h2>
-              {active.vendor && <p>{tabs[current].label}</p>}
-            </section>
+            <DriveSheetPanel
+              key={active.id}
+              item={active}
+              status={driveItemStatus(batch, active)}
+              vendor={commands.offerVendor(batchId, active.id)}
+              onOpen={() => void commands.open(batchId, active.id)}
+              onChooseSheet={(sheetId) => commands.chooseSheet(batchId, active.id, sheetId)}
+              onNameVendor={(name) => commands.nameVendor(batchId, active.id, name)}
+            />
           )}
         </main>
       </div>
