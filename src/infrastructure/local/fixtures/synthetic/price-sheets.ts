@@ -16,6 +16,7 @@ import {
   syntheticPriceFiles,
 } from "./price-files";
 import type { PriceFile, StoredFormula } from "./price-files";
+import type { WorkItem } from "./works";
 
 /**
  * The reading of a synthetic OE or Penawaran detail table, prepared from the data module the way
@@ -84,6 +85,28 @@ function readingOf(file: PriceFile): SpreadsheetSheet {
       services: amount(C.amountServices, row, appearance, stored?.services),
     };
   };
+  const prices = pricesOf(file);
+  /** Satuan, Volume and Harga Satuan as printed on a work line; a Kelompok or Keterangan has none. */
+  const printed = (
+    row: number,
+    work?: WorkItem,
+  ): Pick<SpreadsheetRow, "unit" | "volume" | "unitPrice"> => {
+    const price = work ? prices(work) : {};
+    const value = (column: string, number?: number): SpreadsheetAmount =>
+      number === undefined
+        ? { cell: `${column}${row}`, state: "BLANK", value: null }
+        : { cell: `${column}${row}`, state: "VALUE", value: String(number) };
+    return {
+      unit: work
+        ? { cell: `${C.unit}${row}`, state: "VALUE", value: work.unit }
+        : { cell: `${C.unit}${row}`, state: "BLANK", value: null },
+      volume: value(C.volume, work?.volume),
+      unitPrice: {
+        material: value(C.priceMaterial, price.material),
+        services: value(C.priceServices, price.services),
+      },
+    };
+  };
   const rows: SpreadsheetRow[] = [];
   let bab = 0,
     group = 0,
@@ -137,8 +160,8 @@ function readingOf(file: PriceFile): SpreadsheetSheet {
         break;
       case "group":
         group = row;
-        rows.push(
-          line(row, {
+        rows.push({
+          ...line(row, {
             parent: bab,
             level: 1,
             number: work.number,
@@ -147,12 +170,13 @@ function readingOf(file: PriceFile): SpreadsheetSheet {
             kind: "ITEM",
             bold: true,
           }),
-        );
+          ...printed(row),
+        });
         break;
       case "item":
         item = row;
-        rows.push(
-          line(row, {
+        rows.push({
+          ...line(row, {
             parent: group,
             level: 2,
             number: work.number,
@@ -160,18 +184,20 @@ function readingOf(file: PriceFile): SpreadsheetSheet {
             column: C.item,
             kind: "ITEM",
           }),
-        );
+          ...printed(row, work),
+        });
         break;
       case "note":
-        rows.push(
-          line(row, {
+        rows.push({
+          ...line(row, {
             parent: item,
             level: 3,
             description: work.description,
             column: C.item,
             kind: "NOTE",
           }),
-        );
+          ...printed(row),
+        });
         break;
     }
   }

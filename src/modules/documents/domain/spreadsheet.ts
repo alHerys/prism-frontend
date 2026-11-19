@@ -19,6 +19,12 @@ export interface SpreadsheetAmount {
   format?: SpreadsheetNumberFormat;
   appearance?: SpreadsheetAppearance;
 }
+/** A printed text cell, such as a Satuan. */
+export interface SpreadsheetText {
+  state: "VALUE" | "BLANK" | "UNAVAILABLE";
+  value: string | null;
+  cell: string;
+}
 export interface SpreadsheetRow {
   id: string;
   sourceRow: number;
@@ -37,6 +43,14 @@ export interface SpreadsheetRow {
   material: SpreadsheetAmount;
   services: SpreadsheetAmount;
   combined?: SpreadsheetAmount;
+  /**
+   * Satuan, Volume and Harga Satuan of an ITEM or NOTE line in the table body, each present only
+   * when the table has that column. Shown as read; they are not edited and do not hold up a
+   * confirmation.
+   */
+  unit?: SpreadsheetText;
+  volume?: SpreadsheetAmount;
+  unitPrice?: { material: SpreadsheetAmount; services: SpreadsheetAmount };
 }
 export interface SpreadsheetSheet {
   id: string;
