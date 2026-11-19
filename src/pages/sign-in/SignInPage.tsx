@@ -139,6 +139,10 @@ export default function SignInPage() {
               Masuk
             </button>
           </form>
+          <p className="sign-in-consent">
+            Dengan masuk ke Akun, Anda menyetujui <strong>Ketentuan Layanan</strong> &amp;{" "}
+            <strong>Kebijakan Privasi</strong> PRISM.
+          </p>
         </section>
         <ul className="sign-in-partners" aria-label="Pihak yang terlibat">
           {partnerLogos.map((logo) => (
