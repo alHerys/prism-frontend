@@ -140,7 +140,7 @@ export function HistoryActivity({
                 <td className="history-nowrap">
                   <time dateTime={event.createdAt}>{time(event.createdAt)}</time>
                 </td>
-                <td>
+                <td className="history-event-cell">
                   <span className="history-event">
                     <span className="history-event-icon">
                       <ActivityIcon event={event} size={16} />

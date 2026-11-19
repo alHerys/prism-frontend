@@ -42,14 +42,18 @@ function ActivityPlace({ activity }: { activity: ActivityRow }) {
   );
 }
 
-/** Who did it, then the Pengadaan or Bank Data OE it concerns. */
+/** Who did it, then the Pengadaan or Bank Data OE it concerns. On a phone the name moves next to the time. */
 function ActivityContext({ activity }: { activity: ActivityRow }) {
   const hasPlace = Boolean(activity.procurement) || activity.module === "BANK";
   if (!activity.actor && !hasPlace) return null;
   return (
     <small>
       {activity.actor && <span className="dashboard-activity-actor">{activity.actor}</span>}
-      {activity.actor && hasPlace && <span aria-hidden="true">·</span>}
+      {activity.actor && hasPlace && (
+        <span className="dashboard-activity-actor" aria-hidden="true">
+          ·
+        </span>
+      )}
       {hasPlace && <ActivityPlace activity={activity} />}
     </small>
   );
@@ -130,7 +134,12 @@ export function DashboardView({
                     <strong>{activity.summary}</strong>
                     <ActivityContext activity={activity} />
                   </Link>
-                  <time dateTime={activity.createdAt}>{activityTime(activity.createdAt)}</time>
+                  <span className="dashboard-activity-when">
+                    {activity.actor && (
+                      <span className="dashboard-activity-by">{activity.actor}</span>
+                    )}
+                    <time dateTime={activity.createdAt}>{activityTime(activity.createdAt)}</time>
+                  </span>
                 </li>
               ))}
             </ol>
