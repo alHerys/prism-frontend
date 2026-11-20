@@ -96,8 +96,8 @@ export function createMockSession({
   }
 
   return {
+    // The tab already holds the Akun ID, so the check answers at once instead of keeping a page blank.
     async current() {
-      await wait(delay);
       const sample = byId(storage().getItem(SESSION_KEY));
       if (!sample) {
         storage().removeItem(SESSION_KEY);
