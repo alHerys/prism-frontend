@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./helpers/session";
 import { FIRE, JETTY, SYNTHETIC } from "./helpers/synthetic";
 import { fillProcurementKind } from "./helpers/fungsi";
 

@@ -23,13 +23,11 @@ export function ShellLogoutDialog({
           className="modal logout-dialog"
           onOpenAutoFocus={onOpenAutoFocus}
           onCloseAutoFocus={onCloseAutoFocus}
+          aria-describedby={undefined}
         >
           <Dialog.Title asChild>
             <h2>Keluar dari PRISM?</h2>
           </Dialog.Title>
-          <Dialog.Description asChild>
-            <p>Fitur keluar belum tersedia. Data dan pekerjaan Anda tidak akan diubah.</p>
-          </Dialog.Description>
           <div className="modal-actions">
             <button ref={logoutCancel} className="btn" onClick={() => setLogoutOpen(false)}>
               Tetap di PRISM

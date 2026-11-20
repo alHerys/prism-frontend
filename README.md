@@ -49,6 +49,34 @@ Petunjuk dan ukuran bundle di [pengujian](tests/README.md).
 `npm run fixtures:prepare` menyiapkan paket pengujian dari bytes asli
 `public/files/`.
 
+## Masuk
+
+Semua halaman selain Masuk (`/masuk`) hanya terbuka setelah masuk. Alamat yang dibuka sebelum masuk
+dibawa di `?ke=`, dan PRISM kembali ke sana setelah masuk. Anggota masuk dengan email, Admin PRISM
+dengan username; huruf besar-kecil dan spasi di tepi tidak berpengaruh. Keluar ada di bawah
+sidebar.
+
+Login ini memakai adapter tiruan dan tidak melindungi apa pun: Akun contoh dan password-nya
+terbuka di sini. Selama login masih tiruan, PRISM versi online hanya berisi data sintetis. Tab
+hanya menyimpan ID Akun di `sessionStorage`: memuat ulang tab tetap masuk, tab baru harus masuk
+lagi. Password tidak pernah disimpan di browser. Mode standar dan mode Pertamina memakai Akun yang
+sama. Semua data tetap milik tim, jadi Akun lain melihat Pengadaan yang sama.
+
+| Email atau username        | Password            | Yang terjadi                                           |
+| -------------------------- | ------------------- | ------------------------------------------------------ |
+| `dewi@contoh.test`         | `Dewi-Prism-26`     | Masuk sebagai Dewi Anggraini                           |
+| `bayu@contoh.test`         | `Bayu-Prism-26`     | Masuk sebagai Bayu Pratama                             |
+| `sari@contoh.test`         | `Sari-Prism-26`     | Masuk sebagai Sari Kusuma                              |
+| `Admin PRISM Pertamina`    | `&53ti-prism-admin` | Masuk sebagai Admin PRISM Pertamina                    |
+| `nonaktif@contoh.test`     | `Contoh-Prism-26`   | "Akun ini sudah nonaktif"; password lain dijawab salah |
+| `terkunci@contoh.test`     | apa saja            | "Terlalu banyak percobaan. Coba lagi dalam 5 menit."   |
+| `putus@contoh.test`        | apa saja            | "PRISM tidak bisa dihubungi" (meniru jaringan putus)   |
+| `lambat@contoh.test`       | `Contoh-Prism-26`   | Masuk setelah jawaban yang lambat (sekitar 6 detik)    |
+| `sesi-singkat@contoh.test` | `Contoh-Prism-26`   | Masuk; sesinya berakhir 1 menit kemudian               |
+
+Alamat atau password lain dijawab "Email atau password salah." Adapter menjawab setelah sekitar
+600 ms, seperti backend.
+
 ## Pengadaan Pertamina lokal
 
 `npm run dev` otomatis memakai paket Pertamina jika register sumber lokal tersedia.
@@ -153,7 +181,7 @@ tetap tersedia pada ruang kerja pengadaan. Snapshot tersimpan tidak dihapus.
 State masih dalam memori dan dimulai ulang saat reload. Adapter lokal mengenali
 berkas terdaftar melalui SHA-256 dan menyediakan kandidat/hasil yang disiapkan;
 OE memiliki parser XLSX lokal khusus struktur detail referensi; parser dokumen
-lain dan backend kalkulasi belum terhubung. Persistensi dan autentikasi belum tersedia.
+lain dan backend kalkulasi belum terhubung. Persistensi belum tersedia; login masih tiruan.
 Perhitungan finansial otoritatif tetap berada di backend; model lokal belum
 mengimplementasikan wire contract server.
 

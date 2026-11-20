@@ -1,6 +1,6 @@
 import { selectPriceVendor } from "./helpers/price-vendor";
 import { JETTY, PIPELINE, reviewPath } from "./helpers/synthetic";
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./helpers/session";
 import ExcelJS from "exceljs";
 
 const { lintang, selat, tanjung } = PIPELINE.vendors;

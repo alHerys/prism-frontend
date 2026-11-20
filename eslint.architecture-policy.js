@@ -61,6 +61,7 @@ export const publicBindings = new Set([
 export const adapterFactories = new Set([
   "src/infrastructure/local/runtime",
   "src/infrastructure/browser/workspace-preferences",
+  "src/infrastructure/local/session/mock-session",
   "src/infrastructure/pertamina/runtime",
   "src/modules/evaluations/infrastructure/browser-exporter",
 ]);

@@ -20,7 +20,7 @@ import { AppRoutes } from "../router/AppRoutes";
 import { isSecondLevelRoute } from "../router/navigation-level";
 import { useWorkspacePreferences } from "../../shared/ui/workspace-preferences";
 import { useHelpSearch } from "../../shared/ui/help-search";
-import { useToast } from "../../shared/ui/toast-provider";
+import { useSession } from "../../shared/ui/session";
 import { useWorkspaceShortcuts } from "./useWorkspaceShortcuts";
 
 const descriptions: Record<string, string> = {
@@ -40,7 +40,7 @@ export function AppShell() {
   const [logoutOpen, setLogoutOpen] = useState(false);
   const { preferences } = useWorkspacePreferences();
   const helpSearch = useHelpSearch();
-  const toast = useToast();
+  const session = useSession();
   const searchInput = useRef<HTMLInputElement>(null);
   const mobileMenu = useRef<HTMLButtonElement>(null);
   const logoutOpener = useRef<HTMLElement | null>(null);
@@ -179,7 +179,8 @@ export function AppShell() {
         }}
         onConfirm={() => {
           setLogoutOpen(false);
-          toast("Fitur keluar belum tersedia. Anda tetap berada di PRISM.");
+          // The guard then replaces this page with Masuk, so Back opens no work page.
+          void session.signOut();
         }}
       />
     </div>

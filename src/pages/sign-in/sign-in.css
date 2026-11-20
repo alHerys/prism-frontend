@@ -1,0 +1,56 @@
+.sign-in {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 24px 16px;
+  background: var(--prism-color-canvas);
+}
+
+.sign-in-form {
+  width: 100%;
+  max-width: 400px;
+  padding: 32px;
+  border: 1px solid var(--prism-color-line);
+  border-radius: var(--prism-radius-card);
+  background: var(--prism-color-surface);
+}
+
+.sign-in-form h1 {
+  margin: 0 0 24px;
+  color: var(--prism-color-ink);
+  font-size: var(--prism-text-title-size);
+  line-height: var(--prism-text-title-line);
+  font-weight: var(--prism-text-title-weight);
+  letter-spacing: var(--prism-text-title-tracking);
+}
+
+.sign-in-forgot {
+  margin: -4px 0 16px;
+}
+
+.sign-in-forgot p {
+  margin: 4px 0 0;
+  color: var(--prism-color-muted);
+  font-size: var(--prism-text-body-size);
+  line-height: var(--prism-text-body-line);
+}
+
+.sign-in-error {
+  margin: 0 0 16px;
+  padding: 8px 12px;
+  border-radius: var(--prism-radius-control);
+  background: var(--prism-color-error-soft);
+  color: var(--prism-color-error);
+  font-size: var(--prism-text-body-size);
+  line-height: var(--prism-text-body-line);
+}
+
+.sign-in-submit {
+  justify-content: center;
+  width: 100%;
+}
+
+.sign-in-submit .loading-indicator {
+  color: currentcolor;
+}
