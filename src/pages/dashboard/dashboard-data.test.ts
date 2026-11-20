@@ -114,6 +114,7 @@ describe("recent Pengadaan", () => {
           module: "PROCUREMENT",
           type: "UPLOADED",
           summary: "Form-A5.pdf selesai dibaca",
+          actor: null,
         },
       ],
     };
@@ -151,6 +152,7 @@ describe("activity", () => {
             module: "PROCUREMENT",
             type: "UPLOADED",
             summary: "OE.xlsx selesai dibaca",
+            actor: null,
           },
           {
             id: "e2",
@@ -158,6 +160,7 @@ describe("activity", () => {
             module: "BANK",
             type: "PUBLISHED",
             summary: "Referensi dipublikasikan",
+            actor: null,
           },
         ],
       },

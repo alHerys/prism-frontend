@@ -29,6 +29,8 @@ export interface ActivityRow {
   type: string;
   file?: "pdf" | "xls";
   procurement?: { name: string; functionName: string };
+  /** Name of the Akun that did it, as recorded then. */
+  actor?: string;
   to: string;
 }
 

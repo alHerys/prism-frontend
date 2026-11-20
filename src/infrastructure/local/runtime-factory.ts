@@ -7,19 +7,25 @@ import {
 import type { A5ExtractionPort } from "../../modules/documents/application/intake-ports";
 import { LocalStore } from "./state/store";
 import { initializeSession } from "./fixtures/seed";
+import { attributeExampleActivities } from "./fixtures/synthetic/accounts";
 import { createLocalServices } from "./services";
 import type { LocalServices } from "./services";
+import type { SignedInAccount } from "../../shared/kernel/actor";
 
 export function createLocalRuntime(
   seed = true,
   prepared = false,
   extraction?: A5ExtractionPort,
   configure?: (services: LocalServices, store: LocalStore) => LocalServices,
+  /** Each Aktivitas records the Akun this returns at the time of the action. */
+  signedInAccount?: SignedInAccount,
 ) {
-  const store = new LocalStore();
+  const store = new LocalStore(signedInAccount);
   initializeSession(store, seed, prepared);
   const defaults = createLocalServices(store, extraction);
   const services = configure ? configure(defaults, store) : defaults;
+  attributeExampleActivities(store.state.events);
+  store.updateView();
   const {
     ownerEstimate,
     offerSpreadsheet,

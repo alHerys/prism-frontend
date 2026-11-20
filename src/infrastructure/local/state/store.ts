@@ -2,6 +2,8 @@ import type { Activity } from "../../../modules/evaluations/domain/models";
 import type { LocalState } from "./state";
 import { HISTORICAL_FIXTURES } from "../fixtures/prepared";
 import { copy, DomainError } from "../../../shared/kernel/validation";
+import { actorOf } from "../../../shared/kernel/actor";
+import type { Actor, SignedInAccount } from "../../../shared/kernel/actor";
 // Only the facade owns this mutable store; React receives frozen copies.
 export class LocalStore {
   private view!: LocalState;
@@ -10,7 +12,7 @@ export class LocalStore {
   private sequence = 20;
   private transactionDepth = 0;
   private pendingPublication = false;
-  constructor() {
+  constructor(private readonly signedInAccount: SignedInAccount = () => null) {
     this.state = {
       procurements: [],
       vendors: [],
@@ -86,11 +88,17 @@ export class LocalStore {
     }
     return result;
   }
-  event = (event: Omit<Activity, "id" | "createdAt">) => {
+  /** The Akun doing the current action, copied now so a later rename or Nonaktif changes nothing. */
+  actor = (): Actor | null => {
+    const account = this.signedInAccount();
+    return account ? actorOf(account) : null;
+  };
+  event = (event: Omit<Activity, "id" | "createdAt" | "actor">) => {
     this.state.events.unshift({
       ...event,
       id: this.id("event"),
       createdAt: new Date().toISOString(),
+      actor: this.actor(),
     });
   };
 }

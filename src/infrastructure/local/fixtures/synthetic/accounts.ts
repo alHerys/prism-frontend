@@ -1,3 +1,5 @@
+import type { Actor } from "../../../../shared/kernel/actor";
+
 /**
  * Example Akun for the mock sign in. Every address ends in `contoh.test`; none is a real person.
  * The passwords are public in the README: this login protects nothing.
@@ -82,3 +84,18 @@ export const SAMPLE_ACCOUNTS: readonly SampleAccount[] = [
     trigger: "SHORT_SESSION",
   },
 ];
+
+/** The members whose names the example Aktivitas carry; none of them triggers a special case. */
+const EXAMPLE_ACTORS = SAMPLE_ACCOUNTS.filter(
+  ({ account, active, trigger }) => account.role === "MEMBER" && active && !trigger,
+).map(({ account }) => ({ accountId: account.id, name: account.name }));
+
+/**
+ * Gives each example Aktivitas present when PRISM opens one of the example members in turn, oldest
+ * first, so the same Aktivitas always shows the same name whoever is signed in.
+ */
+export function attributeExampleActivities(events: { actor: Actor | null }[]) {
+  [...events].reverse().forEach((event, index) => {
+    event.actor = { ...EXAMPLE_ACTORS[index % EXAMPLE_ACTORS.length] };
+  });
+}

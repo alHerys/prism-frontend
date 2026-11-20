@@ -1,3 +1,5 @@
+import type { Actor } from "../../../shared/kernel/actor";
+
 export type Module = "HEA" | "PRICE_DEVIATION" | "BANK" | "PROCUREMENT";
 
 export interface ResultRow {
@@ -77,4 +79,6 @@ export interface Activity {
   type: string;
   summary: string;
   snapshotId?: string;
+  /** Who did it; `null` only where no Akun was signed in, such as a test runtime. */
+  actor: Actor | null;
 }

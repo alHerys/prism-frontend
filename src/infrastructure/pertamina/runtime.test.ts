@@ -240,6 +240,7 @@ it("rolls back a failed state transaction, including generated identities and no
         module: "HEA",
         type: "TEST",
         summary: "Synthetic",
+        actor: null,
       });
       store.emit();
       throw Error("failure");
@@ -395,4 +396,36 @@ it("invalidates only the replaced offer until saved and preserves archived snaps
   expect(
     runtime.evaluations.queries.getSnapshot().snapshots.find((s) => s.id === original.id),
   ).toEqual(original);
+});
+
+it("records the signed-in Akun on Pertamina-mode Aktivitas and gives the opening ones to example Akun", async () => {
+  const sari = {
+    id: "akun-sari",
+    name: "Sari Kusuma",
+    email: "sari@contoh.test",
+    username: null,
+    role: "MEMBER" as const,
+  };
+  const r = createPertaminaRuntime(syntheticCatalog(), syntheticSheets(), () => sari);
+  const opening = r.evaluations.queries.getSnapshot().events;
+  expect(opening.length).toBeGreaterThan(0);
+  expect(opening.every((event) => event.actor && event.actor.accountId !== "")).toBe(true);
+  const p = r.procurement.queries.getSnapshot().procurements.find((p) => p.id === complete)!;
+  await r.hea.gateway.setPreferences(
+    p.id,
+    { preferensi_barang: "0", preferensi_jasa: "0" },
+    p.preferenceRevision,
+  );
+  expect(
+    r.evaluations.queries
+      .getSnapshot()
+      .events.slice(0, 2)
+      .map(({ summary, actor }) => ({ summary, actor })),
+  ).toEqual([
+    { summary: "Evaluasi HEA selesai", actor: { accountId: "akun-sari", name: "Sari Kusuma" } },
+    {
+      summary: "Preferensi pengadaan disimpan",
+      actor: { accountId: "akun-sari", name: "Sari Kusuma" },
+    },
+  ]);
 });
