@@ -279,3 +279,11 @@ kontrak dan format rupiahnya. Referensi internal hanya dibaca melalui
 menyalin isinya. Penawaran sintetis dibuat oleh `npm run fixtures:synthetic` dari modul
 data sintetis yang sama dengan OE, bukan dari sumber Pertamina. Tidak ada persistensi atau
 perhitungan ulang otomatis.
+
+## Halaman Masuk
+
+`npm run test:auth` memakai Chrome pada 1366×768 dan 390×844. `auth-sign-in-page.spec.ts`
+memeriksa kartu Masuk di atas foto gedung, empat logo dengan teks alternatif dalam satu baris di
+bawah form, satu tombol utama, isi yang utuh saat teks 200%, dan cincin fokus berurutan dari kolom
+pertama. Golden `masuk-desktop.png` hanya untuk desktop; buat baseline lokal dengan
+`npm run test:auth -- --project auth-desktop --update-snapshots`.

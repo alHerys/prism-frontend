@@ -1,23 +1,49 @@
+/* One white card over the Pertamina building, faded into Biru Tua so the form reads first. */
 .sign-in {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
   min-height: 100vh;
-  padding: 24px 16px;
-  background: var(--prism-color-canvas);
+  padding: 32px 16px;
+  background: var(--prism-color-brand-deep);
+}
+
+.sign-in-photo {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: grayscale(1);
+  opacity: 0.25;
+  mix-blend-mode: luminosity;
+  pointer-events: none;
+}
+
+.sign-in-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  width: 100%;
+  min-width: 0;
+  max-width: 480px;
+  padding: 40px 40px 32px;
+  border-radius: var(--prism-radius-card);
+  background: var(--prism-color-surface);
+  box-shadow: var(--prism-shadow-floating);
 }
 
 .sign-in-form {
   width: 100%;
-  max-width: 400px;
-  padding: 32px;
-  border: 1px solid var(--prism-color-line);
-  border-radius: var(--prism-radius-card);
-  background: var(--prism-color-surface);
 }
 
 .sign-in-form h1 {
   margin: 0 0 24px;
+  text-align: center;
   color: var(--prism-color-ink);
   font-size: var(--prism-text-title-size);
   line-height: var(--prism-text-title-line);
@@ -53,4 +79,58 @@
 
 .sign-in-submit .loading-indicator {
   color: currentcolor;
+}
+
+.sign-in-consent {
+  margin: 16px 0 0;
+  color: var(--prism-color-muted);
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
+  letter-spacing: var(--prism-text-caption-tracking);
+  text-align: center;
+}
+
+.sign-in-consent strong {
+  color: var(--prism-color-ink);
+  font-weight: 600;
+}
+
+/* ---------- Logos ---------- */
+/* One row that shrinks with the card instead of wrapping or spilling out of it. */
+.sign-in-logos {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sign-in-logos li {
+  min-width: 0;
+}
+
+.sign-in-logos img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 28px;
+}
+
+@media (max-width: 519px) {
+  .sign-in-card {
+    padding: 32px 24px 24px;
+  }
+
+  .sign-in-logos {
+    gap: 12px;
+  }
+
+  .sign-in-logos img {
+    max-height: 20px;
+  }
 }
