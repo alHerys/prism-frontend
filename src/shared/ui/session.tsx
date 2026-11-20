@@ -65,7 +65,13 @@ export function SessionProvider({ port, children }: { port: SessionPort; childre
               : { status: "signed-out", account: null, ended: null },
         );
       },
-      () => active && setState({ status: "signed-out", account: null, ended: null }),
+      () =>
+        active &&
+        setState((current) =>
+          current.ended === "ACCOUNT_INACTIVE"
+            ? current
+            : { status: "signed-out", account: null, ended: null },
+        ),
     );
     // An expired session keeps the Akun so the page can ask for its password again; an inactive
     // Akun cannot come back, so the tab is signed out.
@@ -88,10 +94,16 @@ export function SessionProvider({ port, children }: { port: SessionPort; childre
         setState({ status: "signed-in", account: result.account, ended: null });
       return result;
     }
+    /** An Akun found Nonaktif while signing in again goes to Masuk, as when it ends a session. */
+    function signedInAgain(result: SignInResult) {
+      if (result.status === "FAILED" && result.error === "ACCOUNT_INACTIVE")
+        setState({ status: "signed-out", account: null, ended: "ACCOUNT_INACTIVE" });
+      return signedIn(result);
+    }
     return {
       ...state,
       signIn: (identifier, password) => port.signIn({ identifier, password }).then(signedIn),
-      signInAgain: (password) => port.signInAgain(password).then(signedIn),
+      signInAgain: (password) => port.signInAgain(password).then(signedInAgain),
       async signOut() {
         try {
           await port.signOut();

@@ -248,6 +248,25 @@ it("takes an Akun deactivated while working to Masuk with the inactive message",
   expect(path()).toBe("/");
 });
 
+it("takes an Akun found Nonaktif while signing in again to Masuk", async () => {
+  const { end, path, user } = openPrism("/bantuan", {
+    wrap: (port) => ({
+      ...port,
+      signInAgain: async () => ({ status: "FAILED", error: "ACCOUNT_INACTIVE" }),
+    }),
+  });
+  await workspace();
+  await end("SESSION_EXPIRED");
+  await user.type(dialogPassword(), "Dewi-Prism-26{Enter}");
+
+  expect(await screen.findByRole("heading", { name: "Masuk ke PRISM" })).toBeInTheDocument();
+  expect(path()).toBe("/masuk");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "Akun ini sudah nonaktif. Hubungi Admin PRISM.",
+  );
+});
+
 it("cannot leave or send again while the password is checked", async () => {
   let answer!: (result: Awaited<ReturnType<SessionPort["signInAgain"]>>) => void;
   const signInAgain = vi.fn(() => new Promise<never>((resolve) => (answer = resolve as never)));

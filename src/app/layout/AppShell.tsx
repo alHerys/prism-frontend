@@ -38,6 +38,7 @@ export function AppShell() {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const helpSearch = useHelpSearch();
   const session = useSession();
   const searchInput = useRef<HTMLInputElement>(null);
@@ -171,10 +172,12 @@ export function AppShell() {
           (logoutOpener.current?.isConnected ? logoutOpener.current : mobileMenu.current)?.focus();
         }}
         onConfirm={() => {
-          setLogoutOpen(false);
-          // The guard then replaces this page with Masuk, so Back opens no work page.
+          // The dialog stays over the page until the guard replaces it with Masuk, so nothing is
+          // done without an Akun and Back opens no work page.
+          setLeaving(true);
           void session.signOut();
         }}
+        leaving={leaving}
       />
     </div>
   );

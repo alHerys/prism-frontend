@@ -1,6 +1,7 @@
 import { act, screen, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { createLocalRuntime } from "../../infrastructure/local/runtime";
+import { createMockSession } from "../../infrastructure/local/session/mock-session";
 import type { SessionPort, SignInResult } from "../../shared/kernel/session";
 import { openPrismTab, signInOnMasuk, stubBrowserForPrism } from "../../testing/prism-tab";
 
@@ -70,6 +71,9 @@ it.each([
   "https://contoh.test/pengadaan",
   "//contoh.test/pengadaan",
   "/\\contoh.test",
+  // The browser drops tabs and line breaks from a URL, which would leave `//contoh.test`.
+  "/\t/contoh.test",
+  "/\n/contoh.test",
   "pengadaan",
   "/masuk",
 ])("ignores ?ke=%s and opens the Dashboard after signing in", async (target) => {
@@ -209,6 +213,44 @@ it("signs out to Masuk, keeps the team's data, and the back button opens no work
 
   await signIn(user, "BAYU@contoh.test", "Bayu-Prism-26");
   expect((await screen.findAllByText("Pengadaan Bersama Tim")).length).toBeGreaterThan(0);
+});
+
+it("keeps the Keluar dialog over the page until the answer arrives", async () => {
+  let answer!: () => void;
+  const { path, user } = openPrism(["/bantuan"], {
+    signedInAs: "akun-dewi",
+    session: {
+      ...createMockSession({
+        delay: 0,
+        storage: () => ({ getItem: () => null, setItem() {}, removeItem() {} }),
+      }),
+      current: async () => ({
+        status: "SIGNED_IN",
+        account: {
+          id: "akun-dewi",
+          name: "Dewi Anggraini",
+          email: "dewi@contoh.test",
+          username: null,
+          role: "MEMBER",
+        },
+      }),
+      signOut: () => new Promise<void>((resolve) => (answer = resolve)),
+    },
+  });
+  const sidebar = await screen.findByRole("navigation", { name: "Navigasi umum" });
+  await user.click(within(sidebar).getByRole("button", { name: "Keluar" }));
+  const dialog = screen.getByRole("dialog", { name: "Keluar dari PRISM?" });
+  await user.click(within(dialog).getByRole("button", { name: "Keluar" }));
+
+  expect(within(dialog).getByRole("button", { name: "Keluar" })).toBeDisabled();
+  expect(within(dialog).getByRole("button", { name: "Tetap di PRISM" })).toBeDisabled();
+  await user.keyboard("{Escape}");
+  expect(screen.getByRole("dialog", { name: "Keluar dari PRISM?" })).toBeInTheDocument();
+  expect(path()).toBe("/bantuan");
+
+  await act(async () => answer());
+  await signInPage();
+  expect(path()).toBe("/masuk");
 });
 
 it("stays in PRISM when the Evaluator changes their mind", async () => {

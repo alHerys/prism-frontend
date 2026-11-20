@@ -127,7 +127,12 @@ test("Masuk comes back to the address opened before, but only inside PRISM", asy
   await expect(workspace(page)).toBeVisible();
 
   await signOut(page);
-  for (const outside of ["//contoh.test/masuk", "https://contoh.test/", "/\\contoh.test"]) {
+  for (const outside of [
+    "//contoh.test/masuk",
+    "https://contoh.test/",
+    "/\\contoh.test",
+    "/\t/contoh.test",
+  ]) {
     await openMasuk(page, `/masuk?ke=${encodeURIComponent(outside)}`);
     await signInOnMasuk(page, "sari@contoh.test");
     await expect(page, outside).toHaveURL("/");

@@ -1,4 +1,5 @@
 import * as Dialog from "@radix-ui/react-dialog";
+import { CircleNotchIcon } from "@phosphor-icons/react/dist/csr/CircleNotch";
 import type { RefObject } from "react";
 export function ShellLogoutDialog({
   logoutOpen,
@@ -7,6 +8,7 @@ export function ShellLogoutDialog({
   onOpenAutoFocus,
   onCloseAutoFocus,
   onConfirm,
+  leaving,
 }: {
   logoutOpen: boolean;
   setLogoutOpen: (open: boolean) => void;
@@ -14,9 +16,11 @@ export function ShellLogoutDialog({
   onOpenAutoFocus: (event: Event) => void;
   onCloseAutoFocus: (event: Event) => void;
   onConfirm: () => void;
+  /** Keluar was confirmed and its answer is awaited; the page stays covered until Masuk opens. */
+  leaving: boolean;
 }) {
   return (
-    <Dialog.Root open={logoutOpen} onOpenChange={setLogoutOpen}>
+    <Dialog.Root open={logoutOpen} onOpenChange={(open) => leaving || setLogoutOpen(open)}>
       <Dialog.Portal>
         <Dialog.Overlay className="modal-overlay" />
         <Dialog.Content
@@ -29,10 +33,23 @@ export function ShellLogoutDialog({
             <h2>Keluar dari PRISM?</h2>
           </Dialog.Title>
           <div className="modal-actions">
-            <button ref={logoutCancel} className="btn" onClick={() => setLogoutOpen(false)}>
+            <button
+              ref={logoutCancel}
+              className="btn"
+              disabled={leaving}
+              onClick={() => setLogoutOpen(false)}
+            >
               Tetap di PRISM
             </button>
-            <button className="btn logout-confirm" onClick={onConfirm}>
+            <button
+              className="btn logout-confirm"
+              aria-busy={leaving}
+              disabled={leaving}
+              onClick={onConfirm}
+            >
+              {leaving && (
+                <CircleNotchIcon className="loading-indicator" size={18} aria-hidden="true" />
+              )}
               Keluar
             </button>
           </div>
