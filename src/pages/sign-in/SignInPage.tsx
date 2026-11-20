@@ -4,7 +4,6 @@ import type { FormEvent } from "react";
 import { Navigate, useSearchParams } from "react-router";
 import type { SignInResult } from "../../shared/kernel/session";
 import { Field } from "../../shared/ui/field";
-import { LoadingState } from "../../shared/ui/loading-state";
 import { PasswordInput } from "../../shared/ui/password-input";
 import { signInErrorMessage, useSession } from "../../shared/ui/session";
 import { returnPath } from "./return-path";
@@ -26,12 +25,7 @@ export default function SignInPage() {
   const identifierInput = useRef<HTMLInputElement>(null);
   const passwordInput = useRef<HTMLInputElement>(null);
 
-  if (session.status === "checking")
-    return (
-      <div className="page">
-        <LoadingState label="Menyiapkan ruang kerja" />
-      </div>
-    );
+  if (session.status === "checking") return null;
   if (session.status === "signed-in") return <Navigate to={returnPath(params.get("ke"))} replace />;
 
   async function submit(event: FormEvent) {

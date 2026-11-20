@@ -1,4 +1,4 @@
-import { act, screen, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { createLocalRuntime } from "../../infrastructure/local/runtime";
 import type { SessionEndReason, SessionPort } from "../../shared/kernel/session";
@@ -290,7 +290,7 @@ it("stays signed out when the Akun is deactivated before the session check answe
       current: () => new Promise((resolve) => (answer = () => resolve(port.current()))),
     }),
   });
-  await screen.findByText("Menyiapkan ruang kerja");
+  await waitFor(() => expect(answer).toBeDefined());
   await end("ACCOUNT_INACTIVE");
   await act(async () => answer());
   expect(await screen.findByRole("heading", { name: "Masuk ke PRISM" })).toBeInTheDocument();

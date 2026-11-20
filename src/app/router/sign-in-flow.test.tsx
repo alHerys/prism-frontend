@@ -1,4 +1,4 @@
-import { act, screen, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { createLocalRuntime } from "../../infrastructure/local/runtime";
 import { createMockSession } from "../../infrastructure/local/session/mock-session";
@@ -37,7 +37,7 @@ const submit = () => screen.getByRole("button", { name: "Masuk" });
 
 const signIn = signInOnMasuk;
 
-it("shows Menyiapkan ruang kerja while the session is checked", async () => {
+it("shows no loading text while the session is checked", async () => {
   let answer!: (value: { status: "SIGNED_OUT" }) => void;
   const session: SessionPort = {
     current: () => new Promise((resolve) => (answer = resolve)),
@@ -47,7 +47,8 @@ it("shows Menyiapkan ruang kerja while the session is checked", async () => {
     onSessionEnd: () => () => {},
   };
   openPrism(["/pengadaan"], { session });
-  expect(await screen.findByText("Menyiapkan ruang kerja")).toBeInTheDocument();
+  await waitFor(() => expect(answer).toBeDefined());
+  expect(screen.queryByText("Menyiapkan ruang kerja")).toBeNull();
   expect(screen.queryByRole("heading", { name: "Masuk ke PRISM" })).toBeNull();
   await act(async () => answer({ status: "SIGNED_OUT" }));
   await signInPage();
@@ -279,4 +280,11 @@ it("lets the Evaluator try again when the answer cannot be read", async () => {
     "PRISM tidak bisa dihubungi. Periksa koneksi, lalu coba lagi.",
   );
   expect(submit()).toBeEnabled();
+});
+
+it("answers the session check from the tab without waiting", async () => {
+  const session = createMockSession({ storage: () => window.sessionStorage });
+  const started = performance.now();
+  await session.current();
+  expect(performance.now() - started).toBeLessThan(100);
 });
