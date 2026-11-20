@@ -47,11 +47,23 @@ function CompositionPie({ label, rows }: { label: string; rows: ResultRow[] }) {
 }
 
 /** Ratios describe the whole saved result, including every classified item. */
-export function PriceOverview({ rows, actions }: { rows: ResultRow[]; actions?: ReactNode }) {
+export function PriceOverview({
+  rows,
+  actions,
+  byline,
+}: {
+  rows: ResultRow[];
+  actions?: ReactNode;
+  /** Who calculated the result and when. */
+  byline?: ReactNode;
+}) {
   return (
     <section className="panel price-overview" aria-label="Overview Harga Timpang">
       <div className="panel-header">
-        <h2>Overview</h2>
+        <div>
+          <h2>Overview</h2>
+          {byline}
+        </div>
         {actions}
       </div>
       <div className="price-overview-grid">

@@ -37,13 +37,7 @@ describe("browser workspace preference storage", () => {
     expect(accesses).toBe(0);
     expect(storage.load()).toBeNull();
     const preferences = defaultWorkspacePreferences();
-    preferences.profile = {
-      name: "Rina Evaluator",
-      email: "rina@example.test",
-      role: "Evaluator",
-      bio: "Profil lokal",
-      timeZone: "Europe/London",
-    };
+    preferences.profile = { timeZone: "Europe/London" };
     preferences.notifications.export = false;
     storage.save(preferences);
     expect(memory.length).toBe(1);
@@ -53,17 +47,38 @@ describe("browser workspace preference storage", () => {
     expect(accesses).toBe(3);
   });
 
+  it("reads older device data with a local name, role and bio and keeps only the time zone", () => {
+    const memory = new MemoryStorage();
+    const notifications = { procurement: false, evaluation: true, export: true, publication: true };
+    const raw = JSON.stringify({
+      version: 1,
+      preferences: {
+        profile: {
+          name: "Dewi Anggraini",
+          email: "dewi@contoh.test",
+          role: "Evaluator",
+          bio: "Profil lama",
+          timeZone: "Africa/Lagos",
+        },
+        notifications,
+      },
+    });
+    memory.setItem(key, raw);
+    const storage = createBrowserPreferencesStorage(() => memory);
+
+    const loaded = storage.load();
+
+    expect(loaded).toEqual({ profile: { timeZone: "Africa/Lagos" }, notifications });
+    expect(memory.getItem(key)).toBe(raw);
+    storage.save(loaded!);
+    expect(memory.getItem(key)).not.toMatch(/Dewi|dewi@|Evaluator|Profil lama/);
+  });
+
   it.each(["forest", "ocean", "plum", "ember", "unsupported", 7])(
-    "reads older device data still holding the colour value %s with profile and notifications intact",
+    "reads older device data still holding the colour value %s with time zone and notifications intact",
     (accent) => {
       const memory = new MemoryStorage();
-      const profile = {
-        name: "Rina Evaluator",
-        email: "rina@example.test",
-        role: "Evaluator",
-        bio: "Profil lokal",
-        timeZone: "Europe/London",
-      };
+      const profile = { timeZone: "Europe/London" };
       const notifications = {
         procurement: false,
         evaluation: true,

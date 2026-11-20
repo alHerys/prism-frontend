@@ -256,6 +256,7 @@ export function activityRows(state: ProcurementData, limit: number): ActivityRow
       procurement: procurement
         ? { name: procurement.name, functionName: procurement.functionName }
         : undefined,
+      actor: event.actor?.name,
       to: procurement ? `/pengadaan/${procurement.id}?tab=riwayat` : "/riwayat",
     };
   });

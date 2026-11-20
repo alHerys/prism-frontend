@@ -1,5 +1,5 @@
 import { selectPriceVendor } from "./helpers/price-vendor";
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./helpers/session";
 import type { Page, TestInfo } from "@playwright/test";
 import ExcelJS from "exceljs";
 import path from "node:path";
@@ -474,4 +474,53 @@ test("the whole application renders in the self-hosted Inter font", async ({ pag
   }
   expect(fontRequests.some((url) => url.endsWith("/fonts/InterVariable.woff2"))).toBe(true);
   expect(fontRequests.filter((url) => /jakarta/i.test(url))).toEqual([]);
+});
+
+test("each Aktivitas shows the Akun that did it, and another Akun records another name", async ({
+  page,
+}) => {
+  const create = async (name: string) => {
+    await page.getByRole("link", { name: "Semua pengadaan", exact: true }).click();
+    await click(page, "Tambah pengadaan");
+    await page.getByLabel("Nama pengadaan", { exact: true }).fill(name);
+    await page.getByLabel("Nomor pengadaan", { exact: true }).fill(name.toUpperCase());
+    await fillProcurementKind(page);
+    await click(page, "Buat pengadaan");
+    await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+    await page.getByRole("link", { name: "Semua pengadaan", exact: true }).click();
+  };
+  /** The "Oleh" cell of the Riwayat row for an Aktivitas. */
+  const by = (summary: string) => {
+    const table = page.getByRole("table", { name: "Aktivitas", exact: true });
+    return table
+      .getByRole("row")
+      .filter({ has: page.getByRole("cell", { name: summary, exact: true }) })
+      .getByRole("cell")
+      .nth(2);
+  };
+  await page.goto("/");
+  await create("Pelaku Dewi");
+  await page.getByRole("link", { name: "Riwayat & Statistik", exact: true }).click();
+  await expect(page.getByRole("columnheader", { name: "Oleh", exact: true })).toBeVisible();
+  await expect(by("Pengadaan Pelaku Dewi dibuat")).toHaveText("Dewi Anggraini");
+  await page.getByRole("link", { name: "Dashboard", exact: true }).click();
+  await expect(
+    page.getByRole("region", { name: "Aktivitas", exact: true }).getByRole("listitem").first(),
+  ).toContainText("Dewi Anggraini");
+
+  await page
+    .getByRole("navigation", { name: "Navigasi umum" })
+    .getByRole("button", { name: "Keluar", exact: true })
+    .click();
+  await page
+    .getByRole("dialog", { name: "Keluar dari PRISM?" })
+    .getByRole("button", { name: "Keluar", exact: true })
+    .click();
+  await page.getByLabel("Email atau username").fill("bayu@contoh.test");
+  await page.getByLabel("Password", { exact: true }).fill("Bayu-Prism-26");
+  await click(page, "Masuk");
+  await create("Pelaku Bayu");
+  await page.getByRole("link", { name: "Riwayat & Statistik", exact: true }).click();
+  await expect(by("Pengadaan Pelaku Bayu dibuat")).toHaveText("Bayu Pratama");
+  await expect(by("Pengadaan Pelaku Dewi dibuat")).toHaveText("Dewi Anggraini");
 });

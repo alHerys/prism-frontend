@@ -128,6 +128,7 @@ export function HistoryActivity({
             <tr>
               <th scope="col">Waktu</th>
               <th scope="col">Aktivitas</th>
+              <th scope="col">Oleh</th>
               <th scope="col">Jenis</th>
               <th scope="col">Pengadaan</th>
               <th scope="col">Modul</th>
@@ -139,7 +140,7 @@ export function HistoryActivity({
                 <td className="history-nowrap">
                   <time dateTime={event.createdAt}>{time(event.createdAt)}</time>
                 </td>
-                <td>
+                <td className="history-event-cell">
                   <span className="history-event">
                     <span className="history-event-icon">
                       <ActivityIcon event={event} size={16} />
@@ -147,6 +148,7 @@ export function HistoryActivity({
                     <span>{event.summary}</span>
                   </span>
                 </td>
+                <td className="history-nowrap">{event.actor?.name ?? "—"}</td>
                 <td className="history-nowrap">{activityTypeLabel(event.type)}</td>
                 <td>
                   {event.procurementId && known.has(event.procurementId) ? (

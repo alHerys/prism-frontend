@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./helpers/session";
 import { JETTY, PIPELINE, reviewPath } from "./helpers/synthetic";
 
 test("edge toggle and organization footer remain reachable at breakpoint and short-height boundaries", async ({

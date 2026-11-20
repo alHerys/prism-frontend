@@ -16,10 +16,12 @@ import { seedPertamina } from "./seed";
 import { currentResultStore } from "./result-store";
 import { copy } from "../../shared/kernel/validation";
 import { addVendor } from "../local/procurement/procurement";
+import type { SignedInAccount } from "../../shared/kernel/actor";
 
 export function createPertaminaRuntime(
   catalog: PertaminaCatalog,
   sheets: { oe: SpreadsheetSheet; offer: SpreadsheetSheet },
+  signedInAccount?: SignedInAccount,
 ) {
   let evaluations!: EvaluationCoordinator;
   const configure: NonNullable<Parameters<typeof createLocalRuntime>[3]> = (base, store) => {
@@ -57,7 +59,7 @@ export function createPertaminaRuntime(
       },
     };
   };
-  const runtime = createLocalRuntime(false, false, undefined, configure);
+  const runtime = createLocalRuntime(false, false, undefined, configure, signedInAccount);
   return withCurrentResults(runtime, evaluations);
 }
 
@@ -89,7 +91,7 @@ function withCurrentResults(
   };
 }
 
-export async function loadPertaminaRuntime() {
+export async function loadPertaminaRuntime(signedInAccount?: SignedInAccount) {
   const response = await fetch("/_pertamina/catalog.json", { cache: "no-store" });
   if (!response.ok) throw new Error("Data pengadaan belum dapat dimuat. Coba muat ulang halaman.");
   const catalog = validateCatalog(await response.json());
@@ -111,5 +113,5 @@ export async function loadPertaminaRuntime() {
     return sheets[0];
   };
   const [oe, offer] = await Promise.all([read("OE"), read("OFFER")]);
-  return createPertaminaRuntime(catalog, { oe, offer });
+  return createPertaminaRuntime(catalog, { oe, offer }, signedInAccount);
 }

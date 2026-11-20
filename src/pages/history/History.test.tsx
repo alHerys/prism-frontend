@@ -47,9 +47,16 @@ describe("Riwayat & Statistik", () => {
       within(screen.getByRole("table", { name: "Aktivitas" }))
         .getAllByRole("columnheader")
         .map((cell) => cell.textContent),
-    ).toEqual(["Waktu", "Aktivitas", "Jenis", "Pengadaan", "Modul"]);
+    ).toEqual(["Waktu", "Aktivitas", "Oleh", "Jenis", "Pengadaan", "Modul"]);
     expect(Number(figure("Aktivitas"))).toBe(count());
     expect(rows()).toHaveLength(11);
+    expect(
+      new Set(
+        rows()
+          .slice(1)
+          .map((row) => within(row).getAllByRole("cell")[2].textContent),
+      ),
+    ).toEqual(new Set(["Dewi Anggraini", "Bayu Pratama", "Sari Kusuma"]));
     expect(screen.getByRole("textbox", { name: "Cari aktivitas" })).toHaveAttribute(
       "data-workspace-search",
     );

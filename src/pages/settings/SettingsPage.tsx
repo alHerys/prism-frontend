@@ -3,9 +3,13 @@ import { Bell } from "@phosphor-icons/react/dist/csr/Bell";
 import { Users } from "@phosphor-icons/react/dist/csr/Users";
 import { useState, useSyncExternalStore } from "react";
 import type { FormEvent } from "react";
-import type { WorkspaceProfile } from "../../shared/kernel/workspace-preferences";
+import type {
+  WorkspaceProfile,
+  WorkspaceTimeZone,
+} from "../../shared/kernel/workspace-preferences";
 import { Modal } from "../../shared/ui/modal";
 import { useWorkspacePreferences } from "../../shared/ui/workspace-preferences";
+import { useSession } from "../../shared/ui/session";
 import "./settings.css";
 import { NotificationSettings } from "./NotificationSettings";
 import { ProfileSettings } from "./ProfileSettings";
@@ -25,46 +29,28 @@ export default function SettingsPage() {
   const { preferences, persistence, storageIssue, saveProfile, setNotification } =
     useWorkspacePreferences();
   const [tab, setTab] = useState("profile");
+  const { account } = useSession();
   const [draft, setDraft] = useState<WorkspaceProfile>(() => ({ ...preferences.profile }));
-  const [nameError, setNameError] = useState("");
   const [saved, setSaved] = useState(false);
   const narrow = useSyncExternalStore(
     subscribeLayout,
     () => window.matchMedia("(max-width: 1023px)").matches,
     () => false,
   );
-  const dirty = Object.keys(draft).some(
-    (key) =>
-      draft[key as keyof WorkspaceProfile] !== preferences.profile[key as keyof WorkspaceProfile],
-  );
+  const dirty = draft.timeZone !== preferences.profile.timeZone;
   const blocker = useUnsavedProfile(dirty);
 
-  function change(field: keyof WorkspaceProfile, value: string) {
-    setDraft((current) => ({ ...current, [field]: value }));
+  function changeTimeZone(timeZone: WorkspaceTimeZone) {
+    setDraft({ timeZone });
     setSaved(false);
-    if (field === "name") setNameError("");
   }
   function discard() {
     setDraft({ ...preferences.profile });
-    setNameError("");
     setSaved(false);
   }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!draft.name.trim()) {
-      setNameError("Masukkan nama lengkap Anda.");
-      event.currentTarget.querySelector<HTMLInputElement>("#profile-name")?.focus();
-      return;
-    }
-    const profile = {
-      ...draft,
-      name: draft.name.trim(),
-      email: draft.email.trim(),
-      role: draft.role.trim(),
-      bio: draft.bio.trim(),
-    };
-    saveProfile(profile);
-    setDraft(profile);
+    saveProfile(draft);
     setSaved(true);
   }
 
@@ -106,10 +92,11 @@ export default function SettingsPage() {
         <div className="settings-content">
           <Tabs.Content value="profile" className="settings-tab-content">
             <ProfileSettings
+              // The guard renders Pengaturan only with a signed in Akun.
+              account={account ?? { name: "", email: null, username: null }}
               draft={draft}
-              change={change}
+              changeTimeZone={changeTimeZone}
               dirty={dirty}
-              nameError={nameError}
               submit={submit}
               discard={discard}
             />

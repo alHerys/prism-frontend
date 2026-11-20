@@ -18,9 +18,9 @@ import { useLocation } from "react-router";
 import { Hint } from "../../shared/ui/hint";
 import { AppRoutes } from "../router/AppRoutes";
 import { isSecondLevelRoute } from "../router/navigation-level";
-import { useWorkspacePreferences } from "../../shared/ui/workspace-preferences";
 import { useHelpSearch } from "../../shared/ui/help-search";
-import { useToast } from "../../shared/ui/toast-provider";
+import { useSession } from "../../shared/ui/session";
+import { initials } from "../../shared/formatting/initials";
 import { useWorkspaceShortcuts } from "./useWorkspaceShortcuts";
 
 const descriptions: Record<string, string> = {
@@ -38,9 +38,9 @@ export function AppShell() {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
-  const { preferences } = useWorkspacePreferences();
+  const [leaving, setLeaving] = useState(false);
   const helpSearch = useHelpSearch();
-  const toast = useToast();
+  const session = useSession();
   const searchInput = useRef<HTMLInputElement>(null);
   const mobileMenu = useRef<HTMLButtonElement>(null);
   const logoutOpener = useRef<HTMLElement | null>(null);
@@ -65,14 +65,8 @@ export function AppShell() {
     setLogoutOpen(true);
   };
   const isHelp = location.pathname === "/bantuan";
-  const initials =
-    preferences.profile.name
-      .trim()
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((part) => part[0])
-      .join("")
-      .toLocaleUpperCase("id-ID") || "PR";
+  // The guard renders the shell only with a signed in Akun.
+  const name = session.account?.name ?? "";
   return (
     <div className={`app ${!narrow && collapsed ? "nav-collapsed" : ""}`}>
       <a className="skip-link" href="#main-content">
@@ -154,8 +148,8 @@ export function AppShell() {
             query={helpSearch.query}
             onQueryChange={helpSearch.setQuery}
             searchInput={searchInput}
-            initials={initials}
-            profile={preferences.profile}
+            initials={initials(name)}
+            name={name}
           />
         </header>
         <section className="shell-surface">
@@ -178,9 +172,12 @@ export function AppShell() {
           (logoutOpener.current?.isConnected ? logoutOpener.current : mobileMenu.current)?.focus();
         }}
         onConfirm={() => {
-          setLogoutOpen(false);
-          toast("Fitur keluar belum tersedia. Anda tetap berada di PRISM.");
+          // The dialog stays over the page until the guard replaces it with Masuk, so nothing is
+          // done without an Akun and Back opens no work page.
+          setLeaving(true);
+          void session.signOut();
         }}
+        leaving={leaving}
       />
     </div>
   );

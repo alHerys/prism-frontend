@@ -92,6 +92,7 @@ function hasilEvaluasi(overrides: Partial<Snapshot> = {}, evaluated: Offer[] = o
     id: "result-1",
     procurementId: "proc",
     module: "HEA",
+    actor: null,
     createdAt: "2026-11-14T02:40:00.000Z",
     status: "COMPLETE",
     rows: evaluated.map((offer): ResultRow => ({
@@ -1445,7 +1446,9 @@ describe("Skenario Tersimpan", () => {
   /** One session: Skenario Tersimpan in memory, saved one minute apart. */
   function session() {
     let minute = 0;
-    const scenarios = createSessionScenarios(() => new Date(Date.UTC(2026, 10, 15, 3, minute++)));
+    const scenarios = createSessionScenarios({
+      now: () => new Date(Date.UTC(2026, 10, 15, 3, minute++)),
+    });
     const unused = () => Promise.reject(new Error("Tidak dipakai di tes ini"));
     const hea = createHEAUseCases(
       { setPreferences: unused, confirmPreferences: unused, evaluateHEA: unused },

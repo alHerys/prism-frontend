@@ -74,16 +74,7 @@ export function WorkspacePreferencesProvider({
       value={{
         ...state,
         saveProfile(profile) {
-          commit({
-            ...current.current,
-            profile: {
-              ...profile,
-              name: profile.name.trim(),
-              email: profile.email.trim(),
-              role: profile.role.trim(),
-              bio: profile.bio.trim(),
-            },
-          });
+          commit({ ...current.current, profile: { timeZone: profile.timeZone } });
         },
         setNotification(category, enabled) {
           commit({

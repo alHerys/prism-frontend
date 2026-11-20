@@ -45,6 +45,7 @@ export function priceData(): {
     vendorName: `Supplier ${offer.vendorId!.toUpperCase()}`,
     procurementId: "p",
     module: "PRICE_DEVIATION",
+    actor: null,
     status: "COMPLETE",
     policy: "",
     excluded: [],

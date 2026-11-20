@@ -72,6 +72,7 @@ export function ScenarioMatch({
         </strong>
       </Link>
       <small>
+        {scenario.actor && <>{scenario.actor.name} · </>}
         {when.date}, {when.time} · Peringkat 1: {leaders.join(", ")}
       </small>
       {scenario.note && (

@@ -108,6 +108,7 @@ function MoreMenu({
                   >
                     <strong>{scenario.name}</strong>
                     <span className="what-if-scenario-when">
+                      {scenario.actor && <>{scenario.actor.name} · </>}
                       {when.date}, {when.time}
                     </span>
                     {scenario.note && (

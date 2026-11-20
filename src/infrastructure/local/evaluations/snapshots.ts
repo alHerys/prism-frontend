@@ -2,7 +2,7 @@ import { resolvePriceSnapshotScope } from "../../../modules/price-deviation/appl
 import type { Snapshot } from "../../../modules/evaluations/domain/models";
 import type { LocalStore } from "../state/store";
 import { DomainError, copy } from "../../../shared/kernel/validation";
-export function snapshot(store: LocalStore, input: Omit<Snapshot, "id" | "createdAt">) {
+export function snapshot(store: LocalStore, input: Omit<Snapshot, "id" | "createdAt" | "actor">) {
   if (
     input.module === "PRICE_DEVIATION" &&
     (!input.vendorId || !input.vendorName || !resolvePriceSnapshotScope(input, store.state.vendors))
@@ -15,6 +15,7 @@ export function snapshot(store: LocalStore, input: Omit<Snapshot, "id" | "create
     ...copy(input),
     id: store.id("result"),
     createdAt: new Date().toISOString(),
+    actor: store.actor(),
   };
   store.state.snapshots.unshift(s);
   store.event({

@@ -75,6 +75,7 @@
 .table-sort:focus-visible,
 .table-open:focus-visible,
 .inline-link:focus-visible,
+.password-toggle:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
@@ -725,6 +726,18 @@ input[type="radio"] {
   line-height: var(--prism-text-body-line);
 }
 
+/* Why signing in failed, on Masuk and in "Sesi berakhir". */
+.sign-in-error,
+.modal p.sign-in-error {
+  margin: 0 0 16px;
+  padding: 8px 12px;
+  border-radius: var(--prism-radius-control);
+  background: var(--prism-color-error-soft);
+  color: var(--prism-color-error);
+  font-size: var(--prism-text-body-size);
+  line-height: var(--prism-text-body-line);
+}
+
 .modal-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1043,4 +1056,36 @@ input[type="radio"] {
 .icon-button:hover {
   background: var(--prism-color-selected);
   color: var(--prism-color-brand);
+}
+
+.password-input {
+  position: relative;
+  display: flex;
+}
+
+.password-input input {
+  flex: 1;
+  min-width: 0;
+  padding-right: 44px;
+}
+
+.password-toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--prism-radius-control);
+  background: transparent;
+  color: var(--prism-color-muted);
+  cursor: pointer;
+}
+
+.password-toggle:hover {
+  color: var(--prism-color-ink);
 }

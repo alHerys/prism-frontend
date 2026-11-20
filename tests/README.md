@@ -279,3 +279,30 @@ kontrak dan format rupiahnya. Referensi internal hanya dibaca melalui
 menyalin isinya. Penawaran sintetis dibuat oleh `npm run fixtures:synthetic` dari modul
 data sintetis yang sama dengan OE, bukan dari sumber Pertamina. Tidak ada persistensi atau
 perhitungan ulang otomatis.
+
+## Masuk dan Akun
+
+`npm run test:auth` memakai Chrome pada 1366×768 dan 390×844 tanpa helper masuk: setiap tes masuk
+lewat halaman Masuk dengan Akun contoh dari README. Data tim hidup di memori tab, jadi tes yang
+perlu berpindah halaman tanpa kehilangan data memakai `openInApp` dari `tests/helpers/session.ts`
+alih-alih memuat ulang.
+
+- `auth-sign-in-page.spec.ts`: kartu Masuk di atas foto gedung, empat logo dengan teks
+  alternatif dalam satu baris di bawah form, satu tombol utama, isi yang utuh saat teks 200%, dan
+  cincin fokus berurutan dari kolom pertama. Golden `masuk-desktop.png` hanya untuk desktop; buat
+  baseline lokal dengan `npm run test:auth -- --project auth-desktop --update-snapshots`.
+- `auth-sign-in.spec.ts`: masuk dengan email (huruf besar dan spasi diabaikan) dan dengan
+  username Admin PRISM, Profil Admin dengan Username, sesi yang bertahan setelah muat ulang tetapi
+  tidak di tab baru, setiap pesan error termasuk jawaban lambat yang menahan tombol, Lupa
+  password, `?ke=` yang kembali ke alamat tadi dan menolak alamat di luar PRISM, Keluar dengan
+  "Tetap di PRISM" lalu tombol kembali yang tidak membuka halaman kerja, dan Akun
+  `dinonaktifkan@` yang dibawa ke Masuk dengan pesan nonaktif setelah satu menit.
+- `auth-session-end.spec.ts`: dialog "Sesi berakhir" untuk `sesi-singkat@` di atas form "Tambah
+  pengadaan" yang berisi dan di Detail Pengadaan: identitas terkunci, Esc dan klik di luar tidak
+  menutupnya, fokus tetap di dalam, password salah, masuk ulang yang mempertahankan isi form, dan
+  Keluar ke Masuk. Di ponsel dialog juga menutupi drawer navigasi yang terbuka.
+- `auth-actor.spec.ts`: Dewi menghitung HEA dan menyimpan Skenario, lalu Bayu menghitung lagi.
+  "Dihitung oleh", kolom "Oleh" di Riwayat, Aktivitas Dashboard, dan "Disimpan oleh" memuat nama
+  yang benar; hasil Harga Timpang contoh memuat nama Akun contoh.
+
+Tes jeda satu menit memakai jam halaman Playwright. Tidak ada golden selain halaman Masuk desktop.

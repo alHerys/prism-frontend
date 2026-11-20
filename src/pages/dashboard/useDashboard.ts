@@ -4,6 +4,7 @@ import { useProcurementData } from "../../modules/procurement/presentation/bindi
 import { useDriveBatchData } from "../../modules/documents/presentation/binding";
 import { driveDrafts } from "../../modules/documents/application/queries";
 import { useWorkspacePreferences } from "../../shared/ui/workspace-preferences";
+import { useSession } from "../../shared/ui/session";
 import { dateTimeParts } from "../../shared/formatting/display";
 import {
   activityRows,
@@ -30,7 +31,7 @@ export function useDashboard(): DashboardModel {
   const drafts = driveDrafts(useDriveBatchData());
   const { preferences } = useWorkspacePreferences();
   const { timeZone } = preferences.profile;
-  const firstName = preferences.profile.name.trim().split(/\s+/)[0];
+  const firstName = useSession().account?.name.trim().split(/\s+/)[0];
   const now = useNow();
   const documents = documentSummary(state.documents);
   return {

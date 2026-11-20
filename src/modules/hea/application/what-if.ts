@@ -1,3 +1,4 @@
+import type { Actor } from "../../../shared/kernel/actor";
 import type { HEACalculator } from "./calculation";
 import type { A5Values } from "../../documents/domain/models";
 import type { ResultRow, Snapshot } from "../../evaluations/domain/models";
@@ -135,6 +136,8 @@ export interface SavedScenario {
   /** Empty when no Catatan was given. */
   note: string;
   savedAt: string;
+  /** Who saved it; `null` only where no Akun was signed in, such as a test runtime. */
+  actor: Actor | null;
   /**
    * The simulation as saved: the identity and results of its Titik Awal, Preferensi and ambang,
    * the Form A5 tables, each cell edit and the simulated results.
@@ -144,8 +147,11 @@ export interface SavedScenario {
   targets: Readonly<Record<string, readonly HargaTarget[]>>;
 }
 
-/** What a Skenario Tersimpan holds before the store gives it an id and the time it was saved. */
-export type SavedScenarioDraft = Omit<SavedScenario, "id" | "savedAt">;
+/**
+ * What a Skenario Tersimpan holds before the store gives it an id, the time it was saved and the
+ * Akun that saved it.
+ */
+export type SavedScenarioDraft = Omit<SavedScenario, "id" | "savedAt" | "actor">;
 
 /** A Skenario Tersimpan as the What-if page and list show it. */
 export interface ScenarioListing {

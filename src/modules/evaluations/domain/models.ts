@@ -1,3 +1,5 @@
+import type { Actor } from "../../../shared/kernel/actor";
+
 export type Module = "HEA" | "PRICE_DEVIATION" | "BANK" | "PROCUREMENT";
 
 export interface ResultRow {
@@ -67,6 +69,8 @@ export interface Snapshot {
   excluded: string[];
   inputs: unknown;
   policy: string;
+  /** Who calculated it; `null` only where no Akun was signed in, such as a test runtime. */
+  actor: Actor | null;
 }
 
 export interface Activity {
@@ -77,4 +81,6 @@ export interface Activity {
   type: string;
   summary: string;
   snapshotId?: string;
+  /** Who did it; `null` only where no Akun was signed in, such as a test runtime. */
+  actor: Actor | null;
 }

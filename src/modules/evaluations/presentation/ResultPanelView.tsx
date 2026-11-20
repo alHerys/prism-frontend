@@ -4,6 +4,7 @@ import { PriceOverview } from "./PriceOverview";
 import { PriceTree } from "./PriceTree";
 import { HEALeaderboard } from "./HEALeaderboard";
 import { HEAReportDialog } from "./HEAReportDialog";
+import { ResultByline } from "./ResultByline";
 import "../../../shared/styles/focus.css";
 import "../../../shared/styles/evaluation.css";
 import type { ResultPanelModel } from "./view-models";
@@ -26,7 +27,11 @@ export function ResultPanelView({
   if (s.module === "PRICE_DEVIATION") {
     return (
       <>
-        <PriceOverview rows={s.rows} actions={exportButton} />
+        <PriceOverview
+          rows={s.rows}
+          actions={exportButton}
+          byline={<ResultByline snapshot={s} />}
+        />
         <PriceTree rows={s.rows} />
       </>
     );
@@ -36,6 +41,7 @@ export function ResultPanelView({
       <div className="panel-header">
         <div>
           <h2>Leaderboard HEA</h2>
+          <ResultByline snapshot={s} />
         </div>
         <div className="evaluation-result-header">
           {exportButton}
