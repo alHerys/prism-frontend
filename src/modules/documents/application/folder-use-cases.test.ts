@@ -549,6 +549,19 @@ describe("taking the files of a Folder Pengadaan", () => {
     expect(s.state()).toBeUndefined();
   });
 
+  it("leaves the folder's OE out when the Pengadaan already has one", async () => {
+    const s = setup();
+    await previewOf(s, [oe("oe-1"), formA5("a5-arus", "PT Arus Contoh")]);
+    const taking = s.commands.take("proc", "oe-1", true);
+    await vi.waitFor(() => expect(s.takes).toHaveLength(1));
+    expect(s.takes[0].request).toEqual({ checkId: "check-1", oeFileId: null });
+    s.takes[0].resolve({ batchId: "batch-1" });
+    expect(await taking).toBe("batch-1");
+    const [batch] = s.batches.getSnapshot().batches;
+    expect(batch.items.map((item) => [item.kind, item.id])).toEqual([["FORM_A5", "a5-arus"]]);
+    expect(s.linked()?.taken).toEqual(["a5-arus"]);
+  });
+
   it("keeps nothing when the pengambilan fails, and takes again on Coba lagi", async () => {
     const s = setup();
     const files = [oe("oe-1"), formA5("a5-arus", "PT Arus Contoh"), offer("rp-arus", "PT Arus")];

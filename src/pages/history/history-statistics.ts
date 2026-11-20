@@ -12,11 +12,19 @@ const addDay = (day: string, step: number) => {
   return date.toISOString().slice(0, 10);
 };
 
-/** Activity per day over `length` days ending on `end`, quiet days counted as zero. */
-export function lastDays(dates: readonly string[], end: string, length = 14): DayCount[] {
+/**
+ * Activity per day over `length` days ending on `end`, quiet days counted as zero. Days follow
+ * `timeZone`, the zone of the Profil, like the times shown beside them.
+ */
+export function lastDays(
+  dates: readonly string[],
+  end: string,
+  length = 14,
+  timeZone?: string,
+): DayCount[] {
   const counts = new Map<string, number>();
   for (const date of dates) {
-    const day = localDay(date);
+    const day = localDay(date, timeZone);
     counts.set(day, (counts.get(day) ?? 0) + 1);
   }
   return Array.from({ length }, (_, index) => {

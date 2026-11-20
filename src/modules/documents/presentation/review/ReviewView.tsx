@@ -205,6 +205,7 @@ export function ReviewView({
           blocker={blocker}
           leavePage={leavePage}
           save={save}
+          failure={failure}
         />
       )}
     </div>

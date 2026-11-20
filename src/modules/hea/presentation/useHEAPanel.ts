@@ -55,6 +55,8 @@ export function useHEAPanel({ procurement: p }: { procurement: Procurement }): H
     usesCurrentPreferences(snapshot, p)
       ? snapshot
       : undefined;
+  const whatIfStart = service.whatIf.entries([p], state.snapshots)[0];
+  const canOpenWhatIf = !!chosen && whatIfStart?.titikAwal?.id === chosen.id;
   async function evaluate() {
     if (running.current || !prefsComplete) return;
     running.current = true;
@@ -92,6 +94,7 @@ export function useHEAPanel({ procurement: p }: { procurement: Procurement }): H
     busy,
     prefsComplete,
     chosen,
+    canOpenWhatIf,
     evaluate,
   };
 }

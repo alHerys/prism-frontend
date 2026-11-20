@@ -42,17 +42,21 @@ export interface FolderPreview {
   missing: number;
   /** Only after "Periksa lagi": the Pengadaan already has an OE. */
   oeInProcurement?: boolean;
+  /** The folder has an OE, but the Pengadaan already has one: the folder's is shown, not taken. */
+  oeKept: boolean;
 }
 
 /**
  * Arranges a checked folder for the preview. `oeFileId` is the OE the Evaluator chose when the
  * folder holds more than one; without a valid choice the first OE is used. After "Periksa lagi",
- * `inProcurement` holds what the Pengadaan already has.
+ * `inProcurement` holds what the Pengadaan already has. A Pengadaan that has an OE keeps it
+ * (DEC-025): the folder's OE is not taken, and "Ganti OE" stays the way to replace it.
  */
 export function folderPreview(
   files: readonly FolderFile[],
   oeFileId: string | null = null,
   inProcurement?: ProcurementDocuments,
+  procurementHasOE = inProcurement?.oe ?? false,
 ): FolderPreview {
   const oeOptions: FolderFile[] = [];
   const vendors = new Map<string, FolderPreviewVendor>();
@@ -78,6 +82,7 @@ export function folderPreview(
     }
   }
   const oe = oeOptions.find((entry) => entry.id === oeFileId) ?? oeOptions[0] ?? null;
+  const oeKept = procurementHasOE && oe !== null;
   if (inProcurement) {
     const owned = new Map(
       inProcurement.vendors.map((vendor) => [vendorNameKey(vendor.name), vendor]),
@@ -88,11 +93,12 @@ export function folderPreview(
     }
   }
   const cards = [...vendors.values()];
-  const taken = [oe, ...cards.flatMap((vendor) => [vendor.formA5, vendor.offer])].filter(
-    (entry): entry is FolderFile => entry !== null && !entry.alreadyPresent,
-  );
+  const taken = [
+    oeKept ? null : oe,
+    ...cards.flatMap((vendor) => [vendor.formA5, vendor.offer]),
+  ].filter((entry): entry is FolderFile => entry !== null && !entry.alreadyPresent);
   const missing =
-    (oe || inProcurement?.oe ? 0 : 1) +
+    (oe || procurementHasOE ? 0 : 1) +
     cards.reduce(
       (sum, vendor) =>
         sum +
@@ -100,6 +106,6 @@ export function folderPreview(
         (vendor.offer || vendor.inProcurement?.offer ? 0 : 1),
       0,
     );
-  const preview = { oeOptions, oe, vendors: cards, unknownVendor, unused, taken, missing };
+  const preview = { oeOptions, oe, vendors: cards, unknownVendor, unused, taken, missing, oeKept };
   return inProcurement ? { ...preview, oeInProcurement: inProcurement.oe } : preview;
 }

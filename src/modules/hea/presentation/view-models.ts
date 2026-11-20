@@ -9,5 +9,7 @@ export interface HEAPanelModel {
   busy: boolean;
   prefsComplete: boolean;
   chosen: import("../../evaluations/domain/models").Snapshot | undefined;
+  /** What-if starts from the shown result: it is the latest Hasil Evaluasi HEA and complete. */
+  canOpenWhatIf: boolean;
   evaluate: () => Promise<void>;
 }

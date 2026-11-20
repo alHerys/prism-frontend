@@ -13,16 +13,21 @@ import { ProcurementWorkHeader } from "./ProcurementWorkHeader";
 import { ProcurementWorkspace } from "./ProcurementWorkspace";
 import "./procurement.css";
 
-/** The Leaderboard HEA, with a way into What-if for this Pengadaan. */
-function HEAResult(props: ComponentProps<typeof ResultPanel>) {
+/** The Leaderboard HEA, with a way into What-if when What-if starts from this result. */
+function HEAResult({
+  canOpenWhatIf,
+  ...props
+}: ComponentProps<typeof ResultPanel> & { canOpenWhatIf: boolean }) {
   return (
     <ResultPanel
       {...props}
       actions={
-        <Link className="btn" to={`/what-if/${props.procurement.id}?dari=pengadaan`}>
-          <SlidersHorizontal aria-hidden="true" />
-          What-if
-        </Link>
+        canOpenWhatIf && (
+          <Link className="btn" to={`/what-if/${props.procurement.id}?dari=pengadaan`}>
+            <SlidersHorizontal aria-hidden="true" />
+            What-if
+          </Link>
+        )
       }
     />
   );

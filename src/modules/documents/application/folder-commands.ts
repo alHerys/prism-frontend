@@ -32,7 +32,12 @@ export interface FolderIntakeUseCases {
   discard(procurementId: string): void;
   /**
    * "Ambil N berkas": keeps the files the preview takes, with the chosen OE, and returns the review
-   * batch. Nothing changes when it fails; the preview stays open.
+   * batch. Nothing changes when it fails; the preview stays open. A Pengadaan that has an OE keeps
+   * it, and the folder's OE is not taken.
    */
-  take(procurementId: string, oeFileId: string | null): Promise<string | undefined>;
+  take(
+    procurementId: string,
+    oeFileId: string | null,
+    procurementHasOE?: boolean,
+  ): Promise<string | undefined>;
 }

@@ -189,6 +189,23 @@ function evaluatedValues(snapshot: Snapshot) {
   return values;
 }
 
+/**
+ * The Titik Awal What-if starts from: the latest Hasil Evaluasi HEA of the Pengadaan, when it is
+ * complete and holds the reviewed Form A5 values and preferences it was evaluated with. The list,
+ * the Leaderboard and the simulation all ask this, so they agree on what can be opened.
+ */
+function startingPoint(snapshots: readonly Snapshot[], procurementId: string) {
+  const titikAwal = latestHEA(snapshots, procurementId);
+  if (!titikAwal) return { status: "none" } as const;
+  if (titikAwal.status === "PARTIAL") return { status: "partial" } as const;
+  const values = evaluatedValues(titikAwal);
+  const preferences = record(record(titikAwal.inputs).procurement).preferences;
+  const goods = text(record(preferences).preferensi_barang);
+  const services = text(record(preferences).preferensi_jasa);
+  if (!values || !goods || !services) return { status: "none" } as const;
+  return { status: "ready", titikAwal, values, goods, services } as const;
+}
+
 function latestHEA(snapshots: readonly Snapshot[], procurementId: string) {
   return snapshots
     .filter((snapshot) => snapshot.procurementId === procurementId && snapshot.module === "HEA")
@@ -473,14 +490,9 @@ export function createWhatIf(calculator: HEACalculator) {
   const resetAll = (workspace: WhatIfWorkspace) => simulate(workspace, []);
 
   function open(snapshots: readonly Snapshot[], procurementId: string): OpenedWhatIf {
-    const titikAwal = latestHEA(snapshots, procurementId);
-    if (!titikAwal) return { status: "none" };
-    if (titikAwal.status === "PARTIAL") return { status: "partial" };
-    const values = evaluatedValues(titikAwal);
-    const preferences = record(record(titikAwal.inputs).procurement).preferences;
-    const goods = text(record(preferences).preferensi_barang);
-    const services = text(record(preferences).preferensi_jasa);
-    if (!values || !goods || !services) return { status: "none" };
+    const start = startingPoint(snapshots, procurementId);
+    if (start.status !== "ready") return start;
+    const { titikAwal, values, goods, services } = start;
 
     const workspace: WhatIfWorkspace = {
       procurementId,
@@ -519,14 +531,10 @@ export function createWhatIf(calculator: HEACalculator) {
     snapshots: readonly Snapshot[],
   ): WhatIfEntry[] {
     return procurements.map((procurement) => {
-      const latest = latestHEA(snapshots, procurement.id);
-      if (!latest) return { procurement, status: "none" };
-      if (latest.status === "PARTIAL") return { procurement, status: "partial" };
-      return {
-        procurement,
-        status: "ready",
-        titikAwal: { id: latest.id, createdAt: latest.createdAt },
-      };
+      const start = startingPoint(snapshots, procurement.id);
+      if (start.status !== "ready") return { procurement, status: start.status };
+      const { id, createdAt } = start.titikAwal;
+      return { procurement, status: "ready", titikAwal: { id, createdAt } };
     });
   }
 

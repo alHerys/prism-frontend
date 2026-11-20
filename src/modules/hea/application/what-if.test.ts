@@ -305,15 +305,26 @@ describe("opening What-if", () => {
     const snapshots = [
       { ...partial, procurementId: "b" },
       { ...complete, procurementId: "a" },
+      // Complete, but without the Form A5 values and preferences it was evaluated with.
+      { ...complete, procurementId: "d", inputs: {} },
     ];
+    const ids = ["a", "b", "c", "d"];
     expect(
       whatIf
-        .entries([procurement("a"), procurement("b"), procurement("c")], snapshots)
+        .entries(ids.map(procurement), snapshots)
         .map((entry) => [entry.procurement.id, entry.status, entry.titikAwal?.createdAt]),
     ).toEqual([
       ["a", "ready", "2026-11-13T02:00:00.000Z"],
       ["b", "partial", undefined],
       ["c", "none", undefined],
+      ["d", "none", undefined],
+    ]);
+    // The list offers exactly what the simulation can open.
+    expect(ids.map((id) => whatIf.open(snapshots, id).status)).toEqual([
+      "ready",
+      "partial",
+      "none",
+      "none",
     ]);
   });
 });

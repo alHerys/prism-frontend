@@ -72,9 +72,10 @@ export const exactMoney = (value?: string) => {
   return `Rp ${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ".")}${fraction ? "," + fraction : ""}`;
 };
 
-export const localDay = (date: string) =>
+/** The calendar day of a moment as `YYYY-MM-DD`, in the given time zone (WIB by default). */
+export const localDay = (date: string, timeZone = "Asia/Jakarta") =>
   new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Jakarta",
+    timeZone,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",

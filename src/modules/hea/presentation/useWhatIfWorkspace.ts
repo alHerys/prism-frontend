@@ -48,7 +48,8 @@ export function useWhatIfWorkspace({
   const [activeCell, setActiveCell] = useState<WhatIfCell>();
   // The Vendor ranked first at the Titik Awal until the Evaluator picks another.
   const vendor = view?.vendors.find((item) => item.id === vendorId) ?? view?.vendors[0];
-  const dirty = !whatIf.sameEdits(edits, savedEdits);
+  // Back at the Titik Awal nothing is lost by leaving, even after continuing a Skenario Tersimpan.
+  const dirty = edits.length > 0 && !whatIf.sameEdits(edits, savedEdits);
   const blocker = useLeaveGuard(dirty);
   // A refused amount or percent in the edit panel: nothing can be saved until it is fixed or left.
   const [invalid, setInvalid] = useState(false);

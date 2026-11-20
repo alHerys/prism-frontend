@@ -53,9 +53,9 @@ export function AppShell() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [location.pathname]);
-  const active = [...links, ...generalLinks].find(([url]) =>
-    url === "/" ? location.pathname === url : location.pathname.startsWith(url),
-  );
+  // First-level pages have exact addresses; anything longer under the shell is "not found".
+  const pathname = location.pathname.replace(/(.)\/+$/, "$1");
+  const active = [...links, ...generalLinks].find(([url]) => pathname === url);
   const title = active?.[1] || "Halaman tidak ditemukan";
   const description = descriptions[active?.[0] || ""];
   const content = <AppRoutes />;

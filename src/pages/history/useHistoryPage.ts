@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useEvaluationsData } from "../../modules/evaluations/presentation/binding";
 import { useDocumentsData } from "../../modules/documents/presentation/binding";
 import { historyChartDay, localDay } from "../../shared/formatting/display";
+import { useWorkspacePreferences } from "../../shared/ui/workspace-preferences";
 import { activityTypeLabel, moduleLabel } from "./history-labels";
 import { countBy, lastDays } from "./history-statistics";
 
@@ -22,14 +23,18 @@ export function useHistoryPage(): HistoryPageModel {
   const [type, setType] = useState("");
   const [page, setPage] = useState(1);
   const [size, setSizeState] = useState("10");
-  const [today] = useState(() => localDay(new Date().toISOString()));
+  // Days, the date filter and the chart follow the Profil time zone, like the Waktu column.
+  const { timeZone } = useWorkspacePreferences().preferences.profile;
+  const dayOf = (date: string) => localDay(date, timeZone);
+  const [now] = useState(() => new Date().toISOString());
+  const today = dayOf(now);
   const { query, module, procurement, start, end } = filters;
 
   const procurementName = (id?: string) =>
     state.procurements.find((p) => p.id === id)?.name ?? "Bank Data OE";
   const search = query.toLocaleLowerCase("id");
   const inRange = (date: string) => {
-    const day = localDay(date);
+    const day = dayOf(date);
     return (!start || day >= start) && (!end || day <= end);
   };
   const matches = (event: Activity, skip: Skip = {}) =>
@@ -63,10 +68,12 @@ export function useHistoryPage(): HistoryPageModel {
   );
 
   const datedEvents = state.events.filter((event) => matches(event, { date: true }));
-  const lastDay = [today, ...datedEvents.map((event) => localDay(event.createdAt))].sort().at(-1)!;
+  const lastDay = [today, ...datedEvents.map((event) => dayOf(event.createdAt))].sort().at(-1)!;
   const days = lastDays(
     datedEvents.map((event) => event.createdAt),
     lastDay,
+    undefined,
+    timeZone,
   );
   const typeCounts = countBy(
     state.events.filter((event) => matches(event, { type: true })),
@@ -95,7 +102,7 @@ export function useHistoryPage(): HistoryPageModel {
   return {
     figures: [
       { label: "Aktivitas", value: events.length },
-      { label: "Hari aktif", value: new Set(events.map((e) => localDay(e.createdAt))).size },
+      { label: "Hari aktif", value: new Set(events.map((e) => dayOf(e.createdAt))).size },
       {
         label: "Pengadaan terkait",
         value: new Set(events.filter((e) => e.procurementId).map((e) => e.procurementId)).size,

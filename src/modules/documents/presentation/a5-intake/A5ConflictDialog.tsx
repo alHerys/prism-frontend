@@ -15,9 +15,17 @@ export function A5ConflictDialog({
   onResolve: (key: string, selected: string) => void;
 }) {
   const [selected, setSelected] = useState<Record<string, string>>({});
+  // A choice the batch refused, for example because a Vendor changed while the dialog was open.
+  const [failure, setFailure] = useState("");
+  const shown = open && conflicts.length > 0;
+  if (!shown && failure) setFailure("");
+  const choose = (key: string, id: string) => {
+    setFailure("");
+    setSelected((s) => ({ ...s, [key]: id }));
+  };
   return (
     <Modal
-      open={open && conflicts.length > 0}
+      open={shown}
       onOpenChange={(value) => {
         if (!value) onClose();
       }}
@@ -38,9 +46,7 @@ export function A5ConflictDialog({
                   type="radio"
                   name={`conflict-${conflict.key}`}
                   checked={selected[conflict.key] === conflict.existing.id}
-                  onChange={() =>
-                    setSelected((s) => ({ ...s, [conflict.key]: conflict.existing!.id }))
-                  }
+                  onChange={() => choose(conflict.key, conflict.existing!.id)}
                 />
                 <span>
                   <strong>{conflict.existing.document.name}</strong>
@@ -54,7 +60,7 @@ export function A5ConflictDialog({
                   type="radio"
                   name={`conflict-${conflict.key}`}
                   checked={selected[conflict.key] === item.id}
-                  onChange={() => setSelected((s) => ({ ...s, [conflict.key]: item.id }))}
+                  onChange={() => choose(conflict.key, item.id)}
                 />
                 <span>
                   <strong>{item.source.name}</strong>
@@ -68,6 +74,11 @@ export function A5ConflictDialog({
           </fieldset>
         ))}
       </div>
+      {failure && (
+        <p className="alert error" role="alert">
+          {failure}
+        </p>
+      )}
       <div className="modal-actions">
         <button
           className="btn primary"
@@ -78,7 +89,12 @@ export function A5ConflictDialog({
                 selected[c.key] !== c.existing?.id),
           )}
           onClick={() => {
-            for (const c of conflicts) onResolve(c.key, selected[c.key]);
+            try {
+              for (const c of conflicts) onResolve(c.key, selected[c.key]);
+            } catch (error) {
+              setFailure(error instanceof Error ? error.message : "Pilihan belum dapat dipakai.");
+              return;
+            }
             onClose();
           }}
         >

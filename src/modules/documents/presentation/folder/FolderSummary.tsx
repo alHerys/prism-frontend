@@ -65,6 +65,7 @@ function VendorRow({ vendor }: { vendor: FolderPreviewVendor }) {
 export function FolderSummary({
   check,
   recheck,
+  procurementHasOE,
   taking,
   takeFailed,
   onTake,
@@ -74,6 +75,8 @@ export function FolderSummary({
   check: ReadyFolderCheck;
   /** "Periksa lagi": the files taken from this folder before, and what the Pengadaan has. */
   recheck?: { alreadyTaken: number; documents: ProcurementDocuments };
+  /** The Pengadaan already has an OE, so the folder's is not taken. */
+  procurementHasOE: boolean;
   taking: boolean;
   takeFailed: boolean;
   onTake: (oeFileId: string | null) => void;
@@ -85,8 +88,8 @@ export function FolderSummary({
   const [oeFileId, setOeFileId] = useState<string | null>(null);
   const documents = recheck?.documents;
   const preview = useMemo(
-    () => folderPreview(check.files, oeFileId, documents),
-    [check.files, oeFileId, documents],
+    () => folderPreview(check.files, oeFileId, documents, procurementHasOE),
+    [check.files, oeFileId, documents, procurementHasOE],
   );
   const { oeOptions, vendors, unknownVendor, unused, taken, missing } = preview;
   const noInput = !oeOptions.length && !vendors.length && !unknownVendor.length;
@@ -120,7 +123,13 @@ export function FolderSummary({
         <>
           <div className="folder-preview-oe">
             <span className="folder-preview-oe-label">Owner Estimate (OE)</span>
-            {oeOptions.length > 1 ? (
+            {preview.oeKept ? (
+              <span className="folder-preview-document-list">
+                {oeOptions.map((file) => (
+                  <FileName key={file.id} file={file} />
+                ))}
+              </span>
+            ) : oeOptions.length > 1 ? (
               <SelectField
                 ariaLabel={`${oeOptions.length} OE, pilih satu`}
                 value={preview.oe?.id ?? ""}
@@ -131,6 +140,11 @@ export function FolderSummary({
               <Document label="OE" file={preview.oe} inProcurement={preview.oeInProcurement} />
             )}
           </div>
+          {preview.oeKept && (
+            <p className="alert" role="status">
+              OE sudah ada di Pengadaan ini. OE dari folder tidak diambil.
+            </p>
+          )}
           {(vendors.length > 0 || unknownVendor.length > 0) && (
             <table className="folder-preview-matrix" aria-label="Vendor">
               <thead>

@@ -73,7 +73,7 @@ export const HELP_FAQS = [
     topic: "history",
     title: "Bagaimana menelusuri aktivitas, statistik, dan estimasi?",
     answer:
-      "Riwayat & Statistik menyediakan aktivitas dan ringkasan menurut filter modul, pengadaan, atau rentang tanggal. Kalkulator OE memakai Referensi Historis dengan satuan sama dan uraian yang memuat semua kata yang diketik; tabel Acuan harga menunjukkan sumber setiap angka. Filter dan pengelompokan tanggal aktivitas mengikuti WIB.",
+      "Riwayat & Statistik menyediakan aktivitas dan ringkasan menurut filter modul, pengadaan, atau rentang tanggal. Kalkulator OE memakai Referensi Historis dengan satuan sama dan uraian yang memuat semua kata yang diketik; tabel Acuan harga menunjukkan sumber setiap angka. Filter dan pengelompokan tanggal aktivitas mengikuti zona waktu di Profil.",
     link: "/riwayat",
     action: "Telusuri riwayat",
   },

@@ -168,7 +168,7 @@ describe("activity", () => {
     );
     expect(rows.map(({ to, file, procurement }) => ({ to, file, procurement }))).toEqual([
       {
-        to: "/pengadaan/p1?tab=riwayat",
+        to: "/pengadaan/p1",
         file: "xls",
         procurement: { name: "Pengadaan p1", functionName: "Sepinggan Group" },
       },

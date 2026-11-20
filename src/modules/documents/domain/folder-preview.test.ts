@@ -118,6 +118,17 @@ describe("previewing a Folder Pengadaan", () => {
     expect(preview.missing).toBe(0);
   });
 
+  it("keeps the OE a Pengadaan already has and does not take the folder's", () => {
+    const files = [oe("OE.xlsx"), oe("OE revisi.xlsx"), formA5("CV Lumut"), offer("CV Lumut")];
+    const preview = folderPreview(files, files[1].id, undefined, true);
+    expect(preview.oeKept).toBe(true);
+    expect(preview.taken).toEqual([files[2], files[3]]);
+    expect(preview.missing).toBe(0);
+    // Without an OE in the folder there is nothing to warn about.
+    expect(folderPreview([formA5("CV Lumut")], null, undefined, true).oeKept).toBe(false);
+    expect(folderPreview(files).oeKept).toBe(false);
+  });
+
   it("offers every OE when there are two, taking the first unless another is chosen", () => {
     const files = [oe("OE.xlsx"), oe("OE revisi.xlsx"), formA5("CV Lumut"), offer("CV Lumut")];
     const first = folderPreview(files);
@@ -183,6 +194,7 @@ describe("previewing a Folder Pengadaan", () => {
       ],
       taken: [],
       missing: 1,
+      oeKept: false,
     });
   });
 
@@ -214,6 +226,13 @@ describe("previewing a Folder Pengadaan", () => {
       // Only the new Vendor lacks its Rincian Penawaran.
       expect(preview.missing).toBe(1);
       expect(preview.taken).toEqual([files[1]]);
+    });
+
+    it("does not take a changed OE when the Pengadaan has one", () => {
+      const files = [oe("OE.xlsx", { change: "CHANGED" })];
+      const preview = folderPreview(files, null, { oe: true, vendors: [] });
+      expect(preview.oeKept).toBe(true);
+      expect(preview.taken).toEqual([]);
     });
 
     it("counts a missing OE when neither the folder nor the Pengadaan has one", () => {

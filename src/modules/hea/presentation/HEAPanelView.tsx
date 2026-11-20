@@ -25,7 +25,11 @@ export function HEAPanelView({
     <div className="evaluation-workflow hea-workflow">
       <HEAPreferences {...model} />
       {model.chosen ? (
-        <ResultView snapshot={model.chosen} procurement={model.p} />
+        <ResultView
+          snapshot={model.chosen}
+          procurement={model.p}
+          canOpenWhatIf={model.canOpenWhatIf}
+        />
       ) : (
         <section className="panel hea-result-empty" aria-label="Leaderboard HEA belum tersedia">
           <WarningCircle size={36} aria-hidden="true" />

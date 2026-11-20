@@ -229,12 +229,12 @@ export function createFolderIntakeUseCases({
         settle(current);
       } else if (current?.phase === "ready") settle(current);
     },
-    take: async (procurementId, oeFileId) => {
+    take: async (procurementId, oeFileId, procurementHasOE = false) => {
       const current = find(procurementId);
       if (current?.phase !== "ready" || current.taking) return undefined;
       const { link, check } = current;
       const base = baseOf(procurementId, link, current.sinceTakeId);
-      const preview = folderPreview(check.files, oeFileId);
+      const preview = folderPreview(check.files, oeFileId, undefined, procurementHasOE);
       if (!preview.taken.length) return undefined;
       const open = () => {
         const latest = find(procurementId);
@@ -253,7 +253,7 @@ export function createFolderIntakeUseCases({
         if (kept.length < formA5.length) throw new Error("PDF Form A5 belum tersimpan.");
         ({ batchId } = await drive.take({
           checkId: check.checkId,
-          oeFileId: preview.oe?.id ?? null,
+          oeFileId: preview.oeKept ? null : (preview.oe?.id ?? null),
         }));
       } catch {
         // All or nothing: the Pengadaan stays as it was and the preview offers "Coba lagi".

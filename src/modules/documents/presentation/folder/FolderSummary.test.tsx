@@ -33,6 +33,7 @@ const open = (
     <FolderSummary
       check={check(files)}
       recheck={{ alreadyTaken: 3, documents }}
+      procurementHasOE={documents.oe}
       taking={false}
       takeFailed={false}
       onTake={vi.fn()}
@@ -125,4 +126,29 @@ it("reads the folder again with Ulangi", () => {
   open([file({ id: "oe", name: "OE.xlsx", role: "OE" })], undefined, onRetry);
   screen.getByRole("button", { name: "Ulangi" }).click();
   expect(onRetry).toHaveBeenCalledOnce();
+});
+
+it("warns that the Pengadaan already has an OE and leaves the folder's OE out", () => {
+  render(
+    <FolderSummary
+      check={check([
+        file({ id: "oe-baru", name: "OE baru.xlsx", role: "OE" }),
+        file({ id: "oe-lain", name: "OE lain.xlsx", role: "OE" }),
+        file({ id: "a5-baru", name: "Form A5 Baru.pdf", role: "FORM_A5", vendorName: "CV Baru" }),
+      ])}
+      procurementHasOE
+      taking={false}
+      takeFailed={false}
+      onTake={vi.fn()}
+      onClose={vi.fn()}
+      onRetry={vi.fn()}
+    />,
+  );
+  expect(screen.getByRole("status")).toHaveTextContent(
+    "OE sudah ada di Pengadaan ini. OE dari folder tidak diambil.",
+  );
+  expect(screen.getByText("OE baru.xlsx")).toBeInTheDocument();
+  expect(screen.getByText("OE lain.xlsx")).toBeInTheDocument();
+  expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Ambil 1 berkas" })).toBeEnabled();
 });

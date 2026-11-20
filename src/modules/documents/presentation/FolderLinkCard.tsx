@@ -61,7 +61,7 @@ export function FolderLinkCard({ procurementId }: { procurementId: string }) {
         ? state.check.folder.name
         : "";
   async function take(oeFileId: string | null) {
-    const batchId = await commands.take(procurementId, oeFileId);
+    const batchId = await commands.take(procurementId, oeFileId, documents.oe);
     if (batchId && mounted.current) navigate(reviewPath(procurementId, batchId));
   }
   return (
@@ -110,6 +110,7 @@ export function FolderLinkCard({ procurementId }: { procurementId: string }) {
           recheck={
             state.sinceTakeId && saved ? { alreadyTaken: saved.taken.length, documents } : undefined
           }
+          procurementHasOE={documents.oe}
           taking={Boolean(state.taking)}
           takeFailed={Boolean(state.takeFailed)}
           onTake={(oeFileId) => void take(oeFileId)}

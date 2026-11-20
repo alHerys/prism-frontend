@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
@@ -7,18 +7,31 @@ import { createTestApplication as createApplication } from "../../testing/applic
 import { ApplicationProviders } from "../../app/providers/ApplicationProviders";
 import HistoryPage from "./HistoryPage";
 import { countBy, lastDays } from "./history-statistics";
+import { defaultWorkspacePreferences } from "../../shared/kernel/workspace-preferences";
+import type {
+  WorkspacePreferences,
+  WorkspaceTimeZone,
+} from "../../shared/kernel/workspace-preferences";
 
 afterEach(cleanup);
 
-function renderPage() {
-  const application = createApplication(createLocalRuntime(true, true));
+function renderPage(timeZone?: WorkspaceTimeZone) {
+  const runtime = createLocalRuntime(true, true);
+  const application = createApplication(runtime);
+  const stored: WorkspacePreferences | null = timeZone
+    ? { ...defaultWorkspacePreferences(), profile: { timeZone } }
+    : null;
   render(
-    <ApplicationProviders application={application}>
+    <ApplicationProviders
+      application={application}
+      preferencesStorage={{ load: () => stored, save: () => {} }}
+    >
       <MemoryRouter>
         <HistoryPage />
       </MemoryRouter>
     </ApplicationProviders>,
   );
+  return runtime;
 }
 
 const figure = (label: string) =>
@@ -128,6 +141,23 @@ describe("Riwayat & Statistik", () => {
   });
 });
 
+describe("Riwayat in another Profil time zone", () => {
+  it("filters an activity by the day its Waktu shows", () => {
+    const zone = "America/New_York";
+    const runtime = renderPage(zone);
+    const event = runtime.evaluations.queries.getSnapshot().events[0];
+    const day = new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(
+      new Date(event.createdAt),
+    );
+    fireEvent.change(screen.getByLabelText("Dari tanggal"), { target: { value: day } });
+    fireEvent.change(screen.getByLabelText("Sampai tanggal"), { target: { value: day } });
+    const summaries = rows()
+      .slice(1)
+      .map((row) => within(row).getAllByRole("cell")[1].textContent);
+    expect(summaries).toContain(event.summary);
+  });
+});
+
 describe("history statistics", () => {
   it("counts the last days ending on the given day, quiet days as zero", () => {
     const days = lastDays(
@@ -146,6 +176,18 @@ describe("history statistics", () => {
       { day: "2026-11-16", count: 2 },
     ]);
     expect(lastDays([], "2026-11-16")).toHaveLength(14);
+  });
+
+  it("counts each moment on its day in the Profil time zone", () => {
+    const evening = "2026-11-16T03:00:00Z";
+    expect(lastDays([evening], "2026-11-16", 2)).toEqual([
+      { day: "2026-11-15", count: 0 },
+      { day: "2026-11-16", count: 1 },
+    ]);
+    expect(lastDays([evening], "2026-11-16", 2, "America/New_York")).toEqual([
+      { day: "2026-11-15", count: 1 },
+      { day: "2026-11-16", count: 0 },
+    ]);
   });
 
   it("orders counts from most to least frequent", () => {

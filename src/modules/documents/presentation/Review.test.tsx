@@ -138,6 +138,24 @@ it("keeps invalid corrections on screen and never confirms a rejected save", asy
   expect(screen.queryByText("Dokumen vendor")).not.toBeInTheDocument();
   expect(service.current().revision).toBe(1);
 });
+it("shows a failed Simpan from the leave dialog inside that dialog", async () => {
+  const service = openReview("FORM_A5");
+  fireEvent.click(screen.getByRole("button", { name: "Konfirmasi" }));
+  await waitFor(() => expect(service.current().status).toBe("CONFIRMED"));
+  fireEvent.change(screen.getByLabelText("TKDN jasa (%)"), { target: { value: "101" } });
+  fireEvent.click(screen.getByRole("button", { name: "Kembali ke pengadaan" }));
+  const dialog = within(screen.getByRole("dialog", { name: "Perubahan belum disimpan" }));
+  expect(dialog.queryByRole("alert")).not.toBeInTheDocument();
+  fireEvent.click(dialog.getByRole("button", { name: "Simpan" }));
+  expect(await dialog.findByRole("alert")).toHaveTextContent(/\S/);
+  expect(screen.getByRole("dialog", { name: "Perubahan belum disimpan" })).toBeInTheDocument();
+  // Closed and opened again, the dialog starts without the old failure.
+  fireEvent.click(dialog.getByRole("button", { name: "Tutup dialog" }));
+  fireEvent.click(screen.getByRole("button", { name: "Kembali ke pengadaan" }));
+  expect(
+    within(screen.getByRole("dialog", { name: "Perubahan belum disimpan" })).queryByRole("alert"),
+  ).not.toBeInTheDocument();
+});
 it("keeps old pairing URLs on the offer spreadsheet", async () => {
   openReview("OFFER", undefined, "?view=pairs");
   expect(await screen.findByRole("heading", { name: "Rincian Penawaran" })).toBeInTheDocument();
