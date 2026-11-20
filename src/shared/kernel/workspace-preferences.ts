@@ -1,11 +1,8 @@
 export type NotificationCategory = "procurement" | "evaluation" | "export" | "publication";
 export type WorkspaceTimeZone =
   "Asia/Jakarta" | "Europe/London" | "Africa/Lagos" | "America/New_York";
+/** What Profil keeps on this device. Name and email come from the Akun, not from here. */
 export interface WorkspaceProfile {
-  name: string;
-  email: string;
-  role: string;
-  bio: string;
   timeZone: WorkspaceTimeZone;
 }
 export interface WorkspacePreferences {
@@ -18,17 +15,17 @@ export interface WorkspacePreferencesStorage {
 }
 export function defaultWorkspacePreferences(): WorkspacePreferences {
   return {
-    profile: { name: "", email: "", role: "", bio: "", timeZone: "Asia/Jakarta" },
+    profile: { timeZone: "Asia/Jakarta" },
     notifications: { procurement: true, evaluation: true, export: true, publication: true },
   };
 }
+/** Older data may still hold a local name, email, role or bio; they are ignored, not refused. */
 export function isWorkspacePreferences(value: unknown): value is WorkspacePreferences {
   if (!value || typeof value !== "object") return false;
   const { profile, notifications } = value as Partial<WorkspacePreferences>;
   return (
     !!profile &&
     typeof profile === "object" &&
-    [profile.name, profile.email, profile.role, profile.bio].every((v) => typeof v === "string") &&
     ["Asia/Jakarta", "Europe/London", "Africa/Lagos", "America/New_York"].includes(
       profile.timeZone,
     ) &&

@@ -177,34 +177,33 @@
   margin: 0;
 }
 
-.settings-profile-fields label {
+.settings-profile-fields :is(label, dt) {
   color: var(--prism-color-ink);
   font-size: var(--prism-text-body-size);
   line-height: var(--prism-text-body-line);
   font-weight: var(--prism-text-panel-weight);
 }
 
-.settings-profile-fields :is(input, select, textarea) {
+/* Name and email of the Akun: text in the same columns as the fields below. */
+.settings-account {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  gap: inherit;
+  margin: 0;
+}
+
+.settings-account dd {
+  margin: 0;
+  color: var(--prism-color-ink);
+  font-size: var(--prism-text-body-size);
+  line-height: var(--prism-text-body-line);
+  overflow-wrap: anywhere;
+}
+
+.settings-profile-fields select {
   width: 100%;
   min-width: 0;
-}
-
-.settings-profile-fields textarea {
-  min-height: 120px;
-  resize: vertical;
-}
-
-.settings-optional {
-  color: var(--prism-color-muted);
-  font-weight: var(--prism-text-body-weight);
-}
-
-.settings-required {
-  color: var(--prism-color-error);
-}
-
-.settings-field-wide {
-  grid-column: 1 / -1;
 }
 
 .settings-select {
@@ -243,6 +242,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  margin-left: auto;
 }
 
 .settings-draft-note {

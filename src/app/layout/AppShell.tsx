@@ -18,9 +18,9 @@ import { useLocation } from "react-router";
 import { Hint } from "../../shared/ui/hint";
 import { AppRoutes } from "../router/AppRoutes";
 import { isSecondLevelRoute } from "../router/navigation-level";
-import { useWorkspacePreferences } from "../../shared/ui/workspace-preferences";
 import { useHelpSearch } from "../../shared/ui/help-search";
 import { useSession } from "../../shared/ui/session";
+import { initials } from "../../shared/formatting/initials";
 import { useWorkspaceShortcuts } from "./useWorkspaceShortcuts";
 
 const descriptions: Record<string, string> = {
@@ -38,7 +38,6 @@ export function AppShell() {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
-  const { preferences } = useWorkspacePreferences();
   const helpSearch = useHelpSearch();
   const session = useSession();
   const searchInput = useRef<HTMLInputElement>(null);
@@ -65,14 +64,8 @@ export function AppShell() {
     setLogoutOpen(true);
   };
   const isHelp = location.pathname === "/bantuan";
-  const initials =
-    preferences.profile.name
-      .trim()
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((part) => part[0])
-      .join("")
-      .toLocaleUpperCase("id-ID") || "PR";
+  // The guard renders the shell only with a signed in Akun.
+  const name = session.account?.name ?? "";
   return (
     <div className={`app ${!narrow && collapsed ? "nav-collapsed" : ""}`}>
       <a className="skip-link" href="#main-content">
@@ -154,8 +147,8 @@ export function AppShell() {
             query={helpSearch.query}
             onQueryChange={helpSearch.setQuery}
             searchInput={searchInput}
-            initials={initials}
-            profile={preferences.profile}
+            initials={initials(name)}
+            name={name}
           />
         </header>
         <section className="shell-surface">

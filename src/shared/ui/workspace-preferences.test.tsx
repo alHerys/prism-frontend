@@ -7,13 +7,7 @@ import {
 import type { WorkspacePreferencesStorage } from "../kernel/workspace-preferences";
 import { WorkspacePreferencesProvider, useWorkspacePreferences } from "./workspace-preferences";
 
-const profile = {
-  name: "  Rina Evaluator  ",
-  email: "  rina@example.test  ",
-  role: "  Evaluator  ",
-  bio: "  Profil lokal  ",
-  timeZone: "Europe/London" as const,
-};
+const profile = { timeZone: "Europe/London" as const };
 
 function Probe({ label = "Preferensi" }: { label?: string }) {
   const state = useWorkspacePreferences();
@@ -54,13 +48,13 @@ function memoryPort(initial = defaultWorkspacePreferences()) {
 afterEach(cleanup);
 
 describe("workspace preferences provider", () => {
-  it("starts without fabricated identity and creates independent defaults", () => {
+  it("starts without an identity of its own and creates independent defaults", () => {
     const first = defaultWorkspacePreferences();
     const second = defaultWorkspacePreferences();
-    first.profile.name = "Local";
+    first.profile.timeZone = "Africa/Lagos";
     first.notifications.procurement = false;
-    expect(second.profile.name).toBe("");
-    expect(second.profile.email).toBe("");
+    // Name and email come from the Akun that is signed in, never from device preferences.
+    expect(second.profile).toEqual({ timeZone: "Asia/Jakarta" });
     expect(second).not.toHaveProperty("accent");
     expect(Object.values(second.notifications)).toEqual([true, true, true, true]);
     expect(isWorkspacePreferences(second)).toBe(true);
@@ -75,7 +69,7 @@ describe("workspace preferences provider", () => {
     ).toBe(false);
   });
 
-  it("loads once and persists trimmed profile without replacing notification preferences", () => {
+  it("loads once and persists the time zone without replacing notification preferences", () => {
     const loaded = defaultWorkspacePreferences();
     loaded.notifications.publication = false;
     const port = memoryPort(loaded);
@@ -87,24 +81,15 @@ describe("workspace preferences provider", () => {
     fireEvent.click(screen.getByRole("button", { name: "Simpan profil" }));
     expect(port.storage.load).toHaveBeenCalledTimes(1);
     expect(port.storage.save).toHaveBeenCalledTimes(1);
-    expect(port.value()).toEqual({
-      ...loaded,
-      profile: {
-        name: "Rina Evaluator",
-        email: "rina@example.test",
-        role: "Evaluator",
-        bio: "Profil lokal",
-        timeZone: "Europe/London",
-      },
-    });
-    expect(loaded.profile.name).toBe("");
+    expect(port.value()).toEqual({ ...loaded, profile: { timeZone: "Europe/London" } });
+    expect(loaded.profile.timeZone).toBe("Asia/Jakarta");
     expect(screen.getByTestId("persistence")).toHaveTextContent("device");
     rendered.rerender(
       <WorkspacePreferencesProvider storage={port.storage}>
         <Probe key="remounted-page" />
       </WorkspacePreferencesProvider>,
     );
-    expect(screen.getByTestId("preferences")).toHaveTextContent("Rina Evaluator");
+    expect(screen.getByTestId("preferences")).toHaveTextContent("Europe/London");
     expect(port.storage.load).toHaveBeenCalledTimes(1);
   });
 
@@ -116,7 +101,7 @@ describe("workspace preferences provider", () => {
       </WorkspacePreferencesProvider>,
     );
     fireEvent.click(screen.getByRole("button", { name: "Terapkan bersama" }));
-    expect(port.value().profile.name).toBe("Rina Evaluator");
+    expect(port.value().profile.timeZone).toBe("Europe/London");
     expect(port.value().notifications.publication).toBe(false);
     expect(port.value().notifications.evaluation).toBe(false);
     expect(port.value().notifications.export).toBe(true);
@@ -198,7 +183,7 @@ describe("workspace preferences provider", () => {
       </WorkspacePreferencesProvider>,
     );
     fireEvent.click(screen.getByRole("button", { name: "Simpan profil" }));
-    expect(screen.getByTestId("preferences")).toHaveTextContent("Rina Evaluator");
+    expect(screen.getByTestId("preferences")).toHaveTextContent("Europe/London");
     expect(screen.getByTestId("persistence")).toHaveTextContent("session");
     expect(screen.getByRole("status", { name: "Status penyimpanan" })).toHaveTextContent(
       /hanya berlaku selama sesi ini/,

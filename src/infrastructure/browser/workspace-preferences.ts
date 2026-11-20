@@ -24,13 +24,8 @@ export function createBrowserPreferencesStorage(
       }
       const { profile, notifications } = decoded.preferences;
       return {
-        profile: {
-          name: profile.name,
-          email: profile.email,
-          role: profile.role,
-          bio: profile.bio,
-          timeZone: profile.timeZone,
-        },
+        // Only the time zone is kept; a local name, email, role or bio from older data is dropped.
+        profile: { timeZone: profile.timeZone },
         notifications: {
           procurement: notifications.procurement,
           evaluation: notifications.evaluation,
