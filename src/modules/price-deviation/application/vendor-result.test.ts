@@ -30,6 +30,7 @@ function data(): {
     id: `result-${offer.vendorId}`,
     procurementId: "p",
     module: "PRICE_DEVIATION",
+    actor: null,
     status: "COMPLETE",
     policy: "",
     excluded: [],

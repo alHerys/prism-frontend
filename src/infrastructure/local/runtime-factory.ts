@@ -7,7 +7,7 @@ import {
 import type { A5ExtractionPort } from "../../modules/documents/application/intake-ports";
 import { LocalStore } from "./state/store";
 import { initializeSession } from "./fixtures/seed";
-import { attributeExampleActivities } from "./fixtures/synthetic/accounts";
+import { attributeExampleActivities, attributeExampleResults } from "./fixtures/synthetic/accounts";
 import { createLocalServices } from "./services";
 import type { LocalServices } from "./services";
 import type { SignedInAccount } from "../../shared/kernel/actor";
@@ -25,6 +25,7 @@ export function createLocalRuntime(
   const defaults = createLocalServices(store, extraction);
   const services = configure ? configure(defaults, store) : defaults;
   attributeExampleActivities(store.state.events);
+  attributeExampleResults(store.state.snapshots, store.state.events);
   store.updateView();
   const {
     ownerEstimate,
@@ -40,7 +41,7 @@ export function createLocalRuntime(
     evaluationsGateway,
   } = services;
   const queries = createModuleQueries({ getState: store.getState, subscribe: store.subscribe });
-  const scenarios = createSessionScenarios();
+  const scenarios = createSessionScenarios({ actor: store.actor });
   return {
     ownerEstimate,
     offerSpreadsheet,

@@ -82,17 +82,24 @@ export function WhatIfWorkspaceView({
         <div className="what-if-actions">
           {workspace &&
             (scenario ? (
-              scenario.old ? (
-                <span className="what-if-old-status">{OLD_SCENARIO}</span>
-              ) : (
-                <button
-                  type="button"
-                  className="what-if-primary"
-                  onClick={() => (dirty ? setReplacing(true) : continueScenario())}
-                >
-                  Lanjutkan dari sini
-                </button>
-              )
+              <>
+                {scenario.scenario.actor && (
+                  <span className="what-if-saved-by">
+                    Disimpan oleh {scenario.scenario.actor.name}
+                  </span>
+                )}
+                {scenario.old ? (
+                  <span className="what-if-old-status">{OLD_SCENARIO}</span>
+                ) : (
+                  <button
+                    type="button"
+                    className="what-if-primary"
+                    onClick={() => (dirty ? setReplacing(true) : continueScenario())}
+                  >
+                    Lanjutkan dari sini
+                  </button>
+                )}
+              </>
             ) : (
               <>
                 <button

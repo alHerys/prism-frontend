@@ -1,6 +1,7 @@
 import type { SavedScenarioGateway } from "../application/ports";
 import type { SavedScenario } from "../application/what-if";
 import type { ReadStore } from "../../../shared/kernel/read-store";
+import type { Actor } from "../../../shared/kernel/actor";
 
 function freeze<T>(value: T): T {
   if (value && typeof value === "object" && !Object.isFrozen(value)) {
@@ -14,9 +15,14 @@ function freeze<T>(value: T): T {
  * Skenario Tersimpan in session memory until the backend stores them (DEC-022): every user of the
  * session sees them, and a reload clears them. Newest first; each record is a frozen copy.
  */
-export function createSessionScenarios(
-  now: () => Date = () => new Date(),
-): SavedScenarioGateway & ReadStore<readonly SavedScenario[]> {
+export function createSessionScenarios({
+  now = () => new Date(),
+  actor = () => null,
+}: {
+  now?: () => Date;
+  /** The Akun saving now, copied onto the record. */
+  actor?: () => Actor | null;
+} = {}): SavedScenarioGateway & ReadStore<readonly SavedScenario[]> {
   let scenarios: readonly SavedScenario[] = Object.freeze([]);
   let serial = 0;
   const listeners = new Set<() => void>();
@@ -36,6 +42,7 @@ export function createSessionScenarios(
         ...structuredClone(draft),
         id: `skenario-${serial}`,
         savedAt: now().toISOString(),
+        actor: actor(),
       });
       publish([scenario, ...scenarios]);
       return scenario;

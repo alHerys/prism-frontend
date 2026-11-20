@@ -6,6 +6,7 @@ const snapshot: Snapshot = {
   id: "hea-test",
   procurementId: "p1",
   module: "HEA",
+  actor: null,
   createdAt: "2026-10-01T10:00:00Z",
   status: "PARTIAL",
   rows: [

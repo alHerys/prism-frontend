@@ -69,6 +69,8 @@ export interface Snapshot {
   excluded: string[];
   inputs: unknown;
   policy: string;
+  /** Who calculated it; `null` only where no Akun was signed in, such as a test runtime. */
+  actor: Actor | null;
 }
 
 export interface Activity {
