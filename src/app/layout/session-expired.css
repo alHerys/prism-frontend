@@ -20,11 +20,3 @@
   background-color: var(--prism-color-canvas);
   color: var(--prism-color-muted);
 }
-
-.modal .session-expired-error {
-  margin: 0 0 16px;
-  padding: 8px 12px;
-  border-radius: var(--prism-radius-control);
-  background: var(--prism-color-error-soft);
-  color: var(--prism-color-error);
-}

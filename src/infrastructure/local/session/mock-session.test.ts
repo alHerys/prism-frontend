@@ -154,6 +154,30 @@ describe("mock answer timing", () => {
     expect(ended).toEqual(["SESSION_EXPIRED", "SESSION_EXPIRED"]);
   });
 
+  it("deactivates the Akun one minute after it signs in, and keeps it inactive", async () => {
+    const tab = tabStorage();
+    const session = create(tab);
+    const ended: SessionEndReason[] = [];
+    session.onSessionEnd((reason) => ended.push(reason));
+    const sample = { identifier: "dinonaktifkan@contoh.test", password: "Contoh-Prism-26" };
+    expect(await session.signIn(sample)).toMatchObject({
+      status: "SIGNED_IN",
+      account: { id: "akun-dinonaktifkan" },
+    });
+    await vi.advanceTimersByTimeAsync(59_999);
+    expect(ended).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(ended).toEqual(["ACCOUNT_INACTIVE"]);
+    expect(await session.current()).toEqual({ status: "SIGNED_OUT" });
+    expect(tab.items.size).toBe(0);
+
+    expect(await session.signIn(sample)).toEqual({ status: "FAILED", error: "ACCOUNT_INACTIVE" });
+    expect(await session.signIn({ ...sample, password: "salah" })).toEqual({
+      status: "FAILED",
+      error: "INVALID_CREDENTIALS",
+    });
+  });
+
   it("stops telling a listener that unsubscribed, and a signed out session never ends", async () => {
     const session = create();
     const listener = vi.fn();

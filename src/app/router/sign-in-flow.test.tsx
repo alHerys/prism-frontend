@@ -1,27 +1,10 @@
-import { transferableAbortController } from "node:util";
-import { act, cleanup, render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { createMemoryRouter, RouterProvider } from "react-router";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { act, screen, within } from "@testing-library/react";
+import { expect, it, vi } from "vitest";
 import { createLocalRuntime } from "../../infrastructure/local/runtime";
-import { createMockSession } from "../../infrastructure/local/session/mock-session";
-import { createTestApplication } from "../../testing/application";
 import type { SessionPort, SignInResult } from "../../shared/kernel/session";
-import { appRoutes } from "./router";
+import { openPrismTab, signInOnMasuk, stubBrowserForPrism } from "../../testing/prism-tab";
 
-beforeEach(() => {
-  // The Node Request constructor requires a Node AbortSignal rather than jsdom's.
-  vi.stubGlobal("AbortController", transferableAbortController().constructor);
-  vi.stubGlobal("scrollTo", vi.fn());
-  vi.stubGlobal(
-    "matchMedia",
-    vi.fn(() => ({ matches: false, addEventListener() {}, removeEventListener() {} })),
-  );
-});
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
-});
+stubBrowserForPrism();
 
 /** One browser tab: its sessionStorage, the mock sign in, and PRISM opened at `entries`. */
 function openPrism(
@@ -29,33 +12,19 @@ function openPrism(
   {
     signedInAs,
     session,
-    runtime = createLocalRuntime(false),
+    runtime,
   }: {
     signedInAs?: string;
     session?: SessionPort;
     runtime?: ReturnType<typeof createLocalRuntime>;
   } = {},
 ) {
-  const items = new Map<string, string>();
-  if (signedInAs) items.set("prism.session.v1", signedInAs);
-  const port =
-    session ??
-    createMockSession({
-      delay: 0,
-      storage: () => ({
-        getItem: (key) => items.get(key) ?? null,
-        setItem: (key, value) => void items.set(key, value),
-        removeItem: (key) => void items.delete(key),
-      }),
-    });
-  const router = createMemoryRouter(appRoutes(createTestApplication(runtime), { session: port }), {
-    initialEntries: entries,
-    initialIndex: entries.length - 1,
+  return openPrismTab({
+    entries,
+    signedInAs,
+    session: session && (() => session),
+    runtime: runtime && (() => runtime),
   });
-  render(<RouterProvider router={router} />);
-  const path = () =>
-    `${router.state.location.pathname}${router.state.location.search}${router.state.location.hash}`;
-  return { router, path, user: userEvent.setup(), runtime };
 }
 
 async function signInPage() {
@@ -65,11 +34,7 @@ const identity = () => screen.getByLabelText("Email atau username");
 const password = () => screen.getByLabelText("Password", { selector: "input" });
 const submit = () => screen.getByRole("button", { name: "Masuk" });
 
-async function signIn(user: ReturnType<typeof userEvent.setup>, who: string, secret: string) {
-  await user.type(identity(), who);
-  await user.type(password(), secret);
-  await user.click(submit());
-}
+const signIn = signInOnMasuk;
 
 it("shows Menyiapkan ruang kerja while the session is checked", async () => {
   let answer!: (value: { status: "SIGNED_OUT" }) => void;

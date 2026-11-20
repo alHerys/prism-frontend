@@ -1,19 +1,16 @@
-import { transferableAbortController } from "node:util";
-import { act, cleanup, render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { createMemoryRouter, RouterProvider } from "react-router";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { act, screen, within } from "@testing-library/react";
+import { beforeEach, expect, it, vi } from "vitest";
 import { SAMPLE_ACCOUNTS } from "../../infrastructure/local/fixtures/synthetic/accounts";
 import { createLocalRuntime } from "../../infrastructure/local/runtime";
-import { createMockSession } from "../../infrastructure/local/session/mock-session";
-import { createTestApplication } from "../../testing/application";
-import { trackSignedInAccount } from "../bootstrap/signed-in-account";
-import { appRoutes } from "./router";
+import {
+  openPrismTab,
+  signInOnMasuk,
+  signOutFromSidebar,
+  stubBrowserForPrism,
+} from "../../testing/prism-tab";
 
+stubBrowserForPrism();
 beforeEach(() => {
-  // The Node Request constructor requires a Node AbortSignal rather than jsdom's.
-  vi.stubGlobal("AbortController", transferableAbortController().constructor);
-  vi.stubGlobal("scrollTo", vi.fn());
   // Opening a Pengadaan at its Evaluasi scrolls there; jsdom has no layout.
   Element.prototype.scrollIntoView ??= () => {};
   vi.stubGlobal(
@@ -24,55 +21,27 @@ beforeEach(() => {
       disconnect() {}
     },
   );
-  vi.stubGlobal(
-    "matchMedia",
-    vi.fn(() => ({ matches: false, addEventListener() {}, removeEventListener() {} })),
-  );
-});
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
 });
 
 /** PRISM with the example data, wired as the bootstrap wires it. */
-function openPrism() {
-  const items = new Map<string, string>();
-  const session = trackSignedInAccount(
-    createMockSession({
-      delay: 0,
-      storage: () => ({
-        getItem: (key) => items.get(key) ?? null,
-        setItem: (key, value) => void items.set(key, value),
-        removeItem: (key) => void items.delete(key),
-      }),
-    }),
-  );
-  const runtime = createLocalRuntime(true, true, undefined, undefined, session.signedInAccount);
-  const application = createTestApplication(runtime);
-  const router = createMemoryRouter(appRoutes(application, { session: session.port }), {
-    initialEntries: ["/masuk"],
+const openPrism = () =>
+  openPrismTab({
+    entries: ["/masuk"],
+    runtime: (signedInAccount) =>
+      createLocalRuntime(true, true, undefined, undefined, signedInAccount),
   });
-  render(<RouterProvider router={router} />);
-  return { router, runtime, application, user: userEvent.setup() };
-}
 
 type Prism = ReturnType<typeof openPrism>;
 
 async function signIn({ user }: Prism, email: string) {
   const { password } = SAMPLE_ACCOUNTS.find(({ account }) => account.email === email)!;
-  await screen.findByRole("heading", { name: "Masuk ke PRISM", level: 1 });
-  await user.type(screen.getByLabelText("Email atau username"), email);
-  await user.type(screen.getByLabelText("Password", { selector: "input" }), password);
-  await user.click(screen.getByRole("button", { name: "Masuk" }));
+  await signInOnMasuk(user, email, password);
   await screen.findByRole("navigation", { name: "Navigasi utama" });
 }
 
 async function signOut({ user, router }: Prism) {
   await act(() => router.navigate("/"));
-  const sidebar = screen.getByRole("navigation", { name: "Navigasi umum" });
-  await user.click(within(sidebar).getByRole("button", { name: "Keluar" }));
-  const dialog = screen.getByRole("dialog", { name: "Keluar dari PRISM?" });
-  await user.click(within(dialog).getByRole("button", { name: "Keluar" }));
+  await signOutFromSidebar(user);
 }
 
 /** An example Pengadaan with a complete Hasil Evaluasi HEA, ready for What-if. */

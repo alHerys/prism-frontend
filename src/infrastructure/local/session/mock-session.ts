@@ -28,7 +28,7 @@ export function createMockSession({
 }: {
   delay?: number;
   slowDelay?: number;
-  /** How long the `sesi-singkat@` session lasts. */
+  /** How long the `sesi-singkat@` session lasts, and how long `dinonaktifkan@` stays active. */
   shortSession?: number;
   retryAfterSeconds?: number;
   accounts?: readonly SampleAccount[];
@@ -38,8 +38,11 @@ export function createMockSession({
   /** The Akun that may sign in again after its session ended. */
   let lastAccountId: string | null = null;
   let expiry: ReturnType<typeof setTimeout> | undefined;
+  /** Akun the Admin PRISM deactivated while this adapter ran; they stay inactive until a reload. */
+  const deactivated = new Set<string>();
+  const isActive = (sample: SampleAccount) => sample.active && !deactivated.has(sample.account.id);
   const byId = (id: string | null) =>
-    accounts.find((sample) => sample.account.id === id && sample.active);
+    accounts.find((sample) => sample.account.id === id && isActive(sample));
 
   function stopExpiry() {
     clearTimeout(expiry);
@@ -49,11 +52,14 @@ export function createMockSession({
     stopExpiry();
     lastAccountId = sample.account.id;
     storage().setItem(SESSION_KEY, sample.account.id);
-    if (sample.trigger === "SHORT_SESSION") {
+    if (sample.trigger === "SHORT_SESSION" || sample.trigger === "DEACTIVATED_WHILE_WORKING") {
+      const reason: SessionEndReason =
+        sample.trigger === "SHORT_SESSION" ? "SESSION_EXPIRED" : "ACCOUNT_INACTIVE";
       expiry = setTimeout(() => {
         expiry = undefined;
+        if (reason === "ACCOUNT_INACTIVE") deactivated.add(sample.account.id);
         storage().removeItem(SESSION_KEY);
-        listeners.forEach((listener) => listener("SESSION_EXPIRED"));
+        listeners.forEach((listener) => listener(reason));
       }, shortSession);
     }
   }
@@ -74,7 +80,7 @@ export function createMockSession({
       };
     if (!sample || sample.password !== password)
       return { status: "FAILED", error_code: "INVALID_CREDENTIALS" };
-    if (!sample.active) return { status: "FAILED", error_code: "ACCOUNT_INACTIVE" };
+    if (!isActive(sample)) return { status: "FAILED", error_code: "ACCOUNT_INACTIVE" };
     begin(sample);
     return { status: "SIGNED_IN", account: sample.account };
   }

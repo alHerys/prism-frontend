@@ -66,20 +66,21 @@ hanya menyimpan ID Akun di `sessionStorage`: memuat ulang tab tetap masuk, tab b
 lagi. Password tidak pernah disimpan di browser. Mode standar dan mode Pertamina memakai Akun yang
 sama. Semua data tetap milik tim, jadi Akun lain melihat Pengadaan yang sama.
 
-| Email atau username        | Password            | Yang terjadi                                           |
-| -------------------------- | ------------------- | ------------------------------------------------------ |
-| `dewi@contoh.test`         | `Dewi-Prism-26`     | Masuk sebagai Dewi Anggraini                           |
-| `bayu@contoh.test`         | `Bayu-Prism-26`     | Masuk sebagai Bayu Pratama                             |
-| `sari@contoh.test`         | `Sari-Prism-26`     | Masuk sebagai Sari Kusuma                              |
-| `Admin PRISM Pertamina`    | `&53ti-prism-admin` | Masuk sebagai Admin PRISM Pertamina                    |
-| `nonaktif@contoh.test`     | `Contoh-Prism-26`   | "Akun ini sudah nonaktif"; password lain dijawab salah |
-| `terkunci@contoh.test`     | apa saja            | "Terlalu banyak percobaan. Coba lagi dalam 5 menit."   |
-| `putus@contoh.test`        | apa saja            | "PRISM tidak bisa dihubungi" (meniru jaringan putus)   |
-| `lambat@contoh.test`       | `Contoh-Prism-26`   | Masuk setelah jawaban yang lambat (sekitar 6 detik)    |
-| `sesi-singkat@contoh.test` | `Contoh-Prism-26`   | Setelah 1 menit, dialog Sesi berakhir meminta password |
+| Email atau username         | Password            | Yang terjadi                                           |
+| --------------------------- | ------------------- | ------------------------------------------------------ |
+| `dewi@contoh.test`          | `Dewi-Prism-26`     | Masuk sebagai Dewi Anggraini                           |
+| `bayu@contoh.test`          | `Bayu-Prism-26`     | Masuk sebagai Bayu Pratama                             |
+| `sari@contoh.test`          | `Sari-Prism-26`     | Masuk sebagai Sari Kusuma                              |
+| `Admin PRISM Pertamina`     | `&53ti-prism-admin` | Masuk sebagai Admin PRISM Pertamina                    |
+| `nonaktif@contoh.test`      | `Contoh-Prism-26`   | "Akun ini sudah nonaktif"; password lain dijawab salah |
+| `terkunci@contoh.test`      | apa saja            | "Terlalu banyak percobaan. Coba lagi dalam 5 menit."   |
+| `putus@contoh.test`         | apa saja            | "PRISM tidak bisa dihubungi" (meniru jaringan putus)   |
+| `lambat@contoh.test`        | `Contoh-Prism-26`   | Masuk setelah jawaban yang lambat (sekitar 6 detik)    |
+| `sesi-singkat@contoh.test`  | `Contoh-Prism-26`   | Setelah 1 menit, dialog Sesi berakhir meminta password |
+| `dinonaktifkan@contoh.test` | `Contoh-Prism-26`   | Setelah 1 menit, Akun nonaktif dan kembali ke Masuk    |
 
 Alamat atau password lain dijawab "Email atau password salah." Adapter menjawab setelah sekitar
-600 ms, seperti backend.
+600 ms, seperti backend. `dinonaktifkan@` bisa masuk lagi setelah tab dimuat ulang.
 
 ## Pengadaan Pertamina lokal
 

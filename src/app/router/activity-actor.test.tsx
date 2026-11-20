@@ -1,66 +1,25 @@
-import { transferableAbortController } from "node:util";
-import { act, cleanup, render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { createMemoryRouter, RouterProvider } from "react-router";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { createLocalRuntime } from "../../infrastructure/local/runtime";
-import { createMockSession } from "../../infrastructure/local/session/mock-session";
-import { createTestApplication } from "../../testing/application";
-import { trackSignedInAccount } from "../bootstrap/signed-in-account";
-import { appRoutes } from "./router";
+import { act, screen, within } from "@testing-library/react";
+import { expect, it } from "vitest";
+import {
+  openPrismTab,
+  signInOnMasuk,
+  signOutFromSidebar,
+  stubBrowserForPrism,
+} from "../../testing/prism-tab";
 
-beforeEach(() => {
-  // The Node Request constructor requires a Node AbortSignal rather than jsdom's.
-  vi.stubGlobal("AbortController", transferableAbortController().constructor);
-  vi.stubGlobal("scrollTo", vi.fn());
-  vi.stubGlobal(
-    "matchMedia",
-    vi.fn(() => ({ matches: false, addEventListener() {}, removeEventListener() {} })),
-  );
-});
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
-});
+stubBrowserForPrism();
 
 /** PRISM wired as the bootstrap wires it: the runtime reads the Akun of the sign in. */
-function openPrism() {
-  const items = new Map<string, string>();
-  const session = trackSignedInAccount(
-    createMockSession({
-      delay: 0,
-      storage: () => ({
-        getItem: (key) => items.get(key) ?? null,
-        setItem: (key, value) => void items.set(key, value),
-        removeItem: (key) => void items.delete(key),
-      }),
-    }),
-  );
-  const runtime = createLocalRuntime(false, false, undefined, undefined, session.signedInAccount);
-  const router = createMemoryRouter(
-    appRoutes(createTestApplication(runtime), { session: session.port }),
-    { initialEntries: ["/masuk"] },
-  );
-  render(<RouterProvider router={router} />);
-  return { router, runtime, user: userEvent.setup() };
-}
+const openPrism = () => openPrismTab({ entries: ["/masuk"] });
 
 type Prism = ReturnType<typeof openPrism>;
 
 async function signIn({ user }: Prism, identifier: string, password: string) {
-  await screen.findByRole("heading", { name: "Masuk ke PRISM", level: 1 });
-  await user.type(screen.getByLabelText("Email atau username"), identifier);
-  await user.type(screen.getByLabelText("Password", { selector: "input" }), password);
-  await user.click(screen.getByRole("button", { name: "Masuk" }));
+  await signInOnMasuk(user, identifier, password);
   await screen.findByRole("navigation", { name: "Navigasi utama" });
 }
 
-async function signOut({ user }: Prism) {
-  const sidebar = screen.getByRole("navigation", { name: "Navigasi umum" });
-  await user.click(within(sidebar).getByRole("button", { name: "Keluar" }));
-  const dialog = screen.getByRole("dialog", { name: "Keluar dari PRISM?" });
-  await user.click(within(dialog).getByRole("button", { name: "Keluar" }));
-}
+const signOut = ({ user }: Prism) => signOutFromSidebar(user);
 
 const createProcurement = (prism: Prism, name: string) =>
   act(() =>

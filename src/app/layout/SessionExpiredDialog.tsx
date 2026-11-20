@@ -94,7 +94,7 @@ export function SessionExpiredDialog({ account }: { account: Account }) {
               />
             </Field>
             {error && (
-              <p className="session-expired-error" role="alert">
+              <p className="sign-in-error" role="alert">
                 {error}
               </p>
             )}

@@ -1,54 +1,27 @@
-import { transferableAbortController } from "node:util";
-import { cleanup, render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { createMemoryRouter, RouterProvider } from "react-router";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { createLocalRuntime } from "../../infrastructure/local/runtime";
-import { createMockSession } from "../../infrastructure/local/session/mock-session";
-import { createTestApplication } from "../../testing/application";
+import { screen, within } from "@testing-library/react";
+import { expect, it } from "vitest";
 import { defaultWorkspacePreferences } from "../../shared/kernel/workspace-preferences";
 import type {
   WorkspacePreferences,
   WorkspacePreferencesStorage,
 } from "../../shared/kernel/workspace-preferences";
-import { appRoutes } from "../router/router";
+import { openPrismTab, stubBrowserForPrism } from "../../testing/prism-tab";
 
-beforeEach(() => {
-  // The Node Request constructor requires a Node AbortSignal rather than jsdom's.
-  vi.stubGlobal("AbortController", transferableAbortController().constructor);
-  vi.stubGlobal("scrollTo", vi.fn());
-  vi.stubGlobal(
-    "matchMedia",
-    vi.fn(() => ({ matches: false, addEventListener() {}, removeEventListener() {} })),
-  );
-});
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
-});
+stubBrowserForPrism();
 
 /** One tab signed in as `accountId`, with device preferences kept in memory. */
 function openPrism(path: string, accountId: string) {
-  const items = new Map([["prism.session.v1", accountId]]);
   let stored: WorkspacePreferences | null = null;
   const preferencesStorage: WorkspacePreferencesStorage = {
     load: () => stored,
     save: (preferences) => void (stored = preferences),
   };
-  const session = createMockSession({
-    delay: 0,
-    storage: () => ({
-      getItem: (key) => items.get(key) ?? null,
-      setItem: (key, value) => void items.set(key, value),
-      removeItem: (key) => void items.delete(key),
-    }),
+  const { router, user } = openPrismTab({
+    entries: [path],
+    signedInAs: accountId,
+    preferencesStorage,
   });
-  const router = createMemoryRouter(
-    appRoutes(createTestApplication(createLocalRuntime(false)), { session, preferencesStorage }),
-    { initialEntries: [path] },
-  );
-  render(<RouterProvider router={router} />);
-  return { router, user: userEvent.setup(), stored: () => stored };
+  return { router, user, stored: () => stored };
 }
 
 const topbarProfile = () => screen.findByRole("link", { name: "Buka profil ruang kerja" });

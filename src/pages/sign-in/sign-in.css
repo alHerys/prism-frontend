@@ -62,16 +62,6 @@
   line-height: var(--prism-text-body-line);
 }
 
-.sign-in-error {
-  margin: 0 0 16px;
-  padding: 8px 12px;
-  border-radius: var(--prism-radius-control);
-  background: var(--prism-color-error-soft);
-  color: var(--prism-color-error);
-  font-size: var(--prism-text-body-size);
-  line-height: var(--prism-text-body-line);
-}
-
 .sign-in-submit {
   justify-content: center;
   width: 100%;

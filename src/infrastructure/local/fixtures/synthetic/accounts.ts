@@ -16,7 +16,13 @@ export interface SampleAccount {
   password: string;
   active: boolean;
   /** The case this Akun triggers for testers. */
-  trigger?: "TOO_MANY_ATTEMPTS" | "UNREACHABLE" | "SLOW" | "SHORT_SESSION";
+  trigger?:
+    | "TOO_MANY_ATTEMPTS"
+    | "UNREACHABLE"
+    | "SLOW"
+    | "SHORT_SESSION"
+    /** Deactivated by the Admin PRISM one minute after signing in. */
+    | "DEACTIVATED_WHILE_WORKING";
 }
 
 const member = (id: string, name: string, email: string) => ({
@@ -82,6 +88,12 @@ export const SAMPLE_ACCOUNTS: readonly SampleAccount[] = [
     password: "Contoh-Prism-26",
     active: true,
     trigger: "SHORT_SESSION",
+  },
+  {
+    account: member("akun-dinonaktifkan", "Akun Dinonaktifkan", "dinonaktifkan@contoh.test"),
+    password: "Contoh-Prism-26",
+    active: true,
+    trigger: "DEACTIVATED_WHILE_WORKING",
   },
 ];
 

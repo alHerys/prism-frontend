@@ -1,27 +1,10 @@
-import { transferableAbortController } from "node:util";
-import { act, cleanup, render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { createMemoryRouter, RouterProvider } from "react-router";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { act, screen, within } from "@testing-library/react";
+import { expect, it, vi } from "vitest";
 import { createLocalRuntime } from "../../infrastructure/local/runtime";
-import { createMockSession } from "../../infrastructure/local/session/mock-session";
-import { createTestApplication } from "../../testing/application";
 import type { SessionEndReason, SessionPort } from "../../shared/kernel/session";
-import { appRoutes } from "./router";
+import { openPrismTab, stubBrowserForPrism } from "../../testing/prism-tab";
 
-beforeEach(() => {
-  // The Node Request constructor requires a Node AbortSignal rather than jsdom's.
-  vi.stubGlobal("AbortController", transferableAbortController().constructor);
-  vi.stubGlobal("scrollTo", vi.fn());
-  vi.stubGlobal(
-    "matchMedia",
-    vi.fn(() => ({ matches: false, addEventListener() {}, removeEventListener() {} })),
-  );
-});
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
-});
+stubBrowserForPrism();
 
 /**
  * One tab signed in as `accountId` through the mock adapter, opened at `address`. `end` plays the
@@ -41,36 +24,29 @@ function openPrism(
     wrap?: (port: SessionPort) => SessionPort;
   } = {},
 ) {
-  const items = new Map(accountId ? [["prism.session.v1", accountId]] : []);
-  const mock = createMockSession({
-    delay: 0,
-    shortSession,
-    storage: () => ({
-      getItem: (key) => items.get(key) ?? null,
-      setItem: (key, value) => void items.set(key, value),
-      removeItem: (key) => void items.delete(key),
-    }),
-  });
   const listeners = new Set<(reason: SessionEndReason) => void>();
-  const port = wrap({
-    ...mock,
-    onSessionEnd(listener) {
-      listeners.add(listener);
-      const stop = mock.onSessionEnd(listener);
-      return () => {
-        listeners.delete(listener);
-        stop();
-      };
-    },
+  let port!: SessionPort;
+  const { path, user } = openPrismTab({
+    entries: [address],
+    signedInAs: accountId,
+    shortSession,
+    runtime: () => runtime,
+    session: (mock) =>
+      (port = wrap({
+        ...mock,
+        onSessionEnd(listener) {
+          listeners.add(listener);
+          const stop = mock.onSessionEnd(listener);
+          return () => {
+            listeners.delete(listener);
+            stop();
+          };
+        },
+      })),
   });
-  const router = createMemoryRouter(appRoutes(createTestApplication(runtime), { session: port }), {
-    initialEntries: [address],
-  });
-  render(<RouterProvider router={router} />);
-  const path = () => `${router.state.location.pathname}${router.state.location.search}`;
   const end = (reason: SessionEndReason) =>
     act(() => listeners.forEach((listener) => listener(reason)));
-  return { path, end, user: userEvent.setup(), port };
+  return { path, end, user, port };
 }
 
 /** The first load of a lazy page can take a while when the suite runs in parallel. */
@@ -81,7 +57,7 @@ const dialogPassword = () =>
   within(expiredDialog()).getByLabelText("Password", { selector: "input" });
 const dialogButton = (name: string) => within(expiredDialog()).getByRole("button", { name });
 
-async function addProcurementDraft(user: ReturnType<typeof userEvent.setup>) {
+async function addProcurementDraft(user: ReturnType<typeof openPrism>["user"]) {
   await user.click(await screen.findByRole("button", { name: "Tambah pengadaan" }, slowLoad));
   const draft = screen.getByRole("dialog", { name: "Tambah pengadaan" });
   await user.type(within(draft).getByLabelText("Nama pengadaan"), "Pengadaan belum disimpan");
