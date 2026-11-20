@@ -17,7 +17,10 @@ export default function SignInPage() {
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [missing, setMissing] = useState({ identifier: false, password: false });
-  const [error, setError] = useState("");
+  // An Akun deactivated while working comes here signed out and is told why.
+  const [error, setError] = useState(() =>
+    session.ended === "ACCOUNT_INACTIVE" ? signInErrorMessage("ACCOUNT_INACTIVE") : "",
+  );
   const [busy, setBusy] = useState(false);
   const [forgot, setForgot] = useState(false);
   const identifierInput = useRef<HTMLInputElement>(null);

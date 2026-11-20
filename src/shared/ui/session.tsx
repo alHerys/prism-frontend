@@ -12,7 +12,10 @@ export interface SessionValue {
   /** `checking` until the session of this tab is known. */
   status: "checking" | "signed-in" | "signed-out";
   account: Account | null;
-  /** Set when the session ended while working; cleared by signing in again or out. */
+  /**
+   * Set when the session ended while working; cleared by signing in again or out. With
+   * `ACCOUNT_INACTIVE` the tab is already signed out.
+   */
   ended: SessionEndReason | null;
   signIn(identifier: string, password: string): Promise<SignInResult>;
   signInAgain(password: string): Promise<SignInResult>;
@@ -53,16 +56,25 @@ export function SessionProvider({ port, children }: { port: SessionPort; childre
     port.current().then(
       (session) => {
         if (!active) return;
-        setState(
-          session.status === "SIGNED_IN"
-            ? { status: "signed-in", account: session.account, ended: null }
-            : { status: "signed-out", account: null, ended: null },
+        setState((current) =>
+          // An Akun deactivated while the check was on its way stays signed out.
+          current.ended === "ACCOUNT_INACTIVE"
+            ? current
+            : session.status === "SIGNED_IN"
+              ? { status: "signed-in", account: session.account, ended: null }
+              : { status: "signed-out", account: null, ended: null },
         );
       },
       () => active && setState({ status: "signed-out", account: null, ended: null }),
     );
+    // An expired session keeps the Akun so the page can ask for its password again; an inactive
+    // Akun cannot come back, so the tab is signed out.
     const unsubscribe = port.onSessionEnd((reason) =>
-      setState((current) => ({ ...current, ended: reason })),
+      setState((current) =>
+        reason === "ACCOUNT_INACTIVE"
+          ? { status: "signed-out", account: null, ended: reason }
+          : { ...current, ended: reason },
+      ),
     );
     return () => {
       active = false;

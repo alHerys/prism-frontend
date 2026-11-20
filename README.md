@@ -56,6 +56,10 @@ dibawa di `?ke=`, dan PRISM kembali ke sana setelah masuk. Anggota masuk dengan 
 dengan username; huruf besar-kecil dan spasi di tepi tidak berpengaruh. Keluar ada di bawah
 sidebar.
 
+Bila sesi habis, dialog "Sesi berakhir" meminta password lagi di atas halaman yang sedang dibuka,
+sehingga isi form yang belum disimpan tetap ada. Akun yang dinonaktifkan saat bekerja dibawa ke
+Masuk dengan pesan nonaktif.
+
 Login ini memakai adapter tiruan dan tidak melindungi apa pun: Akun contoh dan password-nya
 terbuka di sini. Selama login masih tiruan, PRISM versi online hanya berisi data sintetis. Tab
 hanya menyimpan ID Akun di `sessionStorage`: memuat ulang tab tetap masuk, tab baru harus masuk
@@ -72,7 +76,7 @@ sama. Semua data tetap milik tim, jadi Akun lain melihat Pengadaan yang sama.
 | `terkunci@contoh.test`     | apa saja            | "Terlalu banyak percobaan. Coba lagi dalam 5 menit."   |
 | `putus@contoh.test`        | apa saja            | "PRISM tidak bisa dihubungi" (meniru jaringan putus)   |
 | `lambat@contoh.test`       | `Contoh-Prism-26`   | Masuk setelah jawaban yang lambat (sekitar 6 detik)    |
-| `sesi-singkat@contoh.test` | `Contoh-Prism-26`   | Masuk; sesinya berakhir 1 menit kemudian               |
+| `sesi-singkat@contoh.test` | `Contoh-Prism-26`   | Setelah 1 menit, dialog Sesi berakhir meminta password |
 
 Alamat atau password lain dijawab "Email atau password salah." Adapter menjawab setelah sekitar
 600 ms, seperti backend.

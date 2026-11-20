@@ -234,6 +234,13 @@ tidak ada golden. Penampil PDF Chrome berjalan terpisah dari halaman, sehingga t
 review digulir ke layar dan digambar dulu sebelum diklik. Suite ini tidak menjalankan backend
 atau Google Drive sungguhan.
 
+`npm run test:auth` memakai Chrome pada 1366×768 dan 390×844 tanpa helper masuk: tes masuk lewat
+halaman Masuk sebagai `sesi-singkat@contoh.test` dan memakai jam halaman Playwright untuk
+melewatkan satu menit. Dialog "Sesi berakhir" diperiksa di atas form "Tambah pengadaan" yang
+berisi dan di Detail Pengadaan: identitas terkunci, Esc dan klik di luar tidak menutupnya, fokus
+tetap di dalam, password salah, masuk ulang yang mempertahankan isi form, dan Keluar ke Masuk. Di
+ponsel dialog juga menutupi drawer navigasi yang terbuka. Tidak ada golden.
+
 ## Spreadsheet Owner Estimate
 
 `npm run test:oe` memakai 1520×842 dan 390×844. Suite memeriksa mode read-only,
