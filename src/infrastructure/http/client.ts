@@ -42,6 +42,11 @@ export interface HttpClient {
 
 const UNREACHABLE_MESSAGE = "Server PRISM tidak dapat dihubungi. Periksa koneksi lalu coba lagi.";
 const INVALID_MESSAGE = "Jawaban server tidak dapat dibaca. Coba lagi.";
+// Shown where the refused command reports its failure, next to the "Sesi berakhir" dialog.
+const SESSION_END_MESSAGES: Record<SessionEndReason, string> = {
+  SESSION_EXPIRED: "Sesi berakhir. Masuk lagi, lalu ulangi.",
+  ACCOUNT_INACTIVE: "Akun ini sudah nonaktif. Hubungi Admin PRISM.",
+};
 
 function record(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value)
@@ -129,8 +134,11 @@ export function createHttpClient({
         }
       if (!response.ok) {
         const error = readError(response.status, readable ? value : null);
-        if ((SESSION_END_REASONS as readonly string[]).includes(error.code))
-          onSessionEnd(error.code as SessionEndReason);
+        if ((SESSION_END_REASONS as readonly string[]).includes(error.code)) {
+          const reason = error.code as SessionEndReason;
+          onSessionEnd(reason);
+          throw new ServerError(reason, SESSION_END_MESSAGES[reason], error.status);
+        }
         throw error;
       }
       if (!readable) throw new ServerError("INVALID_RESPONSE", INVALID_MESSAGE, response.status);

@@ -57,6 +57,14 @@ menjadi `UNREACHABLE`. Masuk, sesi saat ini, dan Keluar memakai backend
 backend). Halaman tidak pernah memegang password atau token: sesi ada di cookie yang tidak bisa
 dibaca kode halaman.
 
+Pengadaan, Vendor, dan Aktivitas tersimpan di server
+(`src/infrastructure/http/procurement.ts`): membuat Pengadaan dan menambah Vendor dikirim ke
+`/api/procurements`, lalu Pengadaan dan `/api/activities` dimuat ulang. Modul lain (dokumen,
+review Form A5, preferensi, HEA, Harga Timpang, Bank Data OE) masih berjalan di browser di atas
+Pengadaan dari server. Data browser itu, termasuk Vendor yang ditambahkan bersama Form A5-nya,
+bertahan saat dimuat ulang dari server, tetapi hilang saat tab dimuat ulang dan tidak terlihat
+oleh Akun lain.
+
 Untuk browser: jalankan `npm run preview -- --port 5175`, lalu
 `npm run test:desktop` dan `npm run test:local-regression`. Untuk komponen:
 konfigurasi Storybook lokal eksternal, `npm run build-storybook`, `npm run storybook`, lalu

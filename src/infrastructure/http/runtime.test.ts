@@ -81,7 +81,7 @@ describe("server runtime", () => {
 
   it("keeps modules without an HTTP adapter running in the browser", async () => {
     const request = vi.fn();
-    const { runtime } = createServerRuntime({ client: createHttpClient({ request }) });
+    const { runtime } = createServerRuntime({ client: createHttpClient({ request }), modules: [] });
     await runtime.procurement.gateway.createProcurement(draft);
     expect(runtime.procurement.queries.getSnapshot().procurements).toHaveLength(1);
     expect(request).not.toHaveBeenCalled();

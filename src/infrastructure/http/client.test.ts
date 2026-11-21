@@ -76,7 +76,14 @@ describe("shared HTTP client", () => {
     async (code, body) => {
       const onSessionEnd = vi.fn();
       const client = createHttpClient({ request: async () => json(401, body), onSessionEnd });
-      await expect(client.request("/x", { read: () => 1 })).rejects.toMatchObject({ code });
+      await expect(client.request("/x", { read: () => 1 })).rejects.toMatchObject({
+        code,
+        // Never the bare code: the page shows this where the command failed.
+        message:
+          code === "SESSION_EXPIRED"
+            ? "Sesi berakhir. Masuk lagi, lalu ulangi."
+            : "Akun ini sudah nonaktif. Hubungi Admin PRISM.",
+      });
       expect(onSessionEnd).toHaveBeenCalledExactlyOnceWith(code);
     },
   );
