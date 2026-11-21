@@ -38,8 +38,9 @@ export function useReview(): ReviewModel {
     d?.reviewed
       ? {
           ...d.reviewed,
-          tkdn_barang: toPercent(d.reviewed.tkdn_barang),
-          tkdn_jasa: toPercent(d.reviewed.tkdn_jasa),
+          // A figure extraction left blank stays blank for the Evaluator to type.
+          tkdn_barang: d.reviewed.tkdn_barang ? toPercent(d.reviewed.tkdn_barang) : "",
+          tkdn_jasa: d.reviewed.tkdn_jasa ? toPercent(d.reviewed.tkdn_jasa) : "",
         }
       : undefined,
   );

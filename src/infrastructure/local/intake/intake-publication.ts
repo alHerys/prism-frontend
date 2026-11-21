@@ -1,4 +1,5 @@
 import type { A5PublicationPort } from "../../../modules/documents/application/intake-ports";
+import type { IntakeItem } from "../../../modules/documents/domain/intake";
 import { intakeWarnings, validateIntakeDraft } from "../../../modules/documents/domain/intake";
 import { vendorNameKey } from "../../../shared/kernel/vendor-name";
 import { DomainError, copy } from "../../../shared/kernel/validation";
@@ -32,52 +33,7 @@ export function createA5Publication(
         }),
     publish: async (procurementId, entry) =>
       store.transaction(() => {
-        store.proc(procurementId);
-        validateIntakeDraft(entry);
-        if (
-          !entry.candidate ||
-          entry.phase !== "ready" ||
-          entry.candidate.sha256 !== entry.source.sha256
-        )
-          throw new Error("Kandidat belum valid.");
-        const existing = store.state.vendors.find(
-          (v) =>
-            v.procurementId === procurementId &&
-            vendorNameKey(v.name) === vendorNameKey(entry.vendorName),
-        );
-        if (existing && existing.id !== entry.target?.id)
-          throw new DomainError("DUPLICATE", "Vendor sudah terdaftar. Pilih A5 yang digunakan.");
-        if (entry.target && (!existing || entry.target.id !== existing.id))
-          throw new Error("Vendor tujuan telah berubah. Periksa konflik kembali.");
-        const current = existing
-          ? store.state.documents.find(
-              (d) =>
-                d.vendorId === existing.id &&
-                d.procurementId === procurementId &&
-                d.kind === "FORM_A5" &&
-                !d.supersededBy &&
-                !d.removedAt,
-            )
-          : undefined;
-        if (
-          current?.id !== entry.target?.document?.id ||
-          current?.revision !== entry.target?.document?.revision
-        )
-          throw new DomainError(
-            "STALE_REVISION",
-            "A5 vendor telah berubah. Pilih kembali dokumen yang digunakan.",
-          );
-        if (
-          store.state.documents.some(
-            (d) =>
-              d.id !== current?.id &&
-              d.procurementId === procurementId &&
-              d.sha256 === entry.source.sha256 &&
-              !d.supersededBy &&
-              !d.removedAt,
-          )
-        )
-          throw new Error("PDF identik sudah terdaftar.");
+        const { existing, current, candidate } = planA5Publication(store, procurementId, entry);
         const vendor = existing ?? {
           id: store.id("vendor"),
           procurementId,
@@ -96,12 +52,12 @@ export function createA5Publication(
           revision: 1,
           status: "CONFIRMED",
           sha256: entry.source.sha256,
-          candidateVendorName: entry.candidate.vendorName,
-          candidate: copy(entry.candidate.values),
+          candidateVendorName: candidate.vendorName,
+          candidate: copy(candidate.values),
           reviewed: copy(entry.values),
           warnings: intakeWarnings(entry),
           acknowledged: entry.acknowledged,
-          sources: copy(entry.candidate.sources),
+          sources: copy(candidate.sources),
           groups: [],
           pairs: [],
           published: false,
@@ -121,4 +77,54 @@ export function createA5Publication(
         return { documentId };
       }),
   };
+}
+
+/**
+ * Checks a reviewed intake item against the Pengadaan as the page sees it, before anything is
+ * written: the Vendor it lands on (if one exists) and the Form A5 it replaces.
+ */
+export function planA5Publication(store: LocalStore, procurementId: string, entry: IntakeItem) {
+  store.proc(procurementId);
+  validateIntakeDraft(entry);
+  if (!entry.candidate || entry.phase !== "ready" || entry.candidate.sha256 !== entry.source.sha256)
+    throw new Error("Kandidat belum valid.");
+  const existing = store.state.vendors.find(
+    (v) =>
+      v.procurementId === procurementId &&
+      vendorNameKey(v.name) === vendorNameKey(entry.vendorName),
+  );
+  if (existing && existing.id !== entry.target?.id)
+    throw new DomainError("DUPLICATE", "Vendor sudah terdaftar. Pilih A5 yang digunakan.");
+  if (entry.target && (!existing || entry.target.id !== existing.id))
+    throw new Error("Vendor tujuan telah berubah. Periksa konflik kembali.");
+  const current = existing
+    ? store.state.documents.find(
+        (d) =>
+          d.vendorId === existing.id &&
+          d.procurementId === procurementId &&
+          d.kind === "FORM_A5" &&
+          !d.supersededBy &&
+          !d.removedAt,
+      )
+    : undefined;
+  if (
+    current?.id !== entry.target?.document?.id ||
+    current?.revision !== entry.target?.document?.revision
+  )
+    throw new DomainError(
+      "STALE_REVISION",
+      "A5 vendor telah berubah. Pilih kembali dokumen yang digunakan.",
+    );
+  if (
+    store.state.documents.some(
+      (d) =>
+        d.id !== current?.id &&
+        d.procurementId === procurementId &&
+        d.sha256 === entry.source.sha256 &&
+        !d.supersededBy &&
+        !d.removedAt,
+    )
+  )
+    throw new Error("PDF identik sudah terdaftar.");
+  return { existing, current, candidate: entry.candidate };
 }
