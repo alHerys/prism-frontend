@@ -9,7 +9,11 @@ import type {
 } from "../../modules/documents/application/intake-ports";
 import type { A5Candidate } from "../../modules/documents/domain/intake";
 import { emptyA5, intakeWarnings } from "../../modules/documents/domain/intake";
-import { formA5Warnings, reconciledA5Values } from "../../modules/documents/domain/cost-components";
+import type { A5Values, CostComponents } from "../../modules/documents/domain/models";
+import { a5Keys } from "../../modules/documents/domain/models";
+import { validateCostComponents } from "../../modules/documents/domain/cost-components";
+import { ensureCurrentDocument } from "../../modules/documents/domain/replacement";
+import { reviewedDocument } from "../../modules/documents/domain/review";
 import type { BinarySource } from "../../shared/kernel/binary-source";
 import { DomainError, copy } from "../../shared/kernel/validation";
 import { toDocument } from "../local/documents/document-mapping";
@@ -41,7 +45,15 @@ function time(value: unknown) {
 const optional = <T>(value: unknown, read: (value: unknown) => T) =>
   value === null || value === undefined ? undefined : read(value);
 
-/** A Form A5 as the server keeps it: the original file's identity and its extraction candidate. */
+/** The Evaluator's figures as the server keeps them: TKDN as a ratio, blanks while unread. */
+export interface ServerReview {
+  revision: number;
+  status: "REVIEW_REQUIRED" | "CONFIRMED";
+  values: A5Values;
+  warnings: { id: string; message: string }[];
+}
+
+/** A Form A5 as the server keeps it: the original file's identity, its candidate and review. */
 export interface ServerDocument {
   id: string;
   procurementId: string;
@@ -53,6 +65,67 @@ export interface ServerDocument {
   removedAt?: string;
   /** Blank figures when the extraction failed; the Evaluator types them. */
   candidate: Omit<A5Candidate, "sha256">;
+  review: ServerReview;
+}
+
+const amount = (value: unknown) => {
+  // As long as the page and the server let a figure be typed (80 characters).
+  if (typeof value !== "string" || value.length > 80 || !/^[0-9]+(\.[0-9]+)?$/.test(value))
+    throw new Error("Invalid amount");
+  return value;
+};
+const amounts = (value: unknown) => {
+  const raw = object(value);
+  return { domestic: amount(raw.domestic), foreign: amount(raw.foreign), total: amount(raw.total) };
+};
+const lines = (value: unknown) => {
+  if (!Array.isArray(value)) throw new Error("Invalid lines");
+  return value.map((line) => ({ name: text(object(line).name, 200), ...amounts(line) }));
+};
+
+/** The reviewed Komponen Biaya table; the page names Jumlah Nilai Penawaran `offerTotal`. */
+function readTable(value: unknown): CostComponents {
+  const raw = object(value);
+  const printed = object(raw.printed);
+  const table = {
+    goods: lines(raw.goods),
+    services: lines(raw.services),
+    printed: {
+      goods: amounts(printed.goods),
+      services: amounts(printed.services),
+      combined: amounts(printed.combined),
+      offerTotal: amount(printed.offer_total),
+    },
+  };
+  validateCostComponents(table);
+  return table;
+}
+
+function readReview(value: unknown): ServerReview {
+  const raw = object(value);
+  const revision = raw.revision;
+  if (!Number.isInteger(revision) || Number(revision) < 1) throw new Error("Invalid revision");
+  if (raw.status !== "REVIEW_REQUIRED" && raw.status !== "CONFIRMED")
+    throw new Error("Invalid status");
+  const figures = object(raw.values);
+  const values = {} as A5Values;
+  for (const key of a5Keys) {
+    const figure = figures[key];
+    values[key] = figure === null ? "" : amount(figure);
+    if (key.startsWith("tkdn") && Number(values[key]) > 1) throw new Error("Invalid ratio");
+  }
+  if (raw.komponen_biaya !== null && raw.komponen_biaya !== undefined)
+    values.komponen_biaya = readTable(raw.komponen_biaya);
+  if (!Array.isArray(raw.warnings)) throw new Error("Invalid warnings");
+  return {
+    revision: Number(revision),
+    status: raw.status,
+    values,
+    warnings: raw.warnings.map((warning) => {
+      const w = object(warning);
+      return { id: text(w.id, 64), message: text(w.message) };
+    }),
+  };
 }
 
 export function readServerDocument(value: unknown): ServerDocument | undefined {
@@ -81,6 +154,7 @@ export function readServerDocument(value: unknown): ServerDocument | undefined {
     ...(supersededBy ? { supersededBy } : {}),
     ...(removedAt ? { removedAt } : {}),
     candidate: read,
+    review: readReview(raw.review),
   };
 }
 
@@ -93,33 +167,9 @@ function readDocuments(value: unknown) {
   });
 }
 
-/**
- * The review of a Form A5 stays in the browser until it moves to the server: revision, status,
- * reviewed figures and their acknowledgement, and a removal. These survive a reload from the
- * server, but not a reload of the tab.
- */
-type ReviewState = Pick<
-  LocalDocumentRecord,
-  "revision" | "status" | "reviewed" | "acknowledged" | "warnings" | "removedAt"
->;
-
-function reviewOf(record: LocalDocumentRecord): ReviewState {
-  return {
-    revision: record.revision,
-    status: record.status,
-    reviewed: record.reviewed,
-    acknowledged: record.acknowledged,
-    warnings: record.warnings,
-    ...(record.removedAt ? { removedAt: record.removedAt } : {}),
-  };
-}
-
-export function toLocalRecord(
-  document: ServerDocument,
-  review?: Partial<ReviewState>,
-): LocalDocumentRecord {
-  const values = copy(document.candidate.values);
-  const removedAt = document.removedAt ?? review?.removedAt;
+/** The server's Form A5 as the pages' record: status, revision, figures and warnings are the server's. */
+export function toLocalRecord(document: ServerDocument): LocalDocumentRecord {
+  const { review } = document;
   return {
     id: document.id,
     procurementId: document.procurementId,
@@ -131,14 +181,14 @@ export function toLocalRecord(
     name: document.name,
     kind: "FORM_A5",
     uploadedAt: document.uploadedAt,
-    revision: review?.revision ?? 1,
-    status: review?.status ?? "REVIEW_REQUIRED",
+    revision: review.revision,
+    status: review.status,
     ...(document.supersededBy ? { supersededBy: document.supersededBy } : {}),
-    ...(removedAt ? { removedAt } : {}),
-    candidate: values,
-    reviewed: review?.reviewed ?? reconciledA5Values(copy(values)),
-    warnings: review?.warnings ?? formA5Warnings(document.candidate.warnings, values),
-    acknowledged: review?.acknowledged ?? false,
+    ...(document.removedAt ? { removedAt: document.removedAt } : {}),
+    candidate: copy(document.candidate.values),
+    reviewed: copy(review.values),
+    warnings: review.warnings.map((w) => w.message),
+    acknowledged: review.status === "CONFIRMED",
     sources: copy(document.candidate.sources),
     groups: [],
     pairs: [],
@@ -147,16 +197,12 @@ export function toLocalRecord(
 }
 
 /**
- * Puts the server's Form A5 documents into the browser store, newest first, keeping each one's
- * browser-side review. Documents other modules still keep in the browser stay as they are.
+ * Puts the server's Form A5 documents into the browser store, newest first. Documents other
+ * modules still keep in the browser stay as they are.
  */
 export function mergeServerDocuments(state: LocalState, documents: readonly ServerDocument[]) {
-  const previous = new Map(state.documents.map((d) => [d.id, d]));
   state.documents = [
-    ...[...documents].reverse().map((document) => {
-      const local = previous.get(document.id);
-      return toLocalRecord(document, local ? reviewOf(local) : undefined);
-    }),
+    ...[...documents].reverse().map(toLocalRecord),
     // Every Form A5 comes from the server; OE, Penawaran and Bank Data documents do not yet.
     ...state.documents.filter((d) => d.kind !== "FORM_A5"),
   ];
@@ -187,6 +233,24 @@ const MESSAGES: Record<string, [code: string, message: string]> = {
   DUPLICATE_VENDOR: ["DUPLICATE", "Vendor sudah terdaftar. Pilih A5 yang digunakan."],
   DOCUMENT_STORAGE_FAILED: ["STORAGE", "Berkas belum dapat disimpan. Coba lagi."],
 };
+/** The page's own words for refused review commands. */
+const REVIEW_MESSAGES: Record<string, string> = {
+  STALE_REVISION: "Data telah berubah. Buka kembali versi terbaru.",
+  DOCUMENT_REMOVED: "Dokumen ini telah dihapus. Unggah dokumen baru untuk melanjutkan evaluasi.",
+  DOCUMENT_REPLACED: "Dokumen ini telah diganti. Buka dokumen terbaru.",
+  REVIEW_VERIFICATION_REQUIRED: "Verifikasi seluruh peringatan sebelum konfirmasi.",
+  REVIEW_VALUES_REQUIRED: "Lengkapi kelima angka Form A5 sebelum konfirmasi.",
+  INVALID_VALUE: "Nilai harus berupa angka desimal non-negatif.",
+  PRINTED_TABLE: "Hanya Biaya Dalam Negeri dan Biaya Luar Negeri yang dapat dikoreksi.",
+  INVALID_TABLE: "Tabel Komponen Biaya tidak sesuai bentuk Form A5.",
+  RESOURCE_NOT_FOUND: "Dokumen tidak ditemukan.",
+};
+function reviewRefusal(error: unknown): unknown {
+  if (!(error instanceof ServerError)) return error;
+  const message = REVIEW_MESSAGES[error.code];
+  return message ? new ServerError(error.code, message, error.status, error.issues) : error;
+}
+
 function explained(error: unknown): unknown {
   if (!(error instanceof ServerError)) return error;
   const known = MESSAGES[error.code];
@@ -234,16 +298,10 @@ function uploadFormA5(
 }
 
 /** Writes a document the server answered with, when a reload has not brought it in yet. */
-function keep(
-  store: LocalStore,
-  document: ServerDocument,
-  review?: Partial<ReviewState>,
-  replaced?: string,
-) {
+function keep(store: LocalStore, document: ServerDocument, replaced?: string) {
   store.transaction(() => {
     const index = store.state.documents.findIndex((d) => d.id === document.id);
-    const local = index >= 0 ? store.state.documents[index] : undefined;
-    const record = toLocalRecord(document, { ...(local ? reviewOf(local) : {}), ...review });
+    const record = toLocalRecord(document);
     if (index >= 0) store.state.documents[index] = record;
     else store.state.documents.unshift(record);
     const old = store.state.documents.find((d) => d.id === replaced);
@@ -251,6 +309,92 @@ function keep(
     store.emit();
   });
   return store.state.documents.find((d) => d.id === document.id)!;
+}
+
+const documentPath = (procurementId: string, documentId: string) =>
+  `/procurements/${encodeURIComponent(procurementId)}/documents/${encodeURIComponent(documentId)}`;
+
+/** The figures and table as the server takes them: decimal text, TKDN as a ratio. */
+function reviewBody(values: A5Values, expectedRevision: number) {
+  const table = values.komponen_biaya;
+  return {
+    expected_revision: expectedRevision,
+    values: Object.fromEntries(a5Keys.map((key) => [key, values[key]])),
+    komponen_biaya: table
+      ? {
+          goods: table.goods.map(({ name, domestic, foreign, total }) => ({
+            name,
+            domestic,
+            foreign,
+            total,
+          })),
+          services: table.services.map(({ name, domestic, foreign, total }) => ({
+            name,
+            domestic,
+            foreign,
+            total,
+          })),
+          printed: {
+            goods: table.printed.goods,
+            services: table.printed.services,
+            combined: table.printed.combined,
+            offer_total: table.printed.offerTotal,
+          },
+        }
+      : null,
+  };
+}
+
+/** Review, confirmation and removal of one Form A5 on the server. */
+function reviewCommands(client: HttpClient) {
+  const send = (path: string, init: Omit<Parameters<HttpClient["request"]>[1], "read">) =>
+    client
+      .request(path, {
+        ...init,
+        read: (value) => {
+          const document = readServerDocument(value);
+          if (!document) throw new Error("Not a Form A5");
+          return document;
+        },
+      })
+      .catch((error: unknown) => {
+        throw reviewRefusal(error);
+      });
+  return {
+    save: (procurementId: string, documentId: string, values: A5Values, revision: number) =>
+      send(`${documentPath(procurementId, documentId)}/review`, {
+        method: "PUT",
+        body: reviewBody(values, revision),
+      }),
+    /** Verifies the warnings the server lists for that revision, or none. */
+    confirm: (procurementId: string, documentId: string, revision: number, verified: string[]) =>
+      send(`${documentPath(procurementId, documentId)}/review/confirmation`, {
+        method: "POST",
+        body: { expected_revision: revision, verified_issue_ids: verified },
+      }),
+    warnings: (procurementId: string, documentId: string) =>
+      client
+        .request(`${documentPath(procurementId, documentId)}/review`, { read: readReview })
+        .catch((error: unknown) => {
+          throw reviewRefusal(error);
+        }),
+    remove: (procurementId: string, documentId: string, revision: number) =>
+      send(`${documentPath(procurementId, documentId)}?expected_revision=${revision}`, {
+        method: "DELETE",
+      }),
+  };
+}
+
+/** Recomputes the browser's HEA from the confirmed figures, as the browser runtime does. */
+function refreshEvaluation(store: LocalStore, procurementId: string) {
+  store.transaction(() => {
+    try {
+      refreshHEA(store, procurementId);
+    } catch (error) {
+      if (!(error instanceof DomainError)) throw error;
+    }
+    store.emit();
+  });
 }
 
 /**
@@ -312,14 +456,77 @@ export function createServerUploads(
       await reload().catch(() => undefined);
       return toDocument(copy(keep(store, document)));
     },
+    async reviewDocument(id, values, expectedRevision) {
+      const record = serverRecord(store, id);
+      if (!record) return base.gateway.reviewDocument(id, values, expectedRevision);
+      // The page's own checks first, with its own words; the server checks again.
+      ensureCurrentDocument(record);
+      reviewedDocument(toDocument(record), values);
+      const document = await settle(() =>
+        review.save(record.procurementId, id, values, expectedRevision),
+      );
+      return toDocument(copy(keep(store, document)));
+    },
+    async confirmDocument(id, expectedRevision, acknowledged = false) {
+      const record = serverRecord(store, id);
+      if (!record) return base.gateway.confirmDocument(id, expectedRevision, acknowledged);
+      ensureCurrentDocument(record);
+      const document = await settle(async () => {
+        // Warnings change only with the revision, so these are the ones the Evaluator saw.
+        const { warnings } = await review.warnings(record.procurementId, id);
+        const verified = acknowledged ? warnings.map((w) => w.id) : [];
+        return review.confirm(record.procurementId, id, expectedRevision, verified);
+      });
+      keep(store, document);
+      refreshEvaluation(store, record.procurementId);
+      return toDocument(copy(store.state.documents.find((d) => d.id === id)!));
+    },
+    async removeVendorDocument(procurementId, documentId, expectedRevision) {
+      const record = serverRecord(store, documentId);
+      if (!record)
+        return base.gateway.removeVendorDocument(procurementId, documentId, expectedRevision);
+      if (record.procurementId !== procurementId)
+        throw new DomainError(
+          "WRONG_SCOPE",
+          "Pilih Form A5 atau Rincian Penawaran milik vendor pengadaan ini.",
+        );
+      ensureCurrentDocument(record);
+      const document = await settle(() =>
+        review.remove(procurementId, documentId, expectedRevision),
+      );
+      keep(store, document);
+      refreshEvaluation(store, procurementId);
+    },
   };
+  const review = reviewCommands(client);
+  /**
+   * Runs one command and reloads after it. A refusal because the document changed reloads too,
+   * so opening it again shows the version that won.
+   */
+  async function settle(command: () => Promise<ServerDocument>) {
+    try {
+      const document = await command();
+      await reload().catch(() => undefined);
+      return document;
+    } catch (error) {
+      if (
+        error instanceof ServerError &&
+        ["STALE_REVISION", "DOCUMENT_REMOVED", "DOCUMENT_REPLACED"].includes(error.code)
+      )
+        await reload().catch(() => undefined);
+      throw error;
+    }
+  }
   return { processing, gateway };
 }
 
+/** A Form A5 kept on the server; documents of other kinds still live in the browser. */
+const serverRecord = (store: LocalStore, id: string) =>
+  store.state.documents.find((d) => d.id === id && d.kind === "FORM_A5" && d.fixtureId === d.id);
+
 /**
  * Publishing a reviewed Form A5 from the drop area in the server runtime: a new Vendor is created
- * on the server, then the PDF is uploaded to it. The reviewed figures stay in the browser until
- * review moves to the server.
+ * on the server, the PDF is uploaded to it, and its reviewed figures are saved and confirmed there.
  */
 export function createServerA5Publication(
   client: HttpClient,
@@ -358,33 +565,26 @@ export function createServerA5Publication(
         if (!existing) await reload().catch(() => undefined);
         throw error;
       }
-      await reload().catch(() => undefined);
-      keep(
-        store,
-        document,
-        {
-          status: "CONFIRMED",
-          reviewed: copy(entry.values),
-          acknowledged: entry.acknowledged,
-          warnings: intakeWarnings(entry),
-        },
-        current?.id,
-      );
-      store.transaction(() => {
-        const name = store.state.vendors.find((v) => v.id === vendor.id)?.name ?? entry.vendorName;
-        store.event({
+      // The figures reviewed in the drop area, then the confirmation, as two server commands.
+      try {
+        const review = reviewCommands(client);
+        const saved = await review.save(procurementId, document.id, entry.values, 1);
+        const seen = new Set(entry.acknowledged ? intakeWarnings(entry) : []);
+        // Only warnings the Evaluator saw in the drop area count as verified.
+        const verified = saved.review.warnings.filter((w) => seen.has(w.message)).map((w) => w.id);
+        document = await review.confirm(
           procurementId,
-          module: "PROCUREMENT",
-          type: "CONFIRMED",
-          summary: `${existing ? "Form A5 diganti" : "Vendor dan Form A5 ditambahkan"}: ${name}`,
-        });
-        try {
-          refreshHEA(store, procurementId);
-        } catch (error) {
-          if (!(error instanceof DomainError)) throw error;
-        }
-        store.emit();
-      });
+          document.id,
+          saved.review.revision,
+          verified,
+        );
+      } catch (error) {
+        await reload().catch(() => undefined);
+        throw error;
+      }
+      await reload().catch(() => undefined);
+      keep(store, document, current?.id);
+      refreshEvaluation(store, procurementId);
       return { documentId: document.id };
     },
   };
@@ -446,7 +646,7 @@ export function createServerA5Extraction(client: HttpClient, timeout = 60000): A
 
 /**
  * Form A5 documents live on the server: per-Vendor upload, drop-area publication and reading,
- * and the original file the review page opens. Review and confirmation stay in the browser.
+ * the original file the review page opens, and review, confirmation and removal.
  */
 export function documentsServerModule(baseUrl = "/api"): ServerModule {
   return {

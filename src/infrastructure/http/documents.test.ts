@@ -55,7 +55,27 @@ interface WireDocument {
     failure_code: string | null;
     created_at: string;
   };
+  review: WireReview;
 }
+
+interface WireReview {
+  revision: number;
+  status: "REVIEW_REQUIRED" | "CONFIRMED";
+  values: Record<string, string | null>;
+  komponen_biaya: unknown;
+  warnings: { id: string; message: string }[];
+  verified_issue_ids: string[];
+}
+
+const plain = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(plain);
+  if (value && typeof value === "object") {
+    const raw = value as Record<string, unknown>;
+    if ("value" in raw && "quote" in raw && "page" in raw) return raw.value;
+    return Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, plain(v)]));
+  }
+  return value;
+};
 
 const refuse = (status: number, code: string) =>
   Response.json({ error: { code, message: "rejected", issues: [] } }, { status });
@@ -74,9 +94,12 @@ function fakeBackend() {
   }[] = [];
   const documents: WireDocument[] = [];
   const uploads: { url: string; headers: Record<string, string>; bytes: Uint8Array }[] = [];
+  const commands: { method: string; path: string; body: Record<string, unknown> }[] = [];
   const state = {
     failExtraction: false,
     refuseUpload: undefined as Response | undefined,
+    candidate: CANDIDATE as Record<string, unknown>,
+    warnings: [] as string[],
     sessionEnded: false,
   };
   let sequence = 0;
@@ -152,15 +175,74 @@ function fakeBackend() {
           : {
               provider: "local",
               status: "EXTRACTED",
-              candidate: CANDIDATE,
-              warnings: [],
+              candidate: state.candidate,
+              warnings: state.warnings,
               failure_code: null,
               created_at: at(),
             },
+        review: {
+          revision: 1,
+          status: "REVIEW_REQUIRED",
+          values: Object.fromEntries(
+            ["hpb", "hpj", "knb", "tkdn_barang", "tkdn_jasa"].map((key) => [
+              key,
+              state.failExtraction ? null : (state.candidate[key] as { value: string }).value,
+            ]),
+          ),
+          komponen_biaya: state.failExtraction ? null : plain(state.candidate.komponen_biaya),
+          warnings: (state.failExtraction
+            ? ["Form A5 belum dapat dibaca otomatis. Isi angka dari dokumen."]
+            : state.warnings
+          ).map((message, index) => ({ id: `w${index + 1}`, message })),
+          verified_issue_ids: [],
+        },
       };
       for (const old of documents) if (old.id === replaces) old.superseded_by = document.id;
       documents.push(document);
       return Response.json(document, { status: 201 });
+    }
+    const documentPath =
+      /^\/api\/procurements\/([^/]+)\/documents\/([^/]+)(\/review(?:\/confirmation)?)?$/.exec(path);
+    if (documentPath) {
+      const document = documents.find(
+        (d) => d.id === documentPath[2] && d.procurement_id === documentPath[1],
+      );
+      if (!document) return refuse(404, "RESOURCE_NOT_FOUND");
+      const review = document.review;
+      const route = documentPath[3] ?? "";
+      if (route === "/review" && (init.method ?? "GET") === "GET") return Response.json(review);
+      if (document.removed_at) return refuse(409, "DOCUMENT_REMOVED");
+      if (document.superseded_by) return refuse(409, "DOCUMENT_REPLACED");
+      const body = init.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+      commands.push({ method: init.method ?? "GET", path: url, body });
+      const expected = Number(body.expected_revision ?? query.get("expected_revision"));
+      if (expected !== review.revision) return refuse(409, "STALE_REVISION");
+      if (route === "/review" && init.method === "PUT") {
+        const values = body.values as Record<string, string>;
+        if (
+          JSON.stringify([values, body.komponen_biaya]) !==
+          JSON.stringify([review.values, review.komponen_biaya])
+        ) {
+          review.values = values;
+          review.komponen_biaya = body.komponen_biaya;
+          review.revision += 1;
+          review.status = "REVIEW_REQUIRED";
+          review.verified_issue_ids = [];
+        }
+        return Response.json(document);
+      }
+      if (route === "/review/confirmation" && init.method === "POST") {
+        const verified = body.verified_issue_ids as string[];
+        if (review.warnings.some((w) => !verified.includes(w.id)))
+          return refuse(422, "REVIEW_VERIFICATION_REQUIRED");
+        review.status = "CONFIRMED";
+        review.verified_issue_ids = verified;
+        return Response.json(document);
+      }
+      if (route === "" && init.method === "DELETE") {
+        document.removed_at = at();
+        return Response.json(document);
+      }
     }
     if (path === "/api/form-a5/extractions" && init.method === "POST")
       return Response.json({ sha256: HASH_A, candidate: CANDIDATE, warnings: [] });
@@ -169,7 +251,7 @@ function fakeBackend() {
     if (path === "/api/documents") return Response.json({ items: documents });
     return refuse(404, "RESOURCE_NOT_FOUND");
   });
-  return { procurements, documents, uploads, request, state };
+  return { procurements, documents, uploads, commands, request, state };
 }
 
 function connect(
@@ -283,7 +365,7 @@ describe("Form A5 uploaded per Vendor", () => {
     expect(saved).toMatchObject({ status: "CONFIRMED", reviewed: typed });
   });
 
-  it("keeps the browser-side review through a reload from the server, not a new tab", async () => {
+  it("keeps a correction and its confirmation on the server, for a new tab too", async () => {
     const backend = fakeBackend();
     const app = connect(backend);
     const { procurement, vendor } = await procurementWithVendor(app);
@@ -292,17 +374,192 @@ describe("Form A5 uploaded per Vendor", () => {
       () => {},
     );
     const corrected = { ...document.reviewed!, hpb: "1100" };
-    await app.documents.saveReview({ document, values: corrected, pairs: [] });
+    const saved = await app.documents.saveReview({ document, values: corrected, pairs: [] });
 
-    await app.reload();
-    expect(documentsOf(app)[0]).toMatchObject({ status: "CONFIRMED", reviewed: corrected });
-    // A new tab reads the server only: the review is not there yet.
+    expect(saved).toMatchObject({ status: "CONFIRMED", revision: 2, reviewed: corrected });
+    expect(backend.commands.map((c) => [c.method, c.path, c.body])).toEqual([
+      [
+        "PUT",
+        `/api/procurements/${procurement.id}/documents/${document.id}/review`,
+        { expected_revision: 1, values: corrected, komponen_biaya: null },
+      ],
+      [
+        "POST",
+        `/api/procurements/${procurement.id}/documents/${document.id}/review/confirmation`,
+        { expected_revision: 2, verified_issue_ids: [] },
+      ],
+    ]);
     const fresh = connect(backend);
     await fresh.reload();
     expect(documentsOf(fresh)[0]).toMatchObject({
-      status: "REVIEW_REQUIRED",
-      reviewed: document.reviewed,
+      status: "CONFIRMED",
+      revision: 2,
+      reviewed: corrected,
     });
+  });
+
+  it("verifies the server's warnings only when the Evaluator acknowledged them", async () => {
+    const backend = fakeBackend();
+    backend.state.warnings = ["Sub jumlah pada Form A5 tidak cocok; periksa angka."];
+    const app = connect(backend);
+    const { procurement, vendor } = await procurementWithVendor(app);
+    const document = await app.documents.upload(
+      { file: file(), kind: "FORM_A5", procurementId: procurement.id, vendorId: vendor.id },
+      () => {},
+    );
+    expect(document.warnings).toEqual(backend.state.warnings);
+
+    await expect(app.documents.confirmReview(document, false)).rejects.toThrow(
+      "Verifikasi seluruh peringatan sebelum konfirmasi.",
+    );
+    const confirmed = await app.documents.confirmReview(document, true);
+    expect(confirmed).toMatchObject({ status: "CONFIRMED", acknowledged: true });
+    expect(backend.commands.at(-1)?.body).toEqual({
+      expected_revision: 1,
+      verified_issue_ids: ["w1"],
+    });
+  });
+
+  it("shows the conflict message and loads the winning version when another Akun saved first", async () => {
+    const backend = fakeBackend();
+    const app = connect(backend);
+    const { procurement, vendor } = await procurementWithVendor(app);
+    const document = await app.documents.upload(
+      { file: file(), kind: "FORM_A5", procurementId: procurement.id, vendorId: vendor.id },
+      () => {},
+    );
+    const other = connect(backend);
+    await other.reload();
+    await other.documents.saveReview({
+      document: documentsOf(other)[0],
+      values: { ...document.reviewed!, knb: "70" },
+      pairs: [],
+    });
+
+    await expect(
+      app.documents.saveReview({
+        document,
+        values: { ...document.reviewed!, knb: "90" },
+        pairs: [],
+      }),
+    ).rejects.toThrow("Data telah berubah. Buka kembali versi terbaru.");
+    expect(documentsOf(app)[0]).toMatchObject({ revision: 2, reviewed: { knb: "70" } });
+  });
+
+  it("checks figures with the page's words before calling the server", async () => {
+    const backend = fakeBackend();
+    const app = connect(backend);
+    const { procurement, vendor } = await procurementWithVendor(app);
+    const document = await app.documents.upload(
+      { file: file(), kind: "FORM_A5", procurementId: procurement.id, vendorId: vendor.id },
+      () => {},
+    );
+    await expect(
+      app.documents.saveReview({
+        document,
+        values: { ...document.reviewed!, tkdn_barang: "1.5" },
+        pairs: [],
+      }),
+    ).rejects.toThrow("Persentase harus berupa rasio 0 hingga 1.");
+    expect(backend.commands).toEqual([]);
+  });
+
+  it("sends the Komponen Biaya table with Jumlah Nilai Penawaran as offer_total", async () => {
+    const backend = fakeBackend();
+    const line = (name: string, d: string, f: string, t: string) => ({
+      name,
+      domestic: figure(d),
+      foreign: figure(f),
+      total: figure(t),
+    });
+    const totals = (d: string, f: string, t: string) => ({
+      domestic: figure(d),
+      foreign: figure(f),
+      total: figure(t),
+    });
+    backend.state.candidate = {
+      ...CANDIDATE,
+      hpb: figure("700"),
+      hpj: figure("200"),
+      komponen_biaya: {
+        goods: [line("Material", "400", "300", "700")],
+        services: [line("Tenaga Kerja", "200", "0", "200")],
+        printed: {
+          goods: totals("400", "300", "700"),
+          services: totals("200", "0", "200"),
+          combined: totals("600", "300", "900"),
+          offer_total: figure("950"),
+        },
+      },
+    };
+    const app = connect(backend);
+    const { procurement, vendor } = await procurementWithVendor(app);
+    const document = await app.documents.upload(
+      { file: file(), kind: "FORM_A5", procurementId: procurement.id, vendorId: vendor.id },
+      () => {},
+    );
+    const table = document.reviewed!.komponen_biaya!;
+    expect(table.printed.offerTotal).toBe("950");
+    const corrected = {
+      ...document.reviewed!,
+      komponen_biaya: {
+        ...table,
+        goods: [{ ...table.goods[0], domestic: "410" }],
+      },
+    };
+    await app.documents.saveReview({ document, values: corrected, pairs: [] });
+
+    const sent = backend.commands[0].body.komponen_biaya as {
+      goods: { domestic: string }[];
+      printed: Record<string, unknown>;
+    };
+    expect(sent.goods[0].domestic).toBe("410");
+    expect(sent.printed.offer_total).toBe("950");
+    expect(sent.printed).not.toHaveProperty("offerTotal");
+    expect(documentsOf(app)[0].reviewed?.komponen_biaya?.goods[0].domestic).toBe("410");
+  });
+
+  it("removes a Form A5 on the server, which another tab sees", async () => {
+    const backend = fakeBackend();
+    const app = connect(backend);
+    const { procurement, vendor } = await procurementWithVendor(app);
+    const document = await app.documents.upload(
+      { file: file(), kind: "FORM_A5", procurementId: procurement.id, vendorId: vendor.id },
+      () => {},
+    );
+    await app.documents.removeVendorDocument(procurement.id, document.id, document.revision);
+
+    expect(backend.commands.at(-1)).toMatchObject({
+      method: "DELETE",
+      path: `/api/procurements/${procurement.id}/documents/${document.id}?expected_revision=1`,
+    });
+    const fresh = connect(backend);
+    await fresh.reload();
+    expect(documentsOf(fresh)[0].removedAt).toBeTruthy();
+    await expect(fresh.documents.confirmReview(documentsOf(fresh)[0], true)).rejects.toThrow(
+      "Dokumen ini telah dihapus.",
+    );
+  });
+
+  it("computes HEA in the browser from the figures the server confirmed", async () => {
+    const backend = fakeBackend();
+    const app = connect(backend);
+    const { procurement, vendor } = await procurementWithVendor(app);
+    const hea = app.runtime.hea.gateway;
+    await hea.setPreferences(
+      procurement.id,
+      { preferensi_barang: "0.1", preferensi_jasa: "0.1" },
+      0,
+    );
+    await hea.confirmPreferences(procurement.id, 1);
+    const document = await app.documents.upload(
+      { file: file(), kind: "FORM_A5", procurementId: procurement.id, vendorId: vendor.id },
+      () => {},
+    );
+    await app.documents.saveReview({ document, values: document.reviewed!, pairs: [] });
+
+    const snapshots = app.runtime.evaluations.queries.getSnapshot().snapshots;
+    expect(snapshots.filter((s) => s.module === "HEA")).not.toEqual([]);
   });
 
   it("refuses a file that is not a PDF without calling the server", async () => {
@@ -398,7 +655,9 @@ describe("Form A5 from the drop area", () => {
         createdAt: vendor.created_at,
       },
     ]);
-    // Reviewed in the drop area, so confirmed with the Evaluator's figures.
+    // Reviewed in the drop area: the figures are saved, then confirmed, on the server.
+    expect(backend.commands.map((c) => c.method)).toEqual(["PUT", "POST"]);
+    expect(backend.commands[0].body.values).toEqual({ ...values, hpb: "1200" });
     expect(documentsOf(app)).toEqual([
       expect.objectContaining({
         id: documentId,
@@ -476,7 +735,23 @@ describe("reading the server's document", () => {
     superseded_by: null,
     removed_at: null,
     extraction: { candidate: CANDIDATE, warnings: [] },
+    review: {
+      revision: 1,
+      status: "REVIEW_REQUIRED",
+      values: { hpb: "1000", hpj: "2000", knb: "50", tkdn_barang: "0.4", tkdn_jasa: "0.6" },
+      komponen_biaya: null,
+      warnings: [],
+    },
   };
+
+  it("reads any figure the page lets the Evaluator type", () => {
+    const long = "9".repeat(50) + "." + "1".repeat(20);
+    const read = readServerDocument({
+      ...wire,
+      review: { ...wire.review, values: { ...wire.review.values, hpb: long } },
+    });
+    expect(read?.review.values.hpb).toBe(long);
+  });
 
   it("skips documents of modules that are not on the server yet", () => {
     expect(readServerDocument({ ...wire, role: "OE" })).toBeUndefined();
@@ -487,6 +762,11 @@ describe("reading the server's document", () => {
     { uploaded_at: "yesterday" },
     { extraction: { candidate: { ...CANDIDATE, hpb: figure("1,5") }, warnings: [] } },
     { extraction: { candidate: CANDIDATE, warnings: [1] } },
+    { review: null },
+    { review: { ...wire.review, status: "DONE" } },
+    { review: { ...wire.review, revision: 0 } },
+    { review: { ...wire.review, values: { ...wire.review.values, tkdn_jasa: "60" } } },
+    { review: { ...wire.review, values: { ...wire.review.values, hpb: 1000 } } },
   ])("refuses an answer outside the contract: %o", (change) => {
     expect(() => readServerDocument({ ...wire, ...change })).toThrow();
   });

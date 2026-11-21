@@ -1,9 +1,16 @@
-import { useEffect } from "react";
-import { useBlocker } from "react-router";
+import { useCallback, useEffect, useRef } from "react";
+import { useBlocker, type BlockerFunction } from "react-router";
 export function useUnsavedReview(dirty: boolean) {
+  // Read at navigation time: the router learns a new blocker function only in a later effect,
+  // which can run after a save has already asked to leave.
+  const unsaved = useRef(dirty);
+  unsaved.current = dirty;
   const blocker = useBlocker(
-    ({ currentLocation, nextLocation }) =>
-      dirty && currentLocation.pathname !== nextLocation.pathname,
+    useCallback<BlockerFunction>(
+      ({ currentLocation, nextLocation }) =>
+        unsaved.current && currentLocation.pathname !== nextLocation.pathname,
+      [],
+    ),
   );
   useEffect(() => {
     const guard = (e: BeforeUnloadEvent) => {
