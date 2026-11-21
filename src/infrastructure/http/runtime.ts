@@ -1,14 +1,12 @@
 import { createLocalRuntime } from "../local/runtime-factory";
 import type { LocalStore } from "../local/state/store";
 import { emptyLocalState } from "../local/state/state";
-import { createHttpClient } from "./client";
+import { createHttpClient, loadFailureMessage } from "./client";
 import type { HttpClient } from "./client";
 import { SERVER_MODULES } from "./modules";
 import type { ServerModule } from "./server-module";
 import type { SignedInAccount } from "../../shared/kernel/actor";
 import type { SessionEndReason } from "../../shared/kernel/session";
-
-export { loadFailureMessage } from "./client";
 
 /** Reads the connected modules from the server into the store, one reload after another. */
 export function createServerReload(
@@ -56,20 +54,30 @@ export function createServerReload(
 /**
  * The runtime connected to the PRISM backend. It is the local runtime with an empty store, no
  * synthetic records, and the services of each connected module swapped for HTTP adapters.
+ * `onLoadProblem` hears every reload that fails, also the one after a saved command, with the
+ * words the page shows; an ended session has its own dialog and is not reported.
  */
 export function createServerRuntime({
   client,
   onSessionEnd,
+  onLoadProblem,
   modules = SERVER_MODULES,
   signedInAccount,
 }: {
   client?: HttpClient;
   onSessionEnd?: (reason: SessionEndReason) => void;
+  onLoadProblem?: (message: string) => void;
   modules?: readonly ServerModule[];
   signedInAccount?: SignedInAccount;
 } = {}) {
   const http = client ?? createHttpClient({ baseUrl: "/api", onSessionEnd });
   let server!: ReturnType<typeof createServerReload>;
+  const reload = () =>
+    server.reload().catch((error: unknown) => {
+      const message = loadFailureMessage(error);
+      if (message) onLoadProblem?.(message);
+      throw error;
+    });
   const runtime = createLocalRuntime(
     false,
     false,
@@ -81,7 +89,7 @@ export function createServerRuntime({
         http,
         modules.flatMap((module) => (module.load ? [module.load] : [])),
       );
-      const context = { client: http, store, reload: server.reload };
+      const context = { client: http, store, reload };
       return modules.reduce(
         (current, module) => (module.connect ? module.connect(current, context) : current),
         services,
@@ -89,5 +97,5 @@ export function createServerRuntime({
     },
     signedInAccount,
   );
-  return { runtime, reload: server.reload, clear: server.clear };
+  return { runtime, reload, clear: server.clear };
 }

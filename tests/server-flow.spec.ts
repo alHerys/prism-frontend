@@ -175,6 +175,26 @@ test("the mandatory flow is kept on the server and seen by a second Akun", async
     await context.close();
   });
 
+  await test.step("hasil ikut perintah; muat ulang yang gagal diberitahukan", async () => {
+    // The Vendor and the new Hasil Evaluasi are saved together; only reading them back fails.
+    await page.route("**/api/hea/evaluations", (route) => route.abort("connectionrefused"));
+    await button(page, "Tambah vendor").click();
+    await button(page, "Isi nama vendor secara manual").click();
+    await page.getByLabel("Nama badan usaha").fill("PT Tanpa Form A5");
+    await page.getByRole("dialog").getByRole("button", { name: "Tambah vendor" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    // The page's success toast does not cover the failed read.
+    await expect(page.getByRole("alert")).toHaveText(
+      "Server PRISM tidak dapat dihubungi. Periksa koneksi lalu coba lagi.",
+    );
+    await page.unroute("**/api/hea/evaluations");
+    await page.reload();
+    await expect(
+      page.getByText("Hasil parsial · Belum dievaluasi: PT Tanpa Form A5."),
+    ).toBeVisible();
+    await expect(board.locator("tbody tr")).toHaveCount(2);
+  });
+
   expect(errors).toEqual([]);
 });
 

@@ -10,7 +10,6 @@ import type { LocalState } from "../local/state/state";
 import type { LocalStore } from "../local/state/store";
 import { ServerError, type HttpClient } from "./client";
 import type { ServerModule } from "./server-module";
-import { refreshServerHEA } from "./hea-refresh";
 
 const MODULES: readonly Module[] = ["PROCUREMENT", "HEA", "PRICE_DEVIATION", "BANK"];
 
@@ -188,8 +187,6 @@ export function createServerProcurementGateway(
           store.state.vendors.push({ ...vendor });
           store.emit();
         });
-      // As in the mock runtime, a new Vendor brings the HEA of confirmed preferences up to date.
-      await refreshServerHEA(client, store, reload, procurementId);
       return vendor;
     },
   };

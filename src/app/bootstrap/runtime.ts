@@ -18,16 +18,15 @@ export const sessionPort = session.port;
 /** The server runtime's failed reads after Masuk; the page shows them as an error toast. */
 export const loadProblems = createLoadProblems();
 async function loadServerRuntime(client: ReturnType<typeof createServerSession>["client"]) {
-  const { createServerRuntime, loadFailureMessage } =
-    await import("../../infrastructure/http/runtime");
-  const runtime = createServerRuntime({ client, signedInAccount: session.signedInAccount });
-  observed.onSignedIn(
-    () =>
-      void runtime.reload().catch((error) => {
-        const message = loadFailureMessage(error);
-        if (message) loadProblems.report(message);
-      }),
-  );
+  const { createServerRuntime } = await import("../../infrastructure/http/runtime");
+  const runtime = createServerRuntime({
+    client,
+    signedInAccount: session.signedInAccount,
+    // Every failed read, also the one after a saved command, so the page never shows old data
+    // without saying so.
+    onLoadProblem: loadProblems.report,
+  });
+  observed.onSignedIn(() => void runtime.reload().catch(() => undefined));
   observed.onSignedOut(runtime.clear);
   return runtime.runtime;
 }

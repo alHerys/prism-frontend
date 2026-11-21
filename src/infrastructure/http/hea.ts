@@ -11,7 +11,31 @@ import type { LocalStore } from "../local/state/store";
 import { ServerError, type HttpClient } from "./client";
 import { readReview } from "./documents";
 import type { ServerModule } from "./server-module";
-import { calculateOnServer, heaPath as procurementPath, refreshServerHEA } from "./hea-refresh";
+
+const procurementPath = (procurementId: string) =>
+  `/procurements/${encodeURIComponent(procurementId)}/hea`;
+
+/** Asks the server to calculate HEA from these Form A5, at the revisions the page holds. */
+function calculateOnServer<T>(
+  client: HttpClient,
+  store: LocalStore,
+  procurementId: string,
+  documentIds: readonly string[],
+  read: (value: unknown) => T,
+) {
+  const p = store.proc(procurementId);
+  return client.request(`${procurementPath(procurementId)}/evaluations`, {
+    method: "POST",
+    body: {
+      expected_preferences_revision: p.preferenceRevision,
+      documents: documentIds.map((id) => ({
+        document_id: id,
+        expected_revision: store.doc(id).revision,
+      })),
+    },
+    read,
+  });
+}
 
 function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value))
@@ -276,7 +300,8 @@ export function createServerHEAGateway(
     async confirmPreferences(procurementId, expectedRevision) {
       const p = store.proc(procurementId);
       store.check(p.preferenceRevision, expectedRevision);
-      const changes = confirmedPreferences(p);
+      // The page's own check first; the server brings HEA up to date in the same request.
+      confirmedPreferences(p);
       const saved = await send(() =>
         client.request(`${procurementPath(procurementId)}/preferences/confirmation`, {
           method: "POST",
@@ -285,10 +310,7 @@ export function createServerHEAGateway(
         }),
       );
       await settle();
-      const confirmed = withPreferences(saved);
-      // As in the mock runtime, newly confirmed Preferensi bring the HEA up to date.
-      if (changes) await refreshServerHEA(client, store, reload, procurementId);
-      return confirmed;
+      return withPreferences(saved);
     },
     async evaluateHEA(procurementId, documentIds) {
       const p = store.proc(procurementId);

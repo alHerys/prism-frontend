@@ -8,6 +8,9 @@ import { heaServerModule, readEvaluation } from "./hea";
 import { createHEAUseCases } from "../../modules/hea/application/use-cases";
 import { createDocumentsUseCases } from "../../modules/documents/application/use-cases";
 import type { Snapshot } from "../../modules/evaluations/domain/models";
+import { toLocalDocument } from "../local/documents/document-mapping";
+import type { LocalStore } from "../local/state/store";
+import type { ServerModule } from "./server-module";
 
 const HASH = "b".repeat(64);
 const DEWI = { account_id: "acc-dewi", name: "Dewi Evaluator" };
@@ -146,7 +149,44 @@ function fakeBackend() {
   const evaluations: ReturnType<typeof result>[] = [];
   const commands: string[] = [];
   const bodies: Record<string, unknown>[] = [];
-  const state = { account: DEWI };
+  /** `offline` makes the reads a reload makes fail, as when the network drops after a command. */
+  const state = { account: DEWI, offline: false };
+  const loads = ["/api/procurements", "/api/activities", "/api/documents", "/api/hea/preferences"];
+  /** A new result, or the latest one when the inputs are the same, as the server answers. */
+  function calculate(selected: (typeof documents)[number][]) {
+    const vendors = procurement.vendors.map((v) => v.name);
+    const names = selected.map((d) => procurement.vendors.find((v) => v.id === d.vendor_id)!.name);
+    const latest = evaluations[0];
+    const same =
+      latest &&
+      JSON.stringify(latest.results.map((r) => r.document_id)) ===
+        JSON.stringify(selected.map((d) => d.id)) &&
+      latest.snapshot.excluded.length === vendors.length - names.length;
+    if (same) return { evaluation: latest, created: false };
+    const created = result(
+      `eval-${evaluations.length + 1}`,
+      "proc-1",
+      selected.map((d, i) => ({ ...d, vendor_name: names[i] })),
+      vendors.filter((name) => !names.includes(name)),
+      {
+        revision: preferences.revision,
+        preferensi_barang: preferences.preferensi_barang!,
+        preferensi_jasa: preferences.preferensi_jasa!,
+      },
+      state.account,
+      `2026-11-23T0${3 + evaluations.length}:00:00+00:00`,
+    );
+    evaluations.unshift(created);
+    return { evaluation: created, created: true };
+  }
+  /** The server brings HEA up to date in the command's own transaction. */
+  function recalculate() {
+    if (!preferences.confirmed) return;
+    const eligible = documents.filter(
+      (d) => d.review.status === "CONFIRMED" && !d.removed_at && !d.superseded_by,
+    );
+    if (eligible.length) calculate(eligible);
+  }
   const request = vi.fn(async (url: string, init: RequestInit = {}): Promise<Response> => {
     const method = init.method ?? "GET";
     const [path] = url.split("?");
@@ -155,6 +195,12 @@ function fakeBackend() {
       commands.push(`${method} ${path}`);
       bodies.push(body);
     }
+    if (
+      state.offline &&
+      method === "GET" &&
+      (loads.includes(path) || path === "/api/hea/evaluations")
+    )
+      throw new TypeError("Failed to fetch");
     if (path === "/api/procurements") return Response.json({ items: [procurement] });
     if (path === "/api/activities") return Response.json({ items: [] });
     if (path === "/api/documents") return Response.json({ items: documents });
@@ -169,6 +215,7 @@ function fakeBackend() {
         created_at: "2026-11-23T04:00:00Z",
       };
       procurement.vendors.push(vendor);
+      recalculate();
       return Response.json(vendor, { status: 201 });
     }
     if (path === "/api/procurements/proc-1/hea/preferences" && method === "PUT") {
@@ -184,7 +231,10 @@ function fakeBackend() {
     }
     if (path === "/api/procurements/proc-1/hea/preferences/confirmation") {
       if (body.expected_revision !== preferences.revision) return refuse(409, "STALE_REVISION");
-      preferences = { ...preferences, confirmed: true };
+      if (!preferences.confirmed) {
+        preferences = { ...preferences, confirmed: true };
+        recalculate();
+      }
       return Response.json(preferences);
     }
     if (path === "/api/procurements/proc-1/hea/evaluations" && method === "POST") {
@@ -192,32 +242,8 @@ function fakeBackend() {
       const selected = (body.documents as { document_id: string; expected_revision: number }[]).map(
         (s) => documents.find((d) => d.id === s.document_id)!,
       );
-      const vendors = procurement.vendors.map((v) => v.name);
-      const names = selected.map(
-        (d) => procurement.vendors.find((v) => v.id === d.vendor_id)!.name,
-      );
-      const latest = evaluations[0];
-      const same =
-        latest &&
-        JSON.stringify(latest.results.map((r) => r.document_id)) ===
-          JSON.stringify(selected.map((d) => d.id)) &&
-        latest.snapshot.excluded.length === vendors.length - names.length;
-      if (same) return Response.json(latest);
-      const created = result(
-        `eval-${evaluations.length + 1}`,
-        "proc-1",
-        selected.map((d, i) => ({ ...d, vendor_name: names[i] })),
-        vendors.filter((name) => !names.includes(name)),
-        {
-          revision: preferences.revision,
-          preferensi_barang: preferences.preferensi_barang!,
-          preferensi_jasa: preferences.preferensi_jasa!,
-        },
-        state.account,
-        `2026-11-23T0${3 + evaluations.length}:00:00+00:00`,
-      );
-      evaluations.unshift(created);
-      return Response.json(created, { status: 201 });
+      const { evaluation, created } = calculate(selected);
+      return Response.json(evaluation, { status: created ? 201 : 200 });
     }
     const exports = /^\/api\/procurements\/proc-1\/hea\/evaluations\/([^/]+)\/exports$/.exec(path);
     if (exports) return new Response(null, { status: 204 });
@@ -225,8 +251,18 @@ function fakeBackend() {
       /^\/api\/procurements\/proc-1\/documents\/([^/]+)\/review(\/confirmation)?$/.exec(path);
     if (confirm) {
       const doc = documents.find((d) => d.id === confirm[1])!;
-      if (method === "POST") doc.review.status = "CONFIRMED";
+      if (method === "POST" && doc.review.status !== "CONFIRMED") {
+        doc.review.status = "CONFIRMED";
+        recalculate();
+      }
       return Response.json(method === "GET" ? doc.review : doc);
+    }
+    const removal = /^\/api\/procurements\/proc-1\/documents\/([^/]+)$/.exec(path);
+    if (removal && method === "DELETE") {
+      const doc = documents.find((d) => d.id === removal[1])!;
+      doc.removed_at = "2026-11-23T05:00:00Z";
+      recalculate();
+      return Response.json(doc);
     }
     return refuse(404, "RESOURCE_NOT_FOUND");
   });
@@ -241,10 +277,22 @@ function fakeBackend() {
   };
 }
 
-function connect(backend: ReturnType<typeof fakeBackend>) {
+function connect(
+  backend: ReturnType<typeof fakeBackend>,
+  onLoadProblem?: (message: string) => void,
+  seeStore?: (store: LocalStore) => void,
+) {
+  /** Hands the test the store, for records only the browser keeps in this runtime. */
+  const storeOf: ServerModule = {
+    connect: (services, { store }) => {
+      seeStore?.(store);
+      return services;
+    },
+  };
   const server = createServerRuntime({
     client: createHttpClient({ request: backend.request }),
-    modules: [procurementServerModule, documentsServerModule(), heaServerModule],
+    modules: [procurementServerModule, documentsServerModule(), heaServerModule, storeOf],
+    onLoadProblem,
   });
   const { runtime } = server;
   const hea = createHEAUseCases(
@@ -283,9 +331,9 @@ describe("HEA in the server runtime", () => {
 
     expect(backend.commands).toEqual([
       "PUT /api/procurements/proc-1/hea/preferences",
+      // Confirming brings HEA up to date on the server, in the same request.
       "POST /api/procurements/proc-1/hea/preferences/confirmation",
-      // Confirming brings HEA up to date, as refreshHEA does in the browser runtime.
-      "POST /api/procurements/proc-1/hea/evaluations",
+      // The page then asks for the Form A5 it selected: the same inputs, the same result.
       "POST /api/procurements/proc-1/hea/evaluations",
     ]);
     expect(backend.bodies[2]).toEqual({
@@ -308,7 +356,7 @@ describe("HEA in the server runtime", () => {
     });
   });
 
-  it("asks the server to calculate when a Form A5 is confirmed or a Vendor is added", async () => {
+  it("sends only the command when a Form A5 is confirmed or removed or a Vendor is added", async () => {
     const backend = fakeBackend();
     backend.setPreferences({
       procurement_id: "proc-1",
@@ -323,20 +371,96 @@ describe("HEA in the server runtime", () => {
       .getSnapshot()
       .documents.find((d) => d.id === "doc-dua")!;
     await app.documents.confirmReview(dua, true);
-    expect(backend.bodies.at(-1)).toEqual({
-      expected_preferences_revision: 1,
-      documents: [
-        // The store's order, newest upload first; the server ranks them.
-        { document_id: "doc-dua", expected_revision: 2 },
-        { document_id: "doc-satu", expected_revision: 2 },
-      ],
-    });
+    // The server brought HEA up to date with the confirmation; the reload after it shows that.
+    expect(backend.commands).toEqual([
+      "POST /api/procurements/proc-1/documents/doc-dua/review/confirmation",
+    ]);
     expect(heaResults(app)[0]).toMatchObject({ status: "COMPLETE", excluded: [] });
 
     await app.runtime.procurement.gateway.addVendor("proc-1", "PT Tiga");
-    expect(backend.commands.at(-1)).toBe("POST /api/procurements/proc-1/hea/evaluations");
+    expect(backend.commands.at(-1)).toBe("POST /api/procurements/proc-1/vendors");
     expect(heaResults(app)[0]).toMatchObject({ status: "PARTIAL", excluded: ["PT Tiga"] });
-    expect(heaResults(app).map((s) => s.id)).toEqual(["eval-2", "eval-1"]);
+
+    await app.runtime.documents.gateway.removeVendorDocument("proc-1", "doc-dua", 2);
+    expect(backend.commands.at(-1)).toBe("DELETE /api/procurements/proc-1/documents/doc-dua");
+    expect(heaResults(app)[0]).toMatchObject({
+      status: "PARTIAL",
+      excluded: ["PT Dua", "PT Tiga"],
+    });
+    expect(heaResults(app).map((s) => s.id)).toEqual(["eval-3", "eval-2", "eval-1"]);
+    expect(backend.commands.filter((c) => c.endsWith("/hea/evaluations"))).toEqual([]);
+  });
+
+  it("says so when the reload after a saved command fails, then catches up", async () => {
+    const backend = fakeBackend();
+    backend.setPreferences({
+      procurement_id: "proc-1",
+      revision: 1,
+      preferensi_barang: "0.25",
+      preferensi_jasa: "0.075",
+      confirmed: true,
+    });
+    const problems: string[] = [];
+    const app = connect(backend, (message) => problems.push(message));
+    await app.reload();
+    const dua = app.runtime.documents.queries
+      .getSnapshot()
+      .documents.find((d) => d.id === "doc-dua")!;
+    backend.state.offline = true;
+    // The confirmation was saved with its result; only reading them back failed.
+    await expect(app.documents.confirmReview(dua, true)).resolves.toBeDefined();
+    expect(backend.evaluations.map((e) => e.status)).toEqual(["COMPLETE"]);
+    expect(heaResults(app)).toEqual([]);
+    expect(problems).toEqual([
+      "Server PRISM tidak dapat dihubungi. Periksa koneksi lalu coba lagi.",
+    ]);
+
+    backend.state.offline = false;
+    await app.reload();
+    expect(heaResults(app).map((s) => s.id)).toEqual(["eval-1"]);
+    expect(problems).toHaveLength(1);
+  });
+
+  it("calculates nothing in the browser when a document kept in the browser is removed", async () => {
+    const backend = fakeBackend();
+    backend.setPreferences({
+      procurement_id: "proc-1",
+      revision: 1,
+      preferensi_barang: "0.25",
+      preferensi_jasa: "0.075",
+      confirmed: true,
+    });
+    let store!: LocalStore;
+    const app = connect(backend, undefined, (s) => (store = s));
+    await app.reload();
+    await app.hea.evaluateHEA("proc-1", ["doc-satu"]);
+    // A Rincian Penawaran still lives in the browser in this runtime.
+    store.transaction(() => {
+      store.state.documents.push(
+        toLocalDocument({
+          id: "offer-1",
+          procurementId: "proc-1",
+          vendorId: "v-satu",
+          sourceId: "offer-source",
+          name: "Penawaran PT Satu.xlsx",
+          kind: "OFFER",
+          uploadedAt: "2026-11-23T04:00:00Z",
+          revision: 1,
+          status: "CONFIRMED",
+          warnings: [],
+          acknowledged: true,
+          sources: [],
+          groups: [],
+          pairs: [],
+          published: false,
+        }),
+      );
+      store.emit();
+    });
+    await app.runtime.documents.gateway.removeVendorDocument("proc-1", "offer-1", 1);
+    expect(store.state.documents.find((d) => d.id === "offer-1")?.removedAt).toBeDefined();
+    // The latest result stays the server's; HEA is never calculated in the browser here.
+    expect(heaResults(app).map((s) => s.id)).toEqual(["eval-1"]);
   });
 
   it("does not calculate without confirmed Preferensi", async () => {
@@ -429,7 +553,8 @@ describe("HEA in the server runtime", () => {
     if (opened.status !== "ready") return;
     expect(opened.workspace.titikAwal.id).toBe("eval-2");
     expect(opened.workspace.preferences).toEqual({ goods: "0.25", services: "0.075" });
-    expect(opened.workspace.vendors.map((v) => v.id)).toEqual(["v-dua", "v-satu"]);
+    // In the order of the server's result.
+    expect(opened.workspace.vendors.map((v) => v.id)).toEqual(["v-satu", "v-dua"]);
   });
 
   it("notes an export of a server result on the server", async () => {

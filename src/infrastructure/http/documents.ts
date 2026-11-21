@@ -17,13 +17,13 @@ import { reviewedDocument } from "../../modules/documents/domain/review";
 import type { BinarySource } from "../../shared/kernel/binary-source";
 import { DomainError, copy } from "../../shared/kernel/validation";
 import { toDocument } from "../local/documents/document-mapping";
+import { removeVendorDocument } from "../local/documents/documents";
 import { createA5Publication, planA5Publication } from "../local/intake/intake-publication";
 import type { LocalDocumentRecord, LocalState } from "../local/state/state";
 import type { LocalStore } from "../local/state/store";
 import { readA5Candidate, readCandidate } from "./a5-intelligence";
 import { ServerError, type HttpClient } from "./client";
 import type { ServerModule } from "./server-module";
-import { refreshServerHEA } from "./hea-refresh";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 
@@ -466,13 +466,13 @@ export function createServerUploads(
         return review.confirm(record.procurementId, id, expectedRevision, verified);
       });
       keep(store, document);
-      await refreshServerHEA(client, store, reload, record.procurementId);
       return toDocument(copy(store.state.documents.find((d) => d.id === id)!));
     },
     async removeVendorDocument(procurementId, documentId, expectedRevision) {
       const record = serverRecord(store, documentId);
-      if (!record)
-        return base.gateway.removeVendorDocument(procurementId, documentId, expectedRevision);
+      // A Rincian Penawaran stays in the browser. HEA is the server's, so removing one does not
+      // calculate it here, as the browser runtime's removal would.
+      if (!record) return removeVendorDocument(store, procurementId, documentId, expectedRevision);
       if (record.procurementId !== procurementId)
         throw new DomainError(
           "WRONG_SCOPE",
@@ -483,7 +483,6 @@ export function createServerUploads(
         review.remove(procurementId, documentId, expectedRevision),
       );
       keep(store, document);
-      await refreshServerHEA(client, store, reload, procurementId);
     },
   };
   const review = reviewCommands(client);
@@ -572,7 +571,6 @@ export function createServerA5Publication(
       }
       await reload().catch(() => undefined);
       keep(store, document, current?.id);
-      await refreshServerHEA(client, store, reload, procurementId);
       return { documentId: document.id };
     },
   };
