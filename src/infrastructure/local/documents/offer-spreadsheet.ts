@@ -13,21 +13,25 @@ import { toDocument } from "./document-mapping";
 import { makeDocument } from "./documents";
 import { registry } from "../fixtures/registry";
 import type { SpreadsheetLifecycle } from "./spreadsheet-lifecycle";
+import type { PreparationProfile } from "./pending-spreadsheet-sources";
+
+/** How a Rincian Penawaran XLSX is read in the browser, in every runtime. */
+export const OFFER_PREPARATION: PreparationProfile = {
+  prefix: "offer-source-",
+  invalidFile: "Pilih XLSX penawaran dengan ukuran maksimal 10 MiB.",
+  sizeMismatch: "Ukuran berkas penawaran tidak sesuai.",
+  progress: "Membaca tabel penawaran",
+  parse: async (bytes) => {
+    const { parseOfferSpreadsheet } = await import("../../spreadsheet/offer-parser");
+    return parseOfferSpreadsheet(bytes);
+  },
+};
 
 export function createOfferSpreadsheetAdapter(
   store: LocalStore,
   lifecycle: SpreadsheetLifecycle = {},
 ): OfferSpreadsheetPort & { sources(): DocumentSource[] } {
-  const pending = createPendingSpreadsheetSources({
-    prefix: "offer-source-",
-    invalidFile: "Pilih XLSX penawaran dengan ukuran maksimal 10 MiB.",
-    sizeMismatch: "Ukuran berkas penawaran tidak sesuai.",
-    progress: "Membaca tabel penawaran",
-    parse: async (bytes) => {
-      const { parseOfferSpreadsheet } = await import("../../spreadsheet/offer-parser");
-      return parseOfferSpreadsheet(bytes);
-    },
-  });
+  const pending = createPendingSpreadsheetSources(OFFER_PREPARATION);
   const sources = new Map<string, DocumentSource>();
   return {
     sources: () => [...sources.values()].map(copy),
