@@ -6,12 +6,11 @@ import {
 } from "../../modules/procurement/domain/models";
 import { validateProcurement, validateVendor } from "../../modules/procurement/domain/validation";
 import type { Activity, Module } from "../../modules/evaluations/domain/models";
-import { DomainError } from "../../shared/kernel/validation";
-import { refreshHEA } from "../local/evaluations/hea";
 import type { LocalState } from "../local/state/state";
 import type { LocalStore } from "../local/state/store";
 import { ServerError, type HttpClient } from "./client";
 import type { ServerModule } from "./server-module";
+import { refreshServerHEA } from "./hea-refresh";
 
 const MODULES: readonly Module[] = ["PROCUREMENT", "HEA", "PRICE_DEVIATION", "BANK"];
 
@@ -41,7 +40,7 @@ function time(value: unknown) {
 const optionalId = (value: unknown) =>
   value === null || value === undefined ? undefined : text(value, 64);
 
-/** A Pengadaan as the server sends it; preferences stay in the browser until they move to the server. */
+/** A Pengadaan as the server sends it; its Preferensi come with the HEA module. */
 export interface ServerProcurement {
   procurement: Omit<Procurement, "preferences" | "preferenceRevision" | "preferenceConfirmed">;
   vendors: Vendor[];
@@ -184,17 +183,13 @@ export function createServerProcurementGateway(
           throw explained(error, true);
         });
       await settle();
-      // As in the mock runtime, a new Vendor brings the HEA of confirmed preferences up to date.
-      try {
+      if (!store.state.vendors.some((v) => v.id === vendor.id))
         store.transaction(() => {
-          if (!store.state.vendors.some((v) => v.id === vendor.id))
-            store.state.vendors.push({ ...vendor });
-          refreshHEA(store, procurementId);
+          store.state.vendors.push({ ...vendor });
           store.emit();
         });
-      } catch (error) {
-        if (!(error instanceof DomainError)) throw error;
-      }
+      // As in the mock runtime, a new Vendor brings the HEA of confirmed preferences up to date.
+      await refreshServerHEA(client, store, reload, procurementId);
       return vendor;
     },
   };

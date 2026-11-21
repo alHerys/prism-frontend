@@ -17,13 +17,13 @@ import { reviewedDocument } from "../../modules/documents/domain/review";
 import type { BinarySource } from "../../shared/kernel/binary-source";
 import { DomainError, copy } from "../../shared/kernel/validation";
 import { toDocument } from "../local/documents/document-mapping";
-import { refreshHEA } from "../local/evaluations/hea";
 import { createA5Publication, planA5Publication } from "../local/intake/intake-publication";
 import type { LocalDocumentRecord, LocalState } from "../local/state/state";
 import type { LocalStore } from "../local/state/store";
 import { readA5Candidate, readCandidate } from "./a5-intelligence";
 import { ServerError, type HttpClient } from "./client";
 import type { ServerModule } from "./server-module";
+import { refreshServerHEA } from "./hea-refresh";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 
@@ -101,7 +101,7 @@ function readTable(value: unknown): CostComponents {
   return table;
 }
 
-function readReview(value: unknown): ServerReview {
+export function readReview(value: unknown): ServerReview {
   const raw = object(value);
   const revision = raw.revision;
   if (!Number.isInteger(revision) || Number(revision) < 1) throw new Error("Invalid revision");
@@ -385,18 +385,6 @@ function reviewCommands(client: HttpClient) {
   };
 }
 
-/** Recomputes the browser's HEA from the confirmed figures, as the browser runtime does. */
-function refreshEvaluation(store: LocalStore, procurementId: string) {
-  store.transaction(() => {
-    try {
-      refreshHEA(store, procurementId);
-    } catch (error) {
-      if (!(error instanceof DomainError)) throw error;
-    }
-    store.emit();
-  });
-}
-
 /**
  * Per-Vendor upload in the server runtime. `process` checks the PDF and holds its bytes; the
  * gateway's `uploadDocument` sends them. Other kinds of document keep their browser services.
@@ -478,7 +466,7 @@ export function createServerUploads(
         return review.confirm(record.procurementId, id, expectedRevision, verified);
       });
       keep(store, document);
-      refreshEvaluation(store, record.procurementId);
+      await refreshServerHEA(client, store, reload, record.procurementId);
       return toDocument(copy(store.state.documents.find((d) => d.id === id)!));
     },
     async removeVendorDocument(procurementId, documentId, expectedRevision) {
@@ -495,7 +483,7 @@ export function createServerUploads(
         review.remove(procurementId, documentId, expectedRevision),
       );
       keep(store, document);
-      refreshEvaluation(store, procurementId);
+      await refreshServerHEA(client, store, reload, procurementId);
     },
   };
   const review = reviewCommands(client);
@@ -584,7 +572,7 @@ export function createServerA5Publication(
       }
       await reload().catch(() => undefined);
       keep(store, document, current?.id);
-      refreshEvaluation(store, procurementId);
+      await refreshServerHEA(client, store, reload, procurementId);
       return { documentId: document.id };
     },
   };

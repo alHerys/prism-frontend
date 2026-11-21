@@ -541,11 +541,12 @@ describe("Form A5 uploaded per Vendor", () => {
     );
   });
 
-  it("computes HEA in the browser from the figures the server confirmed", async () => {
+  it("asks the server, not the browser, to calculate HEA after a confirmation", async () => {
     const backend = fakeBackend();
     const app = connect(backend);
     const { procurement, vendor } = await procurementWithVendor(app);
     const hea = app.runtime.hea.gateway;
+    // Preferensi stay in the browser here: this runtime has no HEA module.
     await hea.setPreferences(
       procurement.id,
       { preferensi_barang: "0.1", preferensi_jasa: "0.1" },
@@ -558,8 +559,19 @@ describe("Form A5 uploaded per Vendor", () => {
     );
     await app.documents.saveReview({ document, values: document.reviewed!, pairs: [] });
 
+    const calculate = backend.request.mock.calls.filter(
+      ([url, init]) =>
+        url === `/api/procurements/${procurement.id}/hea/evaluations` && init.method === "POST",
+    );
+    expect(calculate).toHaveLength(1);
+    expect(JSON.parse(String(calculate[0][1].body))).toEqual({
+      expected_preferences_revision: 1,
+      documents: [{ document_id: document.id, expected_revision: 1 }],
+    });
+    // The server refused (no HEA here); the confirmation stands and nothing is calculated locally.
+    expect(documentsOf(app)[0].status).toBe("CONFIRMED");
     const snapshots = app.runtime.evaluations.queries.getSnapshot().snapshots;
-    expect(snapshots.filter((s) => s.module === "HEA")).not.toEqual([]);
+    expect(snapshots.filter((s) => s.module === "HEA")).toEqual([]);
   });
 
   it("refuses a file that is not a PDF without calling the server", async () => {
