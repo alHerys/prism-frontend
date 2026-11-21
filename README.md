@@ -51,7 +51,11 @@ setelah setiap perintah berhasil; modul lain tetap berjalan di browser tanpa ter
 Semua adapter memakai satu klien HTTP (`src/infrastructure/http/client.ts`) yang
 mengirim cookie sesi, membaca error `{ error: { code, message, issues } }`, meneruskan
 `SESSION_EXPIRED` dan `ACCOUNT_INACTIVE` ke penanganan sesi, dan mengubah koneksi putus
-menjadi `UNREACHABLE`. Login masih tiruan.
+menjadi `UNREACHABLE`. Masuk, sesi saat ini, dan Keluar memakai backend
+(`POST /api/sign-in`, `GET /api/session`, `POST /api/sign-out`) lewat
+`src/infrastructure/http/session-port.ts`; Akun dibuat dengan perintah server (lihat README
+backend). Halaman tidak pernah memegang password atau token: sesi ada di cookie yang tidak bisa
+dibaca kode halaman.
 
 Untuk browser: jalankan `npm run preview -- --port 5175`, lalu
 `npm run test:desktop` dan `npm run test:local-regression`. Untuk komponen:
