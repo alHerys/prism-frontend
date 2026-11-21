@@ -1,0 +1,191 @@
+import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import path from "node:path";
+import ExcelJS from "exceljs";
+import { fillProcurementKind } from "./helpers/fungsi";
+import { serverAccounts } from "./helpers/server-accounts";
+import { signInOnMasuk } from "./helpers/session";
+
+// The mandatory flow on the HTTP runtime, against the local backend, with synthetic files only:
+// Masuk → Pengadaan → Vendor → Form A5 → Preferensi → Hasil Evaluasi HEA → What-if → ekspor →
+// Riwayat, then a reload and a second Akun that sees the same result.
+const file = (name: string) => path.resolve("public/files", name);
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+const run = process.env.PRISM_SERVER_RUN ?? "";
+
+// The synthetic Form A5 are not in the layout the local reader knows, so the Evaluator types the
+// five numbers. Cakra Embun has the lower total and ranks first. `hea` is the result of
+// scripts/hea-oracle.py (Python Decimal, precision 50) at Preferensi 10% barang and 5% jasa.
+const VENDORS = [
+  {
+    name: "PT Cakra Embun",
+    hea: "1999362269.1795164667808871121264039596421092708928",
+    a5: "Form-A5-Cakra-Embun.pdf",
+    values: {
+      hpb: "1200000000",
+      hpj: "800000000",
+      knb: "50000000",
+      tkdnBarang: "30",
+      tkdnJasa: "40",
+    },
+  },
+  {
+    name: "PT Tirta Pualam Sejati",
+    hea: "2444520884.5208845208845208845208845208845208845209",
+    a5: "Form-A5-Tirta-Pualam-Sejati.pdf",
+    values: {
+      hpb: "1500000000",
+      hpj: "900000000",
+      knb: "60000000",
+      tkdnBarang: "20",
+      tkdnJasa: "35",
+    },
+  },
+] as const;
+
+async function signIn(page: Page, email: string, password: string, name: string) {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Masuk ke PRISM" })).toBeVisible();
+  await signInOnMasuk(page, email, password);
+  await expect(page.getByText(name).first()).toBeVisible();
+}
+
+test("the mandatory flow is kept on the server and seen by a second Akun", async ({
+  page,
+  browser,
+}, info) => {
+  const [first, second] = serverAccounts();
+  const procurement = { name: `Pengecatan Tangki Uji ${run}`, number: `E2E-${run}` };
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+
+  await test.step("Masuk", () => signIn(page, first.email, first.password, first.name));
+
+  await test.step("buat Pengadaan dan tambah Vendor", async () => {
+    await page.goto("/pengadaan");
+    await button(page, "Tambah pengadaan").click();
+    await page.getByLabel("Nama pengadaan", { exact: true }).fill(procurement.name);
+    await page.getByLabel("Nomor pengadaan", { exact: true }).fill(procurement.number);
+    await fillProcurementKind(page);
+    await button(page, "Buat pengadaan").click();
+    await expect(page.getByRole("heading", { level: 1, name: procurement.name })).toBeVisible();
+    for (const vendor of VENDORS) {
+      await button(page, "Tambah vendor").click();
+      await button(page, "Isi nama vendor secara manual").click();
+      await page.getByLabel("Nama badan usaha").fill(vendor.name);
+      await page.getByRole("dialog").getByRole("button", { name: "Tambah vendor" }).click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    }
+  });
+
+  await test.step("unggah, isi dan konfirmasi Form A5", async () => {
+    for (const vendor of VENDORS) {
+      await page.getByRole("link", { name: `${vendor.name} · Buka dokumen`, exact: true }).click();
+      await page.getByLabel("Unggah Form A5", { exact: true }).setInputFiles(file(vendor.a5));
+      await expect(page).toHaveURL(/\/review\//);
+      await expect(page.getByText("Form A5 belum dapat dibaca otomatis.")).toBeVisible();
+      const { hpb, hpj, knb, tkdnBarang, tkdnJasa } = vendor.values;
+      await page.getByLabel("Harga Penawaran Barang", { exact: true }).fill(hpb);
+      await page.getByLabel("Harga Penawaran Jasa", { exact: true }).fill(hpj);
+      await page.getByLabel("Komponen Bukan Biaya", { exact: true }).fill(knb);
+      await page.getByLabel("TKDN barang (%)", { exact: true }).fill(tkdnBarang);
+      await page.getByLabel("TKDN jasa (%)", { exact: true }).fill(tkdnJasa);
+      const save = button(page, "Simpan");
+      await save.click();
+      await expect(save).toBeDisabled();
+      // The PDF shown next to the values is the stored file, read back from the server.
+      await expect(page.locator("embed.review-pdf-preview")).toHaveAttribute(
+        "src",
+        /^\/api\/procurements\/.+\/content$/,
+      );
+      await button(page, "Kembali ke pengadaan").click();
+      await expect(page).not.toHaveURL(/\/review\//);
+      await button(page, "Tutup dokumen vendor").click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    }
+  });
+
+  const board = page.getByRole("table", { name: "Leaderboard HEA", exact: true });
+  await test.step("preferensi dan Hasil Evaluasi HEA", async () => {
+    await page.getByLabel("Preferensi barang (%)").fill("10");
+    await page.getByLabel("Preferensi jasa (%)").fill("5");
+    await expect(button(page, "Simpan")).toBeEnabled();
+    await button(page, "Simpan").click();
+    await expect(board.locator("tbody tr")).toHaveCount(2);
+    await expect(board.locator("tbody tr").first()).toContainText(VENDORS[0].name);
+    await expect(page.getByText(`Dihitung oleh ${first.name}`)).toBeVisible();
+  });
+
+  await test.step("What-if", async () => {
+    await page.getByRole("link", { name: "What-if", exact: true }).click();
+    await expect(page).toHaveURL(/\/what-if\//);
+    const ranking = page.getByRole("region", { name: "Peringkat Vendor" });
+    await expect(ranking.getByRole("listitem").first()).toContainText(VENDORS[0].name);
+    await page.goBack();
+    await expect(board).toBeVisible();
+  });
+
+  await test.step("ekspor Excel", async () => {
+    const pending = page.waitForEvent("download");
+    await button(page, "Ekspor Excel").click();
+    const downloaded = await pending;
+    const destination = info.outputPath("hea.xlsx");
+    await downloaded.saveAs(destination);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.readFile(destination);
+    expect(workbook.worksheets.map((sheet) => sheet.name)).toContain("Rincian");
+    const rows = JSON.stringify(workbook.getWorksheet("Rincian")!.getSheetValues());
+    for (const vendor of VENDORS) {
+      expect(rows).toContain(vendor.name);
+      expect(rows).toContain(vendor.hea);
+    }
+  });
+
+  const history = async (who: Page) => {
+    await who.goto("/riwayat");
+    const row = who.getByRole("row").filter({ hasText: procurement.name });
+    await expect(row.filter({ hasText: "Laporan Excel dibuat" })).toContainText(first.name);
+  };
+  await test.step("Riwayat", () => history(page));
+
+  await test.step("muat ulang", async () => {
+    await page.reload();
+    await page.goto("/pengadaan");
+    await page.getByText(procurement.name).first().click();
+    await page
+      .getByRole("region", { name: "Pratinjau pengadaan", exact: true })
+      .getByRole("link", { name: "Buka Pengadaan", exact: true })
+      .click();
+    await expect(board.locator("tbody tr").first()).toContainText(VENDORS[0].name);
+    await expect(page.getByText(`Dihitung oleh ${first.name}`)).toBeVisible();
+    await expect(page.getByLabel("Preferensi barang (%)")).toHaveValue("10");
+  });
+
+  await test.step("Akun kedua melihat hasil yang sama", async () => {
+    const context = await browser.newContext();
+    const other = await context.newPage();
+    other.on("pageerror", (error) => errors.push(error.message));
+    await signIn(other, second.email, second.password, second.name);
+    await other.goto(page.url());
+    const otherBoard = other.getByRole("table", { name: "Leaderboard HEA", exact: true });
+    await expect(otherBoard.locator("tbody tr")).toHaveCount(2);
+    await expect(otherBoard.locator("tbody tr").first()).toContainText(VENDORS[0].name);
+    await expect(other.getByText(`Dihitung oleh ${first.name}`)).toBeVisible();
+    await history(other);
+    await context.close();
+  });
+
+  expect(errors).toEqual([]);
+});
+
+test("a failed read of the team's data is shown, not an empty PRISM", async ({ page }) => {
+  const [first] = serverAccounts();
+  await signIn(page, first.email, first.password, first.name);
+  // The session answers; the list of Pengadaan does not.
+  await page.route("**/api/procurements", (route) => route.abort("connectionrefused"));
+  await page.reload();
+  await expect(page.getByRole("alert")).toHaveText(
+    "Server PRISM tidak dapat dihubungi. Periksa koneksi lalu coba lagi.",
+  );
+  await page.unroute("**/api/procurements");
+});

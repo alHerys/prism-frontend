@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, vi } from "vitest";
 import { trackSignedInAccount } from "../app/bootstrap/signed-in-account";
+import type { LoadProblems } from "../app/bootstrap/load-problems";
 import { appRoutes } from "../app/router/router";
 import { createLocalRuntime } from "../infrastructure/local/runtime";
 import { createMockSession } from "../infrastructure/local/session/mock-session";
@@ -43,6 +44,7 @@ export function openPrismTab({
   runtime = (signedInAccount) =>
     createLocalRuntime(false, false, undefined, undefined, signedInAccount),
   preferencesStorage,
+  loadProblems,
 }: {
   /** The addresses already in the tab's history; the last one is open. */
   entries?: string[];
@@ -53,6 +55,7 @@ export function openPrismTab({
   session?: (mock: SessionPort) => SessionPort;
   runtime?: (signedInAccount: SignedInAccount) => ReturnType<typeof createLocalRuntime>;
   preferencesStorage?: WorkspacePreferencesStorage;
+  loadProblems?: LoadProblems;
 } = {}) {
   const items = new Map<string, string>(signedInAs ? [["prism.session.v1", signedInAs]] : []);
   const mock = createMockSession({
@@ -68,7 +71,7 @@ export function openPrismTab({
   const prismRuntime = runtime(tracked.signedInAccount);
   const application = createTestApplication(prismRuntime);
   const router = createMemoryRouter(
-    appRoutes(application, { session: tracked.port, preferencesStorage }),
+    appRoutes(application, { session: tracked.port, preferencesStorage, loadProblems }),
     { initialEntries: entries, initialIndex: entries.length - 1 },
   );
   render(<RouterProvider router={router} />);

@@ -31,6 +31,7 @@
     "test:drive": "playwright test --config playwright/drive.config.ts",
     "test:auth": "playwright test --config playwright/auth.config.ts",
     "test:evaluation": "playwright test --config playwright/evaluation.config.ts",
+    "test:server": "playwright test --config playwright/server.config.ts",
     "demo:pertamina": "node scripts/pertamina-demo.mjs",
     "dev:standard": "vite --host 127.0.0.1",
     "dev:server": "VITE_PRISM_RUNTIME=server vite --host 127.0.0.1",

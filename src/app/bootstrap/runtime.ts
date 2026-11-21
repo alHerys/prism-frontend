@@ -4,6 +4,7 @@ import { createServerSession } from "../../infrastructure/http/session-port";
 import { createMockSession } from "../../infrastructure/local/session/mock-session";
 import { createBrowserSnapshotExporter } from "../../modules/evaluations/infrastructure/browser-exporter";
 import { createApplication } from "./application";
+import { createLoadProblems } from "./load-problems";
 import { observeSession } from "./session-events";
 import { trackSignedInAccount } from "./signed-in-account";
 /** Set at build time; `server` connects PRISM to the backend instead of the mock runtime. */
@@ -14,10 +15,19 @@ const server = connected ? createServerSession() : null;
 const observed = observeSession(server ? server.port : createMockSession());
 const session = trackSignedInAccount(observed.port);
 export const sessionPort = session.port;
+/** The server runtime's failed reads after Masuk; the page shows them as an error toast. */
+export const loadProblems = createLoadProblems();
 async function loadServerRuntime(client: ReturnType<typeof createServerSession>["client"]) {
-  const { createServerRuntime } = await import("../../infrastructure/http/runtime");
+  const { createServerRuntime, loadFailureMessage } =
+    await import("../../infrastructure/http/runtime");
   const runtime = createServerRuntime({ client, signedInAccount: session.signedInAccount });
-  observed.onSignedIn(() => void runtime.reload().catch(() => undefined));
+  observed.onSignedIn(
+    () =>
+      void runtime.reload().catch((error) => {
+        const message = loadFailureMessage(error);
+        if (message) loadProblems.report(message);
+      }),
+  );
   observed.onSignedOut(runtime.clear);
   return runtime.runtime;
 }

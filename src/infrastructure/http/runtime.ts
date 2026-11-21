@@ -8,6 +8,8 @@ import type { ServerModule } from "./server-module";
 import type { SignedInAccount } from "../../shared/kernel/actor";
 import type { SessionEndReason } from "../../shared/kernel/session";
 
+export { loadFailureMessage } from "./client";
+
 /** Reads the connected modules from the server into the store, one reload after another. */
 export function createServerReload(
   store: LocalStore,
@@ -19,7 +21,14 @@ export function createServerReload(
   let generation = 0;
   async function run(requested: number) {
     if (!loads.length || requested !== generation) return;
-    const writes = await Promise.all(loads.map((load) => load(client)));
+    let writes: Awaited<ReturnType<(typeof loads)[number]>>[];
+    try {
+      writes = await Promise.all(loads.map((load) => load(client)));
+    } catch (error) {
+      // A reload the Akun left by signing out has nothing left to report.
+      if (requested !== generation) return;
+      throw error;
+    }
     if (requested !== generation) return;
     store.transaction(() => {
       writes.forEach((write) => write(store.state));

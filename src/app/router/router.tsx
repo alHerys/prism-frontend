@@ -8,8 +8,10 @@ import type { WorkspacePreferencesStorage } from "../../shared/kernel/workspace-
 import { SIGN_IN_PATH } from "../../pages/sign-in/return-path";
 import SignInPage from "../../pages/sign-in/SignInPage";
 import { AppShell } from "../layout/AppShell";
+import { LoadProblemToast } from "../layout/LoadProblemToast";
 import { RequireSession } from "./RequireSession";
-import { preferencesStorage, sessionPort } from "../bootstrap/runtime";
+import { loadProblems, preferencesStorage, sessionPort } from "../bootstrap/runtime";
+import type { LoadProblems } from "../bootstrap/load-problems";
 import type { Application } from "../bootstrap/contracts";
 
 /** Masuk is the only page open without a session; every other address goes through the guard. */
@@ -18,7 +20,12 @@ export function appRoutes(
   {
     session,
     preferencesStorage,
-  }: { session: SessionPort; preferencesStorage?: WorkspacePreferencesStorage },
+    loadProblems,
+  }: {
+    session: SessionPort;
+    preferencesStorage?: WorkspacePreferencesStorage;
+    loadProblems?: LoadProblems;
+  },
 ): RouteObject[] {
   return [
     {
@@ -26,6 +33,7 @@ export function appRoutes(
         <SessionProvider port={session}>
           <ApplicationProviders application={application} preferencesStorage={preferencesStorage}>
             <ToastProvider>
+              <LoadProblemToast problems={loadProblems} />
               <Outlet />
             </ToastProvider>
           </ApplicationProviders>
@@ -50,4 +58,6 @@ export function appRoutes(
 }
 
 export const createAppRouter = (application: Application) =>
-  createBrowserRouter(appRoutes(application, { session: sessionPort, preferencesStorage }));
+  createBrowserRouter(
+    appRoutes(application, { session: sessionPort, preferencesStorage, loadProblems }),
+  );

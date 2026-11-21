@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
-import { createHttpClient, ServerError } from "./client";
+import { createHttpClient, loadFailureMessage, ServerError } from "./client";
 
 const json = (status: number, body: unknown) =>
   new Response(body === undefined ? null : JSON.stringify(body), {
@@ -151,6 +151,42 @@ describe("shared HTTP client", () => {
     const client = createHttpClient({ request: async () => new Response(null, { status: 204 }) });
     await expect(client.request("/x", { method: "DELETE", read: (v) => v })).resolves.toBe(
       undefined,
+    );
+  });
+});
+
+describe("loadFailureMessage", () => {
+  it("tells the Evaluator the server could not be reached when the team's data did not load", async () => {
+    const down = createHttpClient({ request: async () => Promise.reject(new TypeError("fetch")) });
+    const failing = createHttpClient({
+      request: async () => json(500, { error: { code: "UNEXPECTED_ERROR", message: "Error" } }),
+    });
+    const proxy = createHttpClient({
+      request: async () => new Response("<html>Bad Gateway</html>", { status: 502 }),
+    });
+    for (const client of [down, failing, proxy]) {
+      const error = await client.request("/procurements", { read: () => 1 }).catch((e) => e);
+      expect(loadFailureMessage(error)).toBe(
+        "Server PRISM tidak dapat dihubungi. Periksa koneksi lalu coba lagi.",
+      );
+    }
+    expect(loadFailureMessage(new TypeError("reader"))).toBe(
+      "Server PRISM tidak dapat dihubungi. Periksa koneksi lalu coba lagi.",
+    );
+  });
+
+  it("says nothing when the session ended, since the Sesi berakhir dialog already tells", async () => {
+    const ended = createHttpClient({
+      request: async () => json(401, { error_code: "SESSION_EXPIRED" }),
+    });
+    const error = await ended.request("/procurements", { read: () => 1 }).catch((e) => e);
+    expect(loadFailureMessage(error)).toBeUndefined();
+    expect(loadFailureMessage(new ServerError("ACCOUNT_INACTIVE", "", 403))).toBeUndefined();
+  });
+
+  it("keeps the client's words for an answer it could not read", () => {
+    expect(loadFailureMessage(new ServerError("INVALID_RESPONSE", "x", 200))).toBe(
+      "Jawaban server tidak dapat dibaca. Coba lagi.",
     );
   });
 });

@@ -150,3 +150,16 @@ export function createHttpClient({
     },
   };
 }
+
+/**
+ * What the Evaluator reads when the team's data could not be read from the server, in the client's
+ * own words. Nothing when the session ended: the "Sesi berakhir" dialog already tells.
+ */
+export function loadFailureMessage(error: unknown): string | undefined {
+  if (error instanceof ServerError) {
+    if ((SESSION_END_REASONS as readonly string[]).includes(error.code)) return undefined;
+    // A proxy in front of a stopped backend answers 5xx with a page of its own.
+    if (error.code === "INVALID_RESPONSE" && error.status < 500) return INVALID_MESSAGE;
+  }
+  return UNREACHABLE_MESSAGE;
+}

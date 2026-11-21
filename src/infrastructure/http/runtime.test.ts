@@ -159,4 +159,15 @@ describe("server runtime", () => {
     await late;
     expect(server.runtime.procurement.queries.getSnapshot().procurements).toEqual([]);
   });
+
+  it("reports a failed reload, but not one the Akun left by signing out", async () => {
+    const server = createServerRuntime({
+      client: createHttpClient({ request: async () => Promise.reject(new TypeError("fetch")) }),
+      modules: [procurementModule],
+    });
+    await expect(server.reload()).rejects.toMatchObject({ code: "UNREACHABLE" });
+    const late = server.reload();
+    server.clear();
+    await expect(late).resolves.toBeUndefined();
+  });
 });
