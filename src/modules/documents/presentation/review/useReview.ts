@@ -38,11 +38,15 @@ export function useReview(): ReviewModel {
     d?.reviewed
       ? {
           ...d.reviewed,
-          tkdn_barang: toPercent(d.reviewed.tkdn_barang),
-          tkdn_jasa: toPercent(d.reviewed.tkdn_jasa),
+          // A figure extraction left blank stays blank for the Evaluator to type.
+          tkdn_barang: d.reviewed.tkdn_barang ? toPercent(d.reviewed.tkdn_barang) : "",
+          tkdn_jasa: d.reviewed.tkdn_jasa ? toPercent(d.reviewed.tkdn_jasa) : "",
         }
       : undefined,
   );
+  // The revision the draft started from. A reload after another Akun saved does not move it, so
+  // saving again keeps showing the conflict until the page is opened again.
+  const [baseRevision, setBaseRevision] = useState(d?.revision);
   const [pairs, setPairs] = useState<PricePair[]>(() => structuredClone(d?.pairs || []));
   const [group, setGroup] = useState(d?.selectedGroup || "");
   const [dirty, setDirty] = useState(false);
@@ -76,8 +80,9 @@ export function useReview(): ReviewModel {
     setDirty(true);
     setAck(false);
   }
+  const opened = () => ({ ...d!, revision: baseRevision ?? d!.revision });
   const saveInput = () => ({
-    document: d!,
+    document: opened(),
     values: values
       ? {
           ...values,
@@ -92,7 +97,8 @@ export function useReview(): ReviewModel {
     setFailure("");
     setBusy(true);
     try {
-      await service.saveReview(saveInput());
+      const saved = await service.saveReview(saveInput());
+      setBaseRevision(saved.revision);
       setDirty(false);
       toast("Perubahan disimpan.");
       return true;
@@ -107,7 +113,7 @@ export function useReview(): ReviewModel {
     setFailure("");
     setBusy(true);
     try {
-      const current = dirty ? await service.saveReview(saveInput()) : d!;
+      const current = dirty ? await service.saveReview(saveInput()) : opened();
       setDirty(false);
       await service.confirmReview(current, ack);
       setConfirm(false);

@@ -306,3 +306,22 @@ alih-alih memuat ulang.
   yang benar; hasil Harga Timpang contoh memuat nama Akun contoh.
 
 Tes jeda satu menit memakai jam halaman Playwright. Tidak ada golden selain halaman Masuk desktop.
+
+## Tersambung ke backend
+
+`npm run test:server` menjalankan alur wajib terhadap backend lokal yang sudah menyala
+(`docker compose up -d` di repo backend; `PRISM_BACKEND_DIR` menunjuk ke sana, bawaan
+`../backend`). Suite ini memulai Vite sendiri di port 5297 dengan `VITE_PRISM_RUNTIME=server`
+(`PRISM_PREVIEW_URL` memakai alamat lain) dan tidak ikut suite lain.
+
+Sebelum tes, `tests/helpers/server-accounts.ts` membuat dua Akun MEMBER baru lewat perintah Akun
+backend di container; password acak dibuat saat itu, dikirim lewat stdin, dan hanya hidup di
+memori proses tes. Setelah tes kedua Akun dinonaktifkan. Suite ini tidak merekam trace, karena
+trace menyimpan isian password.
+
+`server-flow.spec.ts`: Masuk → Pengadaan baru → dua Vendor → unggah Form A5 sintetis per Vendor
+(pembaca lokal tidak mengenali tata letaknya, jadi lima angka diisi tangan) → Simpan → Preferensi
+→ Leaderboard dengan "Dihitung oleh" → What-if → Ekspor Excel (HEA cocok dengan
+`scripts/hea-oracle.py`) → Riwayat, lalu muat ulang dan Akun kedua di konteks browser lain melihat
+hasil, Preferensi, dan Aktivitas yang sama. Setiap run menambah satu Pengadaan sintetis ke database
+lokal.

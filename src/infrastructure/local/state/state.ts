@@ -16,3 +16,16 @@ export interface LocalState {
 
 export type LocalDocumentRecord = Omit<DocumentRecord, "sourceId"> & { fixtureId: string };
 export type LocalUploadInput = Omit<UploadInput, "sourceId"> & { fixtureId: string };
+
+/** A session with no records at all, as PRISM opens when it is connected to the server. */
+export function emptyLocalState(): LocalState {
+  return {
+    procurements: [],
+    vendors: [],
+    documents: [],
+    snapshots: [],
+    historicalItems: [],
+    events: [],
+    estimates: [],
+  };
+}
