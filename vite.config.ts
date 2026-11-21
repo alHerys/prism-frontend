@@ -9,11 +9,8 @@ export default defineConfig(async ({ mode }) => {
       proxy: pertamina
         ? undefined
         : {
-            "/api": {
-              target: "http://127.0.0.1:8000",
-              changeOrigin: true,
-              rewrite: (path: string) => path.replace(/^\/api/, ""),
-            },
+            // The backend serves every route under /api, so the prefix is kept.
+            "/api": { target: "http://127.0.0.1:8000", changeOrigin: true },
           },
     },
     plugins: [react(), ...(pertamina ? [await pertaminaServer()] : [])],

@@ -63,6 +63,7 @@ export const adapterFactories = new Set([
   "src/infrastructure/browser/workspace-preferences",
   "src/infrastructure/local/session/mock-session",
   "src/infrastructure/pertamina/runtime",
+  "src/infrastructure/http/runtime",
   "src/modules/evaluations/infrastructure/browser-exporter",
 ]);
 export function isTestSource(file) {

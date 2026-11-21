@@ -41,6 +41,18 @@ npm test
 npm run build
 ```
 
+### Tersambung ke backend
+
+`VITE_PRISM_RUNTIME=server` saat build memilih runtime yang tersambung ke backend
+PRISM; tanpa pengaturan itu PRISM memakai runtime tiruan. `npm run dev:server`
+menjalankannya terhadap backend di `http://127.0.0.1:8000`. Runtime ini mulai kosong
+tanpa data sintetis. Modul yang sudah tersambung dibaca dari `/api` setelah Masuk dan
+setelah setiap perintah berhasil; modul lain tetap berjalan di browser tanpa tersimpan.
+Semua adapter memakai satu klien HTTP (`src/infrastructure/http/client.ts`) yang
+mengirim cookie sesi, membaca error `{ error: { code, message, issues } }`, meneruskan
+`SESSION_EXPIRED` dan `ACCOUNT_INACTIVE` ke penanganan sesi, dan mengubah koneksi putus
+menjadi `UNREACHABLE`. Login masih tiruan.
+
 Untuk browser: jalankan `npm run preview -- --port 5175`, lalu
 `npm run test:desktop` dan `npm run test:local-regression`. Untuk komponen:
 konfigurasi Storybook lokal eksternal, `npm run build-storybook`, `npm run storybook`, lalu
@@ -249,8 +261,8 @@ melalui opsi sekunder di popup tersebut.
 Frontend mengirim bytes PDF ke `POST {baseUrl}/form-a5/extractions` dengan header
 `Content-Type: application/pdf` dan `X-Document-Filename` yang di-encode.
 `VITE_DOCUMENT_API_URL` mengatur alamat layanan publik, default `/api`.
-Vite development mem-proxy `/api` ke `http://127.0.0.1:8000` dan menghapus prefix
-`/api`; deployment/preview memerlukan reverse proxy atau alamat layanan yang
+Vite development meneruskan `/api` ke `http://127.0.0.1:8000` dengan prefix `/api`
+tetap utuh; deployment/preview memerlukan reverse proxy atau alamat layanan yang
 mendukung origin frontend. Jangan memasukkan API key ke variabel frontend.
 
 Respons harus memuat `sha256`, `candidate`, dan `warnings`. Kandidat menyediakan

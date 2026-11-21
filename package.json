@@ -33,6 +33,7 @@
     "test:evaluation": "playwright test --config playwright/evaluation.config.ts",
     "demo:pertamina": "node scripts/pertamina-demo.mjs",
     "dev:standard": "vite --host 127.0.0.1",
+    "dev:server": "VITE_PRISM_RUNTIME=server vite --host 127.0.0.1",
     "package:pertamina": "node scripts/pertamina-export.mjs",
     "format": "prettier --write \"src/**/*.{ts,tsx}\" \"tests/**/*.{ts,tsx}\" \"playwright/*.ts\" \"*.ts\" \"eslint*.js\"",
     "format:check": "prettier --check \"src/**/*.{ts,tsx}\" \"tests/**/*.{ts,tsx}\" \"playwright/*.ts\" \"*.ts\" \"eslint*.js\""

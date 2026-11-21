@@ -1,0 +1,84 @@
+import { createLocalRuntime } from "../local/runtime-factory";
+import type { LocalStore } from "../local/state/store";
+import { emptyLocalState } from "../local/state/state";
+import { createHttpClient } from "./client";
+import type { HttpClient } from "./client";
+import { SERVER_MODULES } from "./modules";
+import type { ServerModule } from "./server-module";
+import type { SignedInAccount } from "../../shared/kernel/actor";
+import type { SessionEndReason } from "../../shared/kernel/session";
+
+/** Reads the connected modules from the server into the store, one reload after another. */
+export function createServerReload(
+  store: LocalStore,
+  client: HttpClient,
+  loads: readonly NonNullable<ServerModule["load"]>[],
+) {
+  let last: Promise<void> = Promise.resolve();
+  /** Raised by `clear`, so a reload already on its way does not bring records back. */
+  let generation = 0;
+  async function run(requested: number) {
+    if (!loads.length || requested !== generation) return;
+    const writes = await Promise.all(loads.map((load) => load(client)));
+    if (requested !== generation) return;
+    store.transaction(() => {
+      writes.forEach((write) => write(store.state));
+      store.emit();
+    });
+  }
+  return {
+    reload() {
+      const requested = generation;
+      const next = last.catch(() => undefined).then(() => run(requested));
+      last = next;
+      return next;
+    },
+    /** Empties the store, as when the Akun signs out. */
+    clear() {
+      generation++;
+      store.transaction(() => {
+        store.state = emptyLocalState();
+        store.emit();
+      });
+    },
+  };
+}
+
+/**
+ * The runtime connected to the PRISM backend. It is the local runtime with an empty store, no
+ * synthetic records, and the services of each connected module swapped for HTTP adapters.
+ */
+export function createServerRuntime({
+  client,
+  onSessionEnd,
+  modules = SERVER_MODULES,
+  signedInAccount,
+}: {
+  client?: HttpClient;
+  onSessionEnd?: (reason: SessionEndReason) => void;
+  modules?: readonly ServerModule[];
+  signedInAccount?: SignedInAccount;
+} = {}) {
+  const http = client ?? createHttpClient({ baseUrl: "/api", onSessionEnd });
+  let server!: ReturnType<typeof createServerReload>;
+  const runtime = createLocalRuntime(
+    false,
+    false,
+    undefined,
+    (services, store) => {
+      store.state = emptyLocalState();
+      server = createServerReload(
+        store,
+        http,
+        modules.flatMap((module) => (module.load ? [module.load] : [])),
+      );
+      const context = { client: http, store, reload: server.reload };
+      return modules.reduce(
+        (current, module) => (module.connect ? module.connect(current, context) : current),
+        services,
+      );
+    },
+    signedInAccount,
+  );
+  return { runtime, reload: server.reload, clear: server.clear };
+}
