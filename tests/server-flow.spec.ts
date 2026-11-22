@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import path from "node:path";
 import ExcelJS from "exceljs";
 import { fillProcurementKind } from "./helpers/fungsi";
+import { selectPriceVendor } from "./helpers/price-vendor";
 import { serverAccounts } from "./helpers/server-accounts";
 import { signInOnMasuk } from "./helpers/session";
 
@@ -215,7 +216,7 @@ test("a failed read of the team's data is shown, not an empty PRISM", async ({ p
 test("OE and Rincian Penawaran are kept on the server and seen by a second Akun", async ({
   page,
   browser,
-}) => {
+}, info) => {
   const [first, second] = serverAccounts();
   const procurement = { name: `Penggantian Pipa Uji ${run}`, number: `E2E-OE-${run}` };
   const vendor = "PT Tanjung Arus Pipindo";
@@ -281,8 +282,41 @@ test("OE and Rincian Penawaran are kept on the server and seen by a second Akun"
       .setInputFiles(file("Penawaran-Tanjung-Arus-Pipindo.xlsx"));
     await expect(page).toHaveURL(/\/review\/[0-9a-f-]{36}$/);
     await expect(page.getByRole("treegrid")).toBeVisible();
+    // Leaving confirms the table; the server calculates Harga Timpang in that request.
+    const confirmed = page.waitForResponse(
+      (r) => r.url().endsWith("/spreadsheet/confirmation") && r.ok(),
+    );
     await button(page, "Kembali ke pengadaan").click();
+    await confirmed;
     await expect(page).not.toHaveURL(/\/review\//);
+  });
+
+  // The server pairs the confirmed rows and classifies 314 Komponen Item, 12 of them Timpang
+  // (the browser's calculation of the same files gives the same rows).
+  const priceResult = async (who: Page) => {
+    await who.goto(`${procurementUrl}?tab=harga`);
+    await selectPriceVendor(who, vendor);
+    const overview = who.getByRole("region", { name: "Overview Harga Timpang" });
+    await expect(overview.getByText("314 item terklasifikasi").first()).toBeVisible();
+    await expect(overview.locator(".evaluation-result-byline")).toContainText(
+      `Dihitung oleh ${first.name}`,
+    );
+    await expect(overview).toContainText("12 item");
+  };
+
+  await test.step("Harga Timpang dihitung server dan diekspor", async () => {
+    await priceResult(page);
+    const pending = page.waitForEvent("download");
+    await button(page, "Ekspor Excel").click();
+    const destination = info.outputPath("harga-timpang.xlsx");
+    await (await pending).saveAs(destination);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.readFile(destination);
+    const sheet = workbook.getWorksheet("Rekap File Harga Timpang")!;
+    // The gate valve Material is offered at exactly 110% of OE: not Timpang.
+    const valve = sheet.getColumn("B").values.indexOf("3.2.10");
+    expect(sheet.getCell(`Z${valve}`).value).toBe(1.1);
+    expect(sheet.getCell(`AB${valve}`).value).toBe("Harga Tidak Timpang");
   });
 
   await test.step("muat ulang: OE terkoreksi dan Penawaran tetap ada", async () => {
@@ -293,6 +327,8 @@ test("OE and Rincian Penawaran are kept on the server and seen by a second Akun"
     await expect(button(page, "Edit OE")).toBeEnabled();
     await page.goto(procurementUrl);
     await expect(page.getByLabel("Rincian Penawaran: buka dokumen").first()).toBeVisible();
+    await page.reload();
+    await priceResult(page);
   });
 
   await test.step("Akun kedua melihat OE dan Penawaran yang sama", async () => {
@@ -305,6 +341,7 @@ test("OE and Rincian Penawaran are kept on the server and seen by a second Akun"
     await expect(cell(other)).toContainText("300.000");
     await other.goto(procurementUrl);
     await expect(other.getByLabel("Rincian Penawaran: buka dokumen").first()).toBeVisible();
+    await priceResult(other);
     await other.goto("/riwayat");
     const row = other.getByRole("row").filter({ hasText: procurement.name });
     await expect(
