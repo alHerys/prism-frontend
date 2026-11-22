@@ -16,21 +16,25 @@ import type { DocumentSource } from "../../../modules/documents/application/port
 import { registry } from "../fixtures/registry";
 import { makeDocument } from "./documents";
 import type { SpreadsheetLifecycle } from "./spreadsheet-lifecycle";
+import type { PreparationProfile } from "./pending-spreadsheet-sources";
+
+/** How an OE XLSX is read in the browser, in every runtime. */
+export const OE_PREPARATION: PreparationProfile = {
+  prefix: "oe-source-",
+  invalidFile: "Pilih XLSX OE dengan ukuran maksimal 10 MiB.",
+  sizeMismatch: "Ukuran berkas OE tidak sesuai.",
+  progress: "Membaca tabel OE",
+  parse: async (bytes) => {
+    const { parseOwnerEstimate } = await import("../../owner-estimate/parser");
+    return parseOwnerEstimate(bytes);
+  },
+};
 
 export function createOwnerEstimateAdapter(
   store: LocalStore,
   lifecycle: SpreadsheetLifecycle = {},
 ): OwnerEstimatePort & { sources(): DocumentSource[] } {
-  const pending = createPendingSpreadsheetSources({
-    prefix: "oe-source-",
-    invalidFile: "Pilih XLSX OE dengan ukuran maksimal 10 MiB.",
-    sizeMismatch: "Ukuran berkas OE tidak sesuai.",
-    progress: "Membaca tabel OE",
-    parse: async (bytes) => {
-      const { parseOwnerEstimate } = await import("../../owner-estimate/parser");
-      return parseOwnerEstimate(bytes);
-    },
-  });
+  const pending = createPendingSpreadsheetSources(OE_PREPARATION);
   const sources = new Map<string, DocumentSource>();
   return {
     sources: () => [...sources.values()].map(copy),

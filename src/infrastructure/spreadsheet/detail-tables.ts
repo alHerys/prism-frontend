@@ -306,10 +306,10 @@ function parseRows(
       description,
       descriptionCells,
       descriptionUnavailable: missingDescription,
-      ...(profile === "OFFER" && (numbering?.style || bullet?.style)
+      ...(numbering?.style || bullet?.style
         ? { numberAppearance: (numbering?.style ?? bullet?.style)!.appearance }
         : {}),
-      ...(profile === "OFFER" && heading?.style ? { appearance: heading.style.appearance } : {}),
+      ...(heading?.style ? { appearance: heading.style.appearance } : {}),
       kind,
       scope,
       material,
@@ -344,8 +344,8 @@ export async function parseDetailTables(
     const relations = (await archive.read("xl/_rels/workbook.xml.rels"))!;
     const strings = await archive.read("xl/sharedStrings.xml", true);
     const styles = await archive.read("xl/styles.xml", true);
-    const theme = profile === "OFFER" ? await archive.read("xl/theme/theme1.xml", true) : undefined;
-    const cellStyles = profile === "OFFER" ? readCellStyles(styles, theme) : undefined;
+    const theme = await archive.read("xl/theme/theme1.xml", true);
+    const cellStyles = readCellStyles(styles, theme);
     const shared = strings
       ? elements(strings, "si").map((si) =>
           elements(si, "t")
@@ -376,7 +376,6 @@ export async function parseDetailTables(
         elements(xml, "mergeCell").map((c) => c.getAttribute("ref") ?? ""),
       );
       const name = sheet.getAttribute("name") ?? "OE";
-      const external = [...rows.values()].flat().some((c) => c.formula?.includes("["));
       layouts.forEach((layout, index) => {
         const parsed = parseRows(
           name,
@@ -396,19 +395,10 @@ export async function parseDetailTables(
             : { id: name, name };
         sheets.push({
           ...identity,
-          ...(profile === "OFFER"
-            ? {
-                headerBackground: rows
-                  .get(layout.headerRow)
-                  ?.find((c) => c.column === layout.no + 1)?.style?.appearance.background,
-              }
-            : {}),
+          headerBackground: rows.get(layout.headerRow)?.find((c) => c.column === layout.no + 1)
+            ?.style?.appearance.background,
           rows: parsed,
-          warnings: external
-            ? [
-                "Workbook memakai tautan eksternal. Periksa nilai tersimpan terhadap sumber sebelum mengonfirmasi.",
-              ]
-            : [],
+          warnings: [],
         });
       });
     }

@@ -5,7 +5,6 @@ import type {
   SpreadsheetRow,
   SpreadsheetSheet,
 } from "../../domain/spreadsheet";
-import { exactMoney } from "../../../../shared/formatting/display";
 
 export interface SpreadsheetProfile {
   title: string;
@@ -35,14 +34,6 @@ export function accountingAmount(
   );
 }
 
-export const oeProfile: SpreadsheetProfile = {
-  title: "Owner Estimate",
-  formatAmount: exactMoney,
-  tableStyle: () => undefined,
-  headerStyle: () => undefined,
-  rowStyle: () => undefined,
-  cellStyle: () => undefined,
-};
 export const offerProfile: SpreadsheetProfile = {
   title: "Rincian Penawaran",
   className: "offer-review",
@@ -73,3 +64,5 @@ export const offerProfile: SpreadsheetProfile = {
       backgroundColor: row.appearance?.background ?? "white",
     }) as CSSProperties,
 };
+/** The OE table is shown the same way as a Rincian Penawaran table. */
+export const oeProfile: SpreadsheetProfile = { ...offerProfile, title: "Owner Estimate" };

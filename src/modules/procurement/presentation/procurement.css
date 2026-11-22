@@ -265,7 +265,6 @@
 .procurement-preview-body {
   display: grid;
   gap: 22px;
-  max-width: 980px;
 }
 
 .procurement-preview-head {

@@ -36,6 +36,9 @@ export function vendorPriceResult(
 ): VendorPriceResult {
   const vendors = data.vendors.filter((v) => v.procurementId === procurementId);
   if (!vendors.length) return { kind: "empty", reason: "no-vendors" };
+  // Without an OE there is nothing to compare against, whichever vendor is chosen.
+  if (!currentPriceSources(data.documents, procurementId, "").oe)
+    return { kind: "empty", reason: "no-oe" };
   const vendor = vendors.find((v) => v.id === vendorId);
   if (!vendor) return { kind: "empty", reason: "choose-vendor" };
   const { oe, offer } = currentPriceSources(data.documents, procurementId, vendor.id);

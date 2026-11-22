@@ -24,6 +24,15 @@ import type { LocalStore } from "../local/state/store";
 import { readA5Candidate, readCandidate } from "./a5-intelligence";
 import { ServerError, type HttpClient } from "./client";
 import type { ServerModule } from "./server-module";
+import {
+  createServerSpreadsheets,
+  createTableCache,
+  readServerSpreadsheet,
+  serverSpreadsheet,
+  spreadsheetSources,
+  toSpreadsheetRecord,
+} from "./spreadsheets";
+import type { ServerSpreadsheet } from "./spreadsheets";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 
@@ -130,7 +139,7 @@ export function readReview(value: unknown): ServerReview {
 
 export function readServerDocument(value: unknown): ServerDocument | undefined {
   const raw = object(value);
-  // OE and Rincian Penawaran are not kept on the server yet.
+  // OE and Rincian Penawaran have their own reader (spreadsheets.ts).
   if (raw.role !== "FORM_A5") return undefined;
   const sha256 = text(raw.sha256, 64);
   if (!/^[a-f0-9]{64}$/.test(sha256)) throw new Error("Invalid hash");
@@ -158,14 +167,18 @@ export function readServerDocument(value: unknown): ServerDocument | undefined {
   };
 }
 
+/** Form A5, OE and Rincian Penawaran of the list, in the server's order (oldest first). */
 function readDocuments(value: unknown) {
   const items = object(value).items;
   if (!Array.isArray(items)) throw new Error("Invalid list");
-  return items.flatMap((item) => {
-    const document = readServerDocument(item);
+  return items.flatMap((item): (ServerDocument | ServerSpreadsheet)[] => {
+    const document = readServerDocument(item) ?? readServerSpreadsheet(item);
     return document ? [document] : [];
   });
 }
+const isSpreadsheet = (
+  document: ServerDocument | ServerSpreadsheet,
+): document is ServerSpreadsheet => "kind" in document;
 
 /** The server's Form A5 as the pages' record: status, revision, figures and warnings are the server's. */
 export function toLocalRecord(document: ServerDocument): LocalDocumentRecord {
@@ -197,16 +210,22 @@ export function toLocalRecord(document: ServerDocument): LocalDocumentRecord {
 }
 
 /**
- * Puts the server's Form A5 documents into the browser store, newest first. Documents other
- * modules still keep in the browser stay as they are.
+ * Puts the server's documents into the browser store, newest first: Form A5, OE and Rincian
+ * Penawaran as records of the pages, given in the server's order. Bank Data documents still
+ * live in the browser and stay as they are.
  */
-export function mergeServerDocuments(state: LocalState, documents: readonly ServerDocument[]) {
+export function mergeServerDocuments(
+  state: LocalState,
+  documents: readonly (ServerDocument | LocalDocumentRecord)[],
+) {
   state.documents = [
-    ...[...documents].reverse().map(toLocalRecord),
-    // Every Form A5 comes from the server; OE, Penawaran and Bank Data documents do not yet.
-    ...state.documents.filter((d) => d.kind !== "FORM_A5"),
+    ...[...documents]
+      .reverse()
+      .map((document) => ("kind" in document ? document : toLocalRecord(document))),
+    ...state.documents.filter((d) => !SERVER_KINDS.includes(d.kind)),
   ];
 }
+const SERVER_KINDS: readonly string[] = ["FORM_A5", "OE", "OFFER"];
 
 /** Where the page opens a document's original file. */
 export const originalPath = (baseUrl: string, procurementId: string, documentId: string) =>
@@ -395,6 +414,7 @@ export function createServerUploads(
   reload: () => Promise<void>,
   base: { processing: DocumentProcessing; gateway: DocumentsGateway },
   baseUrl = "/api",
+  sheets?: Pick<ReturnType<typeof createServerSpreadsheets>, "removeOwnerEstimate" | "removeOffer">,
 ) {
   const pending = new Map<string, { name: string; bytes: ArrayBuffer }>();
   let sequence = 0;
@@ -418,6 +438,7 @@ export function createServerUploads(
           path: originalPath(baseUrl, d.procurementId, d.id),
           kind: "FORM_A5" as const,
         })),
+      ...spreadsheetSources(store, baseUrl),
     ],
   };
   const gateway: DocumentsGateway = {
@@ -468,9 +489,16 @@ export function createServerUploads(
       keep(store, document);
       return toDocument(copy(store.state.documents.find((d) => d.id === id)!));
     },
+    async removeOwnerEstimate(procurementId, documentId, expectedRevision) {
+      if (!sheets)
+        return base.gateway.removeOwnerEstimate(procurementId, documentId, expectedRevision);
+      await sheets.removeOwnerEstimate(procurementId, documentId, expectedRevision);
+    },
     async removeVendorDocument(procurementId, documentId, expectedRevision) {
+      if (sheets && serverSpreadsheet(store, documentId)?.kind === "OFFER")
+        return sheets.removeOffer(procurementId, documentId, expectedRevision);
       const record = serverRecord(store, documentId);
-      // A Rincian Penawaran stays in the browser. HEA is the server's, so removing one does not
+      // A document still kept in the browser. HEA is the server's, so removing one does not
       // calculate it here, as the browser runtime's removal would.
       if (!record) return removeVendorDocument(store, procurementId, documentId, expectedRevision);
       if (record.procurementId !== procurementId)
@@ -631,25 +659,38 @@ export function createServerA5Extraction(client: HttpClient, timeout = 60000): A
 }
 
 /**
- * Form A5 documents live on the server: per-Vendor upload, drop-area publication and reading,
- * the original file the review page opens, and review, confirmation and removal.
+ * Form A5, OE and Rincian Penawaran live on the server: per-Vendor upload, drop-area
+ * publication and reading, OE and Rincian Penawaran with the table the browser read, the
+ * original file the review page opens, and review, confirmation and removal.
  */
 export function documentsServerModule(baseUrl = "/api"): ServerModule {
+  // Tables of OE and Rincian Penawaran, kept per revision across reloads.
+  const tables = createTableCache();
   return {
     async load(client) {
       const documents = await client.request("/documents", { read: readDocuments });
-      return (state) => mergeServerDocuments(state, documents);
+      const loaded = await tables.load(client, documents.filter(isSpreadsheet));
+      const records = documents.map((document) =>
+        isSpreadsheet(document)
+          ? toSpreadsheetRecord(document, loaded.get(document.id)!)
+          : document,
+      );
+      return (state) => mergeServerDocuments(state, records);
     },
     connect(services, { client, store, reload }) {
+      const sheets = createServerSpreadsheets(client, store, reload, tables);
       const uploads = createServerUploads(
         client,
         store,
         reload,
         { processing: services.processing, gateway: services.documentsGateway },
         baseUrl,
+        sheets,
       );
       return {
         ...services,
+        ownerEstimate: sheets.ownerEstimate,
+        offerSpreadsheet: sheets.offerSpreadsheet,
         processing: uploads.processing,
         documentsGateway: uploads.gateway,
         intake: {

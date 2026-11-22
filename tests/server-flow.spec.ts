@@ -209,3 +209,109 @@ test("a failed read of the team's data is shown, not an empty PRISM", async ({ p
   );
   await page.unroute("**/api/procurements");
 });
+
+// OE and Rincian Penawaran: the browser reads the synthetic XLSX, the server keeps the file and
+// the table. Row 22 of the Rincian OE sheet is work line 1.3.1, Material Rp37.826.300.
+test("OE and Rincian Penawaran are kept on the server and seen by a second Akun", async ({
+  page,
+  browser,
+}) => {
+  const [first, second] = serverAccounts();
+  const procurement = { name: `Penggantian Pipa Uji ${run}`, number: `E2E-OE-${run}` };
+  const vendor = "PT Tanjung Arus Pipindo";
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const cell = (who: Page) =>
+    who.locator('.oe-spreadsheet [data-source-row="22"] [data-field="material"]');
+  const openOE = async (who: Page) => {
+    await who
+      .locator(".owner-estimate-document")
+      .getByRole("link", { name: "Lihat", exact: true })
+      .click();
+    await expect(who.getByRole("treegrid")).toBeVisible();
+  };
+
+  await test.step("Masuk, Pengadaan dan Vendor", async () => {
+    await signIn(page, first.email, first.password, first.name);
+    await page.goto("/pengadaan");
+    await button(page, "Tambah pengadaan").click();
+    await page.getByLabel("Nama pengadaan", { exact: true }).fill(procurement.name);
+    await page.getByLabel("Nomor pengadaan", { exact: true }).fill(procurement.number);
+    await fillProcurementKind(page);
+    await button(page, "Buat pengadaan").click();
+    await expect(page.getByRole("heading", { level: 1, name: procurement.name })).toBeVisible();
+    await button(page, "Tambah vendor").click();
+    await button(page, "Isi nama vendor secara manual").click();
+    await page.getByLabel("Nama badan usaha").fill(vendor);
+    await page.getByRole("dialog").getByRole("button", { name: "Tambah vendor" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+  const procurementUrl = page.url().split("?")[0];
+
+  await test.step("unggah OE, koreksi satu sel, simpan", async () => {
+    await page.goto(`${procurementUrl}?tab=dokumen`);
+    await page
+      .getByLabel("Pilih berkas dokumen", { exact: true })
+      .setInputFiles(file("OE-Penggantian-Pipa-Penyalur.xlsx"));
+    await expect(page).toHaveURL(/\/review\/[0-9a-f-]{36}$/);
+    await expect(cell(page)).toContainText("37.826.300");
+    // The original file is opened from the server.
+    await expect(page.getByRole("link", { name: "Buka berkas asli", exact: true })).toHaveAttribute(
+      "href",
+      /^\/api\/procurements\/.+\/content$/,
+    );
+    await button(page, "Edit OE").click();
+    await cell(page).dblclick();
+    const editor = page.getByLabel("Jumlah Harga Material 1.3.1", { exact: true });
+    await editor.fill("300.000");
+    await editor.press("Tab");
+    await button(page, "Kembali ke pengadaan").click();
+    await page
+      .getByRole("dialog", { name: "Perubahan belum disimpan" })
+      .getByRole("button", { name: "Simpan Perubahan", exact: true })
+      .click();
+    await expect(page).not.toHaveURL(/\/review\//);
+  });
+
+  await test.step("unggah Rincian Penawaran, buka lalu tinggalkan", async () => {
+    await page.goto(procurementUrl);
+    await page.getByRole("link", { name: `${vendor} · Buka dokumen`, exact: true }).click();
+    await page
+      .getByLabel("Unggah Rincian Penawaran", { exact: true })
+      .setInputFiles(file("Penawaran-Tanjung-Arus-Pipindo.xlsx"));
+    await expect(page).toHaveURL(/\/review\/[0-9a-f-]{36}$/);
+    await expect(page.getByRole("treegrid")).toBeVisible();
+    await button(page, "Kembali ke pengadaan").click();
+    await expect(page).not.toHaveURL(/\/review\//);
+  });
+
+  await test.step("muat ulang: OE terkoreksi dan Penawaran tetap ada", async () => {
+    await page.goto(`${procurementUrl}?tab=dokumen`);
+    await page.reload();
+    await openOE(page);
+    await expect(cell(page)).toContainText("300.000");
+    await expect(button(page, "Edit OE")).toBeEnabled();
+    await page.goto(procurementUrl);
+    await expect(page.getByLabel("Rincian Penawaran: buka dokumen").first()).toBeVisible();
+  });
+
+  await test.step("Akun kedua melihat OE dan Penawaran yang sama", async () => {
+    const context = await browser.newContext();
+    const other = await context.newPage();
+    other.on("pageerror", (error) => errors.push(error.message));
+    await signIn(other, second.email, second.password, second.name);
+    await other.goto(`${procurementUrl}?tab=dokumen`);
+    await openOE(other);
+    await expect(cell(other)).toContainText("300.000");
+    await other.goto(procurementUrl);
+    await expect(other.getByLabel("Rincian Penawaran: buka dokumen").first()).toBeVisible();
+    await other.goto("/riwayat");
+    const row = other.getByRole("row").filter({ hasText: procurement.name });
+    await expect(
+      row.filter({ hasText: "OE-Penggantian-Pipa-Penyalur.xlsx disimpan dan dikonfirmasi" }),
+    ).toContainText(first.name);
+    await context.close();
+  });
+
+  expect(errors).toEqual([]);
+});

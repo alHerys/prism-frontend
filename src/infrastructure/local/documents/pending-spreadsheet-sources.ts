@@ -2,14 +2,14 @@ import type { BinarySource } from "../../../shared/kernel/binary-source";
 import type { SpreadsheetSheet } from "../../../modules/documents/domain/spreadsheet";
 import type { PreparedSpreadsheet } from "../../../modules/documents/application/spreadsheet-ports";
 
-interface PendingSource {
+export interface PendingSource {
   name: string;
   bytes: ArrayBuffer;
   sha256: string;
   sheets: SpreadsheetSheet[];
 }
 
-interface PreparationProfile {
+export interface PreparationProfile {
   prefix: string;
   invalidFile: string;
   sizeMismatch: string;

@@ -28,16 +28,13 @@ function readingOf(file: PriceFile): SpreadsheetSheet {
   const name = offer ? SHEETS.offer.detail : SHEETS.oe.detail;
   const id = (row: number) => `${name}:r${row}`;
   const amounts = detailAmounts(file.oe.lines, pricesOf(file));
-  // Only the Penawaran reader keeps how cells look.
-  const look = (fill: string | undefined, bold: boolean): SpreadsheetAppearance | undefined =>
-    offer
-      ? {
-          ...(fill ? { background: tintColor(fill.slice(-6), 0) } : {}),
-          bold,
-          underline: false,
-          borderBottom: "solid",
-        }
-      : undefined;
+  // Both readers keep how cells look.
+  const look = (fill: string | undefined, bold: boolean): SpreadsheetAppearance | undefined => ({
+    ...(fill ? { background: tintColor(fill.slice(-6), 0) } : {}),
+    bold,
+    underline: false,
+    borderBottom: "solid",
+  });
   const amount = (
     column: string,
     row: number,
@@ -45,7 +42,9 @@ function readingOf(file: PriceFile): SpreadsheetSheet {
     stored?: StoredFormula,
   ): SpreadsheetAmount => ({
     cell: `${column}${row}`,
-    ...(appearance ? { format: { decimalPlaces: 0, zeroAsDash: true }, appearance } : {}),
+    ...(appearance
+      ? { format: { decimalPlaces: offer ? 0 : 2, zeroAsDash: true }, appearance }
+      : {}),
     ...(stored
       ? { formula: stored.formula, state: "VALUE" as const, value: String(stored.result) }
       : { state: "BLANK" as const, value: null }),
@@ -219,7 +218,7 @@ function readingOf(file: PriceFile): SpreadsheetSheet {
   return {
     id: name,
     name,
-    ...(offer ? { headerBackground: tintColor(FILLS.offerHead.slice(-6), 0) } : {}),
+    headerBackground: tintColor((offer ? FILLS.offerHead : FILLS.oeHead).slice(-6), 0),
     rows,
     warnings: [],
   };
