@@ -68,6 +68,8 @@ it("distinguishes missing and unsaved sources", () => {
   expect(vendorPriceResult(state, "p", "a")).toMatchObject({ reason: "oe-review" });
   state.documents[0].removedAt = "now";
   expect(vendorPriceResult(state, "p", "a")).toMatchObject({ reason: "no-oe" });
+  // No OE is said before any vendor is asked for.
+  expect(vendorPriceResult(state, "p")).toEqual({ kind: "empty", reason: "no-oe" });
   delete state.documents[0].removedAt;
   state.documents[0].status = "CONFIRMED";
   state.documents[1].status = "REVIEW_REQUIRED";

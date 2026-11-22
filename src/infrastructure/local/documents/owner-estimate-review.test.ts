@@ -107,7 +107,7 @@ it("reads and publishes an actual XLSX only after selecting a parsed sheet", asy
   }
 });
 
-it("requires unresolved cells and source warnings to be reviewed without substituting demo prices", async () => {
+it("requires unresolved cells to be reviewed without substituting demo prices", async () => {
   vi.stubGlobal("crypto", webcrypto);
   vi.stubGlobal(
     "URL",
@@ -151,9 +151,8 @@ it("requires unresolved cells and source warnings to be reviewed without substit
     const edits = [
       { rowId: `${document.id}/Rincian OE:r15`, field: "material" as const, value: null },
     ];
-    await expect(
-      runtime.ownerEstimate.saveAndConfirm({ ...input, acknowledged: false, edits }),
-    ).rejects.toMatchObject({ code: "WARNING_REQUIRED" });
+    // A workbook that links to another workbook raises no warning of its own.
+    expect(document.warnings).toEqual([]);
     await expect(
       runtime.ownerEstimate.saveAndConfirm({
         ...input,

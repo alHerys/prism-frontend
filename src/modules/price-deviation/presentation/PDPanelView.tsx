@@ -17,8 +17,8 @@ const guidance: Record<PriceEmptyReason, { title: string; text: string; action?:
     text: "Hasil dan laporan ditampilkan untuk satu vendor yang dipilih.",
   },
   "no-oe": {
-    title: "OE belum tersedia",
-    text: "Unggah dan simpan OE pengadaan sebagai pembanding.",
+    title: "Belum ada OE",
+    text: "",
   },
   "oe-review": {
     title: "OE belum dibuka",
@@ -50,29 +50,32 @@ export function PDPanelView({
   selectVendor,
 }: PDPanelModel & Pick<PDPanelProps, "ResultView">) {
   const empty = result.kind === "empty" ? guidance[result.reason] : undefined;
+  const noOe = result.kind === "empty" && result.reason === "no-oe";
   const locked = result.kind === "empty" && result.documentName ? result : undefined;
   return (
     <div className="evaluation-workflow price-workflow">
-      <section className="panel price-vendor-selector" aria-label="Pilihan vendor Harga Timpang">
-        <div className="field">
-          <label htmlFor="price-vendor">Vendor</label>
-          <SelectField
-            id="price-vendor"
-            ariaLabel="Vendor Harga Timpang"
-            placeholder="Pilih vendor"
-            value={vendor?.id ?? ""}
-            items={vendors.map((v) => ({ value: v.id, label: v.name }))}
-            onValueChange={selectVendor}
-            disabled={!vendors.length}
-          />
-        </div>
-        {vendor && (
-          <div className="price-vendor-context">
-            <strong>{vendor.name}</strong>
-            {result.kind === "ready" && <p>Penawaran: {result.offerName}</p>}
+      {noOe ? null : (
+        <section className="panel price-vendor-selector" aria-label="Pilihan vendor Harga Timpang">
+          <div className="field">
+            <label htmlFor="price-vendor">Vendor</label>
+            <SelectField
+              id="price-vendor"
+              ariaLabel="Vendor Harga Timpang"
+              placeholder="Pilih vendor"
+              value={vendor?.id ?? ""}
+              items={vendors.map((v) => ({ value: v.id, label: v.name }))}
+              onValueChange={selectVendor}
+              disabled={!vendors.length}
+            />
           </div>
-        )}
-      </section>
+          {vendor && (
+            <div className="price-vendor-context">
+              <strong>{vendor.name}</strong>
+              {result.kind === "ready" && <p>Penawaran: {result.offerName}</p>}
+            </div>
+          )}
+        </section>
+      )}
       {result.kind === "ready" ? (
         <ResultView key={result.snapshot.id} snapshot={result.snapshot} procurement={p} />
       ) : (
