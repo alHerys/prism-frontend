@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useBlocker } from "react-router";
 import type { DocumentRecord } from "../../domain/models";
+import { reviewExitState } from "../../domain/review";
 import type { SpreadsheetEdit } from "../../domain/spreadsheet";
 import type { SpreadsheetField, SpreadsheetSheet } from "../../domain/spreadsheet";
 import {
@@ -10,7 +10,9 @@ import {
 } from "../../application/spreadsheet/spreadsheet-draft";
 import type { SpreadsheetDraft } from "../../application/spreadsheet/spreadsheet-draft";
 import { useToast } from "../../../../shared/ui/toast-provider";
-import { useConfirmOnExit } from "../common/useConfirmOnExit";
+import { useDocumentsCommands } from "../binding";
+import { useUnsavedReview } from "../common/useUnsavedReview";
+import { useUnconfirmedLeave } from "../common/useUnconfirmedLeave";
 
 interface SpreadsheetReviewOptions {
   document: DocumentRecord;
@@ -32,6 +34,7 @@ export function useSpreadsheetReview({
   successMessage,
 }: SpreadsheetReviewOptions) {
   const toast = useToast();
+  const commands = useDocumentsCommands();
   const [editingSource, setEditingSource] = useState<{
     sheet: SpreadsheetSheet;
     revision: number;
@@ -61,27 +64,24 @@ export function useSpreadsheetReview({
     [baseline, draft],
   );
   const dirty = assessment.dirty;
-  useConfirmOnExit(document);
-  const blocker = useBlocker(
-    ({ currentLocation, nextLocation }) =>
-      dirty &&
-      (currentLocation.pathname !== nextLocation.pathname ||
-        currentLocation.search !== nextLocation.search),
-  );
+  const unconfirmed = !archived && reviewExitState(document) !== "settled";
+  // Read when an exit finishes: a save on the way out has confirmed the document by then.
+  const awaiting = useRef(unconfirmed);
+  awaiting.current = unconfirmed;
+  const { blocker, release } = useUnsavedReview(dirty, { unconfirmed, search: true });
+  // Unsaved cells are asked about first; the upload question follows once they are settled.
+  const upload = useUnconfirmedLeave({
+    active: unconfirmed && !dirty,
+    blocker,
+    release,
+    discard: () => commands.discardUpload(document),
+  });
   useEffect(() => {
     mounted.current = true;
-    const guard = (event: BeforeUnloadEvent) => {
-      if (dirty) {
-        event.preventDefault();
-        event.returnValue = "";
-      }
-    };
-    window.addEventListener("beforeunload", guard);
     return () => {
       mounted.current = false;
-      window.removeEventListener("beforeunload", guard);
     };
-  }, [dirty]);
+  }, []);
   useEffect(() => {
     if (!dirty && !busy && afterClean.current) {
       const action = afterClean.current;
@@ -117,8 +117,10 @@ export function useSpreadsheetReview({
   }
   function finishExit() {
     setExit(undefined);
-    if (blocker.state === "blocked") blocker.proceed();
-    else if (exit === "back") back();
+    if (blocker.state === "blocked") {
+      // Still unconfirmed: the blocked navigation now waits on draft or discard.
+      if (!awaiting.current) blocker.proceed();
+    } else if (exit === "back") back();
     else if (typeof exit === "function") exit();
   }
   function discard() {
@@ -170,6 +172,7 @@ export function useSpreadsheetReview({
         acknowledged: true,
       });
       if (!mounted.current) return;
+      awaiting.current = false;
       if (leave) afterClean.current = finishExit;
       setDraft({});
       setEditingSource(undefined);
@@ -183,9 +186,38 @@ export function useSpreadsheetReview({
       if (mounted.current) setBusy(false);
     }
   }
+  /** Confirms the table as it stands; leaving no longer does it. */
+  async function confirm() {
+    if (lock.current || dirty || archived) return;
+    lock.current = true;
+    setBusy(true);
+    setFailure("");
+    try {
+      await persist({
+        documentId: document.id,
+        expectedRevision: document.revision,
+        edits: [],
+        acknowledged: true,
+      });
+      if (!mounted.current) return;
+      release();
+      toast("Data terkonfirmasi dan siap dievaluasi.");
+      back();
+    } catch (error) {
+      if (mounted.current)
+        setFailure(error instanceof Error ? error.message : "Konfirmasi belum berhasil.");
+    } finally {
+      lock.current = false;
+      if (mounted.current) setBusy(false);
+    }
+  }
   return {
     baseline,
     archived,
+    unconfirmed,
+    upload,
+    confirm,
+    release,
     edit,
     enterEdit,
     draft,
@@ -198,7 +230,7 @@ export function useSpreadsheetReview({
     changed: assessment.changed,
     issues: assessment.issues,
     attention,
-    dialogOpen: exit !== undefined || blocker.state === "blocked",
+    dialogOpen: exit !== undefined || (dirty && blocker.state === "blocked"),
     requestExit,
     continueEditing,
     discard,

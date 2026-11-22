@@ -155,6 +155,9 @@ it("blocks browser Back, preserves a failed save and proceeds after discard", as
   expect(unload.defaultPrevented).toBe(true);
   await act(() => router.navigate(-1));
   fireEvent.click(dialog().getByRole("button", { name: "Buang Perubahan" }));
+  // The OE is still unconfirmed: once its cells are settled, leaving asks to keep or discard it.
+  const upload = await screen.findByRole("dialog", { name: "Simpan sebagai draf atau buang?" });
+  fireEvent.click(within(upload).getByRole("button", { name: "Simpan sebagai draf" }));
   await screen.findByRole("heading", { name: "Dokumen pengadaan" });
 });
 
@@ -193,9 +196,12 @@ it("confirms an unchanged initial extraction in view mode and keeps replaced OE 
   expect(screen.queryByRole("dialog")).toBeNull();
   const fresh = () => runtime.documents.queries.getSnapshot().documents.find((d) => d.id === newId);
   expect(fresh()?.status).toBe("REVIEW_REQUIRED");
-  await act(() => router.navigate(`/pengadaan/${PROCUREMENT}/review/${oe.id}`));
-  await waitFor(() => expect(fresh()?.status).toBe("CONFIRMED"));
+  // Leaving no longer confirms it; Konfirmasi does.
+  click("Konfirmasi");
+  await screen.findByRole("heading", { name: "Dokumen pengadaan" });
+  expect(fresh()?.status).toBe("CONFIRMED");
   expect(fresh()?.revision).toBe(2);
+  await act(() => router.navigate(`/pengadaan/${PROCUREMENT}/review/${oe.id}`));
   expect(screen.getByRole("button", { name: "Edit OE" })).toBeDisabled();
   expect(screen.getByText(/Data ditampilkan sebagai arsip/)).toBeInTheDocument();
 });

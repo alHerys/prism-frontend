@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router";
 import { unfinished, validateIntakeDraft } from "../../domain/intake";
 import { useA5IntakeCommands, useA5IntakeData } from "../binding";
 import { useUnsavedReview } from "../common/useUnsavedReview";
+import { useUnconfirmedLeave } from "../common/useUnconfirmedLeave";
 export function useA5IntakeReview() {
   const { id = "", batchId = "" } = useParams();
   const commands = useA5IntakeCommands();
@@ -15,7 +16,6 @@ export function useA5IntakeReview() {
   const [conflictOpen, setConflictOpen] = useState(false);
   const [rejectedOpen, setRejectedOpen] = useState(true);
   const [confirm, setConfirm] = useState(false);
-  const [leave, setLeave] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [error, setError] = useState("");
   const autoChecked = useRef("");
@@ -25,9 +25,26 @@ export function useA5IntakeReview() {
   const extractionSignature =
     batch?.items.map((i) => `${i.id}:${i.candidate?.vendorName ?? i.phase}`).join("|") ?? "";
   const conflictFingerprint = conflicts.map((c) => c.key).join("|");
-  const unresolved = batch?.items.some(unfinished) ?? false;
+  const unfinishedItems = batch?.items.filter(unfinished) ?? [];
+  const unresolved = unfinishedItems.length > 0;
   const publishing = batch?.items.some((i) => i.publishing) ?? false;
-  const blocker = useUnsavedReview(unresolved && !leaving);
+  const { blocker, release } = useUnsavedReview(unresolved && !leaving);
+  // Nothing of an unconfirmed item is on the server yet: a draft keeps the batch in this tab,
+  // to be continued from the Pengadaan; discarding drops it.
+  const upload = useUnconfirmedLeave({
+    active: unresolved,
+    blocker,
+    release,
+    draft: async () => {},
+    discard: async () => {
+      setLeaving(true);
+      commands.discard(batchId);
+    },
+  });
+  const unconfirmedSubject =
+    unfinishedItems.length === 1
+      ? unfinishedItems[0]!.source.name
+      : `${unfinishedItems.length} Form A5`;
   const active = batch?.items.find((i) => i.id === activeId) ?? batch?.items[0];
   const tabs = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -54,7 +71,8 @@ export function useA5IntakeReview() {
     else setTimeout(() => navigate(`/pengadaan/${id}?tab=ringkasan`), 0);
   }
   function back() {
-    if (unresolved) setLeave(true);
+    // The guard asks about the unconfirmed files before leaving.
+    if (unresolved) void navigate(`/pengadaan/${id}?tab=ringkasan`);
     else exit();
   }
   function requestConfirm() {
@@ -104,8 +122,8 @@ export function useA5IntakeReview() {
     setRejectedOpen,
     confirm,
     setConfirm,
-    leave,
-    setLeave,
+    upload,
+    unconfirmedSubject,
     error,
     setError,
     pending,

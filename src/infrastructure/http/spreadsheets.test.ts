@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
-import { webcrypto } from "node:crypto";
+import { createHash, webcrypto } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { createHttpClient } from "./client";
 import { createServerRuntime } from "./runtime";
@@ -135,7 +135,10 @@ function fakeBackend() {
       )
         return refuse(409, "STALE_REVISION");
       const sheet = body.sheet as SpreadsheetSheet;
-      const bytes = Buffer.from(body.content as string, "base64");
+      // A Folder Pengadaan file is named, not sent: its bytes are already on the server.
+      const bytes = body.drive_file
+        ? Buffer.alloc(1000)
+        : Buffer.from(body.content as string, "base64");
       const document: WireSpreadsheet = {
         id: `doc-${++sequence}`,
         procurement_id: uploadPath[1],
@@ -165,7 +168,7 @@ function fakeBackend() {
       return Response.json(document, { status: 201 });
     }
     const documentPath =
-      /^\/api\/procurements\/([^/]+)\/documents\/([^/]+)(\/spreadsheet(?:\/confirmation)?)?$/.exec(
+      /^\/api\/procurements\/([^/]+)\/documents\/([^/]+)(\/spreadsheet(?:\/confirmation)?|\/discard)?$/.exec(
         path,
       );
     if (documentPath) {
@@ -196,6 +199,13 @@ function fakeBackend() {
           review.acknowledged = body.acknowledged as boolean;
         }
         return Response.json(document);
+      }
+      if (route === "/discard" && method === "POST") {
+        if (review.status === "CONFIRMED") return refuse(409, "DOCUMENT_CONFIRMED");
+        documents.splice(documents.indexOf(document), 1);
+        for (const replaced of documents)
+          if (replaced.superseded_by === document.id) replaced.superseded_by = null;
+        return new Response(null, { status: 204 });
       }
       if (route === "" && method === "DELETE") {
         document.removed_at = at();
@@ -311,6 +321,28 @@ describe("OE kept on the server", () => {
     expect(backend.tableReads()).toBe(reads);
   });
 
+  it("names a Folder Pengadaan file the server keeps instead of sending it again", async () => {
+    const backend = fakeBackend();
+    const app = connect(backend);
+    const { procurement } = await procurementWithVendor(app);
+    const prepared = await app.documents.prepareOwnerEstimate(
+      { ...file(OE_FILE), stored: { driveFileId: "drive-file-1" } },
+      () => undefined,
+    );
+    await app.documents.publishOwnerEstimate({
+      pendingId: prepared.id,
+      sheetId: prepared.sheets[0].id,
+      procurementId: procurement.id,
+    });
+    const [upload] = backend.sent.filter((s) => s.path.endsWith("/spreadsheets"));
+    expect(upload.body).not.toHaveProperty("content");
+    expect(upload.body.drive_file).toEqual({
+      id: "drive-file-1",
+      sha256: createHash("sha256").update(readFileSync(OE_FILE)).digest("hex"),
+    });
+    expect(upload.body.sheet).toEqual(prepared.sheets[0].table);
+  });
+
   it("saves and confirms on the server with the row ids as read, and reloads the confirmed table", async () => {
     const backend = fakeBackend();
     const app = connect(backend);
@@ -367,21 +399,34 @@ describe("OE kept on the server", () => {
     );
   });
 
-  it("confirms an OE that was opened and left, as the browser runtime does", async () => {
+  it("discards an OE never confirmed on the server, and refuses a confirmed one", async () => {
     const backend = fakeBackend();
     const app = connect(backend);
     const { procurement } = await procurementWithVendor(app);
     const { document } = await publishOE(app, procurement.id);
     const current = documentsOf(app).find((d) => d.id === document.id)!;
 
-    await expect(app.documents.confirmOnExit(current)).resolves.toBe("confirm");
+    await app.documents.discardUpload(current);
 
-    expect(backend.sent.at(-1)!.body).toEqual({
-      expected_revision: 1,
+    expect(backend.sent.at(-1)).toMatchObject({
+      method: "POST",
+      path: `/api/procurements/${procurement.id}/documents/${document.id}/discard?expected_revision=1`,
+    });
+    expect(documentsOf(app).find((d) => d.id === document.id)).toBeUndefined();
+
+    const { document: again } = await publishOE(app, procurement.id);
+    await app.documents.saveAndConfirmOwnerEstimate({
+      documentId: again.id,
+      expectedRevision: 1,
       edits: [],
       acknowledged: true,
     });
-    expect(documentsOf(app).find((d) => d.id === document.id)!.status).toBe("CONFIRMED");
+    await expect(
+      app.documents.discardUpload(documentsOf(app).find((d) => d.id === again.id)!),
+    ).rejects.toMatchObject({
+      code: "DOCUMENT_CONFIRMED",
+      message: "Dokumen ini sudah dikonfirmasi dan tidak dapat dibuang.",
+    });
   });
 
   it("checks Ganti OE as the page does, and the server marks the old OE replaced", async () => {
@@ -419,7 +464,12 @@ describe("OE kept on the server", () => {
     // Another Akun confirms first.
     const other = connect(backend);
     await other.reload();
-    await other.documents.confirmOnExit(documentsOf(other).find((d) => d.id === document.id)!);
+    await other.documents.saveAndConfirmOwnerEstimate({
+      documentId: document.id,
+      expectedRevision: 1,
+      edits: [],
+      acknowledged: true,
+    });
 
     await expect(
       app.documents.saveAndConfirmOwnerEstimate({

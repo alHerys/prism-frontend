@@ -325,3 +325,11 @@ trace menyimpan isian password.
 `scripts/hea-oracle.py`) → Riwayat, lalu muat ulang dan Akun kedua di konteks browser lain melihat
 hasil, Preferensi, dan Aktivitas yang sama. Setiap run menambah satu Pengadaan sintetis ke database
 lokal.
+
+Tes Folder Pengadaan di suite yang sama hanya jalan dengan `PRISM_FAKE_DRIVE=1` dan backend yang
+dinyalakan dengan Drive palsu (`docker compose -f compose.yaml -f compose.drive-test.yaml up -d
+--build` di repo backend; `PRISM_E2E_FILES` menunjuk ke `public/files` frontend). Drive palsu hanya
+ada di `tests/` backend, yang tidak pernah masuk image. Alurnya: Periksa folder → pratinjau → Ambil
+3 berkas → OE dibaca dari berkas yang disimpan server → Form A5 diisi dan disimpan → Rincian
+Penawaran ikut tersimpan → muat ulang: folder tertaut, dokumen tetap, Periksa lagi tanpa berkas
+baru → Akun kedua melihat folder dan dokumen yang sama.

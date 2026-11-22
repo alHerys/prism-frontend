@@ -15,6 +15,7 @@ import {
   confirmDocument,
   removeOwnerEstimate,
   removeVendorDocument,
+  discardUpload,
 } from "./documents/documents";
 import { setPreferences, confirmPreferences, evaluateHEA, refreshHEA } from "./evaluations/hea";
 import {
@@ -87,6 +88,10 @@ export function createLocalServices(store: LocalStore, extraction?: A5Extraction
     removeOwnerEstimate: (...args) => removeOwnerEstimate(store, ...args),
     removeVendorDocument: (...args) =>
       removeVendorDocument(store, ...args, () => recalculateHEA(args[0])),
+    discardUpload: (...args) =>
+      discardUpload(store, ...args, (d) => {
+        if (d.kind === "FORM_A5") recalculateHEA(args[0]);
+      }),
     uploadDocument: async (input) =>
       toDocument(await uploadRegisteredDocument(store, toLocalUpload(input))),
     reviewDocument: async (...args: Parameters<DocumentsGateway["reviewDocument"]>) =>

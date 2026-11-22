@@ -263,6 +263,7 @@ const REVIEW_MESSAGES: Record<string, string> = {
   PRINTED_TABLE: "Hanya Biaya Dalam Negeri dan Biaya Luar Negeri yang dapat dikoreksi.",
   INVALID_TABLE: "Tabel Komponen Biaya tidak sesuai bentuk Form A5.",
   RESOURCE_NOT_FOUND: "Dokumen tidak ditemukan.",
+  DOCUMENT_CONFIRMED: "Dokumen ini sudah dikonfirmasi dan tidak dapat dibuang.",
 };
 function reviewRefusal(error: unknown): unknown {
   if (!(error instanceof ServerError)) return error;
@@ -397,6 +398,16 @@ function reviewCommands(client: HttpClient) {
         .catch((error: unknown) => {
           throw reviewRefusal(error);
         }),
+    /** Deletes an upload never confirmed, with its original file; the server answers 204. */
+    discard: (procurementId: string, documentId: string, revision: number) =>
+      client
+        .request(
+          `${documentPath(procurementId, documentId)}/discard?expected_revision=${revision}`,
+          { method: "POST", read: () => undefined },
+        )
+        .catch((error: unknown) => {
+          throw reviewRefusal(error);
+        }),
     remove: (procurementId: string, documentId: string, revision: number) =>
       send(`${documentPath(procurementId, documentId)}?expected_revision=${revision}`, {
         method: "DELETE",
@@ -512,13 +523,21 @@ export function createServerUploads(
       );
       keep(store, document);
     },
+    async discardUpload(procurementId, documentId, expectedRevision) {
+      const record = serverRecord(store, documentId) ?? serverSpreadsheet(store, documentId);
+      if (!record) return base.gateway.discardUpload(procurementId, documentId, expectedRevision);
+      if (record.procurementId !== procurementId)
+        throw new DomainError("WRONG_SCOPE", "Pilih dokumen milik pengadaan ini.");
+      ensureCurrentDocument(record);
+      await settle(() => review.discard(procurementId, documentId, expectedRevision));
+    },
   };
   const review = reviewCommands(client);
   /**
    * Runs one command and reloads after it. A refusal because the document changed reloads too,
    * so opening it again shows the version that won.
    */
-  async function settle(command: () => Promise<ServerDocument>) {
+  async function settle<T>(command: () => Promise<T>) {
     try {
       const document = await command();
       await reload().catch(() => undefined);
@@ -585,6 +604,11 @@ export function createServerA5Publication(
         const review = reviewCommands(client);
         const saved = await review.save(procurementId, document.id, entry.values, 1);
         const seen = new Set(entry.acknowledged ? intakeWarnings(entry) : []);
+        // A Form A5 nothing could be read from (a Folder Pengadaan file the server could not
+        // read): the page showed "belum terbaca" instead of the server's warning, and the
+        // Evaluator typed the figures from the PDF before Simpan.
+        if (!entry.candidate?.sources.length && !document.candidate.sources.length)
+          for (const warning of document.candidate.warnings) seen.add(warning);
         // Only warnings the Evaluator saw in the drop area count as verified.
         const verified = saved.review.warnings.filter((w) => seen.has(w.message)).map((w) => w.id);
         document = await review.confirm(

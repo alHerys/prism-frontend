@@ -13,6 +13,7 @@ import { Status } from "../../../../shared/ui/status";
 import { ReviewConfirmation } from "./ReviewConfirmation";
 import { ReviewEditor } from "./ReviewEditor";
 import { ReviewLeaveDialog } from "../common/ReviewLeaveDialog";
+import { UnconfirmedUploadDialog } from "../common/UnconfirmedUploadDialog";
 import { ReviewSource } from "./ReviewSource";
 import { OwnerEstimateArchiveNotice } from "../OwnerEstimateArchiveNotice";
 import { ReviewRemoval } from "../common/ReviewRemoval";
@@ -47,7 +48,7 @@ export function ReviewView({
   const { ack, setAck, confirm, setConfirm, confirmDocument } = confirmation;
   const { removalTarget, removalFailure, requestRemoval, cancelRemoval, removeDocument } =
     removalModel;
-  const { leave, setLeave, blocker, leavePage, back } = navigation;
+  const { leave, setLeave, blocker, leavePage, back, unconfirmed, upload } = navigation;
   if (!d)
     return (
       <main className="page focus-recovery">
@@ -87,7 +88,7 @@ export function ReviewView({
         save={save}
       />
     );
-  const onBack = () => (dirty ? setLeave(true) : back());
+  const onBack = () => (dirty && !unconfirmed ? setLeave(true) : void back());
   const removal =
     ["FORM_A5", "OFFER"].includes(d.kind) && !d.removedAt && !d.supersededBy ? (
       <button
@@ -185,15 +186,27 @@ export function ReviewView({
         cancelRemoval={cancelRemoval}
         removeDocument={removeDocument}
       />
-      <ReviewLeaveDialog
-        busy={busy}
-        leave={leave}
-        setLeave={setLeave}
-        setDirty={setDirty}
-        blocker={blocker}
-        leavePage={leavePage}
-        save={save}
-      />
+      {unconfirmed ? (
+        <UnconfirmedUploadDialog
+          open={upload.open}
+          subject={d.name}
+          busy={upload.busy}
+          failure={upload.failure}
+          onDraft={upload.draft}
+          onDiscard={upload.discard}
+          onStay={upload.stay}
+        />
+      ) : (
+        <ReviewLeaveDialog
+          busy={busy}
+          leave={leave}
+          setLeave={setLeave}
+          setDirty={setDirty}
+          blocker={blocker}
+          leavePage={leavePage}
+          save={save}
+        />
+      )}
     </div>
   );
 }

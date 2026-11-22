@@ -326,6 +326,13 @@ tampil sebagai pohon uraian pekerjaan dengan pilihan sheet, lalu terkonfirmasi s
 ditinggalkan. Rincian Penawaran menunggu Form A5 Vendor-nya dan ikut dilewati bila Form A5 itu
 dilewati. `npm run test:drive` menguji alur ini di browser.
 
+Di runtime server (`VITE_PRISM_RUNTIME=server`) backend membaca Drive dengan service account:
+pemeriksaan berjalan di server, kemajuannya dibaca berkala, **Batal** menghentikannya di server,
+berkas dibaca dari alamat PRISM (`source_url`), dan link folder serta batch review disimpan di
+server sehingga bertahan saat tab dimuat ulang dan terlihat oleh Akun lain. OE dan Rincian
+Penawaran dari folder disimpan dengan menyebut berkas yang sudah disimpan server (`drive_file`),
+tanpa mengirim ulang isinya. Adapter tiruan dan link contoh tidak aktif di runtime server.
+
 Runtime lokal memakai adapter tiruan yang menjawab link contoh di bawah. Adapter menunggu
 sebelum menjawab, membaca berkas satu per satu agar kemajuan terlihat, dan berhenti saat
 **Batal** ditekan. Link folder lain dijawab "Folder tidak bisa dibuka". Folder contoh memakai

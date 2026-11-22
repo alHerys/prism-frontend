@@ -39,6 +39,10 @@ export interface DriveFolderPort {
   take(request: FolderTakeRequest): Promise<{ batchId: string }>;
   /** Reads the bytes PRISM stored for a checked file. */
   source(file: FolderFile): Promise<BinarySource>;
+  /** Keeps "Lewati dokumen" of a batch file where the batch is kept, if anywhere. */
+  skip?(batchId: string, fileId: string): Promise<void>;
+  /** Keeps "Ganti link": the Pengadaan forgets its folder where links are kept, if anywhere. */
+  forget?(procurementId: string): Promise<void>;
 }
 
 export interface FolderCheckStore extends ReadStore<FolderCheckData> {

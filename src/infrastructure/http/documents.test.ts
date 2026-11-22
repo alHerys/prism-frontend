@@ -5,6 +5,7 @@ import { createServerRuntime } from "./runtime";
 import { procurementServerModule } from "./procurement";
 import { documentsServerModule, readServerDocument } from "./documents";
 import { createDocumentsUseCases } from "../../modules/documents/application/use-cases";
+import { emptyA5 } from "../../modules/documents/domain/intake";
 import type { IntakeItem } from "../../modules/documents/domain/intake";
 import type { SessionEndReason } from "../../shared/kernel/session";
 
@@ -678,6 +679,26 @@ describe("Form A5 from the drop area", () => {
     const other = connect(backend);
     await other.reload();
     expect(documentsOf(other).map((d) => d.id)).toEqual([documentId]);
+  });
+
+  it("counts the server's unread warning as seen for a Form A5 nothing could be read from", async () => {
+    const backend = fakeBackend();
+    const app = connect(backend);
+    await app.reload();
+    const procurement = await app.runtime.procurement.gateway.createProcurement(draft);
+    backend.state.failExtraction = true;
+    const item = await ready(app, "PT Drive");
+    // As a Folder Pengadaan file the server could not read: nothing read, the page says so.
+    const unread = {
+      ...item,
+      candidate: { ...item.candidate!, values: emptyA5(), sources: [], warnings: [] },
+      values,
+      // No warning was listed on the page, so there was nothing to tick.
+      acknowledged: false,
+    };
+    await app.runtime.intake.publication.publish(procurement.id, unread);
+    expect(backend.commands.at(-1)?.body.verified_issue_ids).toEqual(["w1"]);
+    expect(documentsOf(app)[0]).toMatchObject({ status: "CONFIRMED" });
   });
 
   it("replaces the current Form A5 of an existing Vendor", async () => {

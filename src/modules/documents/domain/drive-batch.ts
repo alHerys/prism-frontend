@@ -59,7 +59,7 @@ export interface DriveBatchData {
   batches: DriveBatch[];
 }
 
-function formA5Item(file: FolderFile, vendor: string, source: IntakeSource): DriveA5Item {
+export function formA5Item(file: FolderFile, vendor: string, source: IntakeSource): DriveA5Item {
   const read = file.formA5;
   return {
     kind: "FORM_A5",

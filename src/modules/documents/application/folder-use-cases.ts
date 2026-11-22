@@ -118,6 +118,8 @@ export function createFolderIntakeUseCases({
       const current = find(procurementId);
       if (current?.phase === "checking" || (current?.phase === "ready" && current.taking)) return;
       save(procurementId, { procurementId, link: "", phase: "idle" }, null);
+      // The page has already forgotten it; a refusal shows the link again on the next load.
+      void drive.forget?.(procurementId).catch(() => undefined);
     },
     keep: (procurementId) => {
       const current = find(procurementId);

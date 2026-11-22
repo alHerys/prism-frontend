@@ -31,7 +31,7 @@ function folderOf(link: string): { folderId: string } | { error: FolderCheckErro
 }
 
 /** Drive names need no extension; the stored bytes are named for their format. */
-function storedName(file: FolderFile) {
+export function storedName(file: FolderFile) {
   const extension = file.format === "PDF" ? ".pdf" : ".xlsx";
   return file.name.toLowerCase().endsWith(extension) ? file.name : `${file.name}${extension}`;
 }

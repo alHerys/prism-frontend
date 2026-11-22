@@ -1,5 +1,7 @@
 import { documentsServerModule } from "./documents";
+import { driveServerModule } from "./drive";
 import { heaServerModule } from "./hea";
+import { priceDeviationServerModule } from "./price-deviation";
 import { procurementServerModule } from "./procurement";
 import type { ServerModule } from "./server-module";
 
@@ -9,6 +11,9 @@ import type { ServerModule } from "./server-module";
  */
 export const SERVER_MODULES: readonly ServerModule[] = [
   procurementServerModule,
+  // Before documents: its Form A5 publication reads the PDFs the server kept from a folder.
+  driveServerModule(),
   documentsServerModule(),
   heaServerModule,
+  priceDeviationServerModule,
 ];
