@@ -585,6 +585,11 @@ export function createServerA5Publication(
         const review = reviewCommands(client);
         const saved = await review.save(procurementId, document.id, entry.values, 1);
         const seen = new Set(entry.acknowledged ? intakeWarnings(entry) : []);
+        // A Form A5 nothing could be read from (a Folder Pengadaan file the server could not
+        // read): the page showed "belum terbaca" instead of the server's warning, and the
+        // Evaluator typed the figures from the PDF before Simpan.
+        if (!entry.candidate?.sources.length && !document.candidate.sources.length)
+          for (const warning of document.candidate.warnings) seen.add(warning);
         // Only warnings the Evaluator saw in the drop area count as verified.
         const verified = saved.review.warnings.filter((w) => seen.has(w.message)).map((w) => w.id);
         document = await review.confirm(

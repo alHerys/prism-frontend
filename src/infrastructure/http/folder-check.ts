@@ -64,7 +64,7 @@ function formA5(value: unknown) {
   }
 }
 
-function readFile(data: unknown): FolderFile {
+export function readFolderFile(data: unknown): FolderFile {
   const raw = object(data);
   const role = oneOf<FolderFileRole>(FOLDER_FILE_ROLES, raw.role);
   if (
@@ -115,7 +115,7 @@ export function readFolderCheck(data: unknown): FolderCheck {
       const user = object(entry);
       return { procurementId: text(user.procurement_id, 200), name: text(user.name) };
     }),
-    files: list(root.files).map(readFile),
+    files: list(root.files).map(readFolderFile),
   };
 }
 

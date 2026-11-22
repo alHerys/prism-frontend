@@ -315,3 +315,127 @@ test("OE and Rincian Penawaran are kept on the server and seen by a second Akun"
 
   expect(errors).toEqual([]);
 });
+
+// Folder Pengadaan against a backend started with its pretend Drive (backend
+// compose.drive-test.yaml), which serves synthetic files of public/files. The browser never
+// talks to Google: the check runs on the server and the files come from PRISM.
+const DRIVE_LINK = "https://drive.google.com/drive/folders/uji-e2e-dermaga";
+const DRIVE_FOLDER = "Perbaikan Dermaga Uji E2E";
+const DRIVE_VENDOR = "Karang Bahari Wiratama";
+test("a Folder Pengadaan is checked, taken and reviewed on the server, and kept for every Akun", async ({
+  page,
+  browser,
+}) => {
+  test.skip(
+    process.env.PRISM_FAKE_DRIVE !== "1",
+    "Needs the backend of compose.drive-test.yaml (PRISM_FAKE_DRIVE=1).",
+  );
+  const [first, second] = serverAccounts();
+  const procurement = { name: `Perbaikan Dermaga Uji ${run}`, number: `E2E-DRIVE-${run}` };
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const card = (who: Page) => who.getByRole("region", { name: "Link Google Drive", exact: true });
+  const preview = page.getByRole("dialog", { name: DRIVE_FOLDER, exact: true });
+  const documentButton = (kind: string) =>
+    page
+      .getByRole("group", { name: "Dokumen", exact: true })
+      .getByRole("button")
+      .filter({ has: page.getByText(kind, { exact: true }) });
+  const press = async (name: string) => {
+    const target = button(page, name);
+    await target.scrollIntoViewIfNeeded();
+    await target.click();
+  };
+
+  await test.step("Masuk dan Pengadaan baru", async () => {
+    await signIn(page, first.email, first.password, first.name);
+    await page.goto("/pengadaan");
+    await button(page, "Tambah pengadaan").click();
+    await page.getByLabel("Nama pengadaan", { exact: true }).fill(procurement.name);
+    await page.getByLabel("Nomor pengadaan", { exact: true }).fill(procurement.number);
+    await fillProcurementKind(page);
+    await button(page, "Buat pengadaan").click();
+    await expect(page.getByRole("heading", { level: 1, name: procurement.name })).toBeVisible();
+  });
+  const procurementUrl = page.url().split("?")[0];
+
+  await test.step("Periksa folder di server, lalu pratinjau", async () => {
+    const field = card(page).getByLabel("Link Google Drive", { exact: true });
+    await field.fill(DRIVE_LINK);
+    await card(page).getByRole("button", { name: "Periksa folder", exact: true }).click();
+    // Earlier runs linked the same folder to their Pengadaan.
+    const keep = card(page).getByRole("button", { name: "Tetap pakai", exact: true });
+    await expect(preview.or(keep)).toBeVisible();
+    if (await keep.isVisible()) await keep.click();
+    await expect(preview).toBeVisible();
+    await expect(preview.getByText("OE-Perbaikan-Dermaga.xlsx", { exact: true })).toBeVisible();
+    await expect(
+      preview.getByText("Form-A5-Karang-Bahari-Wiratama.pdf", { exact: true }),
+    ).toBeVisible();
+    // Listed under "Tidak dipakai", which starts folded.
+    await expect(preview.getByText("Notulen rapat.docx", { exact: true })).toHaveCount(1);
+    await preview.getByRole("button", { name: "Ambil 3 berkas", exact: true }).click();
+  });
+
+  const done = page.locator(".drive-review-progress");
+  await test.step("review OE, Form A5 dan Rincian Penawaran dari berkas yang disimpan server", async () => {
+    await expect(page.getByRole("heading", { level: 1, name: DRIVE_FOLDER })).toBeVisible();
+    await expect(page).toHaveURL(/\/impor-drive\/[0-9a-f-]{36}$/);
+    // The OE was read in the browser from the bytes the server kept.
+    await expect(page.getByRole("tree", { name: "Daftar item" })).toBeVisible();
+    await page.getByRole("tab", { name: new RegExp(DRIVE_VENDOR) }).click();
+    await expect(done).toHaveText("1 dari 3 selesai");
+    await documentButton("Rincian Penawaran").click();
+    await expect(page.getByRole("tree", { name: "Daftar item" })).toBeVisible();
+    await documentButton("Form A5").click();
+    await expect(page.getByLabel("Nama Vendor", { exact: true })).toHaveValue(DRIVE_VENDOR);
+    await page.getByLabel("Nama Vendor", { exact: true }).fill(`PT ${DRIVE_VENDOR}`);
+    const { hpb, hpj, knb, tkdnBarang, tkdnJasa } = VENDORS[0].values;
+    await page.getByLabel("Harga Penawaran Barang", { exact: true }).fill(hpb);
+    await page.getByLabel("Harga Penawaran Jasa", { exact: true }).fill(hpj);
+    await page.getByLabel("Komponen Bukan Biaya", { exact: true }).fill(knb);
+    await page.getByLabel("TKDN barang (%)", { exact: true }).fill(tkdnBarang);
+    await page.getByLabel("TKDN jasa (%)", { exact: true }).fill(tkdnJasa);
+    await press("Simpan");
+    await expect(documentButton("Form A5")).toContainText("Terkonfirmasi");
+    await expect(documentButton("Rincian Penawaran")).toContainText("Terkonfirmasi");
+    await expect(done).toHaveText("3 dari 3 selesai");
+    await press("Selesai");
+    await expect(page).toHaveURL(new RegExp(`${procurementUrl}$`));
+  });
+
+  await test.step("muat ulang: folder tertaut, dokumen tersimpan, Periksa lagi tanpa berkas baru", async () => {
+    await page.reload();
+    await expect(card(page).getByRole("link", { name: DRIVE_FOLDER, exact: true })).toHaveAttribute(
+      "href",
+      DRIVE_LINK,
+    );
+    await expect(page.locator(".owner-estimate-document")).toContainText(
+      "OE-Perbaikan-Dermaga.xlsx",
+    );
+    const vendor = page.locator(".procurement-vendor-card");
+    await expect(vendor).toContainText(`PT ${DRIVE_VENDOR}`);
+    await expect(vendor.getByRole("link", { name: "Form A5: buka dokumen" })).toBeVisible();
+    await expect(
+      vendor.getByRole("link", { name: "Rincian Penawaran: buka dokumen" }),
+    ).toBeVisible();
+    await card(page).getByRole("button", { name: "Periksa lagi", exact: true }).click();
+    await expect(
+      preview.getByText("Tidak ada berkas baru atau berubah.", { exact: true }),
+    ).toBeVisible();
+    await preview.getByRole("button", { name: "Batal", exact: true }).click();
+  });
+
+  await test.step("Akun kedua melihat folder dan dokumen yang sama", async () => {
+    const context = await browser.newContext();
+    const other = await context.newPage();
+    other.on("pageerror", (error) => errors.push(error.message));
+    await signIn(other, second.email, second.password, second.name);
+    await other.goto(procurementUrl);
+    await expect(card(other).getByRole("link", { name: DRIVE_FOLDER, exact: true })).toBeVisible();
+    await expect(other.locator(".procurement-vendor-card")).toContainText(`PT ${DRIVE_VENDOR}`);
+    await context.close();
+  });
+
+  expect(errors).toEqual([]);
+});

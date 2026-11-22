@@ -7,6 +7,8 @@ export interface PendingSource {
   bytes: ArrayBuffer;
   sha256: string;
   sheets: SpreadsheetSheet[];
+  /** The server already keeps these bytes. */
+  stored?: { driveFileId: string };
 }
 
 export interface PreparationProfile {
@@ -44,7 +46,13 @@ export function createPendingSpreadsheetSources(profile: PreparationProfile) {
         .map((b) => b.toString(16).padStart(2, "0"))
         .join("");
       const id = `${profile.prefix}${++sequence}`;
-      pending.set(id, { name: file.name, bytes, sha256, sheets });
+      pending.set(id, {
+        name: file.name,
+        bytes,
+        sha256,
+        sheets,
+        ...(file.stored ? { stored: { ...file.stored } } : {}),
+      });
       return {
         id,
         name: file.name,

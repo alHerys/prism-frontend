@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
-import { webcrypto } from "node:crypto";
+import { createHash, webcrypto } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { createHttpClient } from "./client";
 import { createServerRuntime } from "./runtime";
@@ -135,7 +135,10 @@ function fakeBackend() {
       )
         return refuse(409, "STALE_REVISION");
       const sheet = body.sheet as SpreadsheetSheet;
-      const bytes = Buffer.from(body.content as string, "base64");
+      // A Folder Pengadaan file is named, not sent: its bytes are already on the server.
+      const bytes = body.drive_file
+        ? Buffer.alloc(1000)
+        : Buffer.from(body.content as string, "base64");
       const document: WireSpreadsheet = {
         id: `doc-${++sequence}`,
         procurement_id: uploadPath[1],
@@ -309,6 +312,28 @@ describe("OE kept on the server", () => {
     await other.reload();
     // A table of one revision is not fetched again.
     expect(backend.tableReads()).toBe(reads);
+  });
+
+  it("names a Folder Pengadaan file the server keeps instead of sending it again", async () => {
+    const backend = fakeBackend();
+    const app = connect(backend);
+    const { procurement } = await procurementWithVendor(app);
+    const prepared = await app.documents.prepareOwnerEstimate(
+      { ...file(OE_FILE), stored: { driveFileId: "drive-file-1" } },
+      () => undefined,
+    );
+    await app.documents.publishOwnerEstimate({
+      pendingId: prepared.id,
+      sheetId: prepared.sheets[0].id,
+      procurementId: procurement.id,
+    });
+    const [upload] = backend.sent.filter((s) => s.path.endsWith("/spreadsheets"));
+    expect(upload.body).not.toHaveProperty("content");
+    expect(upload.body.drive_file).toEqual({
+      id: "drive-file-1",
+      sha256: createHash("sha256").update(readFileSync(OE_FILE)).digest("hex"),
+    });
+    expect(upload.body.sheet).toEqual(prepared.sheets[0].table);
   });
 
   it("saves and confirms on the server with the row ids as read, and reloads the confirmed table", async () => {

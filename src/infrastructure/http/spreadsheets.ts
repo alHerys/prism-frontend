@@ -388,7 +388,10 @@ export function createServerSpreadsheets(
                 }
               : {}),
             filename: original.name,
-            content: base64(original.bytes),
+            // A Folder Pengadaan file is already on the server: only which one, and the bytes read.
+            ...(original.stored
+              ? { drive_file: { id: original.stored.driveFileId, sha256: original.sha256 } }
+              : { content: base64(original.bytes) }),
             sheet,
           },
           read: (value) => {

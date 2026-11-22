@@ -19,7 +19,7 @@ export interface DriveBatchDependencies {
   extraction: A5ExtractionPort;
   /** The publication of the Form A5 upload batch, so Vendor and conflict rules stay the same. */
   publication: A5PublicationPort;
-  drive: Pick<DriveFolderPort, "source">;
+  drive: Pick<DriveFolderPort, "source" | "skip">;
   /** "Tambah vendor", for a Rincian Penawaran whose Vendor the Pengadaan does not have yet. */
   vendors: Pick<ProcurementGateway, "addVendor">;
   /** The OE and Rincian Penawaran are read and saved as an upload of them is. */
@@ -140,6 +140,9 @@ export function createDriveBatchUseCases({
         offerSpreadsheet.release(offer.workbook.id);
   }
   const readingId = (batchId: string, itemId: string) => `${batchId}:${itemId}`;
+  /** The page shows it skipped at once; a refusal shows it again on the next load. */
+  const keepSkipped = (batchId: string, itemId: string) =>
+    void drive.skip?.(batchId, itemId).catch(() => undefined);
   const conflicts = (batch: DriveBatch) =>
     intakeConflicts(asIntakeBatch(batch), publication.existing(batch.procurementId));
   return {
@@ -200,6 +203,7 @@ export function createDriveBatchUseCases({
       if (current.reading) extraction.cancel(readingId(batchId, itemId));
       change(batchId, itemId, { phase: "skipped", reading: false, error: undefined });
       releaseOffers(batchId, itemId);
+      keepSkipped(batchId, itemId);
     },
     resolve: (batchId, key, selected) => {
       const batch = find(batchId);
@@ -214,6 +218,7 @@ export function createDriveBatchUseCases({
         if (entry.id !== selected) {
           change(batchId, entry.id, { phase: "skipped" });
           releaseOffers(batchId, entry.id);
+          keepSkipped(batchId, entry.id);
         } else
           change(batchId, entry.id, {
             target: conflict.existing ? copy(conflict.existing) : undefined,
