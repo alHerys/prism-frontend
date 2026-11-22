@@ -1,6 +1,7 @@
 import { documentsServerModule } from "./documents";
 import { driveServerModule } from "./drive";
 import { heaServerModule } from "./hea";
+import { priceDeviationServerModule } from "./price-deviation";
 import { procurementServerModule } from "./procurement";
 import type { ServerModule } from "./server-module";
 
@@ -14,4 +15,5 @@ export const SERVER_MODULES: readonly ServerModule[] = [
   driveServerModule(),
   documentsServerModule(),
   heaServerModule,
+  priceDeviationServerModule,
 ];
