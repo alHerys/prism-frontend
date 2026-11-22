@@ -17,6 +17,8 @@ export interface DocumentsGateway {
     documentId: string,
     expectedRevision: number,
   ): Promise<void>;
+  /** Deletes an upload never confirmed: its record and its original file. */
+  discardUpload(procurementId: string, documentId: string, expectedRevision: number): Promise<void>;
   uploadDocument(input: UploadInput): Promise<DocumentRecord>;
   reviewDocument(id: string, values: A5Values, expectedRevision: number): Promise<DocumentRecord>;
   confirmDocument(

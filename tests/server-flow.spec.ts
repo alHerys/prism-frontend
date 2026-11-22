@@ -273,7 +273,7 @@ test("OE and Rincian Penawaran are kept on the server and seen by a second Akun"
     await expect(page).not.toHaveURL(/\/review\//);
   });
 
-  await test.step("unggah Rincian Penawaran, buka lalu tinggalkan", async () => {
+  await test.step("unggah Rincian Penawaran, tinggalkan sebagai draf", async () => {
     await page.goto(procurementUrl);
     await page.getByRole("link", { name: `${vendor} · Buka dokumen`, exact: true }).click();
     await page
@@ -281,7 +281,12 @@ test("OE and Rincian Penawaran are kept on the server and seen by a second Akun"
       .setInputFiles(file("Penawaran-Tanjung-Arus-Pipindo.xlsx"));
     await expect(page).toHaveURL(/\/review\/[0-9a-f-]{36}$/);
     await expect(page.getByRole("treegrid")).toBeVisible();
+    // Leaving an upload not yet confirmed asks to keep it as a draft or discard it.
     await button(page, "Kembali ke pengadaan").click();
+    await page
+      .getByRole("dialog", { name: "Simpan sebagai draf atau buang?" })
+      .getByRole("button", { name: "Simpan sebagai draf", exact: true })
+      .click();
     await expect(page).not.toHaveURL(/\/review\//);
   });
 

@@ -20,15 +20,14 @@ export function A5IntakeReviewView({
   setRejectedOpen,
   confirm,
   setConfirm,
-  leave,
-  setLeave,
+  upload,
+  unconfirmedSubject,
   error,
   setError,
   pending,
   hashConflicts,
   conflicts,
   publishing,
-  blocker,
   active,
   tabs,
   exit,
@@ -159,10 +158,8 @@ export function A5IntakeReviewView({
         publishing={publishing}
         setConfirm={setConfirm}
         confirmActive={confirmActive}
-        leave={leave}
-        blocker={blocker}
-        setLeave={setLeave}
-        exit={exit}
+        upload={upload}
+        unconfirmedSubject={unconfirmedSubject}
       />
     </div>
   );

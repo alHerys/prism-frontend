@@ -43,6 +43,7 @@ export function OfferSpreadsheetReview({ document }: { document: DocumentRecord 
         removalTarget.revision,
       );
       setRemovalTarget(undefined);
+      model.release();
       back();
     } catch (error) {
       setRemovalFailure(error instanceof Error ? error.message : "Dokumen belum dapat dihapus.");

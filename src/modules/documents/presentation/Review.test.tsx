@@ -60,6 +60,13 @@ function openReview(
   const current = () => service.getState().documents.find((d) => d.id === id)!;
   return { ...service, commands: application.documents.commands, runtime, router, id, current };
 }
+/** Leaves an unconfirmed upload through the dialog that asks to keep it or discard it. */
+async function leave(choice: "Simpan sebagai draf" | "Buang") {
+  fireEvent.click(screen.getByRole("button", { name: "Kembali ke pengadaan" }));
+  const dialog = await screen.findByRole("dialog", { name: "Simpan sebagai draf atau buang?" });
+  fireEvent.click(within(dialog).getByRole("button", { name: choice }));
+  expect(await screen.findByText("Dokumen vendor")).toBeInTheDocument();
+}
 it("renders unavailable document routes without initializing an editor", () => {
   openReview("unknown");
   expect(screen.getByText("Dokumen tidak ditemukan")).toBeInTheDocument();
@@ -73,10 +80,34 @@ it("keeps corrections while toggling the review drawer and protects navigation u
   expect(screen.getByLabelText("TKDN jasa (%)")).toHaveValue("31");
   expect(screen.getByRole("button", { name: "Simpan" })).toBeEnabled();
   fireEvent.click(screen.getByRole("button", { name: "Kembali ke pengadaan" }));
-  expect(screen.getByRole("dialog", { name: "Perubahan belum disimpan" })).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Tutup dialog" }));
+  expect(
+    await screen.findByRole("dialog", { name: "Simpan sebagai draf atau buang?" }),
+  ).toHaveTextContent("belum dikonfirmasi");
+  fireEvent.click(screen.getByRole("button", { name: "Kembali memeriksa" }));
   expect(screen.getByLabelText("TKDN jasa (%)")).toHaveValue("31");
+  // A draft keeps the typed figure, still waiting for confirmation.
+  await leave("Simpan sebagai draf");
+  expect(service.current().reviewed?.tkdn_jasa).toBe("0.31");
+  expect(service.current().status).toBe("REVIEW_REQUIRED");
+});
+it("keeps an upload as a draft without figures that are not all filled", async () => {
+  const service = openReview("FORM_A5");
+  fireEvent.change(screen.getByLabelText("TKDN jasa (%)"), { target: { value: "" } });
+  await leave("Simpan sebagai draf");
+  expect(
+    await screen.findByText("Disimpan sebagai draf tanpa angka yang belum lengkap."),
+  ).toBeInTheDocument();
+  expect(service.current().reviewed?.tkdn_jasa).toBe("0.412");
+  expect(service.current().revision).toBe(1);
+});
+it("asks about unsaved corrections only once the Form A5 is confirmed", async () => {
+  const service = openReview("FORM_A5");
+  fireEvent.click(screen.getByRole("button", { name: "Konfirmasi" }));
+  await waitFor(() => expect(service.current().status).toBe("CONFIRMED"));
+  expect(screen.getByRole("button", { name: "Simpan" })).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("TKDN jasa (%)"), { target: { value: "31" } });
   fireEvent.click(screen.getByRole("button", { name: "Kembali ke pengadaan" }));
+  expect(screen.getByRole("dialog", { name: "Perubahan belum disimpan" })).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Buang perubahan" }));
   expect(await screen.findByText("Dokumen vendor")).toBeInTheDocument();
   expect(service.current().reviewed?.tkdn_jasa).toBe("0.412");
@@ -101,14 +132,18 @@ it("keeps invalid corrections on screen and never confirms a rejected save", asy
   expect(service.current().status).toBe("REVIEW_REQUIRED");
   expect(service.current().revision).toBe(1);
   fireEvent.click(screen.getByRole("button", { name: "Kembali ke pengadaan" }));
-  expect(screen.getByRole("dialog", { name: "Perubahan belum disimpan" })).toBeInTheDocument();
+  const dialog = await screen.findByRole("dialog", { name: "Simpan sebagai draf atau buang?" });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Simpan sebagai draf" }));
+  expect(await within(dialog).findByRole("alert")).toBeInTheDocument();
+  expect(screen.queryByText("Dokumen vendor")).not.toBeInTheDocument();
+  expect(service.current().revision).toBe(1);
 });
 it("keeps old pairing URLs on the offer spreadsheet", async () => {
   openReview("OFFER", undefined, "?view=pairs");
   expect(await screen.findByRole("heading", { name: "Rincian Penawaran" })).toBeInTheDocument();
   expect(screen.queryByLabelText("Kelompok harga yang digunakan")).not.toBeInTheDocument();
 });
-it("shows A5 warnings on the screen and records them when the Evaluator leaves", async () => {
+it("shows A5 warnings on the screen and leaves them for confirmation when kept as a draft", async () => {
   // A Komponen Biaya line read Rp6 above its print leaves the printed totals off.
   const runtime = createLocalRuntime(true, true);
   const setup = createTestSession(true, true, runtime);
@@ -131,33 +166,22 @@ it("shows A5 warnings on the screen and records them when the Evaluator leaves",
     "Jumlah Nilai Penawaran: tercetak Rp4.351.454.000, hasil hitung Rp4.351.454.006.",
   );
   expect(screen.queryByRole("checkbox", { name: /Saya telah memeriksa/ })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Kembali ke pengadaan" }));
-  expect(await screen.findByText("Dokumen vendor")).toBeInTheDocument();
-  await waitFor(() => expect(service.current().status).toBe("CONFIRMED"));
-  expect(service.current().acknowledged).toBe(true);
+  await leave("Simpan sebagai draf");
+  expect(service.current().status).toBe("REVIEW_REQUIRED");
+  expect(service.current().acknowledged).toBe(false);
 });
-it("confirms only after leaving, and only once", async () => {
+it("never confirms on leaving: a draft stays to review and a discarded upload is gone", async () => {
   const service = openReview("FORM_A5");
   const events = () => service.getState().events.filter((e) => e.type === "CONFIRMED").length;
   const before = events();
-  await new Promise((resolve) => setTimeout(resolve, 10));
+  await leave("Simpan sebagai draf");
   expect(service.current().status).toBe("REVIEW_REQUIRED");
-  fireEvent.click(screen.getByRole("button", { name: "Kembali ke pengadaan" }));
-  expect(await screen.findByText("Dokumen vendor")).toBeInTheDocument();
-  await waitFor(() => expect(service.current().status).toBe("CONFIRMED"));
-  expect(events()).toBe(before + 1);
+  expect(events()).toBe(before);
   await act(() => service.router.navigate(`/pengadaan/${PROCUREMENT}/review/${service.id}`));
-  fireEvent.click(screen.getByRole("button", { name: "Kembali ke pengadaan" }));
-  expect(await screen.findByText("Dokumen vendor")).toBeInTheDocument();
-  await new Promise((resolve) => setTimeout(resolve, 10));
-  expect(events()).toBe(before + 1);
-});
-it("tells the Evaluator when a document stays a draft on leaving", async () => {
-  const service = openReview("FORM_A5");
-  vi.spyOn(service.commands, "confirmOnExit").mockResolvedValue("unresolved");
-  fireEvent.click(screen.getByRole("button", { name: "Kembali ke pengadaan" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent("masih ada nilai yang belum tersedia");
-  expect(service.current().status).toBe("REVIEW_REQUIRED");
+  await leave("Buang");
+  expect(service.getState().documents.find((d) => d.id === service.id)).toBeUndefined();
+  expect(service.getState().events[0]!.summary).toMatch(/dibuang$/);
+  expect(events()).toBe(before);
 });
 it("does not confirm from a development remount", async () => {
   const runtime = createLocalRuntime(true, true);
@@ -273,8 +297,7 @@ it.each([
   "returns to the evaluation origin and rejects unrelated destinations: %s",
   async (origin, expected) => {
     const { router } = openReview("FORM_A5", origin);
-    fireEvent.click(screen.getByRole("button", { name: "Kembali ke pengadaan" }));
-    await screen.findByText("Dokumen vendor");
+    await leave("Simpan sebagai draf");
     expect(router.state.location.pathname + router.state.location.search).toBe(expected);
   },
 );

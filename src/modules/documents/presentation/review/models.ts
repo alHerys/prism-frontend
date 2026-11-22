@@ -66,5 +66,9 @@ export interface ReviewModel {
     ReviewFields,
     "removalTarget" | "removalFailure" | "requestRemoval" | "cancelRemoval" | "removeDocument"
   >;
-  navigation: Pick<ReviewFields, "leave" | "setLeave" | "blocker" | "leavePage" | "back">;
+  navigation: Pick<ReviewFields, "leave" | "setLeave" | "blocker" | "leavePage" | "back"> & {
+    /** An upload not yet confirmed: leaving asks to keep it as a draft or discard it. */
+    unconfirmed: boolean;
+    upload: ReturnType<typeof import("../common/useUnconfirmedLeave").useUnconfirmedLeave>;
+  };
 }

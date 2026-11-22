@@ -175,7 +175,8 @@ export function ReviewEditor({
           disabled={
             busy ||
             (isA5
-              ? !dirty
+              ? // Unchanged figures still need confirming once; leaving does not confirm them.
+                !dirty && d.status === "CONFIRMED"
               : (d.status === "CONFIRMED" && !dirty) ||
                 (d.warnings.length > 0 && !ack) ||
                 (!values && !group))
@@ -186,7 +187,13 @@ export function ReviewEditor({
           }}
         >
           <CheckCircle2 />
-          {busy ? "Menyimpan…" : isA5 ? "Simpan" : "Konfirmasi data"}
+          {busy
+            ? "Menyimpan…"
+            : isA5
+              ? dirty || d.status === "CONFIRMED"
+                ? "Simpan"
+                : "Konfirmasi"
+              : "Konfirmasi data"}
         </button>
       </div>
     </section>

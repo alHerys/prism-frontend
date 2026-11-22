@@ -1,7 +1,7 @@
 import { X } from "@phosphor-icons/react/dist/csr/X";
-import { Trash } from "@phosphor-icons/react/dist/csr/Trash";
 import { Modal } from "../../../../shared/ui/modal";
 import { A5ConflictDialog } from "./A5ConflictDialog";
+import { UnconfirmedUploadDialog } from "../common/UnconfirmedUploadDialog";
 import type { A5IntakeReviewModel } from "./useA5IntakeReview";
 import type { IntakeBatch } from "../../domain/intake";
 type Props = Pick<
@@ -22,10 +22,8 @@ type Props = Pick<
   | "publishing"
   | "setConfirm"
   | "confirmActive"
-  | "leave"
-  | "blocker"
-  | "setLeave"
-  | "exit"
+  | "upload"
+  | "unconfirmedSubject"
 > & { batch: IntakeBatch };
 export function A5IntakeDialogs({
   batch,
@@ -45,10 +43,8 @@ export function A5IntakeDialogs({
   publishing,
   setConfirm,
   confirmActive,
-  leave,
-  blocker,
-  setLeave,
-  exit,
+  upload,
+  unconfirmedSubject,
 }: Props) {
   return (
     <>
@@ -113,34 +109,15 @@ export function A5IntakeDialogs({
           </button>
         </div>
       </Modal>
-      <Modal
-        open={leave || blocker.state === "blocked"}
-        onOpenChange={(value) => {
-          if (!value) {
-            setLeave(false);
-            if (blocker.state === "blocked") blocker.reset();
-          }
-        }}
-        title="Review belum selesai"
-        description="Kandidat tersisa akan dibuang. Vendor terkonfirmasi tetap ada dalam sesi."
-      >
-        <button
-          className="icon-button a5-dialog-close"
-          aria-label="Kembali memeriksa"
-          onClick={() => {
-            setLeave(false);
-            if (blocker.state === "blocked") blocker.reset();
-          }}
-        >
-          <X size={20} aria-hidden="true" />
-        </button>
-        <div className="modal-actions">
-          <button className="btn danger" disabled={publishing} onClick={exit}>
-            <Trash aria-hidden="true" />
-            Buang kandidat tersisa
-          </button>
-        </div>
-      </Modal>
+      <UnconfirmedUploadDialog
+        open={upload.open}
+        subject={unconfirmedSubject}
+        busy={upload.busy}
+        failure={upload.failure}
+        onDraft={upload.draft}
+        onDiscard={upload.discard}
+        onStay={upload.stay}
+      />
     </>
   );
 }
