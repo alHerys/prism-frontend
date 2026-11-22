@@ -6,10 +6,12 @@ import { useDocumentsCommands, useDocumentsData } from "../binding";
 
 import { toPercent, toRatio } from "../../../../shared/formatting/review-input";
 import type { A5Field, A5Values, CostComponents, DocumentRecord } from "../../domain/models";
+import { a5Keys } from "../../domain/models";
 import type { PricePair } from "../../../price-deviation/domain/models";
 import { useToast } from "../../../../shared/ui/toast-provider";
-import { useConfirmOnExit } from "../common/useConfirmOnExit";
 import { useUnsavedReview } from "../common/useUnsavedReview";
+import { useUnconfirmedLeave } from "../common/useUnconfirmedLeave";
+import { reviewExitState } from "../../domain/review";
 
 export function useReview(): ReviewModel {
   const { id, documentId } = useParams();
@@ -53,12 +55,31 @@ export function useReview(): ReviewModel {
   const [failure, setFailure] = useState("");
   const [removalTarget, setRemovalTarget] = useState<DocumentRecord>();
   const [removalFailure, setRemovalFailure] = useState("");
-  const blocker = useUnsavedReview(dirty);
-  useConfirmOnExit(d);
+  const unconfirmed = !!d && reviewExitState(d) !== "settled";
+  const { blocker, release } = useUnsavedReview(dirty, { unconfirmed });
   const leavePage = () => {
     if (blocker.state === "blocked") blocker.proceed();
     else back();
   };
+  const ratioValues = (v: A5Values) => ({
+    ...v,
+    tkdn_barang: toRatio(v.tkdn_barang),
+    tkdn_jasa: toRatio(v.tkdn_jasa),
+  });
+  const upload = useUnconfirmedLeave({
+    active: unconfirmed,
+    blocker,
+    release,
+    // Typed figures stay with the draft, still waiting for confirmation. A saved review holds
+    // all five figures, so an incomplete set is left out rather than keeping the Evaluator here.
+    draft: async () => {
+      if (!dirty || !values) return;
+      if (a5Keys.some((key) => !values[key].trim()))
+        return "Disimpan sebagai draf tanpa angka yang belum lengkap.";
+      await service.saveDraft(opened(), ratioValues(values));
+    },
+    discard: () => service.discardUpload(opened()),
+  });
   const p = state.procurements.find((p) => p.id === id)!;
   const vendor = state.vendors.find((v) => v.id === d?.vendorId);
   const source = service.availableSources().find((f) => f.id === d?.sourceId);
@@ -83,13 +104,7 @@ export function useReview(): ReviewModel {
   const opened = () => ({ ...d!, revision: baseRevision ?? d!.revision });
   const saveInput = () => ({
     document: opened(),
-    values: values
-      ? {
-          ...values,
-          tkdn_barang: toRatio(values.tkdn_barang),
-          tkdn_jasa: toRatio(values.tkdn_jasa),
-        }
-      : undefined,
+    values: values ? ratioValues(values) : undefined,
     group,
     pairs,
   });
@@ -100,7 +115,7 @@ export function useReview(): ReviewModel {
       const saved = await service.saveReview(saveInput());
       setBaseRevision(saved.revision);
       setDirty(false);
-      toast("Perubahan disimpan.");
+      toast(dirty ? "Perubahan disimpan." : "Data terkonfirmasi dan siap dievaluasi.");
       return true;
     } catch (e) {
       setFailure(e instanceof Error ? e.message : "Perubahan belum dapat disimpan.");
@@ -117,6 +132,7 @@ export function useReview(): ReviewModel {
       setDirty(false);
       await service.confirmReview(current, ack);
       setConfirm(false);
+      release();
       toast("Data terkonfirmasi dan siap dievaluasi.");
       // Let the unsaved-navigation guard observe the saved draft before leaving.
       setTimeout(back, 0);
@@ -147,6 +163,7 @@ export function useReview(): ReviewModel {
       );
       setDirty(false);
       setRemovalTarget(undefined);
+      release();
       toast("Dokumen dihapus dari vendor.");
       setTimeout(back, 0);
     } catch (error) {
@@ -180,6 +197,6 @@ export function useReview(): ReviewModel {
     },
     confirmation: { ack, setAck, confirm, setConfirm, confirmDocument },
     removal: { removalTarget, removalFailure, requestRemoval, cancelRemoval, removeDocument },
-    navigation: { leave, setLeave, blocker, leavePage, back },
+    navigation: { leave, setLeave, blocker, leavePage, back, unconfirmed, upload },
   };
 }

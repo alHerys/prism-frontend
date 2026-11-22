@@ -42,6 +42,7 @@ it("composes only supplied ports and preserves query identity, errors and delay 
         confirmDocument: reject,
         removeVendorDocument: reject,
         removeOwnerEstimate: reject,
+        discardUpload: reject,
       },
       queries: read,
     },

@@ -24,6 +24,7 @@ function fake() {
   const gateway: DocumentsGateway = {
     removeVendorDocument: vi.fn(async () => {}),
     removeOwnerEstimate: vi.fn(async () => {}),
+    discardUpload: vi.fn(async () => {}),
     uploadDocument: vi.fn(async () => document),
     reviewDocument: vi.fn(async () => document),
     confirmDocument: vi.fn(async () => document),

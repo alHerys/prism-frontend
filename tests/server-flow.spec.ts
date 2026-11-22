@@ -274,7 +274,7 @@ test("OE and Rincian Penawaran are kept on the server and seen by a second Akun"
     await expect(page).not.toHaveURL(/\/review\//);
   });
 
-  await test.step("unggah Rincian Penawaran, buka lalu tinggalkan", async () => {
+  await test.step("unggah Rincian Penawaran, konfirmasi", async () => {
     await page.goto(procurementUrl);
     await page.getByRole("link", { name: `${vendor} · Buka dokumen`, exact: true }).click();
     await page
@@ -282,12 +282,13 @@ test("OE and Rincian Penawaran are kept on the server and seen by a second Akun"
       .setInputFiles(file("Penawaran-Tanjung-Arus-Pipindo.xlsx"));
     await expect(page).toHaveURL(/\/review\/[0-9a-f-]{36}$/);
     await expect(page.getByRole("treegrid")).toBeVisible();
-    // Leaving confirms the table; the server calculates Harga Timpang in that request.
+    // Konfirmasi keeps the table; the server calculates Harga Timpang in that request.
     const confirmed = page.waitForResponse(
       (r) => r.url().endsWith("/spreadsheet/confirmation") && r.ok(),
     );
-    await button(page, "Kembali ke pengadaan").click();
+    await button(page, "Konfirmasi").click();
     await confirmed;
+    await button(page, "Kembali ke pengadaan").click();
     await expect(page).not.toHaveURL(/\/review\//);
   });
 

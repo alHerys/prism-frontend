@@ -1,5 +1,9 @@
 import { toDocument, toLocalDocument } from "./document-mapping";
-import { reviewedDocument, confirmedDocument } from "../../../modules/documents/domain/review";
+import {
+  reviewedDocument,
+  confirmedDocument,
+  reviewExitState,
+} from "../../../modules/documents/domain/review";
 import {
   formA5Warnings,
   reconciledA5Values,
@@ -228,6 +232,46 @@ export async function removeVendorDocument(
       summary: `${document.name} dihapus dari vendor`,
     });
     afterRemove?.();
+    store.emit();
+  });
+}
+
+/**
+ * Deletes an upload the Evaluator discards before confirming it. A replacing upload gives the
+ * document it replaced back its place.
+ */
+export async function discardUpload(
+  store: LocalStore,
+  procurementId: string,
+  documentId: string,
+  expectedRevision: number,
+  afterDiscard?: (document: DocumentRecord) => void,
+) {
+  return store.transaction(() => {
+    store.proc(procurementId);
+    const document = store.doc(documentId);
+    if (
+      document.procurementId !== procurementId ||
+      !["FORM_A5", "OE", "OFFER"].includes(document.kind)
+    )
+      throw new DomainError("WRONG_SCOPE", "Pilih dokumen milik pengadaan ini.");
+    ensureCurrentDocument(document);
+    store.check(document.revision, expectedRevision);
+    if (reviewExitState(toDocument(document)) === "settled")
+      throw new DomainError(
+        "DOCUMENT_CONFIRMED",
+        "Dokumen ini sudah dikonfirmasi dan tidak dapat dibuang.",
+      );
+    store.state.documents = store.state.documents.filter((d) => d.id !== documentId);
+    for (const replaced of store.state.documents)
+      if (replaced.supersededBy === documentId) delete replaced.supersededBy;
+    store.event({
+      procurementId,
+      module: document.kind === "FORM_A5" ? "HEA" : "PRICE_DEVIATION",
+      type: "REMOVED",
+      summary: `${document.name} dibuang`,
+    });
+    afterDiscard?.(document);
     store.emit();
   });
 }

@@ -1,7 +1,6 @@
 import type { DocumentsGateway, DocumentProcessing, ReviewWorkflow } from "./ports";
 import type { BinarySource } from "../../../shared/kernel/binary-source";
 import type { A5Values, DocumentKind, DocumentRecord, UploadInput } from "../domain/models";
-import type { ReviewExitState } from "../domain/review";
 import type { PricePair } from "../../price-deviation/domain/models";
 import type { OfferSpreadsheetPort } from "./offer-spreadsheet-ports";
 import type { OwnerEstimatePort } from "./owner-estimate-ports";
@@ -36,6 +35,9 @@ export interface DocumentsUseCases {
   ): Promise<DocumentRecord>;
   saveReview(input: SaveReviewInput): Promise<DocumentRecord>;
   confirmReview(document: DocumentRecord, acknowledged: boolean): Promise<DocumentRecord>;
-  confirmOnExit(document: DocumentRecord): Promise<ReviewExitState>;
+  /** Keeps typed Form A5 figures without confirming them, for a draft. */
+  saveDraft(document: DocumentRecord, values: A5Values): Promise<DocumentRecord>;
+  /** Deletes an upload that was never confirmed. */
+  discardUpload(document: DocumentRecord): Promise<void>;
   confirmDocument: DocumentsGateway["confirmDocument"];
 }

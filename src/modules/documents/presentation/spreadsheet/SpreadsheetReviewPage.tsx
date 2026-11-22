@@ -8,6 +8,7 @@ import { SpreadsheetGrid } from "./SpreadsheetGrid";
 import type { SpreadsheetReviewModel } from "./useSpreadsheetReview";
 import type { SpreadsheetProfile } from "./profiles";
 import { Modal } from "../../../../shared/ui/modal";
+import { UnconfirmedUploadDialog } from "../common/UnconfirmedUploadDialog";
 import "../../../../shared/styles/focus.css";
 import "../owner-estimate/owner-estimate-review.css";
 
@@ -69,6 +70,16 @@ export function SpreadsheetReviewPage({
               onClick={() => void model.save()}
             >
               {model.busy ? "Menyimpan…" : "Simpan Perubahan"}
+            </button>
+          )}
+          {model.unconfirmed && !model.dirty && model.baseline && (
+            <button
+              type="button"
+              className="btn primary"
+              disabled={model.busy}
+              onClick={() => void model.confirm()}
+            >
+              {model.busy ? "Mengonfirmasi…" : "Konfirmasi"}
             </button>
           )}
           {model.edit ? (
@@ -194,6 +205,15 @@ export function SpreadsheetReviewPage({
           </button>
         </div>
       </Modal>
+      <UnconfirmedUploadDialog
+        open={model.upload.open}
+        subject={name}
+        busy={model.upload.busy}
+        failure={model.upload.failure}
+        onDraft={model.upload.draft}
+        onDiscard={model.upload.discard}
+        onStay={model.upload.stay}
+      />
     </div>
   );
 }

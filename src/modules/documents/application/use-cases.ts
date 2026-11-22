@@ -2,8 +2,7 @@ import type { DocumentsUseCases, SaveReviewInput } from "./commands";
 import type { DocumentsGateway, DocumentProcessing, ReviewWorkflow } from "./ports";
 import type { PriceDeviationGateway } from "../../price-deviation/application/ports";
 import type { BinarySource } from "../../../shared/kernel/binary-source";
-import type { DocumentKind, DocumentRecord, UploadInput } from "../domain/models";
-import { reviewExitState } from "../domain/review";
+import type { A5Values, DocumentKind, DocumentRecord, UploadInput } from "../domain/models";
 import type { OfferSpreadsheetPort } from "./offer-spreadsheet-ports";
 import type { OwnerEstimatePort } from "./owner-estimate-ports";
 export interface DocumentsDependencies {
@@ -88,20 +87,10 @@ export function createDocumentsUseCases({
       document.kind === "OFFER"
         ? prices.confirmPairs(document.id, document.revision, acknowledged)
         : gateway.confirmDocument(document.id, document.revision, acknowledged),
-    confirmOnExit: async (document: DocumentRecord) => {
-      const state = reviewExitState(document);
-      if (state !== "confirm") return state;
-      const opened = {
-        documentId: document.id,
-        expectedRevision: document.revision,
-        edits: [],
-        acknowledged: true,
-      };
-      if (document.kind === "OE") await oe().saveAndConfirm(opened);
-      else if (document.kind === "OFFER") await offer().saveAndConfirm(opened);
-      else await gateway.confirmDocument(document.id, document.revision, true);
-      return state;
-    },
+    saveDraft: (document: DocumentRecord, values: A5Values) =>
+      gateway.reviewDocument(document.id, values, document.revision),
+    discardUpload: (document: DocumentRecord) =>
+      gateway.discardUpload(document.procurementId, document.id, document.revision),
     confirmDocument: (...args: Parameters<DocumentsGateway["confirmDocument"]>) =>
       gateway.confirmDocument(...args),
   };
