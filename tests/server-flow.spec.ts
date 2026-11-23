@@ -418,10 +418,9 @@ test("a Folder Pengadaan is checked, taken and reviewed on the server, and kept 
     await expect(page).toHaveURL(/\/impor-drive\/[0-9a-f-]{36}$/);
     // The OE was read in the browser from the bytes the server kept.
     await expect(page.getByRole("tree", { name: "Daftar item" })).toBeVisible();
+    await press("Konfirmasi");
     await page.getByRole("tab", { name: new RegExp(DRIVE_VENDOR) }).click();
     await expect(done).toHaveText("1 dari 3 selesai");
-    await documentButton("Rincian Penawaran").click();
-    await expect(page.getByRole("tree", { name: "Daftar item" })).toBeVisible();
     await documentButton("Form A5").click();
     await expect(page.getByLabel("Nama Vendor", { exact: true })).toHaveValue(DRIVE_VENDOR);
     await page.getByLabel("Nama Vendor", { exact: true }).fill(`PT ${DRIVE_VENDOR}`);
@@ -433,6 +432,9 @@ test("a Folder Pengadaan is checked, taken and reviewed on the server, and kept 
     await page.getByLabel("TKDN jasa (%)", { exact: true }).fill(tkdnJasa);
     await press("Simpan");
     await expect(documentButton("Form A5")).toContainText("Terkonfirmasi");
+    await documentButton("Rincian Penawaran").click();
+    await expect(page.getByRole("tree", { name: "Daftar item" })).toBeVisible();
+    await press("Konfirmasi");
     await expect(documentButton("Rincian Penawaran")).toContainText("Terkonfirmasi");
     await expect(done).toHaveText("3 dari 3 selesai");
     await press("Selesai");

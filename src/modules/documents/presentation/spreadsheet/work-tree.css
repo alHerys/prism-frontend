@@ -244,37 +244,30 @@
 }
 
 /* Coloured like the Pertamina workbooks: a blue header, grey Bab, green sub-bagian, bold items. */
-.work-tree {
-  --work-head: #8fdcf3;
-  --work-bab: #d9d9d9;
-  --work-sub: #c6efce;
-  --work-grid: #bfc5cc;
-}
-
 .work-tree-scroll .work-tree-head {
-  border-bottom: 1px solid var(--work-grid);
-  background: var(--work-head);
-  color: #0b1f33;
+  border-bottom: 1px solid var(--prism-color-sheet-grid);
+  background: var(--prism-color-sheet-head);
+  color: var(--prism-color-sheet-ink);
   text-transform: uppercase;
 }
 
 .work-tree-scroll .work-tree-head span + span,
 .work-tree-scroll .work-tree-cell,
 .work-tree-scroll .work-tree-summary {
-  border-left-color: var(--work-grid);
+  border-left-color: var(--prism-color-sheet-grid);
 }
 
 .work-tree-scroll .work-tree-row {
-  border-bottom-color: var(--work-grid);
+  border-bottom-color: var(--prism-color-sheet-grid);
 }
 
 .work-tree-row[data-kind="GROUP"] {
-  background: var(--work-sub);
-  color: #0b1f33;
+  background: var(--prism-color-sheet-sub);
+  color: var(--prism-color-sheet-ink);
 }
 
 .work-tree-row[data-kind="GROUP"][data-top] {
-  background: var(--work-bab);
+  background: var(--prism-color-sheet-bab);
 }
 
 .work-tree-row[data-kind="GROUP"][data-top] .work-tree-title {
@@ -282,7 +275,7 @@
 }
 
 .work-tree-row[data-kind="GROUP"] .work-tree-summary {
-  color: #33404d;
+  color: var(--prism-color-sheet-ink);
 }
 
 .work-tree-row[data-kind="ITEM"] .work-tree-title {

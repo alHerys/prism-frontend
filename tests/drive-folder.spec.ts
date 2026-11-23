@@ -139,11 +139,15 @@ test("a Folder Pengadaan fills a new Pengadaan, then Periksa lagi takes only wha
     await expect(page.getByRole("tab", { name: /^OE/ })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("tree", { name: "Daftar item" })).toBeVisible();
     await expect(documentButton(page, "OE")).toContainText("Perlu diperiksa");
+    // Leaving a document confirms nothing; Konfirmasi does.
+    await press(page.getByRole("button", { name: "Konfirmasi", exact: true }));
+    // Confirmed, the next document with work left opens.
+    await expect(done).toHaveText("1 dari 3 selesai");
 
     await press(page.getByRole("tab", { name: new RegExp(karang.name) }));
     await expect(done).toHaveText("1 dari 3 selesai");
     await expect(documentButton(page, "Form A5")).toHaveAttribute("aria-pressed", "true");
-    await expect(documentButton(page, "Rincian Penawaran")).toContainText("Menunggu Form A5");
+    await expect(documentButton(page, "Rincian Penawaran")).toContainText("Perlu diperiksa");
     await expect(page.getByLabel("Nama Vendor", { exact: true })).toHaveValue(karang.name);
     // PRISM keeps the PDF it took from the folder, as it keeps an uploaded one.
     const pdf = page.locator("embed.drive-a5-pdf");
@@ -157,18 +161,17 @@ test("a Folder Pengadaan fills a new Pengadaan, then Periksa lagi takes only wha
       }, source),
     ).toBe("%PDF-");
 
+    // The Rincian Penawaran is confirmed first: it makes the Vendor its Form A5 then joins.
     await press(documentButton(page, "Rincian Penawaran"));
-    await expect(
-      page.getByText(`Disimpan setelah Form A5 ${karang.name} dikonfirmasi.`, { exact: true }),
-    ).toBeVisible();
     await expect(page.getByRole("tree", { name: "Daftar item" })).toBeVisible();
     await noHorizontalScroll(page);
     await page.screenshot({ path: info.outputPath("review-offer.png") });
+    await press(page.getByRole("button", { name: "Konfirmasi", exact: true }));
+    await expect(documentButton(page, "Rincian Penawaran")).toContainText("Terkonfirmasi");
 
     await press(documentButton(page, "Form A5"));
     await press(page.getByRole("button", { name: "Simpan", exact: true }));
     await expect(documentButton(page, "Form A5")).toContainText("Terkonfirmasi");
-    await expect(documentButton(page, "Rincian Penawaran")).toContainText("Terkonfirmasi");
     await expect(done).toHaveText("3 dari 3 selesai");
     await expect(finish).toHaveClass(/primary/);
     await press(finish);
@@ -218,16 +221,19 @@ test("a Folder Pengadaan fills a new Pengadaan, then Periksa lagi takes only wha
 
   await test.step("one review batch at a time: Lanjutkan review replaces Periksa lagi", async () => {
     await press(finish);
-    await expect(page.getByText("2 dokumen belum selesai.", { exact: true })).toBeVisible();
+    const leaving = page.getByRole("dialog", { name: "2 dokumen belum dikonfirmasi" });
+    await expect(leaving).toBeVisible();
+    await press(leaving.getByRole("button", { name: "Simpan sebagai draf", exact: true }));
     await expect(card.getByRole("button", { name: "Periksa lagi", exact: true })).toHaveCount(0);
     await expect(card.getByRole("button", { name: "Ganti link", exact: true })).toBeDisabled();
     await card.getByRole("button", { name: "Lanjutkan review", exact: true }).click();
     await expect(heading).toBeVisible();
     await press(page.getByRole("button", { name: "Simpan", exact: true }));
     await expect(documentButton(page, "Form A5")).toContainText("Terkonfirmasi");
-    await press(documentButton(page, "Rincian Penawaran"));
-    await expect(page.getByRole("tree", { name: "Daftar item" })).toBeVisible();
+    // Simpan semua confirms the Rincian Penawaran left.
     await press(finish);
+    const rest = page.getByRole("dialog", { name: "1 dokumen belum dikonfirmasi" });
+    await press(rest.getByRole("button", { name: "Simpan semua", exact: true }));
     await expect(
       card.getByText("Diambil 2 Okt 2026, 09.00 · 5 berkas", { exact: true }),
     ).toBeVisible();

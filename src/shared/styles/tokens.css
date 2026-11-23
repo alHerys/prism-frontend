@@ -49,6 +49,12 @@
   --prism-color-accent-slate: #4a5566;
   --prism-color-accent-slate-soft: #eaedf2;
 
+  /* OE and Rincian Penawaran tables, coloured like the Pertamina workbooks (Hery, 23 Nov 2026). */
+  --prism-color-sheet-head: #8fdcf3;
+  --prism-color-sheet-bab: #d9d9d9;
+  --prism-color-sheet-sub: #c6efce;
+  --prism-color-sheet-grid: #bfc5cc;
+  --prism-color-sheet-ink: #0b1f33;
   --prism-color-chart-1: #2a6ad0;
   --prism-color-chart-2: #eb6834;
   --prism-color-chart-3: #0f9468;

@@ -158,6 +158,7 @@ function setup({
       size: 100,
       arrayBuffer: async () => new ArrayBuffer(100),
     })),
+    skip: vi.fn(async () => undefined),
   };
   const addVendor = vi.fn(async (procurementId: string, name: string) => {
     const vendor = { id: `vendor-${existing.length + 1}`, procurementId, name };
@@ -207,7 +208,7 @@ describe("reviewing the Form A5 of a Folder Pengadaan", () => {
   it("saves a Form A5 for a new Vendor through the Form A5 publication", async () => {
     const s = setup();
     expect(s.status("a5-arus")).toBe("periksa");
-    expect(s.status("rp-arus")).toBe("menunggu-a5");
+    expect(s.status("rp-arus")).toBe("periksa");
     s.commands.edit("batch", "a5-arus", { vendorName: "PT Arus Contoh Baru" });
     await s.commands.save("batch", "a5-arus");
     expect(s.publish).toHaveBeenCalledTimes(1);
@@ -274,7 +275,7 @@ describe("reviewing the Form A5 of a Folder Pengadaan", () => {
     s.commands.skip("batch", "a5-arus");
     expect(s.status("a5-arus")).toBe("dilewati");
     expect(s.status("rp-arus")).toBe("dilewati");
-    expect(s.status("rp-bayu")).toBe("menunggu-a5");
+    expect(s.status("rp-bayu")).toBe("periksa");
     s.commands.edit("batch", "a5-arus", { vendorName: "Lain" });
     expect(s.a5("a5-arus").vendorName).toBe("PT Arus Contoh");
     await expect(s.commands.save("batch", "a5-arus")).rejects.toThrow("belum siap");
@@ -382,12 +383,12 @@ describe("reviewing the Form A5 of a Folder Pengadaan", () => {
       publishing: false,
       error: "Vendor tujuan telah berubah.",
     });
-    expect(s.status("rp-arus")).toBe("menunggu-a5");
+    expect(s.status("rp-arus")).toBe("periksa");
   });
 });
 
 describe("reviewing the OE and Rincian Penawaran of a Folder Pengadaan", () => {
-  it("confirms the OE on the table chosen once it is opened and left", async () => {
+  it("confirms the OE on the table chosen with Konfirmasi", async () => {
     const s = setup();
     await s.commands.open("batch", "oe");
     expect(s.drive.source).toHaveBeenCalledWith(oe);
@@ -401,7 +402,7 @@ describe("reviewing the OE and Rincian Penawaran of a Folder Pengadaan", () => {
     });
     s.commands.chooseSheet("batch", "oe", "RAB Lanjutan");
     expect(s.status("oe")).toBe("periksa");
-    await s.commands.leave("batch", "oe");
+    await s.commands.confirm("batch", "oe");
     expect(s.ownerEstimate.publish).toHaveBeenCalledWith({
       pendingId: "pending-oe.xlsx",
       sheetId: "RAB Lanjutan",
@@ -423,23 +424,23 @@ describe("reviewing the OE and Rincian Penawaran of a Folder Pengadaan", () => {
     await s.commands.open("batch", "oe");
     expect(s.sheet("oe").error).toBe("Tabel detail OE belum dikenali.");
     expect(s.status("oe")).toBe("gagal");
-    await s.commands.leave("batch", "oe");
+    await s.commands.confirm("batch", "oe");
     expect(s.status("oe")).toBe("gagal");
-    // Left before its tables were shown: not opened yet.
+    // Konfirmasi before its tables were shown confirms nothing.
     const reading = s.commands.open("batch", "oe");
     expect(s.sheet("oe")).toMatchObject({ reading: true, error: undefined });
     expect(s.status("oe")).toBe("periksa");
-    await s.commands.leave("batch", "oe");
+    await expect(s.commands.confirm("batch", "oe")).rejects.toThrow("Tabel belum terbaca.");
     await reading;
     expect(s.ownerEstimate.publish).not.toHaveBeenCalled();
     expect(s.status("oe")).toBe("periksa");
   });
 
-  it("confirms a saved OE on the next leave when confirming it failed", async () => {
+  it("confirms a saved OE on the next Konfirmasi when confirming it failed", async () => {
     const s = setup();
     await s.commands.open("batch", "oe");
     s.ownerEstimate.saveAndConfirm.mockRejectedValueOnce(new Error("Nilai belum tersedia."));
-    await s.commands.leave("batch", "oe");
+    await expect(s.commands.confirm("batch", "oe")).rejects.toThrow("Nilai belum tersedia.");
     expect(s.sheet("oe")).toMatchObject({
       error: "Nilai belum tersedia.",
       document: { id: "doc-pending-oe.xlsx", revision: 1 },
@@ -448,33 +449,35 @@ describe("reviewing the OE and Rincian Penawaran of a Folder Pengadaan", () => {
     // The saved table stays the one saved.
     s.commands.chooseSheet("batch", "oe", "RAB Lanjutan");
     expect(s.sheet("oe").sheetId).toBe("RAB");
-    await s.commands.leave("batch", "oe");
+    await s.commands.confirm("batch", "oe");
     expect(s.ownerEstimate.publish).toHaveBeenCalledTimes(1);
     expect(s.status("oe")).toBe("terkonfirmasi");
   });
 
-  it("saves a Rincian Penawaran opened while it waits once its Form A5 is saved", async () => {
+  it("confirms a Rincian Penawaran before its Form A5, which then joins the same Vendor", async () => {
     const s = setup();
     await s.commands.open("batch", "rp-arus");
     s.commands.chooseSheet("batch", "rp-arus", "RAB Lanjutan");
-    await s.commands.leave("batch", "rp-arus");
-    expect(s.offerSpreadsheet.publish).not.toHaveBeenCalled();
-    expect(s.status("rp-arus")).toBe("menunggu-a5");
-    s.commands.edit("batch", "a5-arus", { vendorName: "PT Arus Contoh Tbk" });
     expect(s.commands.offerVendor("batch", "rp-arus")).toEqual({
       kind: "FORM_A5",
-      name: "PT Arus Contoh Tbk",
+      name: "PT Arus Contoh",
     });
-    await s.commands.save("batch", "a5-arus");
+    await s.commands.confirm("batch", "rp-arus");
+    expect(s.addVendor).toHaveBeenCalledWith("proc", "PT Arus Contoh");
     expect(s.offerSpreadsheet.publish).toHaveBeenCalledWith({
       pendingId: "pending-rp-arus.xlsx",
       sheetId: "RAB Lanjutan",
       procurementId: "proc",
-      vendorId: "vendor-a5-arus",
+      vendorId: "vendor-1",
     });
     expect(s.status("rp-arus")).toBe("terkonfirmasi");
-
-    // Not opened yet: it waits to be opened and left like any other.
+    expect(s.status("a5-arus")).toBe("periksa");
+    // The Vendor it made has no Form A5 yet: the Form A5 goes to it, without a conflict.
+    expect(s.commands.conflicts("batch")).toEqual([]);
+    await s.commands.save("batch", "a5-arus");
+    expect(s.published[0].target).toMatchObject({ id: "vendor-1", name: "PT Arus Contoh" });
+    expect(s.status("a5-arus")).toBe("terkonfirmasi");
+    // Saving a Form A5 no longer saves its Rincian Penawaran.
     s.commands.edit("batch", "a5-bayu", { values });
     await s.commands.save("batch", "a5-bayu");
     expect(s.offerSpreadsheet.publish).toHaveBeenCalledTimes(1);
@@ -489,7 +492,7 @@ describe("reviewing the OE and Rincian Penawaran of a Folder Pengadaan", () => {
       name: "pt cakra contoh",
     });
     await s.commands.open("batch", "rp-cakra");
-    await s.commands.leave("batch", "rp-cakra");
+    await s.commands.confirm("batch", "rp-cakra");
     expect(s.addVendor).not.toHaveBeenCalled();
     expect(s.offerSpreadsheet.publish).toHaveBeenCalledWith(
       expect.objectContaining({ pendingId: "pending-rp-cakra.xlsx", vendorId: "vendor-cakra" }),
@@ -509,7 +512,7 @@ describe("reviewing the OE and Rincian Penawaran of a Folder Pengadaan", () => {
     await s.commands.open("batch", "rp-cakra");
     expect(s.addVendor).not.toHaveBeenCalled();
     s.offerSpreadsheet.publish.mockRejectedValueOnce(new Error("Penawaran belum tersimpan."));
-    await s.commands.leave("batch", "rp-cakra");
+    await expect(s.commands.confirm("batch", "rp-cakra")).rejects.toThrow("belum tersimpan");
     expect(s.addVendor).toHaveBeenCalledWith("proc", "PT Cakra Contoh");
     expect(s.sheet("rp-cakra").error).toBe("Penawaran belum tersimpan.");
     expect(s.status("rp-cakra")).toBe("periksa");
@@ -519,7 +522,7 @@ describe("reviewing the OE and Rincian Penawaran of a Folder Pengadaan", () => {
       name: "PT Cakra Contoh",
     });
     s.commands.nameVendor("batch", "rp-cakra", "PT Lain");
-    await s.commands.leave("batch", "rp-cakra");
+    await s.commands.confirm("batch", "rp-cakra");
     expect(s.addVendor).toHaveBeenCalledTimes(1);
     expect(s.offerSpreadsheet.publish).toHaveBeenLastCalledWith(
       expect.objectContaining({ vendorId: "vendor-1" }),
@@ -530,11 +533,10 @@ describe("reviewing the OE and Rincian Penawaran of a Folder Pengadaan", () => {
   it("skips a Rincian Penawaran with its Form A5 and lets its tables go", async () => {
     const s = setup();
     await s.commands.open("batch", "rp-arus");
-    await s.commands.leave("batch", "rp-arus");
     s.commands.skip("batch", "a5-arus");
     expect(s.status("rp-arus")).toBe("dilewati");
     expect(s.offerSpreadsheet.release).toHaveBeenCalledWith("pending-rp-arus.xlsx");
-    await s.commands.leave("batch", "rp-arus");
+    await s.commands.confirm("batch", "rp-arus");
     expect(s.offerSpreadsheet.publish).not.toHaveBeenCalled();
     // A skipped Rincian Penawaran opened later is shown, never held for saving.
     s.commands.skip("batch", "a5-bayu");
@@ -549,6 +551,73 @@ describe("reviewing the OE and Rincian Penawaran of a Folder Pengadaan", () => {
     kept.commands.resolve("batch", "cv bayu contoh", "vendor-bayu");
     expect(kept.status("rp-bayu")).toBe("dilewati");
     expect(kept.offerSpreadsheet.release).toHaveBeenCalledWith("pending-rp-bayu.xlsx");
+  });
+});
+
+describe("Selesai with documents left", () => {
+  it("Simpan semua confirms what needs no look of its own and keeps the rest as drafts", async () => {
+    const s = setup({
+      files: [
+        oe,
+        formA5("a5-arus", "PT Arus Contoh"),
+        offer("rp-arus", "PT Arus Contoh"),
+        // Unread: its figures need typing, so it and its Rincian Penawaran stay drafts.
+        formA5("a5-bayu", "CV Bayu Contoh", false),
+        offer("rp-bayu", "CV Bayu Contoh"),
+      ],
+    });
+    const left = await s.commands.confirmRest("batch");
+    expect(left).toBe(2);
+    expect(["oe", "a5-arus", "rp-arus", "a5-bayu", "rp-bayu"].map(s.status)).toEqual([
+      "terkonfirmasi",
+      "terkonfirmasi",
+      "terkonfirmasi",
+      "gagal",
+      "periksa",
+    ]);
+    // Never opened, the tables were read to be confirmed.
+    expect(s.ownerEstimate.prepare).toHaveBeenCalledTimes(1);
+    expect(s.offerSpreadsheet.publish).toHaveBeenCalledTimes(1);
+  });
+
+  it("Simpan semua leaves a Form A5 with a warning or in conflict for its own look", async () => {
+    const warned = folderFile("a5-arus", {
+      vendorName: "PT Arus Contoh",
+      formA5: { vendorName: "PT Arus Contoh", values, sources: [], warnings: ["Periksa HPB."] },
+    });
+    const s = setup({ files: [warned, formA5("a5-bayu", "CV Bayu Contoh")] });
+    s.setExisting([
+      {
+        id: "vendor-bayu",
+        name: "CV Bayu Contoh",
+        document: { id: "d", name: "lama.pdf", revision: 1 },
+      },
+    ]);
+    expect(await s.commands.confirmRest("batch")).toBe(2);
+    expect(s.publish).not.toHaveBeenCalled();
+  });
+
+  it("Buang semua skips every document not confirmed and keeps the confirmed ones", async () => {
+    const s = setup();
+    await s.commands.open("batch", "oe");
+    await s.commands.confirm("batch", "oe");
+    await s.commands.open("batch", "rp-bayu");
+    s.commands.discardRest("batch");
+    expect(["oe", "a5-arus", "rp-arus", "a5-bayu", "rp-bayu"].map(s.status)).toEqual([
+      "terkonfirmasi",
+      "dilewati",
+      "dilewati",
+      "dilewati",
+      "dilewati",
+    ]);
+    expect(s.offerSpreadsheet.release).toHaveBeenCalledWith("pending-rp-bayu.xlsx");
+    expect(driveBatchProgress(s.batch())).toEqual({ done: 5, total: 5 });
+    expect(s.drive.skip.mock.calls.map((call) => (call as unknown[])[1])).toEqual([
+      "a5-arus",
+      "rp-arus",
+      "a5-bayu",
+      "rp-bayu",
+    ]);
   });
 });
 

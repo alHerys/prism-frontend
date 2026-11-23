@@ -12,30 +12,29 @@ const item = (name: RegExp) => screen.getByRole("treeitem", { name });
 const rowOf = (name: RegExp) => within(item(name).closest("li")!);
 const open = (name: RegExp) => fireEvent.click(item(name));
 
-it("builds Kelompok Pekerjaan and Item Pekerjaan from the OE rows, Bab open at first", () => {
+it("builds Kelompok Pekerjaan and Item Pekerjaan from the OE rows, everything open at first", () => {
   render(<WorkTree sheet={oe()} />);
   expect(item(/^I PEKERJAAN PERSIAPAN$/)).toHaveAttribute("aria-expanded", "true");
   expect(rowOf(/^I PEKERJAAN PERSIAPAN$/).getAllByText("9 item")[0]).toBeInTheDocument();
   expect(item(/^1\.1 Administrasi dan Keselamatan Kerja$/)).toHaveAttribute(
     "aria-expanded",
-    "false",
+    "true",
   );
   expect(rowOf(/^1\.1 Administrasi/).getByText("4 item")).toBeInTheDocument();
-  expect(screen.queryByRole("treeitem", { name: /^1\.1\.3 / })).not.toBeInTheDocument();
+  expect(item(/^1\.1\.3 /)).toBeInTheDocument();
   expect(screen.queryByText(/SUBTOTAL|^TOTAL$/)).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Buka semua" })).toBeDisabled();
 
   // An Item Pekerjaan shows its Satuan, Volume and Harga Satuan, not its Jumlah Harga.
-  open(/^1\.2 Mobilisasi dan Fasilitas/);
   const ponton = rowOf(/^1\.2\.3 Sewa ponton/);
   for (const text of ["hari", "45", "—", "Rp6.107.900"])
     expect(ponton.getByText(text)).toBeInTheDocument();
   expect(ponton.queryByText("Rp274.855.500")).not.toBeInTheDocument();
 
-  // A Keterangan Pekerjaan sits under its Item Pekerjaan, shown when that item opens.
-  open(/^1\.1 Administrasi/);
-  expect(screen.queryByText(/^Hasil survei diserahkan/)).not.toBeInTheDocument();
-  open(/^1\.1\.2 Survei kondisi awal/);
+  // A Keterangan Pekerjaan sits under its Item Pekerjaan, hidden when that item folds.
   expect(rowOf(/^1\.1\.2 Survei/).getByText(/^Hasil survei diserahkan/)).toBeInTheDocument();
+  open(/^1\.1\.2 Survei kondisi awal/);
+  expect(screen.queryByText(/^Hasil survei diserahkan/)).not.toBeInTheDocument();
 });
 
 it("treats priced lines without a number as Item Pekerjaan of the numbered line above", () => {
@@ -80,11 +79,9 @@ it("treats priced lines without a number as Item Pekerjaan of the numbered line 
   render(<WorkTree sheet={{ ...sheet, rows: [...rows, words] }} />);
   expect(screen.queryByText(/TERBILANG/)).not.toBeInTheDocument();
   expect(rowOf(/^1\.1 Administrasi/).getAllByText("3 item")[0]).toBeInTheDocument();
-  open(/^1\.1 Administrasi/);
   const survey = rowOf(/^1\.1\.2 Survei kondisi awal/);
   expect(survey.getAllByText("2 item")[0]).toBeInTheDocument();
   expect(screen.queryByText(/tidak terbaca/)).not.toBeInTheDocument();
-  open(/^1\.1\.2 Survei kondisi awal/);
   expect(survey.getByText(/^Hasil survei diserahkan/)).toBeInTheDocument();
   const rambu = rowOf(/^Rambu keselamatan/);
   for (const text of ["ls", "Rp18.560.200", "Rp4.218.500"])
@@ -227,10 +224,10 @@ it("still folds inside a search result, and clearing the search restores the ear
 
   search("");
   expect(item(/^II PEKERJAAN PERBAIKAN/)).toHaveAttribute("aria-expanded", "true");
-  expect(item(/^2\.2 Perbaikan Beton$/)).toHaveAttribute("aria-expanded", "false");
+  expect(item(/^2\.2 Perbaikan Beton$/)).toHaveAttribute("aria-expanded", "true");
 });
 
-it("starts again with its Bab open when it is given another sheet", () => {
+it("starts again with everything open when it is given another sheet", () => {
   const { rerender } = render(<WorkTree sheet={oe()} />);
   fireEvent.click(screen.getByRole("button", { name: "Ciutkan semua" }));
   search("beton");

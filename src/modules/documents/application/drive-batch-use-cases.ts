@@ -144,27 +144,37 @@ export function createDriveBatchUseCases({
    * A Rincian Penawaran confirmed first made the Vendor of its Form A5. That Vendor has no Form A5
    * yet, so the Form A5 goes to it without asking "Pilih Form A5 yang digunakan".
    */
+  function offersVendor(batch: DriveBatch, entry: DriveA5Item) {
+    const made = batch.items.find(
+      (item): item is DriveSheetItem =>
+        item.kind === "OFFER" && Boolean(item.vendorId) && formA5Of(batch, item)?.id === entry.id,
+    )?.vendorId;
+    const vendor = publication.existing(batch.procurementId).find((v) => v.id === made);
+    return vendor &&
+      !vendor.document &&
+      vendorNameKey(vendor.name) === vendorNameKey(entry.vendorName)
+      ? vendor
+      : undefined;
+  }
   function targetOffersVendor(batchId: string, itemId: string) {
     const batch = find(batchId);
     const entry = formA5(batchId, itemId);
-    if (!batch || entry.target) return;
-    const made = batch.items.find(
-      (item): item is DriveSheetItem =>
-        item.kind === "OFFER" && Boolean(item.vendorId) && formA5Of(batch, item)?.id === itemId,
-    )?.vendorId;
-    const vendor = publication.existing(batch.procurementId).find((v) => v.id === made);
-    if (
-      vendor &&
-      !vendor.document &&
-      vendorNameKey(vendor.name) === vendorNameKey(entry.vendorName)
-    )
-      change(batchId, itemId, { target: copy(vendor) });
+    const vendor = batch && !entry.target ? offersVendor(batch, entry) : undefined;
+    if (vendor) change(batchId, itemId, { target: copy(vendor) });
   }
   /** The page shows it skipped at once; a refusal shows it again on the next load. */
   const keepSkipped = (batchId: string, itemId: string) =>
     void drive.skip?.(batchId, itemId).catch(() => undefined);
+  // The Vendor a Rincian Penawaran made for its Form A5 is where that Form A5 goes, not a conflict.
   const conflicts = (batch: DriveBatch) =>
-    intakeConflicts(asIntakeBatch(batch), publication.existing(batch.procurementId));
+    intakeConflicts(asIntakeBatch(batch), publication.existing(batch.procurementId)).filter(
+      (conflict) =>
+        !(
+          conflict.items.length === 1 &&
+          conflict.existing &&
+          offersVendor(batch, conflict.items[0] as DriveA5Item)?.id === conflict.existing.id
+        ),
+    );
   const use: DriveBatchUseCases = {
     reviewWorkflow,
     conflicts: (batchId) => {
