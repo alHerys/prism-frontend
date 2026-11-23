@@ -770,7 +770,7 @@
     "vendorName": null,
     "warnings": [],
     "groups": ["Harga satuan material dan jasa", "Ringkasan total"],
-    "sha256": "d810dda0d88ee48212b03421a4dfe3fefbe875771fb346780639ee11ef2e2aba"
+    "sha256": "1b2b3749b0bab6b4de8c12c0f8e0947643b04175b25535826eca539a5366135b"
   },
   {
     "id": "bid-tanjung-arus",
@@ -781,7 +781,7 @@
     "vendorName": "PT Tanjung Arus Pipindo",
     "warnings": [],
     "groups": ["Harga satuan material dan jasa", "Ringkasan total"],
-    "sha256": "3e8b228aa7c891b380fbfbc49971f5ea21fe5b716778f5b835421065b2eaefd3"
+    "sha256": "d2fe75e89cea8af86b9c0def794681d931340d2aeb6d827035c555bb98a3259b"
   },
   {
     "id": "bid-selat-baruna",
@@ -792,7 +792,7 @@
     "vendorName": "PT Selat Baruna Konstruksi",
     "warnings": [],
     "groups": ["Harga satuan material dan jasa", "Ringkasan total"],
-    "sha256": "955f1dfb01ac437d84f6ed497c81d6a441b8d9a3fc9dd797c345cfcbf56ee783"
+    "sha256": "c2132f17f105ef23f6549dee7070da3eb650dcd27008bfbed7bdac3957a1effe"
   },
   {
     "id": "bid-lintang-pesisir",
@@ -803,7 +803,7 @@
     "vendorName": "CV Lintang Pesisir Mekanikal",
     "warnings": [],
     "groups": ["Harga satuan material dan jasa", "Ringkasan total"],
-    "sha256": "3b9f7eef4cf54f228562a6f682860dc7d0af302eb4bf72403e8d54b3507b5ccd"
+    "sha256": "bb8325239c315f98999e6136d6724f0addb8f53a84bbce9eadab51efaab6f054"
   },
   {
     "id": "bid-bumi-kenanga",
@@ -814,7 +814,7 @@
     "vendorName": "PT Bumi Kenanga Rekayasa",
     "warnings": [],
     "groups": ["Harga satuan material dan jasa", "Ringkasan total"],
-    "sha256": "3f7b9815eccf6b424820e32f5b2a11dad49e2ef6266be60399b64599b42aae4f"
+    "sha256": "3f9d02ef0f57a5fa2f1b2fdcf9f049c58b6f7dbcf863afe56bc702a3e331a537"
   },
   {
     "id": "a5-karang-bahari",
@@ -915,7 +915,7 @@
     "vendorName": null,
     "warnings": [],
     "groups": ["Harga satuan material dan jasa", "Ringkasan total"],
-    "sha256": "d9eb7b71c4d5283a26ad9372367d0957aaee0e8dddb8a76d4d88a5c980a9a82a"
+    "sha256": "5a91c19ab80c019a71e20ff60851b03e7984851dbd390ea3f37b6aee3da97a03"
   },
   {
     "id": "bid-karang-bahari",
@@ -926,7 +926,7 @@
     "vendorName": "PT Karang Bahari Wiratama",
     "warnings": [],
     "groups": ["Harga satuan material dan jasa", "Ringkasan total"],
-    "sha256": "1706134481c2cf3874b74c6e14c12e41e5ec3e139d87a0f8906fcc5c15e18b36"
+    "sha256": "67c2370a36cb900598ff3efcec0006e16244a9773db640f5d5e9e9a510d4c52b"
   },
   {
     "id": "bid-lumut-samudra",
@@ -937,6 +937,6 @@
     "vendorName": "CV Lumut Samudra Catindo",
     "warnings": [],
     "groups": ["Harga satuan material dan jasa", "Ringkasan total"],
-    "sha256": "7adefe8434a751b786d925125bb8a5f2d78c1303fd44aef7fd78222cca7782ca"
+    "sha256": "a37816a9b34af037a37d8eb1816d3577351fac5405b4f5216c533dc5996cf6a7"
   }
 ]

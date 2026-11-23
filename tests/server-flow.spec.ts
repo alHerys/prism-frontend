@@ -66,7 +66,6 @@ test("the mandatory flow is kept on the server and seen by a second Akun", async
     await page.goto("/pengadaan");
     await button(page, "Tambah pengadaan").click();
     await page.getByLabel("Nama pengadaan", { exact: true }).fill(procurement.name);
-    await page.getByLabel("Nomor pengadaan", { exact: true }).fill(procurement.number);
     await fillProcurementKind(page);
     await button(page, "Buat pengadaan").click();
     await expect(page.getByRole("heading", { level: 1, name: procurement.name })).toBeVisible();
@@ -237,7 +236,6 @@ test("OE and Rincian Penawaran are kept on the server and seen by a second Akun"
     await page.goto("/pengadaan");
     await button(page, "Tambah pengadaan").click();
     await page.getByLabel("Nama pengadaan", { exact: true }).fill(procurement.name);
-    await page.getByLabel("Nomor pengadaan", { exact: true }).fill(procurement.number);
     await fillProcurementKind(page);
     await button(page, "Buat pengadaan").click();
     await expect(page.getByRole("heading", { level: 1, name: procurement.name })).toBeVisible();
@@ -372,7 +370,7 @@ test("a Folder Pengadaan is checked, taken and reviewed on the server, and kept 
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const card = (who: Page) => who.getByRole("region", { name: "Link Google Drive", exact: true });
-  const preview = page.getByRole("dialog", { name: DRIVE_FOLDER, exact: true });
+  const preview = page.getByRole("region", { name: DRIVE_FOLDER, exact: true });
   const documentButton = (kind: string) =>
     page
       .getByRole("group", { name: "Dokumen", exact: true })
@@ -389,7 +387,6 @@ test("a Folder Pengadaan is checked, taken and reviewed on the server, and kept 
     await page.goto("/pengadaan");
     await button(page, "Tambah pengadaan").click();
     await page.getByLabel("Nama pengadaan", { exact: true }).fill(procurement.name);
-    await page.getByLabel("Nomor pengadaan", { exact: true }).fill(procurement.number);
     await fillProcurementKind(page);
     await button(page, "Buat pengadaan").click();
     await expect(page.getByRole("heading", { level: 1, name: procurement.name })).toBeVisible();
@@ -397,6 +394,7 @@ test("a Folder Pengadaan is checked, taken and reviewed on the server, and kept 
   const procurementUrl = page.url().split("?")[0];
 
   await test.step("Periksa folder di server, lalu pratinjau", async () => {
+    await page.getByRole("tab", { name: "Link Google Drive", exact: true }).click();
     const field = card(page).getByLabel("Link Google Drive", { exact: true });
     await field.fill(DRIVE_LINK);
     await card(page).getByRole("button", { name: "Periksa folder", exact: true }).click();

@@ -19,11 +19,6 @@ const sorts: [ProcurementSort, string][] = [
   ["nama", "A–Z"],
 ];
 
-const fields = [
-  ["name", "Nama pengadaan"],
-  ["number", "Nomor pengadaan"],
-] as const;
-
 const fungsiItems = FUNGSI.map((name) => ({ value: name, label: name }));
 
 export function ProcurementListView({
@@ -152,17 +147,15 @@ export function ProcurementListView({
       </div>
       <Modal open={open} onOpenChange={setOpen} title="Tambah pengadaan">
         <form onSubmit={create}>
-          {fields.map(([key, label]) => (
-            <Field key={key} label={label} htmlFor={key}>
-              <input
-                id={key}
-                required
-                maxLength={256}
-                value={form[key]}
-                onChange={(e) => setForm({ ...form, [key]: e.target.value })}
-              />
-            </Field>
-          ))}
+          <Field label="Nama pengadaan" htmlFor="name">
+            <input
+              id="name"
+              required
+              maxLength={256}
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+            />
+          </Field>
           <Field label="Fungsi" htmlFor="functionName">
             <SelectField
               id="functionName"

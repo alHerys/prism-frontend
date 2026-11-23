@@ -18,7 +18,7 @@ const unreachable: Record<Extract<HargaTarget, { status: "unreachable" }>["reaso
 const magnitude = (ratio: string) => percent(ratio.replace(/^-/, ""));
 
 /**
- * Harga Target of the selected Vendor to the rank the Evaluator picks: the Jumlah Nilai Penawaran
+ * Harga Target of the selected Vendor, at the top of the Form A5 panel, to the rank the Evaluator picks: the Jumlah Nilai Penawaran
  * before → after, Terapkan, and Urungkan once the Vendor holds the rank after Terapkan.
  */
 export function WhatIfTargetBox({
@@ -58,7 +58,7 @@ export function WhatIfTargetBox({
       <div className="what-if-target-head">
         <h3>Harga Target</h3>
         <span className="what-if-target-rank">
-          ke peringkat
+          Ubah harga ke peringkat
           <SelectField
             ariaLabel="Peringkat tujuan"
             value={String(rank)}
@@ -112,7 +112,7 @@ export function WhatIfTargetBox({
             {!readOnly && (
               <button
                 type="button"
-                className="btn small"
+                className="btn small primary"
                 data-target-action="apply"
                 onClick={() => {
                   if (onApply()) focusNext.current = "undo";

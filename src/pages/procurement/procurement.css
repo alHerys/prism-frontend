@@ -114,3 +114,45 @@
     align-self: flex-start;
   }
 }
+
+/* Link Google Drive / Unggah manual */
+.procurement-sources {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.procurement-source-panel[hidden] {
+  display: none;
+}
+
+.procurement-source-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--prism-color-line);
+}
+
+.procurement-source-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: -1px;
+  padding: 10px 16px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--prism-color-muted);
+  font-size: var(--prism-text-body-size);
+  line-height: var(--prism-text-body-line);
+  font-weight: var(--prism-text-panel-weight);
+  cursor: pointer;
+}
+
+.procurement-source-tabs button:hover {
+  color: var(--prism-color-brand);
+}
+
+.procurement-source-tabs button[aria-selected="true"] {
+  border-bottom-color: var(--prism-color-brand);
+  color: var(--prism-color-brand);
+}

@@ -8,7 +8,6 @@ import type { IntakeItem } from "../../modules/documents/domain/intake";
 
 const draft = {
   name: "Pengecatan Tangki",
-  number: "PRC-1",
   functionName: "asset operation kalimantan",
   category: "Jasa",
 } as const;
@@ -66,7 +65,7 @@ function fakeBackend(actor: { account_id: string; name: string } = ACCOUNTS.dewi
       const created: WireProcurement = {
         id: `proc-${++sequence}`,
         name: body.name.trim(),
-        number: body.number.trim(),
+        number: `PRC-2026-${String(sequence).padStart(3, "0")}`,
         function_name: body.function_name,
         category: body.category,
         revision: 1,
@@ -124,7 +123,7 @@ describe("Pengadaan on the server", () => {
     expect(created).toEqual({
       id: "proc-1",
       name: "Pengecatan Tangki",
-      number: "PRC-1",
+      number: "PRC-2026-001",
       functionName: "Asset Operation Kalimantan",
       category: "Jasa",
       createdAt: "2020-01-01T01:00:00.000000+00:00",
@@ -135,7 +134,6 @@ describe("Pengadaan on the server", () => {
     // The page spells the Fungsi as the list does and never sends an actor.
     expect(JSON.parse(String(init.body))).toEqual({
       name: "Pengecatan Tangki",
-      number: "PRC-1",
       function_name: "Asset Operation Kalimantan",
       category: "Jasa",
     });
@@ -202,21 +200,13 @@ describe("Pengadaan on the server", () => {
     const p = await gateway.createProcurement(draft);
     await gateway.addVendor(p.id, "PT Jaya");
     await expect(gateway.addVendor(p.id, "pt jaya")).rejects.toThrow("Vendor sudah terdaftar.");
-    await expect(gateway.createProcurement(draft)).rejects.toThrow(
-      "Nomor pengadaan sudah digunakan.",
-    );
     expect(calls(backend).filter((call) => call.startsWith("POST"))).toHaveLength(2);
   });
 
   it.each([
-    [error(409, "DUPLICATE_NUMBER"), "DUPLICATE", "Nomor pengadaan sudah digunakan."],
+    [error(409, "DUPLICATE_NUMBER"), "DUPLICATE", "Nomor pengadaan belum terbentuk. Coba lagi."],
     [error(422, "FUNGSI_UNKNOWN"), "REQUIRED", "Pilih Fungsi."],
     [error(422, "CATEGORY_REQUIRED"), "REQUIRED", "Pilih Barang, Jasa, atau keduanya."],
-    [
-      error(422, "FIELD_REQUIRED", [{ code: "REQUIRED", field: "number" }]),
-      "REQUIRED",
-      "Nomor pengadaan wajib diisi.",
-    ],
     [
       error(409, "STALE_REVISION"),
       "STALE_REVISION",

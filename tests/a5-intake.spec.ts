@@ -52,7 +52,6 @@ async function newProcurement(page: Page) {
   await page.goto("/pengadaan");
   await page.getByRole("button", { name: "Tambah pengadaan", exact: true }).click();
   await page.getByLabel("Nama pengadaan", { exact: true }).fill("Impor vendor uji");
-  await page.getByLabel("Nomor pengadaan", { exact: true }).fill("IMPORT-TEST");
   await fillProcurementKind(page);
   await page.getByRole("button", { name: "Buat pengadaan", exact: true }).click();
   await expect(

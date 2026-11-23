@@ -73,7 +73,10 @@ export function FolderLinkCardView({
   const underField = failure?.place === "field" || Boolean(inUse);
   return (
     <section className="panel folder-link-card" aria-labelledby={titleId}>
-      <h2 id={titleId}>Link Google Drive</h2>
+      {/* The tab above names the card; the heading stays for screen readers. */}
+      <h2 id={titleId} className="sr-only">
+        Link Google Drive
+      </h2>
       {linked ? (
         <div className="folder-link-linked">
           <GoogleDriveLogo size={24} aria-hidden="true" />

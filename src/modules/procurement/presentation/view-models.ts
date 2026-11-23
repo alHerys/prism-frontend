@@ -28,7 +28,6 @@ export interface ProcurementListModel {
 
 export interface ProcurementForm {
   name: string;
-  number: string;
   functionName: string;
   goods: boolean;
   services: boolean;

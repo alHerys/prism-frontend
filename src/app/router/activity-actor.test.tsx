@@ -25,7 +25,6 @@ const createProcurement = (prism: Prism, name: string) =>
   act(() =>
     prism.runtime.procurement.gateway.createProcurement({
       name,
-      number: `P-${name}`,
       functionName: "Asset Operation Kalimantan",
       category: "Jasa",
     }),

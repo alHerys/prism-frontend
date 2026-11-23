@@ -141,6 +141,8 @@ function detail(
         break;
       case "note":
         style(row);
+        // A Keterangan starts with "-" in the column next to No., like the Pertamina workbooks.
+        sheet.getCell(`${C.bab}${row}`).value = "-";
         sheet.getCell(`${C.item}${row}`).value = line.description;
         sheet.getCell(`${C.item}${row}`).font = font({ italic: true });
         break;

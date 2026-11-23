@@ -14,7 +14,6 @@ const PDF = new TextEncoder().encode("%PDF-1.7 synthetic");
 
 const draft = {
   name: "Pengecatan Tangki",
-  number: "PRC-1",
   functionName: "Asset Operation Kalimantan",
   category: "Jasa",
 } as const;
@@ -114,13 +113,13 @@ function fakeBackend() {
     if (path === "/api/procurements" && init.method === "POST") {
       const body = JSON.parse(String(init.body)) as {
         name: string;
-        number: string;
         function_name: string;
         category: string;
       };
       const created = {
         id: `proc-${++sequence}`,
         ...body,
+        number: `PRC-2026-${String(sequence).padStart(3, "0")}`,
         revision: 1,
         created_at: at(),
         vendors: [],

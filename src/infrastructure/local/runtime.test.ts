@@ -12,7 +12,6 @@ it("keeps unrelated projections stable and exposes a complete view before notify
   const stop = runtime.procurement.queries.subscribe(listener);
   await runtime.procurement.gateway.createProcurement({
     name: "Test",
-    number: "T-1",
     functionName: "Asset Operation Kalimantan",
     category: "Jasa",
   });

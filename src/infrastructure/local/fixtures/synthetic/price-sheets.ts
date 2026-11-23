@@ -195,6 +195,9 @@ function readingOf(file: PriceFile): SpreadsheetSheet {
             column: C.item,
             kind: "NOTE",
           }),
+          bullet: { value: "-" as const, cell: `${C.bab}${row}` },
+          // The "-" cell is styled like the line, so the reading carries its appearance.
+          ...(look(undefined, false) ? { numberAppearance: look(undefined, false) } : {}),
           ...printed(row),
         });
         break;

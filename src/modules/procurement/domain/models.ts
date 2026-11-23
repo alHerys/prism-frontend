@@ -38,9 +38,9 @@ export function procurementCategory(choice: {
   return undefined;
 }
 
+/** What the Evaluator types; the number is made when the Pengadaan is saved. */
 export interface NewProcurement {
   name: string;
-  number: string;
   functionName: string;
   category: ProcurementCategory | undefined;
 }

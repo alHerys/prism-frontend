@@ -102,7 +102,6 @@ it("preserves uploaded snapshot field order and historical document field omissi
   );
   const procurement = await application.procurement.commands.createProcurement({
     name: "Test",
-    number: "T-1",
     functionName: "Asset Operation Kalimantan",
     category: "Jasa",
   });

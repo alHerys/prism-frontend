@@ -361,7 +361,6 @@ test("procurement search and sorting reflect created records", async ({ page }) 
   for (let index = 1; index <= 4; index++) {
     await click(page, "Tambah pengadaan");
     await page.getByLabel("Nama pengadaan", { exact: true }).fill(`Pengadaan acceptance ${index}`);
-    await page.getByLabel("Nomor pengadaan", { exact: true }).fill(`ACCEPTANCE-${index}`);
     await fillProcurementKind(page);
     await click(page, "Buat pengadaan");
     await page.getByRole("link", { name: "Semua pengadaan", exact: true }).click();
@@ -483,7 +482,6 @@ test("each Aktivitas shows the Akun that did it, and another Akun records anothe
     await page.getByRole("link", { name: "Semua pengadaan", exact: true }).click();
     await click(page, "Tambah pengadaan");
     await page.getByLabel("Nama pengadaan", { exact: true }).fill(name);
-    await page.getByLabel("Nomor pengadaan", { exact: true }).fill(name.toUpperCase());
     await fillProcurementKind(page);
     await click(page, "Buat pengadaan");
     await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();

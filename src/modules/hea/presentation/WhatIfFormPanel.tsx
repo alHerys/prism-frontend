@@ -455,6 +455,7 @@ export function WhatIfFormPanel({
       {vendor.form.withoutComponents && (
         <span className="what-if-status what-if-flag">Tanpa Komponen Biaya</span>
       )}
+      {children}
       <div ref={marker} className="what-if-dock-marker" aria-hidden="true" />
       <div ref={dock} className={`what-if-dock${stuck ? " is-stuck" : ""}`}>
         <WhatIfEditPanel
@@ -489,7 +490,6 @@ export function WhatIfFormPanel({
           preference={workspace.preferences.services}
         />
       </div>
-      {children}
     </aside>
   );
 }

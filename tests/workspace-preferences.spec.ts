@@ -122,7 +122,6 @@ test("notification controls affect actual creation while safety errors remain vi
   await ready(page, "/pengadaan");
   await page.getByRole("button", { name: "Tambah pengadaan", exact: true }).click();
   await page.getByLabel("Nama pengadaan", { exact: true }).fill("Uji preferensi notifikasi");
-  await page.getByLabel("Nomor pengadaan", { exact: true }).fill("PREF-001");
   await fillProcurementKind(page);
   await page.getByRole("button", { name: "Buat pengadaan", exact: true }).click();
   await expect(

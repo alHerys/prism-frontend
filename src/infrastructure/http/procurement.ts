@@ -95,7 +95,7 @@ const items =
 
 /** The page's own words for what the server refused; other refusals keep the server's. */
 const MESSAGES: Record<string, [code: string, message: string]> = {
-  DUPLICATE_NUMBER: ["DUPLICATE", "Nomor pengadaan sudah digunakan."],
+  DUPLICATE_NUMBER: ["DUPLICATE", "Nomor pengadaan belum terbentuk. Coba lagi."],
   DUPLICATE_VENDOR: ["DUPLICATE", "Vendor sudah terdaftar."],
   FUNGSI_UNKNOWN: ["REQUIRED", "Pilih Fungsi."],
   CATEGORY_REQUIRED: ["REQUIRED", "Pilih Barang, Jasa, atau keduanya."],
@@ -104,7 +104,6 @@ const MESSAGES: Record<string, [code: string, message: string]> = {
 };
 const FIELD_LABELS: Record<string, string> = {
   name: "Nama pengadaan",
-  number: "Nomor pengadaan",
 };
 
 function explained(error: unknown, vendor = false): unknown {
@@ -134,16 +133,12 @@ export function createServerProcurementGateway(
   };
   return {
     async createProcurement(input) {
-      const valid = validateProcurement(
-        input,
-        store.state.procurements.map((p) => p.number),
-      );
+      const valid = validateProcurement(input);
       const created = await client
         .request("/procurements", {
           method: "POST",
           body: {
             name: valid.name,
-            number: valid.number,
             function_name: valid.functionName,
             category: valid.category,
           },

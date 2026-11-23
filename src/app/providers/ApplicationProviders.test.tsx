@@ -22,7 +22,6 @@ function SessionScreen() {
         onClick={() =>
           void service.createProcurement({
             name: "Baru",
-            number: "P-1",
             functionName: "Asset Operation Kalimantan",
             category: "Jasa",
           })
