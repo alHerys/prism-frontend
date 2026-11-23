@@ -12,7 +12,7 @@ it("preserves all seeded values, IDs, event order and prepared snapshots", () =>
       createTestSession(true, true).getState(),
     ];
     expect(createHash("sha256").update(JSON.stringify(states)).digest("hex")).toBe(
-      "58246faac4e39ecc547ad756ad6dea93274eaa63baec4fac132b7a3e06fd7ae5",
+      "791f714b48fe1bc154969722a0d8e88d8ed38cfa92503cc1bc3b2a3ebdafa2ff",
     );
   } finally {
     vi.useRealTimers();

@@ -42,7 +42,7 @@ test("read-only spreadsheet keeps hierarchy, blank values, combined total and he
   await expect(cell(page, 13, "description")).toHaveAttribute("colspan", "2");
   await expect(cell(page, 14, "description")).toHaveAttribute("colspan", "1");
   const marker = page.locator('[data-source-row="14"] .oe-marker');
-  await expect(marker).toHaveText("");
+  await expect(marker).toHaveText("-");
   await expect(marker).toHaveAttribute("aria-readonly", "true");
   expect((await marker.boundingBox())!.width).toBeCloseTo(64, 0);
   await expect(cell(page, 38, "description")).toHaveCSS("text-align", "center");
@@ -196,8 +196,8 @@ test("actual upload chooses between detail sheets before replacement and confirm
   const detail = (await zip.file("xl/worksheets/sheet2.xml")!.async("string"))
     .replace(/<c r="G22"([^>]*)><v>37826300<\/v>/, '<c r="G22"$1><v>300000</v>')
     .replace(/(<c r="I22"[^>]*><f>[^<]*<\/f>)<v>37826300<\/v>/, "$1<v>300000</v>")
-    .replace(/<c r="B14"[^>]*\/>/, inline("B14", "1.2.1"))
-    .replace(/<c r="B30"[^>]*\/>/, inline("B30", longCode));
+    .replace(/<c r="B14"[^>]*?(?:\/>|>.*?<\/c>)/, inline("B14", "1.2.1"))
+    .replace(/<c r="B30"[^>]*?(?:\/>|>.*?<\/c>)/, inline("B30", longCode));
   zip.file("xl/worksheets/sheet3.xml", detail);
   await upload.setInputFiles({
     name: "OE Pilihan.xlsx",

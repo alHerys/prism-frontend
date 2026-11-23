@@ -41,7 +41,7 @@ test("readonly offer uses source styling, merged headers, child markers and head
   await expect(cell(page, 38, "description")).toHaveCSS("background-color", "rgb(255, 255, 0)");
   await expect(cell(page, 263, "material")).toHaveCSS("background-color", "rgb(255, 255, 0)");
   await expect(cell(page, 10, "description")).toHaveCSS("background-color", "rgb(217, 217, 217)");
-  await expect(page.locator('[data-source-row="14"] .oe-marker')).toHaveText("");
+  await expect(page.locator('[data-source-row="14"] .oe-marker')).toHaveText("-");
   await expect(page.locator('[data-source-row="12"] .oe-no')).toHaveText("1.1.1");
   await expect(page.locator('[data-source-row="264"]')).toHaveClass(/oe-row-empty/);
   await expect(page.locator(".oe-spreadsheet tbody tr")).toHaveCount(264);

@@ -64,7 +64,7 @@ it("merges description headers and main rows, separates readonly bullets and cen
   expect(cell("description", 32)).toHaveAttribute("colspan", "2");
   expect(cell("description", 33)).toHaveAttribute("colspan", "1");
   const marker = cell("description", 33).parentElement!.querySelector(".oe-marker");
-  expect(marker).toBeEmptyDOMElement();
+  expect(marker).toHaveTextContent("-");
   expect(marker).toHaveAttribute("aria-readonly", "true");
   expect(cell("description", 23)).toHaveAttribute("colspan", "2");
   expect(cell("description", 23)).toHaveStyle({ textAlign: "center" });

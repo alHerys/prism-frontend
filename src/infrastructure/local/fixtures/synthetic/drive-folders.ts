@@ -41,8 +41,8 @@ export interface SampleFailure {
 
 /** Byte sizes of the synthetic files in `public/files/`; a test keeps them in step. */
 export const SYNTHETIC_FILE_SIZES: Record<string, number> = {
-  "OE-Penggantian-Pipa-Penyalur.xlsx": 27025,
-  "OE-Perbaikan-Dermaga.xlsx": 14161,
+  "OE-Penggantian-Pipa-Penyalur.xlsx": 27080,
+  "OE-Perbaikan-Dermaga.xlsx": 14182,
   "Form-A5-Tanjung-Arus-Pipindo.pdf": 8410,
   "Form-A5-Selat-Baruna-Konstruksi.pdf": 8490,
   "Form-A5-Lintang-Pesisir-Mekanikal.pdf": 8253,
@@ -50,12 +50,12 @@ export const SYNTHETIC_FILE_SIZES: Record<string, number> = {
   "Form-A5-Karang-Bahari-Wiratama.pdf": 8403,
   "Form-A5-Lumut-Samudra-Catindo.pdf": 8454,
   "Form-A5-Sungai-Lebar-Rekatama.pdf": 8273,
-  "Penawaran-Tanjung-Arus-Pipindo.xlsx": 26694,
-  "Penawaran-Selat-Baruna-Konstruksi.xlsx": 26744,
-  "Penawaran-Lintang-Pesisir-Mekanikal.xlsx": 26665,
-  "Penawaran-Bumi-Kenanga-Rekayasa.xlsx": 26727,
-  "Penawaran-Karang-Bahari-Wiratama.xlsx": 14133,
-  "Penawaran-Lumut-Samudra-Catindo.xlsx": 14133,
+  "Penawaran-Tanjung-Arus-Pipindo.xlsx": 26751,
+  "Penawaran-Selat-Baruna-Konstruksi.xlsx": 26797,
+  "Penawaran-Lintang-Pesisir-Mekanikal.xlsx": 26721,
+  "Penawaran-Bumi-Kenanga-Rekayasa.xlsx": 26779,
+  "Penawaran-Karang-Bahari-Wiratama.xlsx": 14156,
+  "Penawaran-Lumut-Samudra-Catindo.xlsx": 14155,
 };
 
 const vendors = SYNTHETIC_PROCUREMENTS.flatMap((procurement) => procurement.vendors);

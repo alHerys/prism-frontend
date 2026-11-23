@@ -124,7 +124,7 @@ describe("local Drive folder adapter", () => {
       id: expect.stringMatching(/\S/),
       name: "OE-Penggantian-Pipa-Penyalur.xlsx",
       format: "XLSX",
-      byteSize: 27025,
+      byteSize: 27080,
       version: expect.stringMatching(/\S/),
       role: "OE",
       vendorName: null,
