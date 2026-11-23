@@ -214,7 +214,7 @@ it("asks over a second level page and keeps what was typed there", async () => {
     functionName: "Asset Operation Kalimantan",
     category: "Jasa",
   });
-  const { end, path, user } = openPrism(`/pengadaan/${procurement.id}`, { runtime });
+  const { end, path, user } = openPrism(`/pengadaan/${procurement.id}?sumber=drive`, { runtime });
   const link = await screen.findByRole("textbox", { name: "Link Google Drive" }, slowLoad);
   await user.type(link, "https://drive.google.com/drive/folders/belum-disimpan");
 
@@ -226,7 +226,7 @@ it("asks over a second level page and keeps what was typed there", async () => {
   expect(screen.getByRole("textbox", { name: "Link Google Drive" })).toHaveValue(
     "https://drive.google.com/drive/folders/belum-disimpan",
   );
-  expect(path()).toBe(`/pengadaan/${procurement.id}`);
+  expect(path()).toBe(`/pengadaan/${procurement.id}?sumber=drive`);
 });
 
 it("takes an Akun deactivated while working to Masuk with the inactive message", async () => {

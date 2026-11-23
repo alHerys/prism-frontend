@@ -102,6 +102,7 @@ test("asks over a second level page, then Keluar goes to Masuk", async ({ page }
   await page.getByLabel("Nomor pengadaan", { exact: true }).fill("SESI-TEST");
   await fillProcurementKind(page);
   await page.getByRole("button", { name: "Buat pengadaan", exact: true }).click();
+  await page.getByRole("tab", { name: "Link Google Drive", exact: true }).click();
   const link = page.getByRole("textbox", { name: "Link Google Drive", exact: true });
   await link.fill("https://drive.google.com/drive/folders/belum-diperiksa");
   const detail = page.url();

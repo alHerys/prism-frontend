@@ -45,9 +45,12 @@ async function newProcurement(page: Page) {
   if (await toastClose.count()) await toastClose.click();
   return new URL(page.url()).pathname;
 }
+const openDriveTab = (page: Page) =>
+  page.getByRole("tab", { name: "Link Google Drive", exact: true }).click();
 const linkCard = (page: Page) =>
   page.getByRole("region", { name: "Link Google Drive", exact: true });
 async function checkFolder(card: Locator, link: string) {
+  await openDriveTab(card.page());
   await card.getByLabel("Link Google Drive", { exact: true }).fill(link);
   await card.getByRole("button", { name: "Periksa folder", exact: true }).click();
 }
@@ -99,6 +102,7 @@ test("a Folder Pengadaan fills a new Pengadaan, then Periksa lagi takes only wha
   const status = card.getByRole("status");
 
   await test.step("paste the link and watch the check", async () => {
+    await openDriveTab(page);
     await expect(card.getByRole("button", { name: "Periksa folder", exact: true })).toBeDisabled();
     const progress = await watchProgress(card);
     await checkFolder(card, folder("contoh-periksa-lagi"));
@@ -112,7 +116,7 @@ test("a Folder Pengadaan fills a new Pengadaan, then Periksa lagi takes only wha
     ]);
   });
 
-  const preview = page.getByRole("dialog", { name: JETTY.name, exact: true });
+  const preview = page.getByRole("region", { name: JETTY.name, exact: true });
   await test.step("preview the folder", async () => {
     await expect(preview).toBeVisible();
     await expect(preview.getByText("3 berkas · 1 Vendor", { exact: true })).toBeVisible();
@@ -182,6 +186,7 @@ test("a Folder Pengadaan fills a new Pengadaan, then Periksa lagi takes only wha
     ).toBeVisible();
     await expect(card.getByRole("button", { name: "Periksa lagi", exact: true })).toBeEnabled();
     await expect(card.getByRole("button", { name: "Ganti link", exact: true })).toBeEnabled();
+    await page.getByRole("tab", { name: "Unggah manual", exact: true }).click();
     await expect(page.locator(".owner-estimate-document")).toContainText(JETTY.oe);
     const vendor = page.locator(".procurement-vendor-card");
     await expect(vendor).toHaveCount(1);
@@ -192,6 +197,7 @@ test("a Folder Pengadaan fills a new Pengadaan, then Periksa lagi takes only wha
     ).toBeVisible();
     await noHorizontalScroll(page);
     await page.screenshot({ path: info.outputPath("linked.png"), fullPage: true });
+    await openDriveTab(page);
   });
 
   await test.step("Periksa lagi shows only the new and changed files", async () => {
@@ -249,6 +255,7 @@ test("the card explains a wrong link, a folder that cannot be opened and a busy 
   page,
 }, info) => {
   await page.goto(`/pengadaan/${JETTY.id}?tab=ringkasan`);
+  await openDriveTab(page);
   const card = linkCard(page);
   const field = card.getByLabel("Link Google Drive", { exact: true });
   const alert = card.getByRole("alert");

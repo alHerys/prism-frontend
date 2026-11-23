@@ -1,38 +1,35 @@
-/* Preview of the checked folder, the width of "Pilih Dokumen". Only the body scrolls. */
-.modal.folder-preview-dialog {
+/* Summary of the checked folder on Detail Pengadaan. */
+.panel.folder-summary {
   display: flex;
   flex-direction: column;
-  width: 860px;
-  padding: 0;
-  overflow: hidden;
-}
-
-.modal.folder-preview-dialog > h2 {
+  gap: 16px;
   margin: 0;
-  padding: 20px 64px 0 24px;
-  font-size: var(--prism-text-title-size);
-  line-height: var(--prism-text-title-line);
-  font-weight: var(--prism-text-title-weight);
-  letter-spacing: var(--prism-text-title-tracking);
 }
 
-.folder-preview-title {
+.folder-summary-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  overflow-wrap: anywhere;
+  gap: 4px 10px;
 }
 
-.folder-preview-title svg {
+.folder-summary-head > svg {
   flex-shrink: 0;
   color: var(--prism-color-brand);
 }
 
-/* Jumlah berkas and Vendor under the title. */
-.modal.folder-preview-dialog > h2 + p {
-  margin: 4px 0 0;
-  padding: 0 24px 16px;
-  border-bottom: 1px solid var(--prism-color-line);
+.folder-summary-head h3 {
+  margin: 0;
+  font-size: var(--prism-text-panel-size);
+  line-height: var(--prism-text-panel-line);
+  font-weight: var(--prism-text-panel-weight);
+  overflow-wrap: anywhere;
+}
+
+.folder-summary-head p {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--prism-color-muted);
   font-variant-numeric: tabular-nums;
 }
 
@@ -40,7 +37,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: 16px 24px 0;
+  margin: 0;
   padding: 12px 16px;
   border: 1px solid var(--prism-color-error);
   border-radius: var(--prism-radius-card);
@@ -54,39 +51,9 @@
   font-weight: 600;
 }
 
-.folder-preview-close {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  width: 40px;
-  height: 40px;
-}
-
-.folder-preview-body {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: 24px;
-  min-height: 0;
-  padding: 20px 24px;
-  overflow-y: auto;
-  color: var(--prism-color-ink);
-  font-size: var(--prism-text-body-size);
-  line-height: var(--prism-text-body-line);
-}
-
-.folder-preview-dialog .folder-preview-empty {
+.folder-summary .folder-preview-empty {
   margin: 0;
   color: var(--prism-color-muted);
-}
-
-.folder-preview-section h3 {
-  margin: 0 0 8px;
-  color: var(--prism-color-ink);
-  font-size: var(--prism-text-panel-size);
-  line-height: var(--prism-text-panel-line);
-  font-weight: var(--prism-text-panel-weight);
-  letter-spacing: var(--prism-text-panel-tracking);
 }
 
 .folder-preview-file {
@@ -121,99 +88,6 @@
 /* "Baru" or "Berubah" after "Periksa lagi". */
 .folder-preview-file .badge {
   flex-shrink: 0;
-}
-
-.folder-preview-oe {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  padding: 12px 16px;
-  border: 1px solid var(--prism-color-line);
-  border-radius: var(--prism-radius-card);
-}
-
-.folder-preview-oe-choice {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.folder-preview-oe-choice legend {
-  margin-bottom: 8px;
-  padding: 0;
-  color: var(--prism-color-pending);
-}
-
-.folder-preview-oe-choice .folder-preview-oe {
-  cursor: pointer;
-}
-
-.folder-preview-oe-choice .folder-preview-oe:hover,
-.folder-preview-oe-choice .folder-preview-oe:has(input:checked) {
-  border-color: var(--prism-color-brand);
-  background: var(--prism-color-selected);
-}
-
-.folder-preview-oe input {
-  flex-shrink: 0;
-  margin: 0;
-}
-
-.folder-preview-vendors {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-/* Looks like a Vendor card on Detail Pengadaan. */
-.folder-preview-vendor {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  min-width: 0;
-  padding: 16px 20px;
-  border: 1px solid var(--prism-color-line);
-  border-radius: var(--prism-radius-card);
-  background: var(--prism-color-surface);
-}
-
-.folder-preview-vendor > svg {
-  color: var(--prism-color-muted);
-}
-
-.folder-preview-vendor h4 {
-  max-width: 100%;
-  margin: 0;
-  color: var(--prism-color-ink);
-  font-size: var(--prism-text-body-size);
-  line-height: var(--prism-text-body-line);
-  font-weight: var(--prism-text-panel-weight);
-  overflow-wrap: anywhere;
-}
-
-.folder-preview-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.folder-preview-files {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  width: 100%;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--prism-text-caption-size);
-  line-height: var(--prism-text-caption-line);
-  letter-spacing: var(--prism-text-caption-tracking);
 }
 
 .folder-preview-unused h3 {
@@ -271,8 +145,6 @@
   align-items: center;
   justify-content: flex-end;
   gap: 12px;
-  padding: 16px 24px;
-  border-top: 1px solid var(--prism-color-line);
 }
 
 .folder-preview-missing {
@@ -284,34 +156,14 @@
 }
 
 @media (max-width: 639px) {
-  .modal.folder-preview-dialog > h2 {
-    padding: 16px 56px 0 16px;
-  }
-
-  .modal.folder-preview-dialog > h2 + p {
-    padding: 0 16px 12px;
-  }
-
-  .folder-preview-close {
-    top: 12px;
-    right: 12px;
-  }
-
-  .folder-preview-body {
-    padding: 16px;
-  }
-
-  .folder-preview-vendors,
   .folder-preview-unused li {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .folder-preview-unused li {
     gap: 4px;
   }
 
-  .folder-preview-footer {
-    padding: 12px 16px;
+  .folder-preview-matrix {
+    display: block;
+    overflow-x: auto;
   }
 }
 
@@ -319,4 +171,60 @@
   .folder-preview-unused button svg {
     transition: none;
   }
+}
+
+/* One row for the OE and one per Vendor; a column per kind of document. */
+.folder-preview-matrix {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--prism-color-line);
+  border-radius: var(--prism-radius-card);
+  background: var(--prism-color-surface);
+  color: var(--prism-color-ink);
+  font-size: var(--prism-text-body-size);
+  line-height: var(--prism-text-body-line);
+}
+
+.folder-preview-matrix th,
+.folder-preview-matrix td {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--prism-color-line);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.folder-preview-matrix thead th {
+  color: var(--prism-color-muted);
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
+  font-weight: var(--prism-text-panel-weight);
+}
+
+.folder-preview-matrix tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.folder-preview-matrix tbody th {
+  font-weight: var(--prism-text-panel-weight);
+  overflow-wrap: anywhere;
+}
+
+.folder-preview-matrix tbody th svg {
+  vertical-align: -3px;
+  color: var(--prism-color-muted);
+}
+
+.folder-preview-document {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+}
+
+.folder-preview-document-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }

@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { FolderFile, ReadyFolderCheck } from "../../domain/folder";
-import { FolderPreviewDialog } from "./FolderPreviewDialog";
+import { FolderSummary } from "./FolderSummary";
 
 afterEach(cleanup);
 
@@ -26,7 +26,7 @@ const check = (files: FolderFile[]): ReadyFolderCheck => ({
 });
 const open = (files: FolderFile[], documents = { oe: true, vendors: [] as never[] }) =>
   render(
-    <FolderPreviewDialog
+    <FolderSummary
       check={check(files)}
       recheck={{ alreadyTaken: 3, documents }}
       taking={false}
@@ -35,7 +35,7 @@ const open = (files: FolderFile[], documents = { oe: true, vendors: [] as never[
       onClose={vi.fn()}
     />,
   );
-const card = (name: string) => within(screen.getByRole("heading", { name }).closest("article")!);
+const card = (name: string) => within(screen.getByRole("rowheader", { name }).closest("tr")!);
 
 it("shows the new or changed files of Periksa lagi with what the Pengadaan already has", () => {
   open(
@@ -67,10 +67,11 @@ it("shows the new or changed files of Periksa lagi with what the Pengadaan alrea
   expect(screen.getByText("OE · sudah ada")).toBeInTheDocument();
   const karang = card("PT Karang Bahari Wiratama");
   expect(karang.getByText("Form A5 · sudah ada")).toBeInTheDocument();
-  expect(karang.getByText("Rincian Penawaran · sudah ada")).toBeInTheDocument();
+  expect(karang.getByText("Penawaran Karang.xlsx")).toBeInTheDocument();
+  expect(karang.getByText("Sudah ada")).toBeInTheDocument();
   expect(karang.getByText("Berubah")).toBeInTheDocument();
   const baru = card("CV Baru Contoh");
-  expect(baru.getByText("Form A5")).toBeInTheDocument();
+  expect(baru.getByText("Form A5 Baru.pdf")).toBeInTheDocument();
   expect(baru.getByText("Baru")).toBeInTheDocument();
   // The new Vendor still lacks its Rincian Penawaran, as in the first check.
   expect(baru.getByText("Rincian Penawaran")).toHaveTextContent("Rincian Penawaran, belum ada");

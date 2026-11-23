@@ -1,15 +1,12 @@
-/* "Link Google Drive" card on Detail Pengadaan, full width above OE and Identitas & vendor. */
-.panel.folder-link-card {
-  margin: 0;
+/* "Link Google Drive" tab on Detail Pengadaan: the link card, then the summary of the checked folder. */
+.folder-link-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
-.folder-link-card h2 {
-  margin: 0 0 12px;
-  color: var(--prism-color-ink);
-  font-size: var(--prism-text-panel-size);
-  line-height: var(--prism-text-panel-line);
-  font-weight: var(--prism-text-panel-weight);
-  letter-spacing: var(--prism-text-panel-tracking);
+.panel.folder-link-card {
+  margin: 0;
 }
 
 .folder-link-form {
@@ -180,23 +177,6 @@
   flex: 1;
   color: var(--prism-color-muted);
   font-variant-numeric: tabular-nums;
-}
-
-.folder-link-or {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  color: var(--prism-color-muted);
-  font-size: var(--prism-text-body-size);
-  line-height: var(--prism-text-body-line);
-}
-
-.folder-link-or::before,
-.folder-link-or::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: var(--prism-color-line);
 }
 
 @media (max-width: 639px) {

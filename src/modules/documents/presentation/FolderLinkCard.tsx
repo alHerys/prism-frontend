@@ -9,14 +9,14 @@ import {
   useFolderIntakeData,
 } from "./binding";
 import { FolderLinkCardView } from "./folder/FolderLinkCardView";
-import { FolderPreviewDialog } from "./folder/FolderPreviewDialog";
+import { FolderSummary } from "./folder/FolderSummary";
 import type { FolderCheckState } from "../domain/folder";
 import "./folder/folder-link.css";
 
 const reviewPath = (procurementId: string, batchId: string) =>
   `/pengadaan/${encodeURIComponent(procurementId)}/impor-drive/${encodeURIComponent(batchId)}`;
 
-/** "Link Google Drive" on Detail Pengadaan, then "atau" before the manual uploads. */
+/** "Link Google Drive" on Detail Pengadaan: the link field and, once checked, what the folder holds. */
 export function FolderLinkCard({ procurementId }: { procurementId: string }) {
   const commands = useFolderIntakeCommands();
   const navigate = useNavigate();
@@ -49,7 +49,7 @@ export function FolderLinkCard({ procurementId }: { procurementId: string }) {
     if (batchId && mounted.current) navigate(reviewPath(procurementId, batchId));
   }
   return (
-    <>
+    <div className="folder-link-stack">
       <FolderLinkCardView
         state={state}
         linked={
@@ -76,7 +76,7 @@ export function FolderLinkCard({ procurementId }: { procurementId: string }) {
         onDiscard={() => commands.discard(procurementId)}
       />
       {state.phase === "ready" && (
-        <FolderPreviewDialog
+        <FolderSummary
           key={state.check.checkId}
           check={state.check}
           recheck={
@@ -88,9 +88,6 @@ export function FolderLinkCard({ procurementId }: { procurementId: string }) {
           onClose={() => commands.discard(procurementId)}
         />
       )}
-      <div className="folder-link-or" role="separator">
-        <span>atau</span>
-      </div>
-    </>
+    </div>
   );
 }
