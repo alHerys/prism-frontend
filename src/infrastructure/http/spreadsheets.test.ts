@@ -94,7 +94,8 @@ function fakeBackend() {
     if (path === "/api/procurements" && method === "POST") {
       const created = {
         id: `proc-${++sequence}`,
-        ...(body as { name: string; number: string; function_name: string; category: string }),
+        ...(body as { name: string; function_name: string; category: string }),
+        number: `PRC-2026-${String(sequence).padStart(3, "0")}`,
         revision: 1,
         created_at: at(),
         vendors: [],

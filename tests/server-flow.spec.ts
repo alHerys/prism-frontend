@@ -66,7 +66,6 @@ test("the mandatory flow is kept on the server and seen by a second Akun", async
     await page.goto("/pengadaan");
     await button(page, "Tambah pengadaan").click();
     await page.getByLabel("Nama pengadaan", { exact: true }).fill(procurement.name);
-    await page.getByLabel("Nomor pengadaan", { exact: true }).fill(procurement.number);
     await fillProcurementKind(page);
     await button(page, "Buat pengadaan").click();
     await expect(page.getByRole("heading", { level: 1, name: procurement.name })).toBeVisible();
@@ -237,7 +236,6 @@ test("OE and Rincian Penawaran are kept on the server and seen by a second Akun"
     await page.goto("/pengadaan");
     await button(page, "Tambah pengadaan").click();
     await page.getByLabel("Nama pengadaan", { exact: true }).fill(procurement.name);
-    await page.getByLabel("Nomor pengadaan", { exact: true }).fill(procurement.number);
     await fillProcurementKind(page);
     await button(page, "Buat pengadaan").click();
     await expect(page.getByRole("heading", { level: 1, name: procurement.name })).toBeVisible();
@@ -389,7 +387,6 @@ test("a Folder Pengadaan is checked, taken and reviewed on the server, and kept 
     await page.goto("/pengadaan");
     await button(page, "Tambah pengadaan").click();
     await page.getByLabel("Nama pengadaan", { exact: true }).fill(procurement.name);
-    await page.getByLabel("Nomor pengadaan", { exact: true }).fill(procurement.number);
     await fillProcurementKind(page);
     await button(page, "Buat pengadaan").click();
     await expect(page.getByRole("heading", { level: 1, name: procurement.name })).toBeVisible();

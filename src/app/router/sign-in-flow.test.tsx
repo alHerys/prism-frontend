@@ -191,7 +191,6 @@ it("signs out to Masuk, keeps the team's data, and the back button opens no work
   const runtime = createLocalRuntime(false);
   await runtime.procurement.gateway.createProcurement({
     name: "Pengadaan Bersama Tim",
-    number: "P-TIM-1",
     functionName: "Asset Operation Kalimantan",
     category: "Jasa",
   });

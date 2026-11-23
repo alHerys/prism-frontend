@@ -26,7 +26,6 @@ describe("synthetic OE and Penawaran uploaded again", () => {
       // A Pengadaan of its own, so an OE never replaces another.
       const procurement = await session.createProcurement({
         name: `Unggah ulang ${fixtureId}`,
-        number: `UNGGAH-${fixtureId}`,
         functionName: "Asset Operation Kalimantan",
         category: "Jasa",
       });

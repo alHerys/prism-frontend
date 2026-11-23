@@ -181,9 +181,7 @@ describe("Daftar pengadaan", () => {
     fireEvent.change(within(dialog).getByLabelText("Nama pengadaan"), {
       target: { value: "Pengadaan uji" },
     });
-    fireEvent.change(within(dialog).getByLabelText("Nomor pengadaan"), {
-      target: { value: "UJI-001" },
-    });
+    expect(within(dialog).queryByLabelText("Nomor pengadaan")).not.toBeInTheDocument();
     const submit = within(dialog).getByRole("button", { name: "Buat pengadaan" });
     await act(async () => {
       fireEvent.click(submit);
@@ -207,6 +205,8 @@ describe("Daftar pengadaan", () => {
     });
     const created = state().procurements.find((p) => p.name === "Pengadaan uji")!;
     expect(created).toMatchObject({ functionName: "IT Kalimantan", category: "Barang/Jasa" });
+    // The number is made when the Pengadaan is saved, never typed.
+    expect(created.number).toMatch(/^PRC-\d{4}-\d{3,}$/);
     expect(location()).toBe(`/pengadaan/${created.id}`);
   });
 });

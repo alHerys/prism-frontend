@@ -11,7 +11,6 @@ import { useArrowSelection } from "./useArrowSelection";
 
 const emptyForm: ProcurementForm = {
   name: "",
-  number: "",
   functionName: "",
   goods: false,
   services: false,

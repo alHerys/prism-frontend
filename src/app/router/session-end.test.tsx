@@ -210,7 +210,6 @@ it("asks over a second level page and keeps what was typed there", async () => {
   const runtime = createLocalRuntime(false);
   const procurement = await runtime.procurement.gateway.createProcurement({
     name: "Pengadaan Sesi",
-    number: "P-SESI-1",
     functionName: "Asset Operation Kalimantan",
     category: "Jasa",
   });

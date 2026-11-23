@@ -84,7 +84,6 @@ test("workflow lengkap: unggah PDF/Excel, koreksi, HEA, Harga Timpang, snapshot 
   await page.goto("/pengadaan");
   await button(page, "Tambah pengadaan").click();
   await page.getByLabel("Nama pengadaan", { exact: true }).fill("Perbaikan Dermaga Uji Regresi");
-  await page.getByLabel("Nomor pengadaan", { exact: true }).fill("REG-2026-001");
   await fillProcurementKind(page);
   await button(page, "Buat pengadaan").click();
   // One page: OE and vendors on top, the evaluation below and locked until a Form A5 counts.

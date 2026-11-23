@@ -1,19 +1,22 @@
 import type { NewProcurement, Procurement } from "../../../modules/procurement/domain/models";
 import type { LocalStore } from "../state/store";
 import { copy } from "../../../shared/kernel/validation";
+import { nextProcurementNumber } from "../../../modules/procurement/domain/numbering";
 import {
   validateProcurement,
   validateVendor,
 } from "../../../modules/procurement/domain/validation";
 export async function createProcurement(store: LocalStore, input: NewProcurement) {
-  const valid = validateProcurement(
-    input,
-    store.state.procurements.map((p) => p.number),
-  );
+  const valid = validateProcurement(input);
+  const now = new Date();
   const p: Procurement = {
     ...valid,
+    number: nextProcurementNumber(
+      store.state.procurements.map((existing) => existing.number),
+      now,
+    ),
     id: store.id("proc"),
-    createdAt: new Date().toISOString(),
+    createdAt: now.toISOString(),
     preferenceRevision: 0,
     preferenceConfirmed: false,
   };

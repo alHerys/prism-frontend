@@ -25,7 +25,6 @@ it("atomically publishes vendor plus confirmed document with original candidate/
   const runtime = createLocalRuntime(false);
   const p = await runtime.procurement.gateway.createProcurement({
     name: "P",
-    number: "N",
     functionName: "IT Kalimantan",
     category: "Jasa",
   });
@@ -84,7 +83,6 @@ it("recalculates HEA when a published Form A5 joins a Pengadaan with confirmed P
   const runtime = createLocalRuntime(false);
   const p = await runtime.procurement.gateway.createProcurement({
     name: "P",
-    number: "N",
     functionName: "IT Kalimantan",
     category: "Jasa",
   });

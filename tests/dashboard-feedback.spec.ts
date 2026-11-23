@@ -91,7 +91,6 @@ test("adding a real procurement increments the workspace count and preserves dri
     .getByRole("link", { name: /Tambah pengadaan/ })
     .click();
   await page.getByLabel("Nama pengadaan", { exact: true }).fill("Pengadaan statistik nyata");
-  await page.getByLabel("Nomor pengadaan", { exact: true }).fill("STAT-2026-001");
   await fillProcurementKind(page);
   await page.getByRole("button", { name: "Buat pengadaan", exact: true }).click();
   await expect(

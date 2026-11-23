@@ -29,7 +29,6 @@ it("notifies only its subscribers, keeps stable views between mutations and stop
   expect(service.getState()).toBe(before);
   await service.createProcurement({
     name: "Synthetic",
-    number: "TEST-1",
     functionName: "Asset Operation Kalimantan",
     category: "Jasa",
   });
