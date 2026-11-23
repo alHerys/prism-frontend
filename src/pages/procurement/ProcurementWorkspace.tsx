@@ -52,33 +52,32 @@ export function ProcurementWorkspace({
       source={source}
       onSource={chooseSource}
       drive={<FolderLinkCard procurementId={procurement.id} />}
-      manual={
-        <div className="procurement-summary-layout">
-          {selectedVendor && (
-            <VendorDocumentDialog
-              key={selectedVendor.id}
-              vendor={selectedVendor}
+    >
+      <div className="procurement-summary-layout">
+        {selectedVendor && (
+          <VendorDocumentDialog
+            key={selectedVendor.id}
+            vendor={selectedVendor}
+            documents={documents}
+            onClose={closeDocuments}
+          />
+        )}
+        <UploadPanel procurementId={procurement.id} scope="procurement" />
+        <A5DropArea procurementId={procurement.id} onManualAdd={onAddVendor}>
+          {(addButton, emptyUpload) => (
+            <VendorCollection
+              vendors={vendors}
               documents={documents}
-              onClose={closeDocuments}
+              heading={{
+                title: "Identitas & vendor",
+                description: "Tambahkan vendor dan periksa dokumennya sebelum evaluasi.",
+              }}
+              actions={addButton}
+              empty={emptyUpload}
             />
           )}
-          <UploadPanel procurementId={procurement.id} scope="procurement" />
-          <A5DropArea procurementId={procurement.id} onManualAdd={onAddVendor}>
-            {(addButton, emptyUpload) => (
-              <VendorCollection
-                vendors={vendors}
-                documents={documents}
-                heading={{
-                  title: "Identitas & vendor",
-                  description: "Tambahkan vendor dan periksa dokumennya sebelum evaluasi.",
-                }}
-                actions={addButton}
-                empty={emptyUpload}
-              />
-            )}
-          </A5DropArea>
-        </div>
-      }
-    />
+        </A5DropArea>
+      </div>
+    </ProcurementSources>
   );
 }

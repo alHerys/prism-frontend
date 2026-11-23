@@ -11,19 +11,22 @@ const tabs: { source: DocumentSource; label: string; Icon: typeof GoogleDriveLog
 ];
 
 /**
- * The two ways to fill a Pengadaan, as tabs. Both panels stay mounted so a checked folder and the
- * unsaved state of the uploads survive switching; the other one is only hidden.
+ * The two ways to fill a Pengadaan, as tabs. The tabs only choose how files come in; the documents
+ * (`children`) stay visible below them whatever their source. The Drive panel stays mounted so a
+ * checked folder survives switching; it is only hidden.
  */
 export function ProcurementSources({
   source,
   onSource,
   drive,
   manual,
+  children,
 }: {
   source: DocumentSource;
   onSource: (source: DocumentSource) => void;
   drive: ReactNode;
-  manual: ReactNode;
+  manual?: ReactNode;
+  children?: ReactNode;
 }) {
   const id = useId();
   return (
@@ -36,7 +39,7 @@ export function ProcurementSources({
             role="tab"
             id={`${id}-${key}-tab`}
             aria-selected={source === key}
-            aria-controls={`${id}-${key}`}
+            aria-controls={(key === "drive" ? drive : manual) ? `${id}-${key}` : undefined}
             tabIndex={source === key ? 0 : -1}
             onClick={() => onSource(key)}
             onKeyDown={(event) => {
@@ -52,18 +55,22 @@ export function ProcurementSources({
           </button>
         ))}
       </div>
-      {tabs.map(({ source: key }) => (
-        <div
-          key={key}
-          role="tabpanel"
-          id={`${id}-${key}`}
-          aria-labelledby={`${id}-${key}-tab`}
-          className="procurement-source-panel"
-          hidden={source !== key}
-        >
-          {key === "drive" ? drive : manual}
-        </div>
-      ))}
+      {tabs.map(({ source: key }) => {
+        const content = key === "drive" ? drive : manual;
+        return content ? (
+          <div
+            key={key}
+            role="tabpanel"
+            id={`${id}-${key}`}
+            aria-labelledby={`${id}-${key}-tab`}
+            className="procurement-source-panel"
+            hidden={source !== key}
+          >
+            {content}
+          </div>
+        ) : null;
+      })}
+      {children}
     </div>
   );
 }
