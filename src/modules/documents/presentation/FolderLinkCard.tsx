@@ -86,6 +86,11 @@ export function FolderLinkCard({ procurementId }: { procurementId: string }) {
           takeFailed={Boolean(state.takeFailed)}
           onTake={(oeFileId) => void take(oeFileId)}
           onClose={() => commands.discard(procurementId)}
+          onRetry={() =>
+            void (state.sinceTakeId
+              ? commands.recheck(procurementId)
+              : commands.check(procurementId))
+          }
         />
       )}
     </div>

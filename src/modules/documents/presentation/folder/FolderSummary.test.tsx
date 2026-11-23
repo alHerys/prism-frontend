@@ -24,7 +24,11 @@ const check = (files: FolderFile[]): ReadyFolderCheck => ({
   usedBy: [],
   files,
 });
-const open = (files: FolderFile[], documents = { oe: true, vendors: [] as never[] }) =>
+const open = (
+  files: FolderFile[],
+  documents = { oe: true, vendors: [] as never[] },
+  onRetry = vi.fn(),
+) =>
   render(
     <FolderSummary
       check={check(files)}
@@ -33,6 +37,7 @@ const open = (files: FolderFile[], documents = { oe: true, vendors: [] as never[
       takeFailed={false}
       onTake={vi.fn()}
       onClose={vi.fn()}
+      onRetry={onRetry}
     />,
   );
 const card = (name: string) => within(screen.getByRole("rowheader", { name }).closest("tr")!);
@@ -94,4 +99,30 @@ it("says when nothing is new or changed", () => {
   expect(screen.queryByText(/Tidak ada OE, Form A5/)).not.toBeInTheDocument();
   expect(screen.queryByRole("heading", { name: "Owner Estimate (OE)" })).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Ambil 0 berkas" })).toBeDisabled();
+});
+
+it("shows the OE above a table that holds only the Vendors", () => {
+  open(
+    [
+      file({ id: "oe", name: "OE.xlsx", role: "OE" }),
+      file({ id: "a5", name: "Form A5.pdf", role: "FORM_A5", vendorName: "CV Baru" }),
+    ],
+    { oe: false, vendors: [] },
+  );
+  const table = within(screen.getByRole("table", { name: "Vendor" }));
+  expect(table.getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
+    "Vendor",
+    "Form A5",
+    "Rincian Penawaran",
+  ]);
+  expect(table.queryByText("OE.xlsx")).not.toBeInTheDocument();
+  expect(table.queryByText("Owner Estimate (OE)")).not.toBeInTheDocument();
+  expect(screen.getByText("OE.xlsx")).toBeInTheDocument();
+});
+
+it("reads the folder again with Ulangi", () => {
+  const onRetry = vi.fn();
+  open([file({ id: "oe", name: "OE.xlsx", role: "OE" })], undefined, onRetry);
+  screen.getByRole("button", { name: "Ulangi" }).click();
+  expect(onRetry).toHaveBeenCalledOnce();
 });

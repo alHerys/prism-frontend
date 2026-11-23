@@ -120,3 +120,23 @@ it("scrolls to the evaluation when a link asks for it, and not otherwise", async
   setup("/pengadaan/proc-pipa-penyalur?tab=harga");
   await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1));
 });
+
+it("shows no empty OE and Vendor cards on the Drive tab until the Pengadaan has a document", async () => {
+  const { router } = setup("/pengadaan/proc-tank?sumber=drive");
+  expect(await screen.findByRole("tab", { name: "Link Google Drive" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  expect(screen.queryByRole("heading", { name: /Owner Estimate/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Identitas & vendor" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("tab", { name: "Unggah manual" }));
+  await waitFor(() => expect(router.state.location.search).toBe("?sumber=manual"));
+  expect(screen.getByRole("heading", { name: /Owner Estimate/ })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Identitas & vendor" })).toBeInTheDocument();
+});
+
+it("keeps the documents below the Drive tab once the Pengadaan has them", async () => {
+  setup("/pengadaan/proc-pipa-penyalur?sumber=drive");
+  expect(await screen.findByRole("heading", { name: "Owner Estimate (OE)" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Identitas & vendor" })).toBeInTheDocument();
+});

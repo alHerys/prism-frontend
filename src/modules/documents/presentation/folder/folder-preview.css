@@ -173,7 +173,7 @@
   }
 }
 
-/* One row for the OE and one per Vendor; a column per kind of document. */
+/* A row per Vendor; a column per kind of document. */
 .folder-preview-matrix {
   width: 100%;
   border-collapse: separate;
@@ -227,4 +227,21 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+/* The OE of the folder, on its own line above the Vendor table. */
+.folder-preview-oe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 10px 16px;
+  border: 1px solid var(--prism-color-line);
+  border-radius: var(--prism-radius-card);
+  background: var(--prism-color-surface);
+}
+
+.folder-preview-oe-label {
+  min-width: 180px;
+  font-weight: var(--prism-text-panel-weight);
 }

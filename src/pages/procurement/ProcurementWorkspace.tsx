@@ -42,6 +42,10 @@ export function ProcurementWorkspace({
   const chosen = params.get("sumber");
   const source: DocumentSource =
     chosen === "drive" || chosen === "manual" ? chosen : hasFolder ? "drive" : "manual";
+  // An empty Pengadaan on Drive shows only the link; once it has an OE or a Vendor, its documents
+  // stay below the tabs whatever their source.
+  const empty = vendors.length === 0 && !documents.some((document) => document.kind === "OE");
+  const showsDocuments = source === "manual" || !empty;
   const chooseSource = (next: DocumentSource) => {
     const copy = new URLSearchParams(params);
     copy.set("sumber", next);
@@ -53,31 +57,33 @@ export function ProcurementWorkspace({
       onSource={chooseSource}
       drive={<FolderLinkCard procurementId={procurement.id} />}
     >
-      <div className="procurement-summary-layout">
-        {selectedVendor && (
-          <VendorDocumentDialog
-            key={selectedVendor.id}
-            vendor={selectedVendor}
-            documents={documents}
-            onClose={closeDocuments}
-          />
-        )}
-        <UploadPanel procurementId={procurement.id} scope="procurement" />
-        <A5DropArea procurementId={procurement.id} onManualAdd={onAddVendor}>
-          {(addButton, emptyUpload) => (
-            <VendorCollection
-              vendors={vendors}
+      {showsDocuments && (
+        <div className="procurement-summary-layout">
+          {selectedVendor && (
+            <VendorDocumentDialog
+              key={selectedVendor.id}
+              vendor={selectedVendor}
               documents={documents}
-              heading={{
-                title: "Identitas & vendor",
-                description: "Tambahkan vendor dan periksa dokumennya sebelum evaluasi.",
-              }}
-              actions={addButton}
-              empty={emptyUpload}
+              onClose={closeDocuments}
             />
           )}
-        </A5DropArea>
-      </div>
+          <UploadPanel procurementId={procurement.id} scope="procurement" />
+          <A5DropArea procurementId={procurement.id} onManualAdd={onAddVendor}>
+            {(addButton, emptyUpload) => (
+              <VendorCollection
+                vendors={vendors}
+                documents={documents}
+                heading={{
+                  title: "Identitas & vendor",
+                  description: "Tambahkan vendor dan periksa dokumennya sebelum evaluasi.",
+                }}
+                actions={addButton}
+                empty={emptyUpload}
+              />
+            )}
+          </A5DropArea>
+        </div>
+      )}
     </ProcurementSources>
   );
 }

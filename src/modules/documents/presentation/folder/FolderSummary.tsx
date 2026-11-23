@@ -55,9 +55,10 @@ function VendorRow({ vendor }: { vendor: FolderPreviewVendor }) {
 }
 
 /**
- * The checked folder on Detail Pengadaan, arranged like a Pengadaan that has its documents: the OE,
- * then a row per Vendor with its Form A5 and Rincian Penawaran. "Batal" drops the check; neither it
- * nor "Ambil" works while the files are taken. After "Periksa lagi" it holds only the files new or
+ * The checked folder on Detail Pengadaan, arranged like a Pengadaan that has its documents: the OE
+ * on its own line, then a table with a row per Vendor and its Form A5 and Rincian Penawaran. The
+ * preview only informs: a wrong file is fixed on Drive, then "Ulangi" reads the folder again.
+ * "Batal" drops the check; none of the three works while the files are taken. After "Periksa lagi" it holds only the files new or
  * changed since the last pengambilan; the documents the Pengadaan already has count as present.
  */
 export function FolderSummary({
@@ -67,6 +68,7 @@ export function FolderSummary({
   takeFailed,
   onTake,
   onClose,
+  onRetry,
 }: {
   check: ReadyFolderCheck;
   /** "Periksa lagi": the files taken from this folder before, and what the Pengadaan has. */
@@ -75,6 +77,8 @@ export function FolderSummary({
   takeFailed: boolean;
   onTake: (oeFileId: string | null) => void;
   onClose: () => void;
+  /** "Ulangi": reads the folder again, as Periksa folder does. */
+  onRetry: () => void;
 }) {
   const titleId = useId();
   const [oeFileId, setOeFileId] = useState<string | null>(null);
@@ -112,53 +116,58 @@ export function FolderSummary({
       ) : noInput ? (
         <p className="folder-preview-empty">Tidak ada OE, Form A5, atau Rincian Penawaran.</p>
       ) : (
-        <table className="folder-preview-matrix" aria-label="Isi folder">
-          <thead>
-            <tr>
-              <th scope="col">Dokumen</th>
-              <th scope="col">Form A5</th>
-              <th scope="col">Rincian Penawaran</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <th scope="row">Owner Estimate (OE)</th>
-              <td colSpan={2}>
-                {oeOptions.length > 1 ? (
-                  <SelectField
-                    ariaLabel={`${oeOptions.length} OE, pilih satu`}
-                    value={preview.oe?.id ?? ""}
-                    onValueChange={setOeFileId}
-                    items={oeOptions.map((file) => ({ value: file.id, label: file.name }))}
-                  />
-                ) : (
-                  <Document label="OE" file={preview.oe} inProcurement={preview.oeInProcurement} />
-                )}
-              </td>
-            </tr>
-            {vendors.map((vendor) => (
-              <VendorRow key={vendor.name} vendor={vendor} />
-            ))}
-            {unknownVendor.length > 0 && (
-              <tr>
-                <th scope="row">
-                  <Question size={16} aria-hidden="true" /> Vendor belum diketahui
-                </th>
-                <td colSpan={2}>
-                  <span className="folder-preview-document-list">
-                    {unknownVendor.map((file) => (
-                      <FileName key={file.id} file={file} />
-                    ))}
-                  </span>
-                </td>
-              </tr>
+        <>
+          <div className="folder-preview-oe">
+            <span className="folder-preview-oe-label">Owner Estimate (OE)</span>
+            {oeOptions.length > 1 ? (
+              <SelectField
+                ariaLabel={`${oeOptions.length} OE, pilih satu`}
+                value={preview.oe?.id ?? ""}
+                onValueChange={setOeFileId}
+                items={oeOptions.map((file) => ({ value: file.id, label: file.name }))}
+              />
+            ) : (
+              <Document label="OE" file={preview.oe} inProcurement={preview.oeInProcurement} />
             )}
-          </tbody>
-        </table>
+          </div>
+          {(vendors.length > 0 || unknownVendor.length > 0) && (
+            <table className="folder-preview-matrix" aria-label="Vendor">
+              <thead>
+                <tr>
+                  <th scope="col">Vendor</th>
+                  <th scope="col">Form A5</th>
+                  <th scope="col">Rincian Penawaran</th>
+                </tr>
+              </thead>
+              <tbody>
+                {vendors.map((vendor) => (
+                  <VendorRow key={vendor.name} vendor={vendor} />
+                ))}
+                {unknownVendor.length > 0 && (
+                  <tr>
+                    <th scope="row">
+                      <Question size={16} aria-hidden="true" /> Vendor belum diketahui
+                    </th>
+                    <td colSpan={2}>
+                      <span className="folder-preview-document-list">
+                        {unknownVendor.map((file) => (
+                          <FileName key={file.id} file={file} />
+                        ))}
+                      </span>
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          )}
+        </>
       )}
       {unused.length > 0 && <UnusedFiles files={unused} open={noInput} />}
       <div className="folder-preview-footer">
         {missing > 0 && <span className="folder-preview-missing">{missing} dokumen kurang</span>}
+        <Button disabled={taking} onClick={onRetry}>
+          Ulangi
+        </Button>
         <Button disabled={taking} onClick={onClose}>
           Batal
         </Button>
