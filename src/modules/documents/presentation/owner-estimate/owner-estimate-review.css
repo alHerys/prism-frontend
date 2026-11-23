@@ -127,7 +127,7 @@
 
 .oe-spreadsheet {
   --oe-no-width: 56px;
-  --oe-marker-width: 64px;
+  --oe-marker-width: 88px;
   --oe-description-width: max(320px, calc(100% - 480px));
   width: 100%;
   min-width: 900px;
@@ -186,9 +186,11 @@
   text-align: left;
 }
 
+/* A number like 2.1.4.5 stays on one line. */
 .oe-marker {
   text-align: left;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .oe-spreadsheet td {
