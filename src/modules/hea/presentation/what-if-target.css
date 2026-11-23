@@ -4,8 +4,10 @@
   flex-direction: column;
   gap: 12px;
   padding: 16px;
-  border: 1px solid var(--prism-color-line);
+  border: 1px solid var(--prism-color-brand);
   border-radius: var(--prism-radius-card);
+  background: var(--prism-color-selected);
+  box-shadow: inset 4px 0 0 var(--prism-color-brand);
   font-variant-numeric: tabular-nums;
 }
 
@@ -23,8 +25,9 @@
 
 .what-if-target-head h3 {
   margin: 0;
-  font-size: var(--prism-text-body-size);
-  line-height: var(--prism-text-body-line);
+  color: var(--prism-color-brand);
+  font-size: var(--prism-text-panel-size);
+  line-height: var(--prism-text-panel-line);
   font-weight: var(--prism-text-panel-weight);
 }
 
