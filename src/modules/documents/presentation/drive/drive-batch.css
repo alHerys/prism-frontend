@@ -165,10 +165,6 @@
   border-radius: var(--prism-radius-pill);
 }
 
-.drive-status-dot[data-status="menunggu-a5"] {
-  border-color: var(--prism-color-pending);
-}
-
 .drive-status-dot[data-status="dilewati"] {
   border-style: dashed;
 }
@@ -206,10 +202,6 @@
 
 .drive-review-status[data-status="gagal"] {
   color: var(--prism-color-error);
-}
-
-.drive-review-status[data-status="menunggu-a5"] {
-  color: var(--prism-color-pending);
 }
 
 .drive-review-main {
@@ -426,4 +418,9 @@
     border-top: 1px solid var(--prism-color-line);
     border-left: 0;
   }
+}
+
+/* "Konfirmasi" of an OE or Rincian Penawaran sits where "Terkonfirmasi" shows once it is done. */
+.drive-sheet-confirm {
+  margin-left: auto;
 }

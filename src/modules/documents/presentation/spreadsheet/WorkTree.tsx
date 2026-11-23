@@ -95,6 +95,7 @@ function Branch({
       <div
         className="work-tree-row"
         data-kind={node.kind}
+        data-top={depth === 0 || undefined}
         style={{ paddingLeft: `${12 + depth * 22}px` }}
       >
         <div className="work-tree-main">
@@ -182,8 +183,8 @@ function SheetTree({ sheet }: { sheet: SpreadsheetSheet }) {
   const [query, setQuery] = useState("");
   const [show, setShow] = useState<Show>("ALL");
   const [side, setSide] = useState<Side>("ALL");
-  // Bab are open at first, like a workbook read top to bottom.
-  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(full.map((node) => node.id)));
+  // Everything is open at first, like a workbook read top to bottom.
+  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(expandableIds(full)));
   const filtering = Boolean(query.trim()) || show !== "ALL" || side !== "ALL";
   const tree = useMemo(
     () =>

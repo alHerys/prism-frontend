@@ -15,6 +15,7 @@ import {
 } from "../../domain/drive-batch";
 import type { DriveBatchItem, DriveItemStatus } from "../../domain/drive-batch";
 import { A5ConflictDialog } from "../a5-intake/A5ConflictDialog";
+import { UnconfirmedUploadDialog } from "../common/UnconfirmedUploadDialog";
 import { DriveA5Panel } from "./DriveA5Panel";
 import { DriveSheetPanel } from "./DriveSheetPanel";
 import type { DriveBatchReviewModel } from "./useDriveBatchReview";
@@ -22,7 +23,6 @@ import type { DriveBatchReviewModel } from "./useDriveBatchReview";
 const statusLabels: Record<DriveItemStatus, string> = {
   periksa: "Perlu diperiksa",
   terkonfirmasi: "Terkonfirmasi",
-  "menunggu-a5": "Menunggu Form A5",
   gagal: "Gagal dibaca",
   dilewati: "Dilewati",
 };
@@ -55,6 +55,10 @@ export function DriveBatchReviewView({
   save,
   skip,
   finish,
+  confirmSheet,
+  leaving,
+  setLeaving,
+  leaveAs,
 }: DriveBatchReviewModel) {
   const tablist = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -199,10 +203,21 @@ export function DriveBatchReviewView({
               onOpen={() => void commands.open(batchId, active.id)}
               onChooseSheet={(sheetId) => commands.chooseSheet(batchId, active.id, sheetId)}
               onNameVendor={(name) => commands.nameVendor(batchId, active.id, name)}
+              onConfirm={() => void confirmSheet()}
             />
           )}
         </main>
       </div>
+      <UnconfirmedUploadDialog
+        open={leaving.open}
+        subject={`${leaving.left} dokumen`}
+        busy={leaving.busy}
+        failure=""
+        onDraft={() => leaveAs("draft")}
+        onDiscard={() => leaveAs("discard")}
+        onSaveAll={() => void leaveAs("save")}
+        onStay={() => setLeaving({ open: false, left: 0 })}
+      />
       <A5ConflictDialog
         open={conflictOpen}
         conflicts={conflicts.filter((c) => c.items.some((item) => item.id === active.id))}

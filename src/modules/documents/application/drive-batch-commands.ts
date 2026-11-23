@@ -3,8 +3,8 @@ import type { A5Values } from "../domain/models";
 import type { ReviewWorkflow } from "./ports";
 
 /**
- * Where a Rincian Penawaran is saved: to the Vendor its Form A5 in the batch makes, to the Vendor
- * of the same name the Pengadaan has, or to a new Vendor of that name.
+ * Where a Rincian Penawaran is saved: to the Vendor of its Form A5 in the batch, to the Vendor of
+ * the same name the Pengadaan has, or to a new Vendor of that name.
  */
 export type OfferVendor =
   | { kind: "FORM_A5"; name: string }
@@ -40,9 +40,10 @@ export interface DriveBatchUseCases {
   open(batchId: string, itemId: string): Promise<void>;
   /** Picks the table of an OE or Rincian Penawaran that is shown and saved. */
   chooseSheet(batchId: string, itemId: string, sheetId: string): void;
-  /**
-   * Leaving an OE or Rincian Penawaran whose tables were shown confirms it, as leaving its review
-   * screen does. A Rincian Penawaran waiting for its Form A5 is saved once that Form A5 is saved.
-   */
-  leave(batchId: string, itemId: string): Promise<void>;
+  /** "Konfirmasi" of an OE or Rincian Penawaran, in any order; a new Vendor is made if needed. */
+  confirm(batchId: string, itemId: string): Promise<void>;
+  /** "Simpan semua": confirms what needs no look of its own; answers how many stay drafts. */
+  confirmRest(batchId: string): Promise<number>;
+  /** "Buang semua": skips every document not yet confirmed. */
+  discardRest(batchId: string): void;
 }

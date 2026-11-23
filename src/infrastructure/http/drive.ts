@@ -292,7 +292,7 @@ export function withStoredSources<T extends IntakeAssets>(base: T) {
 
 /**
  * A review batch the server keeps, as the review page works on it. Done files are confirmed,
- * skipped Form A5 skipped; a saved but unconfirmed OE or Rincian Penawaran keeps its document.
+ * skipped files skipped; a saved but unconfirmed OE or Rincian Penawaran keeps its document.
  * The PDF of a Form A5 is read from the server when it is shown or saved.
  */
 export function toDriveBatch(
@@ -320,7 +320,7 @@ export function toDriveBatch(
       id: file.id,
       file,
       ...(vendor ? { vendor } : {}),
-      phase: status === "DONE" ? "confirmed" : "ready",
+      phase: status === "DONE" ? "confirmed" : status === "SKIPPED" ? "skipped" : "ready",
       ...(document && status !== "DONE" ? { document } : {}),
     };
     return sheet;

@@ -30,15 +30,13 @@ export interface DriveSheetItem {
   vendorName?: string;
   /** The Vendor made for it, before it was saved. */
   vendorId?: string;
-  phase: "ready" | "confirmed";
+  phase: "ready" | "confirmed" | "skipped";
   /** The detail tables the spreadsheet reader found, held until the item is saved. */
   workbook?: { id: string; sheets: SpreadsheetSheet[] };
   /** The table shown and saved; the reader proposes the first one. */
   sheetId?: string;
   /** The tables are being read. */
   reading?: boolean;
-  /** Opened and left: a Rincian Penawaran waiting for its Form A5 is saved once that is saved. */
-  opened?: boolean;
   saving?: boolean;
   /** Saved but not yet confirmed. */
   document?: { id: string; revision: number };
@@ -138,11 +136,12 @@ export function formA5Of(batch: DriveBatch, item: DriveSheetItem) {
 }
 
 /** What a document of the batch still needs. */
-export type DriveItemStatus = "periksa" | "terkonfirmasi" | "menunggu-a5" | "gagal" | "dilewati";
+export type DriveItemStatus = "periksa" | "terkonfirmasi" | "gagal" | "dilewati";
 
 /**
- * A Rincian Penawaran follows the Form A5 of its Vendor in the batch: it waits until that Form A5 is
- * saved and is skipped with it. An OE or Rincian Penawaran whose tables could not be read failed.
+ * Each document is confirmed on its own, in any order (Hery, 23 November 2026). A Rincian Penawaran
+ * is skipped with the Form A5 of its Vendor. An OE or Rincian Penawaran whose tables could not be
+ * read failed.
  */
 export function driveItemStatus(batch: DriveBatch, item: DriveBatchItem): DriveItemStatus {
   if (item.phase === "confirmed") return "terkonfirmasi";
@@ -150,22 +149,10 @@ export function driveItemStatus(batch: DriveBatch, item: DriveBatchItem): DriveI
     if (item.phase === "skipped") return "dilewati";
     return item.unread ? "gagal" : "periksa";
   }
-  const formA5 = formA5Of(batch, item);
-  if (formA5?.phase === "skipped") return "dilewati";
+  if (item.phase === "skipped" || formA5Of(batch, item)?.phase === "skipped") return "dilewati";
   // Its tables could not be read, so there is nothing to look at.
   if (item.error && !item.workbook && !item.reading) return "gagal";
-  if (formA5 && formA5.phase !== "confirmed") return "menunggu-a5";
   return "periksa";
-}
-
-/** An OE or Rincian Penawaran whose tables are on view is confirmed as it is left. */
-export function confirmsOnLeave(batch: DriveBatch, item: DriveBatchItem) {
-  return (
-    item.kind !== "FORM_A5" &&
-    Boolean(item.workbook) &&
-    !item.saving &&
-    driveItemStatus(batch, item) === "periksa"
-  );
 }
 
 export const finishedStatus = (status: DriveItemStatus) =>

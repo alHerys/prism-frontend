@@ -14,26 +14,29 @@ export function UnconfirmedUploadDialog({
   failure,
   onDraft,
   onDiscard,
+  onSaveAll,
   onStay,
 }: {
   open: boolean;
   /** The file name, or how many files of a batch, that are not confirmed. */
   subject: string;
-  busy: "draft" | "discard" | undefined;
+  busy: "draft" | "discard" | "save" | undefined;
   failure: string;
   onDraft: () => void;
   onDiscard: () => void;
+  /** Review of the files taken from Drive: "Simpan semua" confirms the rest at once. */
+  onSaveAll?: () => void;
   onStay: () => void;
 }) {
   return (
     <Modal
-      className="review-leave-dialog"
+      className={onSaveAll ? "review-leave-dialog review-leave-dialog-wide" : "review-leave-dialog"}
       open={open}
       onOpenChange={(value) => {
         if (!value && !busy) onStay();
       }}
-      title="Simpan sebagai draf atau buang?"
-      description={`${subject} belum dikonfirmasi.`}
+      title={onSaveAll ? `${subject} belum dikonfirmasi` : "Simpan sebagai draf atau buang?"}
+      description={onSaveAll ? undefined : `${subject} belum dikonfirmasi.`}
     >
       <button
         type="button"
@@ -51,11 +54,22 @@ export function UnconfirmedUploadDialog({
       )}
       <div className="modal-actions">
         <button type="button" className="btn danger" disabled={!!busy} onClick={onDiscard}>
-          <Trash aria-hidden="true" /> {busy === "discard" ? "Membuang…" : "Buang"}
+          <Trash aria-hidden="true" />{" "}
+          {busy === "discard" ? "Membuang…" : onSaveAll ? "Buang semua" : "Buang"}
         </button>
-        <button type="button" className="btn primary" disabled={!!busy} onClick={onDraft}>
+        <button
+          type="button"
+          className={onSaveAll ? "btn" : "btn primary"}
+          disabled={!!busy}
+          onClick={onDraft}
+        >
           {busy === "draft" ? "Menyimpan…" : "Simpan sebagai draf"}
         </button>
+        {onSaveAll && (
+          <button type="button" className="btn primary" disabled={!!busy} onClick={onSaveAll}>
+            {busy === "save" ? "Menyimpan…" : "Simpan semua"}
+          </button>
+        )}
       </div>
     </Modal>
   );

@@ -1,5 +1,4 @@
 import { CheckCircle } from "@phosphor-icons/react/dist/csr/CheckCircle";
-import { Info } from "@phosphor-icons/react/dist/csr/Info";
 import { WarningCircle } from "@phosphor-icons/react/dist/csr/WarningCircle";
 import { useEffect, useRef } from "react";
 import { Button } from "../../../../shared/ui/button";
@@ -17,6 +16,7 @@ export function DriveSheetPanel({
   onOpen,
   onChooseSheet,
   onNameVendor,
+  onConfirm,
 }: {
   item: DriveSheetItem;
   status: DriveItemStatus;
@@ -24,6 +24,8 @@ export function DriveSheetPanel({
   onOpen: () => void;
   onChooseSheet: (sheetId: string) => void;
   onNameVendor: (name: string) => void;
+  /** "Konfirmasi": saves the table shown and confirms it. */
+  onConfirm: () => void;
 }) {
   const open = useRef(onOpen);
   open.current = onOpen;
@@ -66,19 +68,25 @@ export function DriveSheetPanel({
             />
           </div>
         )}
-        {status === "terkonfirmasi" && (
+        {status === "terkonfirmasi" ? (
           <span className="drive-sheet-done">
             <CheckCircle size={18} weight="fill" aria-hidden="true" />
             Terkonfirmasi
           </span>
+        ) : (
+          status === "periksa" &&
+          sheet && (
+            <Button
+              variant="primary"
+              className="drive-sheet-confirm"
+              disabled={Boolean(item.saving) || (naming && !vendor?.name.trim())}
+              onClick={onConfirm}
+            >
+              {item.saving ? "Menyimpan…" : "Konfirmasi"}
+            </Button>
+          )
         )}
       </div>
-      {status === "menunggu-a5" && vendor && (
-        <p className="drive-note" role="status">
-          <Info size={18} aria-hidden="true" />
-          <span>Disimpan setelah Form A5 {vendor.name} dikonfirmasi.</span>
-        </p>
-      )}
       {item.error &&
         (status === "gagal" ? (
           <div className="drive-banner" role="alert">

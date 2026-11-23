@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { useToast } from "../../../../shared/ui/toast-provider";
 import {
-  confirmsOnLeave,
   driveBatchProgress,
   driveItemStatus,
   finishedStatus,
@@ -38,6 +37,11 @@ export function useDriveBatchReview() {
   /** The document just saved or skipped; the next one opens once the batch shows it finished. */
   const [leaving, setLeaving] = useState<string>();
   const [conflictOpen, setConflictOpen] = useState(false);
+  const [leavingDialog, setLeavingDialog] = useState<{
+    open: boolean;
+    left: number;
+    busy?: "save";
+  }>({ open: false, left: 0 });
   const [error, setError] = useState("");
   const active = batch?.items.find((item) => item.id === activeId) ?? batch?.items[0];
   const conflicts = commands.conflicts(batchId);
@@ -50,25 +54,9 @@ export function useDriveBatchReview() {
   }, [leaving, batch]);
   const inConflict = (itemId: string) =>
     commands.conflicts(batchId).some((c) => c.items.some((item) => item.id === itemId));
-  /** Leaving an OE or Rincian Penawaran confirms it, as leaving its review screen does. */
-  function leave(item = active) {
-    if (item && item.kind !== "FORM_A5") void commands.leave(batchId, item.id);
-  }
-  const exit = useRef(leave);
-  exit.current = leave;
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => {
-    // A development remount runs this effect again at once and cancels the pending exit.
-    clearTimeout(timer.current);
-    return () => {
-      timer.current = setTimeout(() => exit.current(), 0);
-    };
-  }, []);
-
   function open(itemId: string) {
     // A Simpan that is still running finishes on the document it was pressed on.
     if (busy) return;
-    if (itemId !== active?.id) leave();
     setActiveId(itemId);
     setError("");
   }
@@ -93,16 +81,37 @@ export function useDriveBatchReview() {
     setError("");
     setLeaving(active.id);
   }
+  /** "Konfirmasi" of the OE or Rincian Penawaran on view; the next document opens after it. */
+  async function confirmSheet() {
+    if (!active || active.kind === "FORM_A5") return;
+    setError("");
+    try {
+      await commands.confirm(batchId, active.id);
+      setLeaving(active.id);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Belum terkonfirmasi.");
+    }
+  }
+  const back = () => navigate(`/pengadaan/${encodeURIComponent(id)}`);
+  /** "Selesai": with documents left, asks to keep them as drafts, discard them or confirm them. */
   function finish() {
     if (busy) return;
-    if (batch) {
-      const { done, total } = driveBatchProgress(batch);
-      // The OE or Rincian Penawaran on view is confirmed as it is left.
-      const left = total - done - (active && confirmsOnLeave(batch, active) ? 1 : 0);
-      if (left > 0) toast(`${left} dokumen belum selesai.`);
+    const left = batch ? driveBatchProgress(batch).total - driveBatchProgress(batch).done : 0;
+    if (left > 0) setLeavingDialog({ open: true, left });
+    else back();
+  }
+  async function leaveAs(choice: "draft" | "discard" | "save") {
+    if (choice === "draft") return back();
+    if (choice === "discard") {
+      commands.discardRest(batchId);
+      toast("Dokumen yang belum dikonfirmasi dibuang.");
+      return back();
     }
-    leave();
-    navigate(`/pengadaan/${encodeURIComponent(id)}`);
+    setLeavingDialog((current) => ({ ...current, busy: "save" }));
+    const left = await commands.confirmRest(batchId);
+    if (left === 0) return back();
+    setLeavingDialog({ open: false, left: 0 });
+    toast(`${left} dokumen perlu diperiksa sendiri.`);
   }
   return {
     procurementId: id,
@@ -119,6 +128,10 @@ export function useDriveBatchReview() {
     save,
     skip,
     finish,
+    confirmSheet,
+    leaving: leavingDialog,
+    setLeaving: setLeavingDialog,
+    leaveAs,
   };
 }
 export type DriveBatchReviewModel = ReturnType<typeof useDriveBatchReview>;

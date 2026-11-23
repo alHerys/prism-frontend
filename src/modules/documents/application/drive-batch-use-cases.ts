@@ -1,9 +1,9 @@
 import { copy } from "../../../shared/kernel/validation";
 import { vendorNameKey } from "../../../shared/kernel/vendor-name";
 import { reconciledA5Values } from "../domain/cost-components";
-import { asIntakeBatch, confirmsOnLeave, driveItemStatus, formA5Of } from "../domain/drive-batch";
+import { asIntakeBatch, driveItemStatus, finishedStatus, formA5Of } from "../domain/drive-batch";
 import type { DriveA5Item, DriveBatch, DriveSheetItem } from "../domain/drive-batch";
-import { intakeConflicts, validateIntakeDraft } from "../domain/intake";
+import { intakeConflicts, intakeWarnings, validateIntakeDraft } from "../domain/intake";
 import { a5Keys } from "../domain/models";
 import type { DriveBatchUseCases, OfferVendor } from "./drive-batch-commands";
 import type { DriveBatchStore, DriveFolderPort } from "./folder-ports";
@@ -81,24 +81,24 @@ export function createDriveBatchUseCases({
       : { kind: "NEW", name: item.vendorName ?? item.vendor ?? "" };
   }
   /**
-   * The Vendor a Rincian Penawaran is saved to. Its Form A5 made it already; otherwise it is the
-   * Vendor of that name, made now through the Vendor command when the Pengadaan has none.
+   * The Vendor a Rincian Penawaran is saved to: the Vendor of that name, made now through the Vendor
+   * command when the Pengadaan has none yet, even before its Form A5 is confirmed.
    */
   async function offerVendorId(batch: DriveBatch, item: DriveSheetItem) {
     if (item.vendorId) return item.vendorId;
-    const { kind, name } = offerVendor(batch, item);
+    const { name } = offerVendor(batch, item);
     const vendor = vendorNamed(batch.procurementId, name);
     if (vendor) return vendor.id;
-    if (kind !== "NEW") throw new Error("Vendor belum ada.");
-    const { id } = await vendors.addVendor(batch.procurementId, name);
+    if (!name.trim()) throw new Error("Nama Vendor belum diisi.");
+    const { id } = await vendors.addVendor(batch.procurementId, name.trim());
     // Made once: a failed save is tried again on this Vendor, under this name.
     changeSheet(batch.id, item.id, { vendorId: id });
     return id;
   }
-  /** Saves an OE or Rincian Penawaran on its table, then confirms it as leaving its review does. */
+  /** "Konfirmasi" of an OE or Rincian Penawaran: saves it on its table and confirms it. */
   async function saveSheet(batch: DriveBatch, item: DriveSheetItem) {
     if (!item.workbook || !item.sheetId) return;
-    changeSheet(batch.id, item.id, { saving: true, opened: true, error: undefined });
+    changeSheet(batch.id, item.id, { saving: true, error: undefined });
     try {
       let document = item.document;
       if (!document) {
@@ -140,12 +140,32 @@ export function createDriveBatchUseCases({
         offerSpreadsheet.release(offer.workbook.id);
   }
   const readingId = (batchId: string, itemId: string) => `${batchId}:${itemId}`;
+  /**
+   * A Rincian Penawaran confirmed first made the Vendor of its Form A5. That Vendor has no Form A5
+   * yet, so the Form A5 goes to it without asking "Pilih Form A5 yang digunakan".
+   */
+  function targetOffersVendor(batchId: string, itemId: string) {
+    const batch = find(batchId);
+    const entry = formA5(batchId, itemId);
+    if (!batch || entry.target) return;
+    const made = batch.items.find(
+      (item): item is DriveSheetItem =>
+        item.kind === "OFFER" && Boolean(item.vendorId) && formA5Of(batch, item)?.id === itemId,
+    )?.vendorId;
+    const vendor = publication.existing(batch.procurementId).find((v) => v.id === made);
+    if (
+      vendor &&
+      !vendor.document &&
+      vendorNameKey(vendor.name) === vendorNameKey(entry.vendorName)
+    )
+      change(batchId, itemId, { target: copy(vendor) });
+  }
   /** The page shows it skipped at once; a refusal shows it again on the next load. */
   const keepSkipped = (batchId: string, itemId: string) =>
     void drive.skip?.(batchId, itemId).catch(() => undefined);
   const conflicts = (batch: DriveBatch) =>
     intakeConflicts(asIntakeBatch(batch), publication.existing(batch.procurementId));
-  return {
+  const use: DriveBatchUseCases = {
     reviewWorkflow,
     conflicts: (batchId) => {
       const batch = find(batchId);
@@ -227,6 +247,7 @@ export function createDriveBatchUseCases({
       }
     },
     save: async (batchId, itemId) => {
+      targetOffersVendor(batchId, itemId);
       const batch = find(batchId);
       const entry = formA5(batchId, itemId);
       if (!batch || entry.phase !== "ready" || entry.publishing || entry.reading)
@@ -240,12 +261,6 @@ export function createDriveBatchUseCases({
       try {
         const { documentId } = await publication.publish(batch.procurementId, copy(reviewed));
         change(batchId, itemId, { phase: "confirmed", documentId, publishing: false });
-        // A Rincian Penawaran already opened and left was only waiting for this Form A5.
-        const saved = find(batchId);
-        if (saved)
-          for (const offer of saved.items)
-            if (offer.kind === "OFFER" && offer.opened && formA5Of(saved, offer)?.id === itemId)
-              await saveSheet(saved, offer);
       } catch (error) {
         change(batchId, itemId, {
           publishing: false,
@@ -297,14 +312,68 @@ export function createDriveBatchUseCases({
       if (!current.workbook?.sheets.some((sheet) => sheet.id === sheetId)) return;
       changeSheet(batchId, itemId, { sheetId });
     },
-    leave: async (batchId, itemId) => {
+    confirm: async (batchId, itemId) => {
       const batch = find(batchId);
-      const current = batch?.items.find((entry) => entry.id === itemId);
-      // Leaving a page whose batch is gone has nothing to confirm.
-      if (!batch || (current?.kind !== "OE" && current?.kind !== "OFFER")) return;
-      if (confirmsOnLeave(batch, current)) await saveSheet(batch, current);
-      else if (current.workbook && driveItemStatus(batch, current) === "menunggu-a5")
-        changeSheet(batchId, itemId, { opened: true });
+      const current = sheetItem(batchId, itemId);
+      if (!batch || current.saving || driveItemStatus(batch, current) !== "periksa") return;
+      if (!current.workbook) throw new Error("Tabel belum terbaca.");
+      await saveSheet(batch, current);
+      const saved = sheetItem(batchId, itemId);
+      if (saved.phase !== "confirmed") throw new Error(saved.error ?? "Belum terkonfirmasi.");
+    },
+    confirmRest: async (batchId) => {
+      // Form A5 first, each as "Simpan" would; one that needs a look of its own stays a draft:
+      // unread, in conflict, with a warning, or with figures missing (Hery, 23 November 2026).
+      for (const item of find(batchId)?.items ?? []) {
+        const batch = find(batchId);
+        if (!batch || item.kind !== "FORM_A5") continue;
+        const entry = formA5(batchId, item.id);
+        if (entry.phase !== "ready" || entry.unread || entry.reading || entry.publishing) continue;
+        if (intakeWarnings(entry).length && !entry.acknowledged) continue;
+        try {
+          validateIntakeDraft({ ...entry, acknowledged: true });
+        } catch {
+          continue;
+        }
+        targetOffersVendor(batchId, item.id);
+        const latest = find(batchId);
+        if (!latest || conflicts(latest).some((c) => c.items.some((i) => i.id === item.id)))
+          continue;
+        await use.save(batchId, item.id).catch(() => undefined);
+      }
+      // Then the OE and Rincian Penawaran; one whose Form A5 stays a draft stays one too.
+      for (const item of find(batchId)?.items ?? []) {
+        if (item.kind === "FORM_A5") continue;
+        const batch = find(batchId);
+        if (!batch || driveItemStatus(batch, item) !== "periksa") continue;
+        const formA5 = formA5Of(batch, item);
+        if (formA5 && formA5.phase !== "confirmed") continue;
+        if (!sheetItem(batchId, item.id).workbook) await use.open(batchId, item.id);
+        await use.confirm(batchId, item.id).catch(() => undefined);
+      }
+      const batch = find(batchId);
+      return batch
+        ? batch.items.filter((item) => !finishedStatus(driveItemStatus(batch, item))).length
+        : 0;
+    },
+    discardRest: (batchId) => {
+      const batch = find(batchId);
+      if (!batch) return;
+      for (const item of batch.items) {
+        if (finishedStatus(driveItemStatus(batch, item))) continue;
+        if (item.kind === "FORM_A5") {
+          if (item.phase !== "ready" || item.publishing) continue;
+          if (item.reading) extraction.cancel(readingId(batchId, item.id));
+          change(batchId, item.id, { phase: "skipped", reading: false, error: undefined });
+          releaseOffers(batchId, item.id);
+        } else {
+          if (item.saving) continue;
+          if (item.workbook) port(item).release(item.workbook.id);
+          changeSheet(batchId, item.id, { phase: "skipped", error: undefined });
+        }
+        keepSkipped(batchId, item.id);
+      }
     },
   };
+  return use;
 }

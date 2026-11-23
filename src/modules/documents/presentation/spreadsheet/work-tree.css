@@ -242,3 +242,49 @@
   color: var(--prism-color-muted);
   text-align: center;
 }
+
+/* Coloured like the Pertamina workbooks: a blue header, grey Bab, green sub-bagian, bold items. */
+.work-tree {
+  --work-head: #8fdcf3;
+  --work-bab: #d9d9d9;
+  --work-sub: #c6efce;
+  --work-grid: #bfc5cc;
+}
+
+.work-tree-scroll .work-tree-head {
+  border-bottom: 1px solid var(--work-grid);
+  background: var(--work-head);
+  color: #0b1f33;
+  text-transform: uppercase;
+}
+
+.work-tree-scroll .work-tree-head span + span,
+.work-tree-scroll .work-tree-cell,
+.work-tree-scroll .work-tree-summary {
+  border-left-color: var(--work-grid);
+}
+
+.work-tree-scroll .work-tree-row {
+  border-bottom-color: var(--work-grid);
+}
+
+.work-tree-row[data-kind="GROUP"] {
+  background: var(--work-sub);
+  color: #0b1f33;
+}
+
+.work-tree-row[data-kind="GROUP"][data-top] {
+  background: var(--work-bab);
+}
+
+.work-tree-row[data-kind="GROUP"][data-top] .work-tree-title {
+  text-decoration: underline;
+}
+
+.work-tree-row[data-kind="GROUP"] .work-tree-summary {
+  color: #33404d;
+}
+
+.work-tree-row[data-kind="ITEM"] .work-tree-title {
+  font-weight: var(--prism-text-panel-weight);
+}

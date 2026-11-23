@@ -7,3 +7,7 @@
     top: 16px;
     right: 16px;
 }
+/* Three choices on one line: Buang semua, Simpan sebagai draf, Simpan semua. */
+.review-leave-dialog-wide {
+    width: min(560px, calc(100vw - 32px));
+}
