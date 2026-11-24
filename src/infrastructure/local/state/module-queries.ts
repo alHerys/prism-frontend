@@ -64,6 +64,7 @@ function selectHistoricalPrices(state: LocalState): HistoricalPricesData {
     documents: Object.freeze(
       state.documents.map((document) => Object.freeze(toDocument(document))),
     ),
+    workspaceDrafts: state.workspaceDrafts,
   };
 }
 function selectEvaluations(state: LocalState): EvaluationsData {

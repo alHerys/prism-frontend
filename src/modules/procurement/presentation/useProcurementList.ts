@@ -1,23 +1,14 @@
-import type { ProcurementForm, ProcurementListModel } from "./view-models";
-import { procurementCategory } from "../domain/models";
+import type { ProcurementListModel } from "./view-models";
+import type { Procurement } from "../domain/models";
 import { useCallback, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
-import { useProcurementCommands, useProcurementData } from "./binding";
-import { errorMessage } from "../../../shared/kernel/error-message";
+import { useProcurementData } from "./binding";
 import { useToast } from "../../../shared/ui/toast-provider";
 import { procurementListItems, procurementOverview } from "./procurement-overview";
 import type { ProcurementSort } from "./procurement-overview";
 import { useArrowSelection } from "./useArrowSelection";
 
-const emptyForm: ProcurementForm = {
-  name: "",
-  functionName: "",
-  goods: false,
-  services: false,
-};
-
 export function useProcurementList(): ProcurementListModel {
-  const service = useProcurementCommands();
   const state = useProcurementData();
   const toast = useToast();
   const navigate = useNavigate();
@@ -55,25 +46,10 @@ export function useProcurementList(): ProcurementListModel {
     setOpenState(value);
     if (!value) setParam("baru", null);
   };
-  const [form, setForm] = useState<ProcurementForm>(emptyForm);
-  const [busy, setBusy] = useState(false);
-  async function create(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    try {
-      const { goods, services, ...rest } = form;
-      const p = await service.createProcurement({
-        ...rest,
-        category: procurementCategory({ goods, services }),
-      });
-      navigate(`/pengadaan/${p.id}`);
-      toast("Pengadaan berhasil dibuat. Mulai dengan menambahkan vendor.", false, "procurement");
-    } catch (e) {
-      toast(errorMessage(e), true);
-    } finally {
-      setBusy(false);
-    }
-  }
+  const created = (p: Procurement) => {
+    navigate(`/pengadaan/${p.id}`);
+    toast("Pengadaan berhasil dibuat. Mulai dengan menambahkan vendor.", false, "procurement");
+  };
   return {
     items,
     total: state.procurements.length,
@@ -90,9 +66,6 @@ export function useProcurementList(): ProcurementListModel {
     preview,
     open,
     setOpen,
-    form,
-    setForm,
-    busy,
-    create,
+    created,
   };
 }

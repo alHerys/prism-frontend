@@ -3,6 +3,7 @@ import type { Estimate } from "../domain/models";
 import type { EstimateRequest } from "../domain/estimate-aid";
 import type { BinarySource } from "../../../shared/kernel/binary-source";
 import type { Snapshot } from "../../evaluations/domain/models";
+import type { OeNode, OeStatus } from "../domain/oe-workspace";
 
 export interface HistoricalPricesGateway {
   /**
@@ -32,4 +33,12 @@ export interface HistoricalPricesGateway {
    */
   estimate(input: EstimateRequest): Promise<Estimate>;
   createBankSnapshot(referenceIds: string[]): Promise<Snapshot>;
+  /**
+   * Keeps the OE Workspace tree of a Pengadaan in the browser. Without a Draft an empty tree keeps
+   * nothing and the status stays Belum ada; the first work starts the Draft. A Pengadaan whose OE
+   * is uploaded, or whose OE is Selesai, is refused.
+   */
+  saveWorkspaceDraft(procurementId: string, tree: readonly OeNode[]): Promise<OeStatus>;
+  /** Deletes the Draft; the OE goes back to Belum ada. */
+  discardWorkspaceDraft(procurementId: string): Promise<void>;
 }

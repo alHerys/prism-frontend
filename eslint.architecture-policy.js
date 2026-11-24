@@ -1,6 +1,7 @@
 export const publicViews = new Set([
   "src/modules/procurement/presentation/ProcurementList",
   "src/modules/procurement/presentation/VendorCollection",
+  "src/modules/procurement/presentation/NewProcurementDialog",
   "src/modules/documents/presentation/A5IntakeReview",
   "src/modules/documents/presentation/DriveBatchReview",
   "src/modules/documents/presentation/A5DropArea",
@@ -15,6 +16,8 @@ export const publicViews = new Set([
   "src/modules/price-deviation/presentation/PDPanel",
   "src/modules/historical-prices/presentation/BankPage",
   "src/modules/historical-prices/presentation/CalculatorPage",
+  "src/modules/historical-prices/presentation/WorkspacePicker",
+  "src/modules/historical-prices/presentation/OeWorkspacePage",
   "src/modules/evaluations/presentation/ResultPanel",
   "src/modules/evaluations/presentation/SnapshotInputs",
 ]);

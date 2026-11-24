@@ -3,13 +3,10 @@ import { Plus } from "@phosphor-icons/react/dist/csr/Plus";
 import { X } from "@phosphor-icons/react/dist/csr/X";
 import "../../../shared/styles/focus.css";
 import { Button } from "../../../shared/ui/button";
-import { Field } from "../../../shared/ui/field";
 import { HeaderAction } from "../../../shared/ui/header-action";
-import { Modal } from "../../../shared/ui/modal";
-import { SelectField } from "../../../shared/ui/select-field";
-import { FUNGSI } from "../../../shared/kernel/fungsi";
 import { procurementStageLabels } from "../application/stage";
 import type { ProcurementSort } from "./procurement-overview";
+import { NewProcurementDialog } from "./NewProcurementDialog";
 import { ProcurementPreview, StageDot } from "./ProcurementPreview";
 import type { ProcurementListModel } from "./view-models";
 import "./procurement.css";
@@ -18,8 +15,6 @@ const sorts: [ProcurementSort, string][] = [
   ["terbaru", "Terbaru"],
   ["nama", "A–Z"],
 ];
-
-const fungsiItems = FUNGSI.map((name) => ({ value: name, label: name }));
 
 export function ProcurementListView({
   items,
@@ -34,10 +29,7 @@ export function ProcurementListView({
   preview,
   open,
   setOpen,
-  form,
-  setForm,
-  busy,
-  create,
+  created,
 }: ProcurementListModel) {
   return (
     <div className="page procurement-list-page">
@@ -145,57 +137,7 @@ export function ProcurementListView({
           </section>
         )}
       </div>
-      <Modal open={open} onOpenChange={setOpen} title="Tambah pengadaan">
-        <form onSubmit={create}>
-          <Field label="Nama pengadaan" htmlFor="name">
-            <input
-              id="name"
-              required
-              maxLength={256}
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-            />
-          </Field>
-          <Field label="Fungsi" htmlFor="functionName">
-            <SelectField
-              id="functionName"
-              ariaLabel="Fungsi"
-              placeholder="Pilih Fungsi"
-              items={fungsiItems}
-              value={form.functionName}
-              onValueChange={(functionName) => setForm({ ...form, functionName })}
-            />
-          </Field>
-          <fieldset className="field procurement-category-field">
-            <legend className="field-label">Kategori Pengadaan</legend>
-            <div className="procurement-category-options">
-              {(
-                [
-                  ["goods", "Barang"],
-                  ["services", "Jasa"],
-                ] as const
-              ).map(([key, label]) => (
-                <label key={key}>
-                  <input
-                    type="checkbox"
-                    checked={form[key]}
-                    onChange={(e) => setForm({ ...form, [key]: e.target.checked })}
-                  />
-                  {label}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          <div className="modal-actions">
-            <button type="button" className="btn" onClick={() => setOpen(false)}>
-              Batal
-            </button>
-            <button className="btn primary" disabled={busy}>
-              {busy ? "Menyimpan…" : "Buat pengadaan"}
-            </button>
-          </div>
-        </form>
-      </Modal>
+      <NewProcurementDialog open={open} onOpenChange={setOpen} onCreated={created} />
     </div>
   );
 }

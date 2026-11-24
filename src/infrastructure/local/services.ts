@@ -32,6 +32,7 @@ import {
   createBankSnapshot,
 } from "./historical/historical";
 import { createHistoricalUploads } from "./historical/historical-upload";
+import { discardWorkspaceDraft, saveWorkspaceDraft } from "./historical/oe-workspace";
 import { recordExport } from "./evaluations/snapshots";
 import { processLocalDocument } from "./documents/process-document";
 import { availableDocuments } from "./documents/file-registry";
@@ -138,6 +139,9 @@ export function createLocalServices(store: LocalStore, extraction?: A5Extraction
       estimate(store, ...args),
     createBankSnapshot: (...args: Parameters<HistoricalPricesGateway["createBankSnapshot"]>) =>
       createBankSnapshot(store, ...args),
+    saveWorkspaceDraft: async (procurementId, tree) =>
+      saveWorkspaceDraft(store, procurementId, tree),
+    discardWorkspaceDraft: async (procurementId) => discardWorkspaceDraft(store, procurementId),
   };
   const evaluationsGateway: EvaluationsGateway = {
     recordExport: (...args: Parameters<EvaluationsGateway["recordExport"]>) =>

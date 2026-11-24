@@ -4,3 +4,7 @@ export const bankRoutes = {
   calculator: "/bank/kalkulator",
   workspace: "/bank/workspace",
 } as const;
+
+/** The OE Workspace of one Pengadaan. */
+export const workspaceOf = (procurementId: string) =>
+  `${bankRoutes.workspace}/${encodeURIComponent(procurementId)}`;

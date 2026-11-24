@@ -40,5 +40,10 @@ export function createHistoricalPricesUseCases({
     },
     createBankSnapshot: (...args: Parameters<HistoricalPricesGateway["createBankSnapshot"]>) =>
       gateway.createBankSnapshot(...args),
+    saveWorkspaceDraft: (...args: Parameters<HistoricalPricesGateway["saveWorkspaceDraft"]>) =>
+      gateway.saveWorkspaceDraft(...args),
+    discardWorkspaceDraft: (
+      ...args: Parameters<HistoricalPricesGateway["discardWorkspaceDraft"]>
+    ) => gateway.discardWorkspaceDraft(...args),
   };
 }

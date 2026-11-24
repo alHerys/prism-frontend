@@ -7,6 +7,7 @@ export const secondLevelRoutes = {
   a5IntakeReview: "/pengadaan/:id/impor-a5/:batchId",
   driveBatchReview: "/pengadaan/:id/impor-drive/:batchId",
   whatIf: "/what-if/:procurementId",
+  oeWorkspace: "/bank/workspace/:procurementId",
 } as const;
 
 /** The route alone decides this, so a procurement that does not exist still gets its way out. */

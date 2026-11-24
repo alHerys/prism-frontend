@@ -21,6 +21,7 @@ it("composes only supplied ports and preserves query identity, errors and delay 
       units: [],
       estimates: [],
       scenarios: [],
+      workspaceDrafts: [],
     }),
     subscribe: vi.fn(() => () => {}),
   };
@@ -72,6 +73,8 @@ it("composes only supplied ports and preserves query identity, errors and delay 
         estimate: reject,
         uploadHistorical: reject,
         createBankSnapshot: reject,
+        saveWorkspaceDraft: reject,
+        discardWorkspaceDraft: reject,
       },
       queries: read,
     },

@@ -1,4 +1,4 @@
-import type * as React from "react";
+import type { Procurement } from "../domain/models";
 import type {
   ProcurementListItem,
   ProcurementOverview,
@@ -20,15 +20,6 @@ export interface ProcurementListModel {
   preview: ProcurementOverview | undefined;
   open: boolean;
   setOpen: (value: boolean) => void;
-  form: ProcurementForm;
-  setForm: React.Dispatch<React.SetStateAction<ProcurementForm>>;
-  busy: boolean;
-  create: (e: React.FormEvent<Element>) => Promise<void>;
-}
-
-export interface ProcurementForm {
-  name: string;
-  functionName: string;
-  goods: boolean;
-  services: boolean;
+  /** Opens the Pengadaan just made in Tambah pengadaan. */
+  created: (procurement: Procurement) => void;
 }

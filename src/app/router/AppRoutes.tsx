@@ -35,6 +35,10 @@ const Bank = lazy(() => import("../../modules/historical-prices/presentation/Ban
 const BankCalculator = lazy(
   () => import("../../modules/historical-prices/presentation/CalculatorPage"),
 );
+const WorkspacePickerPage = lazy(() => import("../../pages/bank/WorkspacePickerPage"));
+const OeWorkspacePage = lazy(
+  () => import("../../modules/historical-prices/presentation/OeWorkspacePage"),
+);
 const HistoryPage = lazy(() => import("../../pages/history/HistoryPage"));
 const SettingsPage = lazy(() => import("../../pages/settings/SettingsPage"));
 const HelpPage = lazy(() => import("../../pages/help/HelpPage"));
@@ -78,6 +82,11 @@ export function AppRoutes() {
         <Route path={secondLevelRoutes.whatIf} element={<WhatIfPage key={location.pathname} />} />
         <Route path="/bank" element={<Bank />} />
         <Route path="/bank/kalkulator" element={<BankCalculator />} />
+        <Route path="/bank/workspace" element={<WorkspacePickerPage />} />
+        <Route
+          path={secondLevelRoutes.oeWorkspace}
+          element={<OeWorkspacePage key={location.pathname} />}
+        />
         <Route path="/pengaturan" element={<SettingsPage />} />
         <Route path="/bantuan" element={<HelpPage />} />
         <Route path="/riwayat" element={<HistoryPage />} />

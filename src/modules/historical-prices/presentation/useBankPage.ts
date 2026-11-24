@@ -3,11 +3,9 @@ import { useMemo, useState } from "react";
 import { matchFungsi } from "../../../shared/kernel/fungsi";
 import type { DocumentRecord } from "../../documents/domain/models";
 import { historicalLibrary } from "./bank-overview";
+import { workspaceChoices, workspaceCounts } from "./oe-workspace-overview";
 import { useHistoricalPricesCommands, useHistoricalPricesData } from "./binding";
 import { useWorkspacePreferences } from "../../../shared/ui/workspace-preferences";
-
-/** OE Workspace keeps no Draft yet; its counts start at 0. */
-const NO_WORKSPACE = { draft: 0, done: 0 };
 
 export function useBankPage(): BankPageModel {
   const { shouldNotify } = useWorkspacePreferences();
@@ -23,6 +21,7 @@ export function useBankPage(): BankPageModel {
   const [error, setError] = useState("");
   const draft = state.documents.find((d) => d.id === draftId);
   const library = useMemo(() => historicalLibrary(state.documents), [state.documents]);
+  const workspace = useMemo(() => workspaceCounts(workspaceChoices(state)), [state]);
   const setShowUpload = (open: boolean) => {
     // A file being read keeps the dialog open.
     if (busy) return;
@@ -90,7 +89,7 @@ export function useBankPage(): BankPageModel {
   return {
     state,
     library,
-    workspace: NO_WORKSPACE,
+    workspace,
     openUpload,
     continueDraft,
     showUpload,

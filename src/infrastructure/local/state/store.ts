@@ -20,6 +20,7 @@ export class LocalStore {
       historicalItems: [],
       events: [],
       estimates: [],
+      workspaceDrafts: [],
     };
   }
   getState = () => this.view;

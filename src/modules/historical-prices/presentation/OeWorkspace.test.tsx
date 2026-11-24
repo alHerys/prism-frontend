@@ -1,0 +1,276 @@
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { transferableAbortController } from "node:util";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApplicationProviders } from "../../../app/providers/ApplicationProviders";
+import { createLocalRuntime } from "../../../infrastructure/local/runtime";
+import WorkspacePickerPage from "../../../pages/bank/WorkspacePickerPage";
+import { ToastProvider } from "../../../shared/ui/toast-provider";
+import { createTestApplication as createApplication } from "../../../testing/application";
+import BankPage from "./BankPage";
+import OeWorkspacePage from "./OeWorkspacePage";
+
+// The Node Request constructor requires a Node AbortSignal rather than jsdom's.
+beforeEach(() => vi.stubGlobal("AbortController", transferableAbortController().constructor));
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+beforeAll(() => {
+  // jsdom lacks the scrolling and pointer capture the Radix dropdown calls.
+  Element.prototype.scrollIntoView ??= () => {};
+  Element.prototype.hasPointerCapture ??= () => false;
+  Element.prototype.releasePointerCapture ??= () => {};
+});
+
+const TANK = "proc-tank";
+
+function renderBank(path: string) {
+  const runtime = createLocalRuntime(true, true);
+  const router = createMemoryRouter(
+    [
+      { path: "/bank", element: <BankPage /> },
+      { path: "/bank/workspace", element: <WorkspacePickerPage /> },
+      { path: "/bank/workspace/:procurementId", element: <OeWorkspacePage /> },
+    ],
+    { initialEntries: [path] },
+  );
+  render(
+    <ApplicationProviders application={createApplication(runtime)}>
+      <ToastProvider>
+        <RouterProvider router={router} />
+      </ToastProvider>
+    </ApplicationProviders>,
+  );
+  const drafts = () => runtime.historicalPrices.queries.getSnapshot().workspaceDrafts;
+  return { router, drafts, path: () => router.state.location.pathname };
+}
+
+const table = () => screen.getByRole("table", { name: "Rincian estimasi" });
+/** Number and uraian of every row, as the table reads. */
+const rows = () =>
+  within(table())
+    .getAllByRole("row")
+    .slice(1)
+    .map((row) => {
+      const cells = within(row).queryAllByRole("cell");
+      return (
+        cells[0]?.querySelector(".oew-num")?.textContent +
+        " " +
+        cells[0]?.querySelector(".oew-text")?.textContent
+      );
+    });
+
+async function addRow(description: string, quantity?: string, unit?: string) {
+  await userEvent.type(
+    screen.getByRole("textbox", { name: /Uraian pekerjaan|Nama kelompok/ }),
+    description,
+  );
+  if (quantity) await userEvent.type(screen.getByRole("textbox", { name: "Kuantitas" }), quantity);
+  if (unit) await userEvent.type(screen.getByRole("combobox", { name: "Satuan" }), unit);
+  await userEvent.keyboard("{Enter}");
+}
+
+describe("Pilih Pengadaan", () => {
+  it("shows every Pengadaan with its OE status, finds by name or number, and locks an uploaded OE", async () => {
+    renderBank("/bank/workspace");
+    const list = screen.getByRole("list", { name: "Pengadaan" });
+    const card = (name: string) => within(list).getByText(name).closest("li")!;
+    expect(within(card("Pengecatan Tangki Penyimpanan")).getByText("Belum ada")).toBeVisible();
+    expect(within(card("Pengecatan Tangki Penyimpanan")).getByText("PRC-2026-002")).toBeVisible();
+    const uploaded = card("Perbaikan Dermaga dan Pengecatan");
+    expect(within(uploaded).getByText("Diunggah")).toBeVisible();
+    expect(within(uploaded).getByRole("button", { name: /OE diunggah/ })).toBeDisabled();
+    await userEvent.type(screen.getByRole("textbox", { name: "Cari Pengadaan" }), "prc-2026-014");
+    expect(
+      within(list)
+        .getAllByRole("heading")
+        .map((h) => h.textContent),
+    ).toEqual(["Pemeliharaan Tangki Timbun"]);
+  });
+
+  it("makes a Pengadaan with the same Tambah pengadaan dialog and opens its OE Workspace", async () => {
+    const { path } = renderBank("/bank/workspace");
+    await userEvent.click(screen.getByRole("button", { name: "Tambah pengadaan" }));
+    const dialog = screen.getByRole("dialog", { name: "Tambah pengadaan" });
+    await userEvent.type(within(dialog).getByLabelText("Nama pengadaan"), "Perbaikan Atap Gudang");
+    await userEvent.click(within(dialog).getByRole("combobox", { name: "Fungsi" }));
+    await userEvent.click(await screen.findByRole("option", { name: "HSSE Kalimantan" }));
+    await userEvent.click(within(dialog).getByLabelText("Jasa"));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Buat pengadaan" }));
+    await screen.findByRole("heading", { name: "OE Workspace" });
+    expect(path()).toMatch(/^\/bank\/workspace\/proc-/);
+    expect(screen.getByRole("combobox", { name: "Pengadaan" })).toHaveTextContent(
+      "Perbaikan Atap Gudang",
+    );
+    expect(screen.getByText("Belum ada")).toBeVisible();
+  }, 15_000);
+});
+
+describe("OE Workspace", () => {
+  it("refuses a Pengadaan whose OE is uploaded", () => {
+    renderBank("/bank/workspace/proc-dermaga");
+    expect(screen.getByRole("heading", { name: "OE Pengadaan ini sudah diunggah" })).toBeVisible();
+    expect(screen.queryByRole("table")).toBeNull();
+  });
+
+  it("stays Belum ada when left without work, and becomes Draft with the first Kelompok", async () => {
+    const { router, drafts, path } = renderBank(`/bank/workspace/${TANK}`);
+    expect(screen.getByRole("link", { name: "Kembali ke Bank Data OE" })).toHaveAttribute(
+      "href",
+      "/bank",
+    );
+    expect(screen.getByRole("columnheader", { name: "Uraian pekerjaan" })).toBeVisible();
+    await userEvent.click(screen.getByRole("link", { name: "Kembali ke Bank Data OE" }));
+    expect(path()).toBe("/bank");
+    expect(screen.getByRole("link", { name: /OE Workspace/ })).toHaveTextContent(
+      "0 Draft · 0 Selesai",
+    );
+    expect(drafts()).toEqual([]);
+
+    await router.navigate(`/bank/workspace/${TANK}`);
+    await userEvent.click(await screen.findByRole("button", { name: "Tambah kelompok" }));
+    // The top holds only a Kelompok.
+    expect(screen.getByRole("radio", { name: "Item pekerjaan" })).toBeDisabled();
+    await addRow("PEKERJAAN PERSIAPAN");
+    expect(rows()).toEqual(["I PEKERJAAN PERSIAPAN"]);
+    expect(screen.getByText("Draft")).toBeVisible();
+    expect(drafts()).toHaveLength(1);
+    await userEvent.click(screen.getByRole("link", { name: "Kembali ke Bank Data OE" }));
+    expect(screen.getByRole("link", { name: /OE Workspace/ })).toHaveTextContent(
+      "1 Draft · 0 Selesai",
+    );
+  });
+
+  it("types rows straight into the table, numbers them by position and keeps them as a Draft", async () => {
+    const { router, drafts, path } = renderBank(`/bank/workspace/${TANK}`);
+    await userEvent.click(screen.getByRole("button", { name: "Tambah kelompok" }));
+    await addRow("PERSIAPAN");
+    await userEvent.click(screen.getByRole("button", { name: "Item pekerjaan di awal I" }));
+    await addRow("Pengecatan tangki", "2,5", "m²");
+    await userEvent.click(screen.getByRole("button", { name: "Item pekerjaan di awal I" }));
+    await addRow("Mobilisasi", "1", "Ls");
+    expect(rows()).toEqual(["I PERSIAPAN", "1.1 Mobilisasi", "1.2 Pengecatan tangki"]);
+    expect(within(table()).getAllByText("Belum dihitung")).toHaveLength(2);
+    expect(within(table()).getByText("2,5")).toBeVisible();
+
+    // Escape drops the row; an Item needs its satuan.
+    await userEvent.click(screen.getByRole("button", { name: "Subkelompok setelah 1.2" }));
+    await userEvent.keyboard("Batal{Escape}");
+    expect(rows()).toHaveLength(3);
+    await userEvent.click(screen.getByRole("button", { name: "Item pekerjaan setelah 1.1" }));
+    await addRow("Pembersihan", "1");
+    expect(screen.getByRole("alert")).toHaveTextContent("Satuan wajib diisi.");
+    await userEvent.type(screen.getByRole("combobox", { name: "Satuan" }), "Ls{Enter}");
+    expect(rows()).toEqual([
+      "I PERSIAPAN",
+      "1.1 Mobilisasi",
+      "1.2 Pembersihan",
+      "1.3 Pengecatan tangki",
+    ]);
+
+    // Induk and Posisi move the new row before it is added.
+    await userEvent.click(screen.getByRole("button", { name: "Tambah kelompok" }));
+    await addRow("PEMELIHARAAN");
+    await userEvent.click(screen.getByRole("button", { name: "Subkelompok di awal II" }));
+    await userEvent.click(screen.getByRole("combobox", { name: "Induk" }));
+    await userEvent.click(await screen.findByRole("option", { name: "I · PERSIAPAN" }));
+    await userEvent.click(screen.getByRole("combobox", { name: "Posisi" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Setelah 1.1 · Mobilisasi" }));
+    await addRow("Perancah");
+    expect(rows()).toEqual([
+      "I PERSIAPAN",
+      "1.1 Mobilisasi",
+      "1.2 Perancah",
+      "1.3 Pembersihan",
+      "1.4 Pengecatan tangki",
+      "II PEMELIHARAAN",
+    ]);
+
+    // Edit and delete; numbers shift.
+    await userEvent.click(screen.getByRole("button", { name: "Ubah 1.4" }));
+    const uraian = screen.getByRole("textbox", { name: "Uraian pekerjaan" });
+    await userEvent.clear(uraian);
+    await userEvent.type(uraian, "Pengecatan ulang tangki{Enter}");
+    await userEvent.click(screen.getByRole("button", { name: "Hapus 1.3" }));
+    expect(rows()).toEqual([
+      "I PERSIAPAN",
+      "1.1 Mobilisasi",
+      "1.2 Perancah",
+      "1.3 Pengecatan ulang tangki",
+      "II PEMELIHARAAN",
+    ]);
+
+    // Search keeps the Kelompok above a match; Tutup semua folds every Kelompok.
+    await userEvent.type(screen.getByRole("textbox", { name: "Cari nomor atau uraian" }), "ulang");
+    expect(rows()).toEqual(["I PERSIAPAN", "1.3 Pengecatan ulang tangki"]);
+    await userEvent.clear(screen.getByRole("textbox", { name: "Cari nomor atau uraian" }));
+    await userEvent.click(screen.getByRole("button", { name: "Tutup semua" }));
+    expect(rows()).toEqual(["I PERSIAPAN", "II PEMELIHARAAN"]);
+    await userEvent.click(screen.getByRole("button", { name: "Buka semua" }));
+    expect(rows()).toHaveLength(5);
+
+    await userEvent.click(screen.getByRole("button", { name: "Simpan draft" }));
+    await waitFor(() => expect(drafts()[0].tree[0].children).toHaveLength(3));
+    expect(screen.getByRole("button", { name: "Simpan draft" })).toBeDisabled();
+
+    // The saved Draft opens again when the Pengadaan is chosen.
+    await router.navigate("/bank/workspace");
+    await userEvent.click(
+      await screen.findByRole("link", { name: "Lanjutkan Pengecatan Tangki Penyimpanan" }),
+    );
+    expect(path()).toBe(`/bank/workspace/${TANK}`);
+    expect(rows()).toHaveLength(5);
+  }, 30_000);
+
+  it("keeps the new row in sight when its Induk is closed or a search hides it", async () => {
+    renderBank(`/bank/workspace/${TANK}`);
+    await userEvent.click(screen.getByRole("button", { name: "Tambah kelompok" }));
+    await addRow("PERSIAPAN");
+    await userEvent.click(screen.getByRole("button", { name: "Item pekerjaan di awal I" }));
+    await addRow("Mobilisasi", "1", "Ls");
+    await userEvent.click(screen.getByRole("button", { name: "Tutup semua" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "Cari nomor atau uraian" }), "zzz");
+    await userEvent.click(screen.getByRole("button", { name: "Tambah kelompok" }));
+    expect(screen.getByRole("textbox", { name: "Nama kelompok" })).toBeVisible();
+    await userEvent.click(screen.getByRole("combobox", { name: "Induk" }));
+    await userEvent.click(await screen.findByRole("option", { name: "I · PERSIAPAN" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Item pekerjaan" }));
+    await addRow("Pembersihan", "1", "Ls");
+    expect(rows()).toEqual(["I PERSIAPAN", "1.1 Mobilisasi", "1.2 Pembersihan"]);
+    await userEvent.click(screen.getByRole("button", { name: "Ubah 1.1" }));
+    expect(screen.getByRole("textbox", { name: "Kuantitas" })).toHaveValue("1");
+  }, 30_000);
+
+  it("asks before leaving unsaved changes and deletes a Kelompok with its rows after confirming", async () => {
+    const { drafts, path } = renderBank(`/bank/workspace/${TANK}`);
+    await userEvent.click(screen.getByRole("button", { name: "Tambah kelompok" }));
+    await addRow("PERSIAPAN");
+    await userEvent.click(screen.getByRole("button", { name: "Item pekerjaan di awal I" }));
+    await addRow("Mobilisasi", "1", "Ls");
+    await userEvent.click(screen.getByRole("button", { name: "Hapus I" }));
+    const confirm = screen.getByRole("dialog", { name: "Hapus kelompok?" });
+    await userEvent.click(within(confirm).getByRole("button", { name: "Hapus kelompok" }));
+    expect(rows()).toEqual([]);
+    await userEvent.click(screen.getByRole("link", { name: "Kembali ke Bank Data OE" }));
+    const leave = screen.getByRole("dialog", { name: "Perubahan belum disimpan" });
+    await userEvent.click(within(leave).getByRole("button", { name: "Tetap di sini" }));
+    expect(path()).toBe(`/bank/workspace/${TANK}`);
+    // The Draft kept the first Kelompok it started with.
+    expect(drafts()[0].tree.map((n) => n.description)).toEqual(["PERSIAPAN"]);
+  });
+
+  it("deletes the Draft after confirming, back to Belum ada", async () => {
+    const { drafts, path } = renderBank(`/bank/workspace/${TANK}`);
+    await userEvent.click(screen.getByRole("button", { name: "Tambah kelompok" }));
+    await addRow("PERSIAPAN");
+    await userEvent.click(screen.getByRole("button", { name: "Hapus draft" }));
+    const confirm = screen.getByRole("dialog", { name: "Hapus draft OE?" });
+    await userEvent.click(within(confirm).getByRole("button", { name: "Hapus draft" }));
+    await waitFor(() => expect(path()).toBe("/bank/workspace"));
+    expect(drafts()).toEqual([]);
+    const card = (await screen.findByText("Pengecatan Tangki Penyimpanan")).closest("li")!;
+    expect(within(card).getByText("Belum ada")).toBeVisible();
+  });
+});

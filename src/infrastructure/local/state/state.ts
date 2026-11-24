@@ -3,6 +3,7 @@ import type { Procurement, Vendor } from "../../../modules/procurement/domain/mo
 import type { DocumentRecord } from "../../../modules/documents/domain/models";
 import type { HistoricalItem, Estimate } from "../../../modules/historical-prices/domain/models";
 import type { Snapshot, Activity } from "../../../modules/evaluations/domain/models";
+import type { OeWorkspaceDraft } from "../../../modules/historical-prices/domain/oe-workspace";
 
 export interface LocalState {
   procurements: Procurement[];
@@ -12,6 +13,8 @@ export interface LocalState {
   historicalItems: HistoricalItem[];
   events: Activity[];
   estimates: Estimate[];
+  /** OE Workspace Drafts; they live in the browser only, also with the server. */
+  workspaceDrafts: OeWorkspaceDraft[];
   /**
    * Bank Data OE as the server counts it. The server runtime keeps only the Referensi Historis an
    * estimate brought; without it the count and Satuan come from `historicalItems`.
@@ -32,5 +35,6 @@ export function emptyLocalState(): LocalState {
     historicalItems: [],
     events: [],
     estimates: [],
+    workspaceDrafts: [],
   };
 }

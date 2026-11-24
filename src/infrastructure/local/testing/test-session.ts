@@ -51,6 +51,7 @@ export function createTestSession(
           historicalItems: h.historicalItems,
           events: p.events,
           estimates: h.estimates,
+          workspaceDrafts: h.workspaceDrafts,
         });
         seen = version;
       }
