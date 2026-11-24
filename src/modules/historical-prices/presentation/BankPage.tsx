@@ -6,4 +6,5 @@ export function BankPage() {
   return <BankPageView {...model} />;
 }
 
-export default BankPage;
+// PROTOTYPE: the route shows the Bank Data OE prototype variants instead of the page.
+export { BankPrototype as default } from "./prototype/BankPrototype";
