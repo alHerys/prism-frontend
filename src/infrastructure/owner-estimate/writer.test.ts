@@ -32,7 +32,7 @@ const group = (id: string, description: string, children: OeNode[]): OeNode => (
 
 const TREE: OeNode[] = [
   group("a", "Pekerjaan Persiapan", [
-    item("a1", "Mobilisasi dan demobilisasi", "1", "Ls", { material: "", service: "12500000" }),
+    item("a1", "Mobilisasi dan demobilisasi", "1", "Ls", { material: "0", service: "12500000" }),
     group("a2", "Pengukuran", [
       item("a21", "Pengukuran ulang lokasi", "2,5", "hari", {
         material: "150000.5",

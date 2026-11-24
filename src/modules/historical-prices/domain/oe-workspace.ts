@@ -316,7 +316,7 @@ export function oeWorkbook(
     lines: oeRows(checkedTree(tree)).map(({ node, number, depth }) => {
       const base = { kind: node.kind, number, depth, description: node.description };
       if (node.kind === "group") return base;
-      const price = priceOf(node);
+      const price = printedPrice(priceOf(node));
       return {
         ...base,
         quantity: node.quantity,
@@ -324,6 +324,23 @@ export function oeWorkbook(
         ...(price ? { price } : {}),
       };
     }),
+  };
+}
+
+/**
+ * A harga satuan as an OE prints it: a side of 0 stays empty, as an OE leaves the Material of an
+ * Item with only Jasa empty, so the file carries no Komponen Item for it.
+ */
+function printedPrice(price: OePrice | undefined): OePrice | undefined {
+  if (!price) return undefined;
+  const side = (value: string | undefined) =>
+    value === undefined || /^0*(\.0*)?$/.test(normalize(value)) ? undefined : value;
+  const material = side(price.material);
+  const service = side(price.service);
+  if (material === undefined && service === undefined) return undefined;
+  return {
+    ...(material === undefined ? {} : { material }),
+    ...(service === undefined ? {} : { service }),
   };
 }
 
