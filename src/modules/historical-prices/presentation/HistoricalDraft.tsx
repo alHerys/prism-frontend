@@ -77,8 +77,14 @@ export function HistoricalDraft({
                     { label: "Pekerjaan", value: (item) => item.description },
                     { label: "Satuan", value: (item) => item.unit, filter: (item) => item.unit },
                     {
-                      label: "Harga satuan",
-                      value: (item) => item.price,
+                      label: "Material",
+                      value: (item) => item.material ?? "",
+                      type: "decimal",
+                      className: "numeric",
+                    },
+                    {
+                      label: "Jasa",
+                      value: (item) => item.service ?? "",
                       type: "decimal",
                       className: "numeric",
                     },
@@ -88,7 +94,8 @@ export function HistoricalDraft({
                     <tr key={item.id}>
                       <td>{item.description}</td>
                       <td>{item.unit}</td>
-                      <td className="numeric">{money(item.price)}</td>
+                      <td className="numeric">{item.material ? money(item.material) : "–"}</td>
+                      <td className="numeric">{item.service ? money(item.service) : "–"}</td>
                     </tr>
                   )}
                 </DataTable>

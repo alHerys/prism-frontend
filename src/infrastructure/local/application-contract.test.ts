@@ -82,7 +82,7 @@ it("keeps historical estimation delay before adapter validation and does not cre
   expect(runtime.historicalPrices.queries.getSnapshot().estimates).toEqual([]);
   expect(runtime.evaluations.queries.getSnapshot().events).toEqual([]);
 });
-it("preserves uploaded snapshot field order and historical document field omission", async () => {
+it("preserves uploaded snapshot field order and keeps an OE Historis off the Pengadaan upload", async () => {
   const runtime = createLocalRuntime(false);
   const application = createApplication(
     {
@@ -130,16 +130,11 @@ it("preserves uploaded snapshot field order and historical document field omissi
   ]);
   expect(inputs.documents[0].fixtureId).toBe("a5-karang-bahari");
   expect(inputs.documents[0]).not.toHaveProperty("sourceId");
-  const historical = await application.documents.commands.upload(
-    { file, procurementId: procurement.id, kind: "HISTORICAL_OE" },
-    () => {},
-  );
-  expect(historical).not.toHaveProperty("vendorId");
-  expect(Object.keys(historical).slice(0, 5)).toEqual([
-    "procurementId",
-    "kind",
-    "sourceId",
-    "name",
-    "id",
-  ]);
+  // An OE Historis is not uploaded to a Pengadaan.
+  await expect(
+    application.documents.commands.upload(
+      { file, procurementId: procurement.id, kind: "HISTORICAL_OE" },
+      () => {},
+    ),
+  ).rejects.toThrow("Format dokumen ini belum didukung.");
 });

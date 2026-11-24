@@ -55,6 +55,11 @@ export interface SpreadsheetRow {
 export interface SpreadsheetSheet {
   id: string;
   name: string;
+  /**
+   * The text cells of an OE kop, every row above the table's title row, as printed and in reading
+   * order: owner, unit kerja, pekerjaan, date and the like.
+   */
+  heading?: string[];
   sourceSheet?: string;
   rows: SpreadsheetRow[];
   warnings: string[];

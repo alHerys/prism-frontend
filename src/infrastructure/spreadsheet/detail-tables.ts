@@ -376,6 +376,19 @@ export async function parseDetailTables(
         elements(xml, "mergeCell").map((c) => c.getAttribute("ref") ?? ""),
       );
       const name = sheet.getAttribute("name") ?? "OE";
+      // The kop of an OE: every text cell above the first table's title row.
+      const heading =
+        profile === "OE" && layouts.length
+          ? [...rows]
+              .filter(([row]) => row < layouts[0].headerRow)
+              .sort(([a], [b]) => a - b)
+              .flatMap(([, cells]) =>
+                cells
+                  .filter((c) => ["s", "inlineStr", "str"].includes(c.type) && c.text.trim())
+                  .sort((a, b) => a.column - b.column)
+                  .map((c) => c.text),
+              )
+          : undefined;
       layouts.forEach((layout, index) => {
         const parsed = parseRows(
           name,
@@ -395,6 +408,7 @@ export async function parseDetailTables(
             : { id: name, name };
         sheets.push({
           ...identity,
+          ...(heading ? { heading } : {}),
           headerBackground: rows.get(layout.headerRow)?.find((c) => c.column === layout.no + 1)
             ?.style?.appearance.background,
           rows: parsed,

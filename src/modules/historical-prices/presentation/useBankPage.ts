@@ -15,7 +15,6 @@ export function useBankPage(): BankPageModel {
   const [draftId, setDraftId] = useState("");
   const [functionName, setFunctionName] = useState("");
   const [period, setPeriod] = useState("");
-  const [procurementId, setProcurementId] = useState(state.procurements[0]?.id ?? "");
   const [busy, setBusy] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -79,10 +78,10 @@ export function useBankPage(): BankPageModel {
   const upload = async (file?: File) => {
     if (!file) return;
     await run("Membaca dokumen", async () => {
-      const record = await service.upload({ file, procurementId, kind: "HISTORICAL_OE" }, setBusy);
+      const record = await service.uploadHistorical(file, setBusy);
       setDraftId(record.id);
       setPeriod(record.period ?? "");
-      setFunctionName("");
+      setFunctionName(matchFungsi(record.functionName) ?? "");
       setShowUpload(false);
       setNotice("Dokumen selesai dibaca. Periksa metadata dan sumber sebelum publikasi.");
     });
@@ -139,8 +138,6 @@ export function useBankPage(): BankPageModel {
     setFunctionName,
     period,
     setPeriod,
-    procurementId,
-    setProcurementId,
     busy,
     notice,
     error,

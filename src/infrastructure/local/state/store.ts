@@ -1,6 +1,5 @@
 import type { Activity } from "../../../modules/evaluations/domain/models";
 import type { LocalState } from "./state";
-import { HISTORICAL_FIXTURES } from "../fixtures/prepared";
 import { copy, DomainError } from "../../../shared/kernel/validation";
 import { actorOf } from "../../../shared/kernel/actor";
 import type { Actor, SignedInAccount } from "../../../shared/kernel/actor";
@@ -18,7 +17,7 @@ export class LocalStore {
       vendors: [],
       documents: [],
       snapshots: [],
-      historicalItems: copy(HISTORICAL_FIXTURES),
+      historicalItems: [],
       events: [],
       estimates: [],
     };

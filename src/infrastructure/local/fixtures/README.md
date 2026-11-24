@@ -1,6 +1,6 @@
 # Berkas dan data mode standar
 
-Mode standar memuat lima Pengadaan sintetis dan satu Pengadaan Bank Data OE. Seluruh berkas dalam
+Mode standar memuat lima Pengadaan sintetis, satu Pengadaan contoh tanpa dokumen, dan tiga OE Historis di Bank Data OE. Seluruh berkas dalam
 `public/files/` dibuat untuk pengujian frontend. Keterangan ini merupakan dokumentasi pengembang,
 bukan label pada UI atau laporan.
 
@@ -43,11 +43,17 @@ mode standar dan pembuat berkas sama-sama membaca modul ini.
 
 ## Bank Data OE
 
-`proc-tank` (Pengecatan Tangki Penyimpanan) memuat tiga OE historis, `history-2024`–`history-2026`:
-pengecatan tangki, m², harga 85.000/90.000/95.000. Referensi 2024 sendiri merupakan skenario
-pengamatan tunggal/data tidak memadai. Seed menerbitkan ketiganya, menandai kesebandingannya, lalu
-menyiapkan statistik dan Bantuan Estimasi. Berkas OE historis tidak dibuat ulang oleh pembuat berkas
-sintetis; berkasnya tetap seperti yang tersimpan.
+`synthetic/historical-oe.ts` memuat tiga OE Historis, `history-2024`–`history-2026`, dalam format
+OE yang sama dengan OE Pengadaan: Bab, Kelompok Pekerjaan, Item Pekerjaan dengan harga satuan
+Material dan Jasa, dan Keterangan. Ketiganya tidak terkait Pengadaan mana pun. Uraian dan satuan
+sengaja tumpang-tindih antar tahun (pengecatan tangki m², mobilisasi Ls, galian tanah m³), dan ada
+Item yang hanya punya Jasa atau hanya Material. Baris kop di bawah nama pemilik memuat nama unit
+kerja: berkas 2024 dan 2026 menulis nama Fungsi yang persis sama, berkas 2025 tidak, jadi Fungsi
+2025 dipilih Evaluator saat diunggah. Seed membaca tiap berkas dengan hasil baca yang
+sama dengan pembaca OE, lalu mempublikasikannya: setiap Item Pekerjaan yang punya satuan menjadi
+satu Referensi Historis. Tidak ada referensi atau statistik yang ditanam di kode. `proc-tank`
+(Pengecatan Tangki Penyimpanan) tetap ada sebagai Pengadaan contoh, tetapi tidak memuat OE
+Historis.
 
 ## Batas data publik
 
@@ -62,7 +68,7 @@ perkiraan internal pada OE asli tidak dipakai.
 
 ## Membuat ulang berkas
 
-`npm run fixtures:synthetic` menulis ulang semua Form A5 PDF (pdf-lib) serta OE dan Penawaran XLSX
+`npm run fixtures:synthetic` menulis ulang semua Form A5 PDF (pdf-lib) serta OE, OE Historis, dan Penawaran XLSX
 (ExcelJS) ke `public/files/` dan memperbarui entri serta SHA-256-nya di `file-registry.json`.
 Tanggal, metadata, dan cap waktu zip tetap, jadi data yang sama selalu memberi sidik yang sama.
 Jumlah Harga, SUBTOTAL, dan Rekapitulasi ditulis sebagai rumus beserta nilai tersimpannya, agar

@@ -67,7 +67,7 @@ it("composes only supplied ports and preserves query identity, errors and delay 
         publishHistory: reject,
         setComparable: reject,
         estimate: reject,
-        getHistoricalStatistics: () => undefined,
+        uploadHistorical: reject,
         createBankSnapshot: reject,
       },
       queries: read,

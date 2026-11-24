@@ -33,7 +33,9 @@ export function createTestSession(
       toLocalDocument(await runtime.priceDeviation.gateway.reviewPairs(...args)),
     confirmPairs: async (...args: Parameters<typeof runtime.priceDeviation.gateway.confirmPairs>) =>
       toLocalDocument(await runtime.priceDeviation.gateway.confirmPairs(...args)),
-    getPreparedStatistics: runtime.historicalPrices.gateway.getHistoricalStatistics,
+    uploadHistorical: async (
+      ...args: Parameters<typeof runtime.historicalPrices.gateway.uploadHistorical>
+    ) => toLocalDocument(await runtime.historicalPrices.gateway.uploadHistorical(...args)),
     subscribe: runtime.procurement.queries.subscribe,
     getState: () => {
       if (version !== seen) {

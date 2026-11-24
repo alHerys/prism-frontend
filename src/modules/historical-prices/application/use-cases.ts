@@ -7,7 +7,7 @@ import type { Delay } from "../../../shared/kernel/binary-source";
 export interface HistoricalPricesDependencies {
   gateway: HistoricalPricesGateway;
   delay: Delay;
-  documents: Pick<DocumentsUseCases, "upload" | "confirmDocument">;
+  documents: Pick<DocumentsUseCases, "confirmDocument">;
   evaluations: Pick<EvaluationsUseCases, "exportSnapshot">;
 }
 export function createHistoricalPricesUseCases({
@@ -22,7 +22,8 @@ export function createHistoricalPricesUseCases({
       await evaluations.exportSnapshot(snapshot);
       return snapshot;
     },
-    upload: documents.upload,
+    uploadHistorical: (...args: Parameters<HistoricalPricesGateway["uploadHistorical"]>) =>
+      gateway.uploadHistorical(...args),
     confirmDocument: documents.confirmDocument,
     setHistoricalMetadata: (
       ...args: Parameters<HistoricalPricesGateway["setHistoricalMetadata"]>
@@ -35,9 +36,6 @@ export function createHistoricalPricesUseCases({
       await delay(800);
       return gateway.estimate(...args);
     },
-    getHistoricalStatistics: (
-      ...args: Parameters<HistoricalPricesGateway["getHistoricalStatistics"]>
-    ) => gateway.getHistoricalStatistics(...args),
     createBankSnapshot: (...args: Parameters<HistoricalPricesGateway["createBankSnapshot"]>) =>
       gateway.createBankSnapshot(...args),
   };

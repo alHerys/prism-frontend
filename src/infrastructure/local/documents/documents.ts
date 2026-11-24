@@ -64,20 +64,6 @@ export function makeDocument(store: LocalStore, input: UploadInput): DocumentRec
         }
       : {}),
     period: input.period ?? file?.period,
-    historicalItems:
-      input.kind === "HISTORICAL_OE"
-        ? file?.rows?.map((row, index) => ({
-            id: `${id}-item-${index}`,
-            documentName: input.name,
-            description: row.description,
-            functionName: input.functionName ?? "",
-            period: file.period ?? "",
-            unit: row.unit ?? "",
-            price: row.oe ?? "",
-            source: row.source ?? "",
-            comparable: false,
-          }))
-        : undefined,
     uploadedAt: new Date().toISOString(),
     revision: 1,
     status: "REVIEW_REQUIRED",
@@ -105,9 +91,7 @@ export async function uploadRegisteredDocument(store: LocalStore, input: UploadI
       ? "OE"
       : input.fixtureId.startsWith("bid-")
         ? "OFFER"
-        : /^history-202[456]$/.test(input.fixtureId)
-          ? "HISTORICAL_OE"
-          : undefined;
+        : undefined;
   if (
     expected !== input.kind ||
     !registry.some((file) => file.id === input.fixtureId && file.kind === input.kind)
@@ -138,12 +122,7 @@ export async function uploadRegisteredDocument(store: LocalStore, input: UploadI
   store.state.documents.unshift(d);
   store.event({
     procurementId: input.procurementId,
-    module:
-      input.kind === "FORM_A5"
-        ? "HEA"
-        : input.kind === "HISTORICAL_OE"
-          ? "BANK"
-          : "PRICE_DEVIATION",
+    module: input.kind === "FORM_A5" ? "HEA" : "PRICE_DEVIATION",
     type: "UPLOADED",
     summary: currentOE
       ? `${input.name} menggantikan ${currentOE.name}; menunggu pemeriksaan`

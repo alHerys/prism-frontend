@@ -13,6 +13,8 @@ import {
   detailRows,
   pricesOf,
   signatureRows,
+  historicalPriceFiles,
+  oeKop,
   syntheticPriceFiles,
 } from "./price-files";
 import type { PriceFile, StoredFormula } from "./price-files";
@@ -221,6 +223,7 @@ function readingOf(file: PriceFile): SpreadsheetSheet {
   return {
     id: name,
     name,
+    ...(offer ? {} : { heading: oeKop(file.procurement, file.oe).map(([, text]) => text) }),
     headerBackground: tintColor((offer ? FILLS.offerHead : FILLS.oeHead).slice(-6), 0),
     rows,
     warnings: [],
@@ -228,10 +231,10 @@ function readingOf(file: PriceFile): SpreadsheetSheet {
 }
 
 const readings = new Map<string, SpreadsheetSheet | undefined>();
-/** The prepared reading of a synthetic OE or Penawaran, by fixture id. */
+/** The prepared reading of a synthetic OE, OE Historis or Penawaran, by fixture id. */
 export function syntheticReading(fixtureId: string): SpreadsheetSheet | undefined {
   if (!readings.has(fixtureId)) {
-    const file = syntheticPriceFiles().find(
+    const file = [...syntheticPriceFiles(), ...historicalPriceFiles()].find(
       ({ oe, offer }) => (offer ?? oe).fixtureId === fixtureId,
     );
     readings.set(fixtureId, file && readingOf(file));

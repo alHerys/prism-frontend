@@ -1,38 +1,44 @@
-import { makeDocument } from "../documents/documents";
-import { buildBankSnapshot, buildEstimate } from "../historical/historical";
+import { buildBankSnapshot, buildEstimate, publishDocument } from "../historical/historical";
+import { historicalDocument } from "../historical/historical-upload";
+import { registry } from "./registry";
+import { SYNTHETIC_HISTORICAL_OE } from "./synthetic/historical-oe";
+import { syntheticReading } from "./synthetic/price-sheets";
 import type { LocalStore } from "../state/store";
 import { seedSyntheticProcurements } from "./synthetic/seed";
 // Prepared records only seed the fixture session; new uploads still require confirmation.
-/** The historical OE of the Bank Data OE Pengadaan, published and checked for comparability. */
+/** The OE Historis 2024–2026, read from their files, published and checked for comparability. */
 function prepareBankData(store: LocalStore) {
-  for (const item of store.state.historicalItems) {
-    const document = makeDocument(store, {
-      procurementId: "proc-tank",
-      kind: "HISTORICAL_OE",
-      fixtureId: `history-${item.period}`,
-      name: item.documentName,
-      functionName: item.functionName,
-      period: item.period,
+  for (const { period, functionName, work } of SYNTHETIC_HISTORICAL_OE) {
+    const { fixtureId, fileName } = work.ownerEstimate!;
+    const file = registry.find((f) => f.id === fixtureId)!;
+    const document = historicalDocument(
+      store.id("doc"),
+      fixtureId,
+      fileName,
+      file.sha256,
+      syntheticReading(fixtureId)!,
+    );
+    const confirmed = Object.assign(document, {
+      functionName,
+      period,
+      status: "CONFIRMED" as const,
     });
-    document.status = "CONFIRMED";
-    document.published = true;
-    store.state.documents.push(document);
+    store.state.documents.push(confirmed);
+    publishDocument(store, confirmed);
   }
   store.state.historicalItems.forEach((item) => {
     item.comparable = true;
   });
-  const referenceIds = store.state.historicalItems.map((item) => item.id);
-  store.event({
-    module: "BANK",
-    type: "CONFIRMED",
-    summary: "Kesebandingan tiga referensi OE contoh telah diperiksa",
-  });
-  buildBankSnapshot(store, referenceIds);
+  const painting = store.state.historicalItems.filter((item) => item.unit === "m²");
+  buildBankSnapshot(
+    store,
+    painting.map((item) => item.id),
+  );
   buildEstimate(store, {
     description: "Pengecatan tangki",
     unit: "m²",
     quantity: "10",
-    referenceIds,
+    referenceIds: painting.map((item) => item.id),
   });
 }
 export function initializeSession(store: LocalStore, seed: boolean, prepared: boolean) {

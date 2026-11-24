@@ -157,7 +157,7 @@ function EstimateResult({
                   .join(" · ")}
               </span>
               <strong>
-                {money(item.price)} / {item.unit}
+                {money(estimate.referencePrices[item.id] ?? "")} / {item.unit}
               </strong>
             </li>
           ))}

@@ -276,75 +276,40 @@ describe("price deviation", () => {
   });
 });
 describe("historical references", () => {
-  it("requires metadata and confirmation before publication", async () => {
+  it("does not take an OE Historis on the Pengadaan upload path", async () => {
     const s = createTestSession();
-    const doc = await s.uploadRegisteredDocument({
-      procurementId: "proc-tank",
-      kind: "HISTORICAL_OE",
-      fixtureId: "history-2024",
-      name: "history.xlsx",
-    });
-    await expect(s.publishHistory(doc.id, 1)).rejects.toMatchObject({
-      code: "CONFIRMATION_REQUIRED",
-    });
-    const updated = await s.setHistoricalMetadata(
-      doc.id,
-      { functionName: "Asset Operation Kalimantan", period: "2024" },
-      1,
-    );
-    await s.confirmDocument(doc.id, updated.revision);
-    await s.publishHistory(doc.id, updated.revision);
-    await expect(s.publishHistory(doc.id, updated.revision)).rejects.toMatchObject({
-      code: "DUPLICATE",
-    });
+    await expect(
+      s.uploadRegisteredDocument({
+        procurementId: "proc-tank",
+        kind: "HISTORICAL_OE",
+        fixtureId: "history-2024",
+        name: "history.xlsx",
+      }),
+    ).rejects.toMatchObject({ code: "UNSUPPORTED" });
   });
-  it("exposes historical source rows and prepared statistics through service only", async () => {
-    const s = createTestSession();
-    const doc = await s.uploadRegisteredDocument({
-      procurementId: "proc-tank",
-      kind: "HISTORICAL_OE",
-      fixtureId: "history-2025",
-      name: "renamed.xlsx",
-    });
-    expect(doc.period).toBe("2025");
-    expect(doc.historicalItems?.[0]).toMatchObject({
-      documentName: "renamed.xlsx",
-      period: "2025",
-      description: "Pengecatan tangki",
-      unit: "m²",
-      price: "90000",
-      source: "Harga · E5",
-    });
-    const ids = s.getState().historicalItems.map((item) => item.id);
-    expect(s.getPreparedStatistics(ids)).toBeUndefined();
-    for (const id of ids) await s.setComparable(id, true);
-    const stats = s.getPreparedStatistics(ids.slice().reverse());
-    expect(stats?.observations.map((o) => o.period)).toEqual(["2024", "2025", "2026"]);
-    expect(stats?.chart.points.map((p) => p.price)).toEqual(["85000", "90000", "95000"]);
-    await s.setComparable(ids[0], false);
-    expect(s.getPreparedStatistics(ids)).toBeUndefined();
-  });
-  it("exports prepared statistics only for complete matching references", async () => {
-    const s = createTestSession();
+  it("exports the chosen references without prepared statistics", async () => {
+    const s = createTestSession(true, true);
     const ids = s.getState().historicalItems.map((i) => i.id);
-    for (const id of ids) await s.setComparable(id, true);
-    const complete = await s.createBankSnapshot(ids);
-    expect(complete.inputs).toMatchObject({
-      statistics: { min: "85000", median: "90000", max: "95000" },
-    });
-    const partial = await s.createBankSnapshot([ids[0]]);
-    expect(partial.inputs).not.toHaveProperty("statistics");
+    const snapshot = await s.createBankSnapshot(ids.slice(0, 2));
+    expect(snapshot.inputs).toMatchObject({ references: [{ id: ids[0] }, { id: ids[1] }] });
+    expect(snapshot.inputs).not.toHaveProperty("statistics");
   });
-  it("estimates from all matching-unit references even when caller selection is incomplete", async () => {
-    const s = createTestSession();
+  it("estimates from all matching-unit references, Material plus Jasa, even when caller selection is incomplete", async () => {
+    const s = createTestSession(true, true);
     const before = structuredClone(s.getState().historicalItems);
+    const m2 = before.filter((item) => item.unit === "m²");
     const input = { description: "Kebutuhan baru", unit: "m²", quantity: "17", referenceIds: [] };
     const result = await s.estimate(input);
-    expect(result).toMatchObject({ total: "1530000", referenceIds: before.map((item) => item.id) });
+    // 40.000, 42.000, 85.000, 90.000 and 95.000 per m²: the middle one is 85.000.
+    expect(result).toMatchObject({
+      unitPrice: "85000",
+      total: "1445000",
+      referenceIds: m2.map((item) => item.id),
+    });
     expect(s.getState().historicalItems).toEqual(before);
     await expect(s.estimate({ ...input, unit: "unit" })).rejects.toMatchObject({
       code: "INSUFFICIENT_DATA",
     });
-    expect(s.getState().estimates).toHaveLength(1);
+    expect(s.getState().estimates).toHaveLength(2);
   });
 });

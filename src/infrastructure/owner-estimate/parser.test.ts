@@ -244,3 +244,14 @@ if (process.env.PRISM_OE_REFERENCE)
     expect(detail.rows.length).toBeGreaterThan(200);
     expect(createHash("sha256").update(readFileSync(path)).digest("hex")).toBe(before);
   });
+
+it.each(["history-2024", "history-2025", "history-2026"])(
+  "reads the synthetic OE Historis %s like an OE of a Pengadaan",
+  async (fixtureId) => {
+    const bytes = new Uint8Array(
+      readFileSync(`public${registry.find((f) => f.id === fixtureId)!.path}`),
+    ).buffer;
+    const sheets = await parseOwnerEstimate(bytes);
+    expect(sheets).toEqual([syntheticReading(fixtureId)]);
+  },
+);

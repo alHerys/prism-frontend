@@ -3,13 +3,11 @@ import {
   reviewedMetadata,
   assertPublishable,
 } from "../../../modules/historical-prices/domain/publication";
-import type {
-  Estimate,
-  HistoricalStatistics,
-} from "../../../modules/historical-prices/domain/models";
-import { HISTORICAL_FIXTURES } from "../fixtures/prepared";
+import type { Estimate } from "../../../modules/historical-prices/domain/models";
+import { referencePrice } from "../../../modules/historical-prices/infrastructure/reference-price";
 import { snapshot } from "../evaluations/snapshots";
 import type { LocalStore } from "../state/store";
+import type { LocalDocumentRecord } from "../state/state";
 import { DomainError, copy, requireText } from "../../../shared/kernel/validation";
 export async function setHistoricalMetadata(
   store: LocalStore,
@@ -32,24 +30,35 @@ export async function publishHistory(store: LocalStore, id: string, expectedRevi
   const d = store.doc(id);
   store.check(d.revision, expectedRevision);
   assertPublishable(d);
-  const base = HISTORICAL_FIXTURES.find((i) => d.fixtureId === `history-${i.period}`);
-  if (!base || d.period !== base.period)
-    throw new DomainError("UNAVAILABLE", "Periode tidak sesuai sumber.");
+  publishDocument(store, d);
+  store.emit();
+  return copy(d);
+}
+/** Publishes a confirmed OE Historis: each Item Pekerjaan read from it becomes a Referensi. */
+export function publishDocument(
+  store: LocalStore,
+  d: LocalDocumentRecord & { functionName: string; period: string },
+) {
   d.published = true;
-  store.state.historicalItems.push({
-    ...copy(base),
-    id: store.id("reference"),
-    documentName: d.name,
-    functionName: d.functionName,
-  });
+  // Every Item Pekerjaan read from the file becomes one Referensi Historis; publishing again after
+  // a correction replaces the references of the earlier publication.
+  store.state.historicalItems = store.state.historicalItems.filter(
+    (item) => item.documentId !== d.id,
+  );
+  for (const item of d.historicalItems ?? [])
+    store.state.historicalItems.push({
+      ...copy(item),
+      id: store.id("reference"),
+      documentId: d.id,
+      documentName: d.name,
+      functionName: d.functionName,
+      period: d.period,
+    });
   store.event({
-    procurementId: d.procurementId,
     module: "BANK",
     type: "PUBLISHED",
     summary: `${d.name} dipublikasikan`,
   });
-  store.emit();
-  return copy(d);
 }
 export async function setComparable(store: LocalStore, id: string, value: boolean) {
   const item = store.state.historicalItems.find((i) => i.id === id);
@@ -75,13 +84,11 @@ export function buildEstimate(
   requireText(input.description, "Uraian kebutuhan");
   // Selection belongs to the application: callers cannot silently omit an available reference.
   const refs = store.state.historicalItems.filter((item) => item.unit === input.unit);
-  const values = estimateMedian(
-    refs.map((item) => item.price),
-    input.quantity,
-  );
+  const values = estimateMedian(refs.map(referencePrice), input.quantity);
   const e: Estimate = {
     ...input,
     referenceIds: refs.map((item) => item.id),
+    referencePrices: Object.fromEntries(refs.map((item) => [item.id, referencePrice(item)])),
     id: store.id("estimate"),
     unitPrice: values.unitPrice,
     total: values.total,
@@ -98,54 +105,6 @@ export function buildEstimate(
   });
   store.emit();
   return copy(e);
-}
-export function getPreparedStatistics(
-  store: LocalStore,
-  referenceIds: string[],
-): HistoricalStatistics | undefined {
-  const refs = [...new Set(referenceIds)].map((id) =>
-    store.state.historicalItems.find((item) => item.id === id),
-  );
-  if (
-    refs.length !== 3 ||
-    refs.some(
-      (ref) =>
-        !ref ||
-        !ref.comparable ||
-        !HISTORICAL_FIXTURES.some(
-          (fixture) =>
-            fixture.period === ref.period &&
-            fixture.price === ref.price &&
-            fixture.unit === ref.unit &&
-            fixture.description === ref.description,
-        ),
-    ) ||
-    new Set(refs.map((ref) => ref!.period)).size !== 3
-  )
-    return undefined;
-  const observations = refs
-    .map((ref) => ({ id: ref!.id, period: ref!.period, price: ref!.price }))
-    .sort((a, b) => a.period.localeCompare(b.period));
-  return {
-    description: "Pengecatan tangki",
-    unit: "m²",
-    min: "85000",
-    median: "90000",
-    max: "95000",
-    observations,
-    chart: {
-      points: observations.map((point, index) => ({
-        ...point,
-        x: [100, 350, 600][index],
-        y: [180, 105, 30][index],
-      })),
-      ticks: [
-        { y: 180, price: "85000" },
-        { y: 105, price: "90000" },
-        { y: 30, price: "95000" },
-      ],
-    },
-  };
 }
 export async function createBankSnapshot(store: LocalStore, referenceIds: string[]) {
   return buildBankSnapshot(store, referenceIds);
@@ -167,15 +126,10 @@ export function buildBankSnapshot(store: LocalStore, referenceIds: string[]) {
     rows: refs.map((i) => ({
       description: i!.description,
       unit: i!.unit,
-      offer: i!.price,
+      offer: referencePrice(i!),
       source: `${i!.documentName} · ${i!.source} · ${i!.period}`,
     })),
-    inputs: {
-      references: copy(refs),
-      ...(getPreparedStatistics(store, referenceIds)
-        ? { statistics: getPreparedStatistics(store, referenceIds) }
-        : {}),
-    },
+    inputs: { references: copy(refs) },
     policy:
       "Referensi harga historis terpilih. Kesebandingan dinyatakan evaluator; bukan harga pasar.",
   });

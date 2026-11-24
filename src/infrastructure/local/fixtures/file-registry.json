@@ -4,87 +4,33 @@
     "name": "OE-Historis-2024.xlsx",
     "path": "/files/OE-Historis-2024.xlsx",
     "kind": "HISTORICAL_OE",
-    "scenario": "insufficient",
     "period": "2024",
-    "rows": [
-      {
-        "id": "painting-2024",
-        "description": "Pengecatan tangki",
-        "category": "SERVICE",
-        "unit": "m²",
-        "oe": "85000",
-        "offer": "",
-        "source": "Harga · E5"
-      }
-    ],
-    "sources": [
-      {
-        "field": "painting-2024",
-        "location": "Harga · E5",
-        "quote": "Pengecatan tangki · m² · Rp 85.000"
-      }
-    ],
+    "sources": [],
     "warnings": [],
     "groups": [],
-    "sha256": "d8d028c6ce4244021381e015e78b4754b189d6f244745fab30d2ff06b6816725"
+    "sha256": "9058ad08b8c6945991ff2d11a44bd3d5ffd7d91b20ab422ac81eae122dc911f3"
   },
   {
     "id": "history-2025",
     "name": "OE-Historis-2025.xlsx",
     "path": "/files/OE-Historis-2025.xlsx",
     "kind": "HISTORICAL_OE",
-    "scenario": "normal",
     "period": "2025",
-    "rows": [
-      {
-        "id": "painting-2025",
-        "description": "Pengecatan tangki",
-        "category": "SERVICE",
-        "unit": "m²",
-        "oe": "90000",
-        "offer": "",
-        "source": "Harga · E5"
-      }
-    ],
-    "sources": [
-      {
-        "field": "painting-2025",
-        "location": "Harga · E5",
-        "quote": "Pengecatan tangki · m² · Rp 90.000"
-      }
-    ],
+    "sources": [],
     "warnings": [],
     "groups": [],
-    "sha256": "4908e3d7168d2fa579e8bc895778e11bd3906caafab8096f6dc37b06dab69356"
+    "sha256": "62b528905eb05cda44a96d5d3c11a465e0f1057d7e0fb428f1db1491a8d7d873"
   },
   {
     "id": "history-2026",
     "name": "OE-Historis-2026.xlsx",
     "path": "/files/OE-Historis-2026.xlsx",
     "kind": "HISTORICAL_OE",
-    "scenario": "normal",
     "period": "2026",
-    "rows": [
-      {
-        "id": "painting-2026",
-        "description": "Pengecatan tangki",
-        "category": "SERVICE",
-        "unit": "m²",
-        "oe": "95000",
-        "offer": "",
-        "source": "Harga · E5"
-      }
-    ],
-    "sources": [
-      {
-        "field": "painting-2026",
-        "location": "Harga · E5",
-        "quote": "Pengecatan tangki · m² · Rp 95.000"
-      }
-    ],
+    "sources": [],
     "warnings": [],
     "groups": [],
-    "sha256": "95babba8bb6b2c3a3465d45d1aadcdf9a9601916c9960ad809eeaff118c69c5f"
+    "sha256": "c20dffb4e8bde7e4b857d3525db71ec434c9659504950fb3ac5e4e8b6c6783a4"
   },
   {
     "id": "a5-sungai-lebar",

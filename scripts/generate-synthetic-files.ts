@@ -12,6 +12,8 @@ import {
 } from "../src/infrastructure/local/fixtures/synthetic/form-a5";
 import { renderFormA5Pdf } from "../src/infrastructure/local/fixtures/synthetic/form-a5-pdf";
 import {
+  historicalPriceFiles,
+  historicalRegistryEntry,
   priceRegistryEntry,
   syntheticPriceFiles,
 } from "../src/infrastructure/local/fixtures/synthetic/price-files";
@@ -45,8 +47,11 @@ for (const file of syntheticPriceFiles())
       : await renderOwnerEstimateXlsx(file.procurement),
   );
 
+for (const file of historicalPriceFiles())
+  await register(historicalRegistryEntry(file), await renderOwnerEstimateXlsx(file.procurement));
+
 const options = { ...(await resolveConfig(registryPath)), parser: "json" };
 await writeFile(registryPath, await format(JSON.stringify(registry, null, 2), options));
 console.log(
-  `${syntheticFormsA5().length} Form A5 dan ${syntheticPriceFiles().length} workbook sintetis ditulis; sidik berkas diperbarui.`,
+  `${syntheticFormsA5().length} Form A5 dan ${syntheticPriceFiles().length + historicalPriceFiles().length} workbook sintetis ditulis; sidik berkas diperbarui.`,
 );

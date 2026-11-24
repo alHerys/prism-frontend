@@ -59,6 +59,7 @@ export interface Source {
 
 export interface DocumentRecord {
   id: string;
+  /** Empty on an OE Historis, which belongs to no Pengadaan. */
   procurementId: string;
   vendorId?: string;
   sourceId: string;

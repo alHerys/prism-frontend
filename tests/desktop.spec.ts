@@ -338,12 +338,15 @@ test("historical XLSX upload requires metadata and confirmation before publicati
   await click(page, "Tambah dokumen historis");
   await page
     .getByLabel("Pilih OE historis")
-    .setInputFiles(path.resolve("public/files/OE-Historis-2024.xlsx"));
+    .setInputFiles(path.resolve("public/files/OE-Perbaikan-Dermaga.xlsx"));
   await expect(page.getByRole("heading", { name: "Review dokumen historis" })).toBeVisible();
-  await expect(page.getByText("Harga · E5", { exact: true }).first()).toBeVisible();
+  await expect(
+    page.getByRole("cell", { name: "Pembongkaran fender karet yang rusak", exact: true }),
+  ).toBeVisible();
   await expect(page.getByRole("button", { name: "Publikasikan", exact: true })).toBeDisabled();
   await expect(page.locator(".btn.primary:visible")).toHaveText(["Publikasikan"]);
   await pickFungsi(page);
+  await page.getByLabel("Periode").fill("2023");
   await click(page, "Simpan metadata");
   await click(page, "Konfirmasi");
   await click(page, "Publikasikan");

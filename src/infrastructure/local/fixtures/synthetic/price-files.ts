@@ -1,6 +1,8 @@
 import type { PricePair } from "../../../../modules/price-deviation/domain/models";
 import type { Source } from "../../../../modules/documents/domain/models";
-import { SYNTHETIC_PROCUREMENTS } from "./data";
+import { OWNER_NAME, SYNTHETIC_PROCUREMENTS } from "./data";
+import { formatDate } from "./form-a5";
+import { SYNTHETIC_HISTORICAL_OE } from "./historical-oe";
 import type {
   SyntheticOffer,
   SyntheticOwnerEstimate,
@@ -268,6 +270,42 @@ export const syntheticPriceFiles = (
       ),
     ];
   });
+
+/**
+ * The kop of an OE detail sheet, cell by cell in reading order: title, owner, unit kerja (the
+ * Fungsi), pekerjaan, date and revision.
+ */
+export function oeKop(procurement: Pick<SyntheticProcurement, "name">, oe: SyntheticOwnerEstimate) {
+  return [
+    ["A1", "RINCIAN OWNER ESTIMATE (OE)"],
+    ["A2", OWNER_NAME],
+    ["A3", oe.workUnit],
+    ["A4", `Pekerjaan : ${procurement.name}`],
+    [`${COLUMNS.amountMaterial}5`, "Date :"],
+    [`${COLUMNS.amountServices}5`, formatDate(oe.date)],
+    [`${COLUMNS.amountMaterial}6`, "Rev :"],
+    [`${COLUMNS.amountServices}6`, String(oe.revision)],
+  ] as const;
+}
+
+/** Every OE Historis as a file of the work it was made for. */
+export const historicalPriceFiles = (): PriceFile[] =>
+  SYNTHETIC_HISTORICAL_OE.map(({ work }) => ({ procurement: work, oe: work.ownerEstimate! }));
+
+/** The registry entry of an OE Historis; the generator adds the SHA-256 of the written workbook. */
+export function historicalRegistryEntry(file: PriceFile) {
+  const { fixtureId, fileName } = file.oe;
+  return {
+    id: fixtureId,
+    name: fileName,
+    path: `/files/${fileName}`,
+    kind: "HISTORICAL_OE" as const,
+    period: file.oe.date.slice(0, 4),
+    sources: [] as Source[],
+    warnings: [] as string[],
+    groups: [] as string[],
+  };
+}
 
 /** One entry of `file-registry.json`; the generator adds the SHA-256 of the written workbook. */
 export function priceRegistryEntry(file: PriceFile) {

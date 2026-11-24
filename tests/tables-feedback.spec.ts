@@ -80,7 +80,7 @@ test("all production table surfaces expose working sorting and bounded filter me
   await page.getByRole("button", { name: "Tambah dokumen historis", exact: true }).click();
   await page
     .getByLabel("Pilih OE historis")
-    .setInputFiles(path.resolve("public/files/OE-Historis-2024.xlsx"));
+    .setInputFiles(path.resolve("public/files/OE-Perbaikan-Dermaga.xlsx"));
   await expect(
     page.getByRole("heading", { name: "Review dokumen historis", exact: true }),
   ).toBeVisible();

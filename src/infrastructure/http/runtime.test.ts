@@ -75,7 +75,7 @@ describe("server runtime", () => {
     expect(runtime.historicalPrices.queries.getSnapshot().historicalItems).toEqual([]);
     // The mock runtime still opens with its synthetic Bank Data OE.
     expect(
-      createLocalRuntime(false).historicalPrices.queries.getSnapshot().historicalItems,
+      createLocalRuntime(true, true).historicalPrices.queries.getSnapshot().historicalItems,
     ).not.toEqual([]);
   });
 

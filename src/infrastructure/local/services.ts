@@ -29,9 +29,9 @@ import {
   publishHistory,
   setComparable,
   estimate,
-  getPreparedStatistics,
   createBankSnapshot,
 } from "./historical/historical";
+import { createHistoricalUploads } from "./historical/historical-upload";
 import { recordExport } from "./evaluations/snapshots";
 import { processLocalDocument } from "./documents/process-document";
 import { availableDocuments } from "./documents/file-registry";
@@ -52,6 +52,7 @@ export function createLocalServices(store: LocalStore, extraction?: A5Extraction
   const assets = createIntakeAssets();
   const ownerEstimate = createOwnerEstimateAdapter(store);
   const offerSpreadsheet = createOfferSpreadsheetAdapter(store);
+  const historicalUploads = createHistoricalUploads(store);
   const recalculateHEA = (procurementId: string) => {
     refreshHEA(store, procurementId);
   };
@@ -76,6 +77,7 @@ export function createLocalServices(store: LocalStore, extraction?: A5Extraction
       ...assets.sources().map((source) => ({ ...source, kind: "FORM_A5" as const })),
       ...ownerEstimate.sources(),
       ...offerSpreadsheet.sources(),
+      ...historicalUploads.sources(),
     ],
   };
   const procurementGateway: ProcurementGateway = {
@@ -121,6 +123,8 @@ export function createLocalServices(store: LocalStore, extraction?: A5Extraction
       evaluateDeviation(store, ...args),
   };
   const historicalPricesGateway: HistoricalPricesGateway = {
+    uploadHistorical: async (...args: Parameters<HistoricalPricesGateway["uploadHistorical"]>) =>
+      toDocument(await historicalUploads.upload(...args)),
     setHistoricalMetadata: async (
       ...args: Parameters<HistoricalPricesGateway["setHistoricalMetadata"]>
     ) => toDocument(await setHistoricalMetadata(store, ...args)),
@@ -130,9 +134,6 @@ export function createLocalServices(store: LocalStore, extraction?: A5Extraction
       setComparable(store, ...args),
     estimate: (...args: Parameters<HistoricalPricesGateway["estimate"]>) =>
       estimate(store, ...args),
-    getHistoricalStatistics: (
-      ...args: Parameters<HistoricalPricesGateway["getHistoricalStatistics"]>
-    ) => getPreparedStatistics(store, ...args),
     createBankSnapshot: (...args: Parameters<HistoricalPricesGateway["createBankSnapshot"]>) =>
       createBankSnapshot(store, ...args),
   };

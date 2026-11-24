@@ -11,6 +11,7 @@ import {
   SHEETS,
   detailAmounts,
   detailRows,
+  oeKop,
   pricesOf,
   signatureRows,
   terbilang,
@@ -327,17 +328,10 @@ export async function renderOwnerEstimateXlsx(procurement: SyntheticProcurement)
   });
   const sheet = book.addWorksheet(SHEETS.oe.detail);
   detailColumns(sheet);
-  title(sheet, "A1", "RINCIAN OWNER ESTIMATE (OE)");
-  title(sheet, "A2", OWNER_NAME);
-  sheet.getCell("A3").value = oe.workUnit;
-  sheet.getCell("A4").value = `Pekerjaan : ${procurement.name}`;
-  for (const [row, label, value] of [
-    [5, "Date", formatDate(oe.date)],
-    [6, "Rev", String(oe.revision)],
-  ] as const) {
-    sheet.getCell(`${C.amountMaterial}${row}`).value = `${label} :`;
-    sheet.getCell(`${C.amountServices}${row}`).value = value;
-  }
+  const [heading, owner, ...rest] = oeKop(procurement, oe);
+  title(sheet, ...heading);
+  title(sheet, ...owner);
+  for (const [address, text] of rest) sheet.getCell(address).value = text;
   for (const address of ["A3", "A4", "I5", "J5", "I6", "J6"])
     sheet.getCell(address).font = font({ size: 10 });
   header(sheet, FILLS.oeHead);

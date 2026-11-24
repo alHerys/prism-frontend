@@ -10,7 +10,8 @@ describe("registered source files", () => {
       const bytes = readFileSync(new URL("../../../../public" + file.path, import.meta.url));
       expect(createHash("sha256").update(bytes).digest("hex")).toBe(file.sha256);
       expect(bytes.byteLength).toBeGreaterThan(500);
-      expect(file.sources.length).toBeGreaterThan(0);
+      // An OE Historis is read from its file; its sources come from that reading.
+      if (file.kind !== "HISTORICAL_OE") expect(file.sources.length).toBeGreaterThan(0);
     }
   });
   it("uses contract decimal strings and individually identified historical periods", () => {

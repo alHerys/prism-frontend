@@ -14,8 +14,6 @@ export interface BankPageModel {
   setFunctionName: React.Dispatch<React.SetStateAction<string>>;
   period: string;
   setPeriod: React.Dispatch<React.SetStateAction<string>>;
-  procurementId: string;
-  setProcurementId: React.Dispatch<React.SetStateAction<string>>;
   busy: string;
   notice: string;
   error: string;

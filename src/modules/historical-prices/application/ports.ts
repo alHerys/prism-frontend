@@ -1,9 +1,14 @@
 import type { DocumentRecord } from "../../documents/domain/models";
 import type { Estimate } from "../domain/models";
-import type { HistoricalStatistics } from "../domain/models";
+import type { BinarySource } from "../../../shared/kernel/binary-source";
 import type { Snapshot } from "../../evaluations/domain/models";
 
 export interface HistoricalPricesGateway {
+  /**
+   * Reads an OE Historis with the OE reader into a Draft that belongs to no Pengadaan. A file whose
+   * contents are already in Bank Data OE is refused.
+   */
+  uploadHistorical(file: BinarySource, progress: (label: string) => void): Promise<DocumentRecord>;
   setHistoricalMetadata(
     id: string,
     input: {
@@ -20,6 +25,5 @@ export interface HistoricalPricesGateway {
     quantity: string;
     referenceIds: string[];
   }): Promise<Estimate>;
-  getHistoricalStatistics: (referenceIds: string[]) => HistoricalStatistics | undefined;
   createBankSnapshot(referenceIds: string[]): Promise<Snapshot>;
 }

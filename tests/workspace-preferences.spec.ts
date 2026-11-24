@@ -273,11 +273,12 @@ test("muted evaluation, export and publication still perform real business actio
   await page.getByRole("button", { name: "Tambah dokumen historis", exact: true }).click();
   await page
     .getByLabel("Pilih OE historis")
-    .setInputFiles(path.resolve("public/files/OE-Historis-2024.xlsx"));
+    .setInputFiles(path.resolve("public/files/OE-Perbaikan-Dermaga.xlsx"));
   await expect(
     page.getByRole("heading", { name: "Review dokumen historis", exact: true }),
   ).toBeVisible();
   await pickFungsi(page);
+  await page.getByLabel("Periode").fill("2023");
   await page.getByRole("button", { name: "Simpan metadata", exact: true }).click();
   await expect(
     page.getByText("Metadata tersimpan. Konfirmasi dokumen sebelum publikasi.", { exact: true }),

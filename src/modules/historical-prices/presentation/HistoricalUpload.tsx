@@ -2,23 +2,11 @@ import { CloudArrowUp } from "@phosphor-icons/react/dist/csr/CloudArrowUp";
 import "./bank.css";
 import type { BankPageModel } from "./view-models";
 export function HistoricalUpload({
-  state,
   showUpload,
   setShowUpload,
-  procurementId,
-  setProcurementId,
   busy,
   upload,
-}: Pick<
-  BankPageModel,
-  | "state"
-  | "showUpload"
-  | "setShowUpload"
-  | "procurementId"
-  | "setProcurementId"
-  | "busy"
-  | "upload"
->) {
+}: Pick<BankPageModel, "showUpload" | "setShowUpload" | "busy" | "upload">) {
   return (
     <>
       {showUpload && (
@@ -30,16 +18,6 @@ export function HistoricalUpload({
             </button>
           </div>
           <div className="bank-draft-form">
-            <label className="field">
-              Pengadaan sumber
-              <select value={procurementId} onChange={(e) => setProcurementId(e.target.value)}>
-                {state.procurements.map((p) => (
-                  <option value={p.id} key={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </label>
             <label
               className="bank-dropzone"
               onDragOver={(e) => e.preventDefault()}
@@ -55,7 +33,7 @@ export function HistoricalUpload({
                 aria-label="Pilih OE historis"
                 type="file"
                 accept=".xlsx"
-                disabled={!!busy || !procurementId}
+                disabled={!!busy}
                 onChange={(e) => {
                   void upload(e.target.files?.[0]);
                   e.target.value = "";
