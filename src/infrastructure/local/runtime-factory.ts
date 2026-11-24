@@ -9,6 +9,7 @@ import { LocalStore } from "./state/store";
 import { initializeSession } from "./fixtures/seed";
 import { attributeExampleActivities, attributeExampleResults } from "./fixtures/synthetic/accounts";
 import { createLocalServices } from "./services";
+import { createOeWorkbook } from "../owner-estimate/workbook";
 import type { LocalServices } from "./services";
 import type { SignedInAccount } from "../../shared/kernel/actor";
 
@@ -73,6 +74,7 @@ export function createLocalRuntime(
       gateway: historicalPricesGateway,
       queries: queries.historicalPrices,
       drive: services.historicalDrive,
+      workbook: createOeWorkbook(),
     },
     evaluations: {
       gateway: evaluationsGateway,

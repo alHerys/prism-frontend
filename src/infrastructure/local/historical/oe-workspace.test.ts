@@ -2,17 +2,24 @@ import { describe, expect, it } from "vitest";
 import { createHistoricalPricesUseCases } from "../../../modules/historical-prices/application/use-cases";
 import type { OeNode } from "../../../modules/historical-prices/domain/oe-workspace";
 import { createLocalRuntime } from "../runtime";
+import { oeWorkbook } from "../../../modules/historical-prices/domain/oe-workspace";
+import { parseOwnerEstimate } from "../../owner-estimate/parser";
 
 const setup = () => {
   const runtime = createLocalRuntime(true, true);
+  const downloads: { bytes: Uint8Array<ArrayBuffer>; fileName: string }[] = [];
   const useCases = createHistoricalPricesUseCases({
     gateway: runtime.historicalPrices.gateway,
     delay: async () => {},
     documents: { availableSources: () => [] },
     evaluations: { exportSnapshot: async () => {} },
+    workbook: {
+      ...runtime.historicalPrices.workbook,
+      download: (bytes, fileName) => downloads.push({ bytes, fileName }),
+    },
   });
   const data = () => runtime.historicalPrices.queries.getSnapshot();
-  return { useCases, data };
+  return { useCases, data, downloads };
 };
 
 const tree: OeNode[] = [
@@ -76,5 +83,23 @@ describe("OE Workspace Draft", () => {
       "Item pekerjaan harus berada di dalam kelompok.",
     );
     expect(data().workspaceDrafts).toEqual([]);
+  });
+
+  it("exports a Draft as an OE file named after the Pengadaan number", async () => {
+    const { useCases, data, downloads } = setup();
+    await useCases.saveWorkspaceDraft("proc-tank", tree);
+    const procurement = data().procurements.find((p) => p.id === "proc-tank")!;
+    const draft = data().workspaceDrafts.find((d) => d.procurementId === "proc-tank")!;
+    await useCases.exportOe(oeWorkbook(procurement, draft.status, draft.tree));
+    expect(downloads.map((d) => d.fileName)).toEqual([`OE-${procurement.number}.xlsx`]);
+    const [sheet] = await parseOwnerEstimate(downloads[0].bytes.buffer);
+    expect(
+      sheet.rows
+        .filter((row) => row.kind === "CATEGORY" || row.kind === "ITEM")
+        .map((row) => [row.number, row.description, row.unit?.value ?? null]),
+    ).toEqual([
+      ["I", "PEKERJAAN PERSIAPAN", null],
+      ["1.1", "Mobilisasi", "Ls"],
+    ]);
   });
 });

@@ -3,6 +3,7 @@ import { ArrowsInLineVertical } from "@phosphor-icons/react/dist/csr/ArrowsInLin
 import { ArrowsOutLineVertical } from "@phosphor-icons/react/dist/csr/ArrowsOutLineVertical";
 import { CaretDown } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { CaretRight } from "@phosphor-icons/react/dist/csr/CaretRight";
+import { DownloadSimple } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { FileText } from "@phosphor-icons/react/dist/csr/FileText";
 import { FloppyDisk } from "@phosphor-icons/react/dist/csr/FloppyDisk";
 import { Folder } from "@phosphor-icons/react/dist/csr/Folder";
@@ -103,6 +104,15 @@ export function OeWorkspaceView(model: OeWorkspaceModel) {
                 <ArrowsOutLineVertical size={16} aria-hidden="true" />
               )}
               {model.allOpen ? "Tutup semua" : "Buka semua"}
+            </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => void model.exportExcel()}
+              disabled={!rows.length || model.exporting}
+            >
+              <DownloadSimple size={16} aria-hidden="true" />
+              {model.exporting ? "Membuat berkas…" : "Ekspor Excel"}
             </button>
           </div>
           <div className="oew-grid-wrap">

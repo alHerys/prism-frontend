@@ -4,6 +4,7 @@ import type { HistoricalPricesGateway } from "./ports";
 import type { ReadStore } from "../../../shared/kernel/read-store";
 import type { DocumentRecord } from "../../documents/domain/models";
 import type { HistoricalFolderState } from "../domain/historical-folder";
+import type { OeWorkbook } from "../domain/oe-workspace";
 
 /** "Link Google Drive" in "Tambah OE Historis"; its state is the open dialog's. */
 export interface HistoricalFolderUseCases extends ReadStore<HistoricalFolderState> {
@@ -40,4 +41,6 @@ export interface HistoricalPricesUseCases {
   createBankSnapshot: HistoricalPricesGateway["createBankSnapshot"];
   saveWorkspaceDraft: HistoricalPricesGateway["saveWorkspaceDraft"];
   discardWorkspaceDraft: HistoricalPricesGateway["discardWorkspaceDraft"];
+  /** "Ekspor Excel": downloads the OE as an XLSX named after the Pengadaan number. */
+  exportOe(oe: OeWorkbook): Promise<void>;
 }

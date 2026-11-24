@@ -1,12 +1,25 @@
-import ExcelJS from "exceljs";
-import type { Alignment, Borders, Fill, Font, Worksheet } from "exceljs";
-import JSZip from "jszip";
+import type { Worksheet } from "exceljs";
+import {
+  ACCOUNTING,
+  box,
+  center,
+  detailColumns,
+  detailHeader,
+  deterministic as deterministicAt,
+  font,
+  formula,
+  kop,
+  solid,
+  title,
+  workbook as workbookAt,
+  writeDetail,
+} from "../../../owner-estimate/writer";
+import type { DetailEntry, Profile } from "../../../owner-estimate/writer";
 import { OWNER_NAME } from "./data";
 import type { SyntheticOffer, SyntheticProcurement, SyntheticVendor } from "./data";
 import { formatDate } from "./form-a5";
 import {
   COLUMNS as C,
-  DETAIL,
   FILLS,
   SHEETS,
   detailAmounts,
@@ -18,66 +31,9 @@ import {
 } from "./price-files";
 import type { UnitPrices, WorkLine } from "./works";
 
-// Writes the OE and Penawaran workbooks of a synthetic Pengadaan. Only the generator and the tests
-// use it; the app reads the written files from `public/files/`. Jumlah Harga, SUBTOTAL and the
-// Rekapitulasi are formulas whose results are stored with them, so a reader that does not
-// calculate still sees every amount.
-
-const ACCOUNTING = {
-  /** OE: two decimals, "-" for zero. */
-  oe: '_(* #,##0.00_);_(* \\(#,##0.00\\);_(* "-"??_);_(@_)',
-  /** Penawaran: no decimals, "-" for zero. */
-  offer: '_(* #,##0_);_(* \\(#,##0\\);_(* "-"_);_(@_)',
-};
-type Profile = keyof typeof ACCOUNTING;
-
-const font = (extra: Partial<Font> = {}): Partial<Font> => ({ name: "Arial", size: 9, ...extra });
-const solid = (argb: string): Fill => ({ type: "pattern", pattern: "solid", fgColor: { argb } });
-const thin = { style: "thin" as const, color: { argb: "FF000000" } };
-const box: Partial<Borders> = { top: thin, left: thin, bottom: thin, right: thin };
-const sides: Partial<Borders> = { left: thin, right: thin };
-const center: Partial<Alignment> = { horizontal: "center", vertical: "middle", wrapText: true };
-
-/** A number with the formula that gives it; the result is stored with the formula. */
-const formula = (text: string, result: number) => ({ formula: text, result });
-
-function title(sheet: Worksheet, address: string, text: string, size = 11) {
-  const cell = sheet.getCell(address);
-  cell.value = text;
-  cell.font = font({ size, bold: true });
-}
-
-function header(sheet: Worksheet, color: string) {
-  const top = DETAIL.headerRow,
-    sub = top + 1;
-  const ranges: [string, string][] = [
-    [`${C.no}${top}:${C.no}${sub}`, "NO."],
-    [`${C.bab}${top}:${C.item}${sub}`, "URAIAN PEKERJAAN"],
-    [`${C.volume}${top}:${C.volume}${sub}`, "VOLUME"],
-    [`${C.unit}${top}:${C.unit}${sub}`, "SAT."],
-    [`${C.priceMaterial}${top}:${C.priceServices}${top}`, "HARGA SATUAN"],
-    [`${C.amountMaterial}${top}:${C.amountServices}${top}`, "JUMLAH HARGA"],
-  ];
-  for (const [range, text] of ranges) {
-    sheet.mergeCells(range);
-    sheet.getCell(range.split(":")[0]).value = text;
-  }
-  for (const [column, text] of [
-    [C.priceMaterial, "MATERIAL"],
-    [C.priceServices, "JASA"],
-    [C.amountMaterial, "MATERIAL"],
-    [C.amountServices, "JASA"],
-  ])
-    sheet.getCell(`${column}${sub}`).value = text;
-  for (const row of [top, sub])
-    for (const column of "ABCDEFGHIJ") {
-      const cell = sheet.getCell(`${column}${row}`);
-      cell.font = font({ bold: true });
-      cell.fill = solid(color);
-      cell.border = box;
-      cell.alignment = center;
-    }
-}
+// Writes the OE and Penawaran workbooks of a synthetic Pengadaan with the app's OE writer. Only the
+// generator and the tests use it; the app reads the written files from `public/files/`. The
+// Rekapitulasi amounts are formulas whose results are stored with them.
 
 interface Totals {
   material: number;
@@ -95,90 +51,41 @@ function detail(
 ) {
   const amounts = detailAmounts(lines, prices);
   const subtotals = new Map<string, Totals & { row: number }>();
-  const money = ACCOUNTING[profile];
-  const style = (row: number, fill?: string, bold = false) => {
-    for (const column of "ABCDEFGHIJ") {
-      const cell = sheet.getCell(`${column}${row}`);
-      cell.font = font({ bold });
-      cell.border = fill ? box : sides;
-      if (fill) cell.fill = solid(fill);
-      if ("GHIJ".includes(column)) cell.numFmt = money;
-    }
-    sheet.getCell(`${C.volume}${row}`).numFmt = "#,##0";
-    sheet.getCell(`${C.no}${row}`).alignment = { horizontal: "center", vertical: "top" };
-    sheet.getCell(`${C.unit}${row}`).alignment = { horizontal: "center" };
-  };
-  for (const entry of detailRows(lines)) {
+  const entries = detailRows(lines).map((entry): DetailEntry => {
     const { row } = entry;
     const amount = amounts.get(row);
-    if (amount?.material) sheet.getCell(`${C.amountMaterial}${row}`).value = amount.material;
-    if (amount?.services) sheet.getCell(`${C.amountServices}${row}`).value = amount.services;
     if (entry.kind === "subtotal") {
-      style(row, FILLS.subtotal, true);
-      sheet.getCell(`${C.bab}${row}`).value = `SUBTOTAL BAB ${entry.bab}`;
       subtotals.set(entry.bab, {
         row,
         material: amount!.material!.result,
         services: amount!.services!.result,
       });
-      continue;
+      return { row, amount, kind: "subtotal", label: `SUBTOTAL BAB ${entry.bab}` };
     }
-    if (entry.kind === "total") {
-      style(row, FILLS.subtotal, true);
-      sheet.getCell(`${C.bab}${row}`).value = "TOTAL";
-      continue;
-    }
+    if (entry.kind === "total") return { row, amount, kind: "total", label: "TOTAL" };
     const { line } = entry;
     switch (line.kind) {
       case "bab":
-        style(row, FILLS.bab, true);
-        sheet.getCell(`${C.no}${row}`).value = line.number;
-        sheet.getCell(`${C.bab}${row}`).value = line.description;
-        break;
+        return { row, amount, kind: "top", number: line.number, description: line.description };
       case "group":
-        style(row, undefined, true);
-        sheet.getCell(`${C.no}${row}`).value = line.number;
-        sheet.getCell(`${C.group}${row}`).value = line.description;
-        break;
+        return { row, amount, kind: "group", number: line.number, description: line.description };
       case "note":
-        style(row);
-        // A Keterangan starts with "-" in the column next to No., like the Pertamina workbooks.
-        sheet.getCell(`${C.bab}${row}`).value = "-";
-        sheet.getCell(`${C.item}${row}`).value = line.description;
-        sheet.getCell(`${C.item}${row}`).font = font({ italic: true });
-        break;
-      case "item": {
-        style(row);
-        sheet.getCell(`${C.no}${row}`).value = line.number;
-        sheet.getCell(`${C.item}${row}`).value = line.description;
-        sheet.getCell(`${C.item}${row}`).alignment = { wrapText: true, vertical: "top" };
-        sheet.getCell(`${C.volume}${row}`).value = line.volume;
-        sheet.getCell(`${C.unit}${row}`).value = line.unit;
-        const price = prices(line);
-        if (price.material !== undefined)
-          sheet.getCell(`${C.priceMaterial}${row}`).value = price.material;
-        if (price.services !== undefined)
-          sheet.getCell(`${C.priceServices}${row}`).value = price.services;
-        break;
-      }
+        return { row, amount, kind: "note", description: line.description };
+      case "item":
+        return {
+          row,
+          amount,
+          kind: "item",
+          number: line.number,
+          description: line.description,
+          volume: line.volume,
+          unit: line.unit,
+          price: prices(line),
+        };
     }
-  }
-  return subtotals;
-}
-
-function detailColumns(sheet: Worksheet) {
-  [8, 3, 3, 52, 9, 7, 16, 16, 19, 19].forEach((width, index) => {
-    sheet.getColumn(index + 1).width = width;
   });
-  sheet.views = [{ state: "frozen", ySplit: DETAIL.headerRow + 1, showGridLines: false }];
-  sheet.pageSetup = {
-    paperSize: 9,
-    orientation: "landscape",
-    fitToPage: true,
-    fitToWidth: 1,
-    fitToHeight: 0,
-    printTitlesRow: `${DETAIL.headerRow}:${DETAIL.headerRow + 1}`,
-  };
+  writeDetail(sheet, profile, entries);
+  return subtotals;
 }
 
 /** The Rekapitulasi table: Bab I–IV with Jumlah Harga Material and Jasa from the detail sheet. */
@@ -291,32 +198,10 @@ function babsOf(lines: readonly WorkLine[], subtotals: Map<string, Totals & { ro
   );
 }
 
-function workbook(author: string, date: string) {
-  const book = new ExcelJS.Workbook();
-  const at = new Date(`${date}T08:00:00Z`);
-  book.creator = author;
-  book.lastModifiedBy = author;
-  book.created = at;
-  book.modified = at;
-  book.calcProperties = { fullCalcOnLoad: true };
-  return book;
-}
-
-/** ExcelJS stamps the zip entries with the current time; fixed stamps give fixed bytes. */
-async function deterministic(book: ExcelJS.Workbook, date: string) {
-  const written = await JSZip.loadAsync(await book.xlsx.writeBuffer());
-  const stamp = new Date(`${date}T08:00:00Z`);
-  const zip = new JSZip();
-  for (const [name, entry] of Object.entries(written.files)) {
-    if (entry.dir) continue;
-    zip.file(name, await entry.async("uint8array"), { date: stamp, createFolders: false });
-  }
-  return zip.generateAsync({
-    type: "uint8array",
-    compression: "DEFLATE",
-    compressionOptions: { level: 6 },
-  });
-}
+const at = (date: string) => new Date(`${date}T08:00:00Z`);
+const workbook = (author: string, date: string) => workbookAt(author, at(date));
+const deterministic = (book: ReturnType<typeof workbook>, date: string) =>
+  deterministicAt(book, at(date));
 
 /** OWNER ESTIMATE (OE): Rekapitulasi and the detail sheet. */
 export async function renderOwnerEstimateXlsx(procurement: SyntheticProcurement) {
@@ -328,13 +213,11 @@ export async function renderOwnerEstimateXlsx(procurement: SyntheticProcurement)
   });
   const sheet = book.addWorksheet(SHEETS.oe.detail);
   detailColumns(sheet);
-  const [heading, owner, ...rest] = oeKop(procurement, oe);
-  title(sheet, ...heading);
-  title(sheet, ...owner);
-  for (const [address, text] of rest) sheet.getCell(address).value = text;
-  for (const address of ["A3", "A4", "I5", "J5", "I6", "J6"])
-    sheet.getCell(address).font = font({ size: 10 });
-  header(sheet, FILLS.oeHead);
+  kop(
+    sheet,
+    oeKop(procurement, oe).map(([address, text], index) => ({ address, text, title: index < 2 })),
+  );
+  detailHeader(sheet, FILLS.oeHead);
   const subtotals = detail(sheet, "oe", oe.lines, pricesOf({}));
 
   // Rekapitulasi: an empty logo box beside the title block.
@@ -424,7 +307,7 @@ export async function renderOfferXlsx(procurement: SyntheticProcurement, vendor:
   title(sheet, "A5", "BILL OF QUANTITY (BoQ)");
   sheet.getCell("A6").value = `Pekerjaan : ${procurement.name}`;
   sheet.getCell("A6").font = font({ size: 10 });
-  header(sheet, FILLS.offerHead);
+  detailHeader(sheet, FILLS.offerHead);
   const subtotals = detail(sheet, "offer", oe.lines, pricesOf({ offer }));
   const babs = babsOf(oe.lines, subtotals);
   const material = babs.reduce((s, b) => s + b.totals.material, 0);

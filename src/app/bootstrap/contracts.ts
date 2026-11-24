@@ -21,6 +21,7 @@ import type { HistoricalPricesUseCases } from "../../modules/historical-prices/a
 import type {
   HistoricalDrivePort,
   HistoricalPricesGateway,
+  OeWorkbookPort,
 } from "../../modules/historical-prices/application/ports";
 import type {
   HistoricalPricesData,
@@ -73,6 +74,8 @@ export interface ApplicationDependencies {
     queries: HistoricalPricesQueries;
     /** Drive folders of OE Historis; only the mock runtime offers them. */
     drive?: HistoricalDrivePort;
+    /** Writes and downloads the OE file of an OE Workspace. */
+    workbook: OeWorkbookPort;
   };
   evaluations: { gateway: EvaluationsGateway; queries: EvaluationsQueries };
   intake: {
