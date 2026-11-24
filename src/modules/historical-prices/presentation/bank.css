@@ -258,31 +258,12 @@
   color: var(--prism-color-on-brand);
 }
 
-/* Meta line under the shell heading */
-.bank-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  margin: -16px 0 0;
-  color: var(--prism-color-muted);
-  font-size: var(--prism-text-body-size);
-  line-height: var(--prism-text-body-line);
-  font-variant-numeric: tabular-nums;
-}
-
-.bank-meta span + span::before {
-  content: "·";
-  margin-right: 12px;
-  color: var(--prism-color-line-strong);
-}
-
 .bank-panel-head {
   padding: 14px 18px;
   border-bottom: 1px solid var(--prism-color-line);
 }
 
-.bank-panel-head h2,
-.bank-estimate-form h2 {
+.bank-panel-head h2 {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -302,200 +283,6 @@
   line-height: var(--prism-text-body-line);
 }
 
-/* Buat estimasi: the form on the left, the result on the right */
-.bank-page .bank-estimate {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(300px, 1fr);
-}
-
-.bank-estimate-form {
-  display: grid;
-  align-content: start;
-  gap: 14px;
-  min-width: 0;
-  padding: 18px 20px;
-}
-
-.bank-estimate-form h2 svg {
-  color: var(--prism-color-brand);
-}
-
-.bank-estimate-fields {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(96px, 0.7fr) minmax(96px, 0.7fr);
-  gap: 12px;
-}
-
-.bank-estimate-submit {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.bank-reference-status {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 8px;
-  border-radius: var(--prism-radius-pill);
-  background: var(--prism-color-confirmed-soft);
-  color: var(--prism-color-confirmed);
-  font-size: var(--prism-text-caption-size);
-  line-height: var(--prism-text-caption-line);
-  font-weight: var(--prism-text-panel-weight);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.bank-reference-status[data-available="false"] {
-  background: var(--prism-color-error-soft);
-  color: var(--prism-color-error);
-}
-
-.bank-estimate-result {
-  display: grid;
-  align-content: start;
-  gap: 8px;
-  min-width: 0;
-  padding: 18px 20px;
-  border-left: 1px solid var(--prism-color-line);
-  background: var(--prism-color-selected);
-}
-
-.bank-estimate-result > .bank-none {
-  padding: 0;
-}
-
-.bank-result-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 12px;
-  color: var(--prism-color-muted);
-  font-size: var(--prism-text-caption-size);
-  line-height: var(--prism-text-caption-line);
-  font-variant-numeric: tabular-nums;
-}
-
-.bank-result-top h3 {
-  min-width: 0;
-  margin: 0;
-  color: var(--prism-color-brand);
-  font-size: var(--prism-text-caption-size);
-  line-height: var(--prism-text-caption-line);
-  font-weight: var(--prism-text-panel-weight);
-  overflow-wrap: anywhere;
-}
-
-.bank-result-total {
-  color: var(--prism-color-brand);
-  font-size: var(--prism-text-title-size);
-  line-height: var(--prism-text-title-line);
-  font-weight: var(--prism-text-title-weight);
-  letter-spacing: var(--prism-text-title-tracking);
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-
-.bank-result-facts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  margin: 0;
-}
-
-.bank-result-facts dt {
-  color: var(--prism-color-muted);
-  font-size: var(--prism-text-caption-size);
-  line-height: var(--prism-text-caption-line);
-}
-
-.bank-result-facts dd {
-  margin: 0;
-  color: var(--prism-color-ink);
-  font-size: var(--prism-text-body-size);
-  line-height: var(--prism-text-body-line);
-  font-weight: var(--prism-text-panel-weight);
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-
-.bank-range {
-  display: grid;
-  gap: 4px;
-  margin: 4px 0 0;
-}
-
-.bank-range-track {
-  position: relative;
-  height: 4px;
-  margin: 4px 0;
-  border-radius: var(--prism-radius-control);
-  background: var(--prism-color-chart-track-strong);
-}
-
-.bank-range-mark {
-  position: absolute;
-  top: -4px;
-  width: 4px;
-  height: 12px;
-  margin-left: -2px;
-  border-radius: var(--prism-radius-control);
-  background: var(--prism-color-brand);
-}
-
-.bank-range-head,
-.bank-range-labels {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  color: var(--prism-color-muted);
-  font-size: var(--prism-text-caption-size);
-  line-height: var(--prism-text-caption-line);
-  font-variant-numeric: tabular-nums;
-}
-
-.bank-result-references {
-  display: grid;
-  margin: 4px 0 0;
-  padding: 0;
-  list-style: none;
-  border-top: 1px solid var(--prism-color-line-strong);
-}
-
-.bank-result-references li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0 12px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--prism-color-line);
-  color: var(--prism-color-muted);
-  font-size: var(--prism-text-caption-size);
-  line-height: var(--prism-text-caption-line);
-  font-variant-numeric: tabular-nums;
-}
-
-.bank-result-references li:last-child {
-  padding-bottom: 0;
-  border-bottom: 0;
-}
-
-.bank-result-reference-name {
-  grid-column: 1 / -1;
-  color: var(--prism-color-ink);
-  font-size: var(--prism-text-body-size);
-  line-height: var(--prism-text-body-line);
-  overflow-wrap: anywhere;
-}
-
-.bank-result-references strong {
-  color: var(--prism-color-ink);
-  font-weight: var(--prism-text-panel-weight);
-  white-space: nowrap;
-}
-
 .bank-field-error {
   display: block;
   margin-top: 4px;
@@ -506,18 +293,6 @@
 
 .bank-page .field input[aria-invalid="true"] {
   border-color: var(--prism-color-error);
-}
-
-.bank-estimate-result[data-stale="true"] > * {
-  opacity: 0.45;
-}
-
-/* Dokumen historis and the two reference charts */
-.bank-summary-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
 }
 
 .bank-library-states {
@@ -634,118 +409,305 @@
   color: var(--prism-color-pending);
 }
 
-.bank-bars {
-  display: grid;
-  gap: 2px;
-  margin: 0;
-  padding: 10px 12px;
-  list-style: none;
+/* Tambah OE Historis */
+.bank-upload-dialog {
+  width: 480px;
 }
 
-.bank-bars li > * {
-  display: grid;
-  grid-template-columns: minmax(64px, 1.2fr) minmax(0, 1fr) 28px;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 6px;
-  border: 0;
-  border-radius: var(--prism-radius-control);
-  background: transparent;
+.bank-upload-dialog .bank-notice {
+  margin: 12px 0 0;
+}
+
+.bank-upload-dialog .bank-notice[role="status"] {
   color: var(--prism-color-ink);
-  font: inherit;
+}
+
+.bank-dropzone[data-busy="true"] {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+/* The two tools: Kalkulator OE and OE Workspace */
+.bank-tools {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.bank-tool {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 32px 20px;
+  border: 1px solid var(--prism-color-line);
+  border-radius: var(--prism-radius-card);
+  background: var(--prism-color-surface);
+  color: var(--prism-color-ink);
+  text-align: center;
+  text-decoration: none;
+}
+
+.bank-tool:hover {
+  border-color: var(--prism-color-brand);
+  box-shadow: var(--prism-shadow-floating);
+}
+
+.bank-tool:focus-visible {
+  outline: 2px solid var(--prism-color-brand);
+  outline-offset: 2px;
+}
+
+.bank-tool strong {
+  font-size: var(--prism-text-panel-size);
+  line-height: var(--prism-text-panel-line);
+  font-weight: var(--prism-text-panel-weight);
+  letter-spacing: var(--prism-text-panel-tracking);
+}
+
+.bank-tool-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 8px;
+  border-radius: var(--prism-radius-card);
+  background: var(--prism-color-selected);
+  color: var(--prism-color-brand);
+}
+
+.bank-tool-meta {
+  color: var(--prism-color-muted);
   font-size: var(--prism-text-body-size);
   line-height: var(--prism-text-body-line);
-  text-align: left;
-}
-
-.bank-bars button {
-  cursor: pointer;
-}
-
-.bank-bars button:hover,
-.bank-bars li[data-active="true"] > * {
-  background: var(--prism-color-selected);
-}
-
-.bank-bar-label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.bank-bar-label svg {
-  flex-shrink: 0;
-}
-
-.bank-bar-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* Fungsi names are long: the name takes its own line above the bar. */
-.bank-bars[data-stacked] li > * {
-  grid-template-columns: minmax(0, 1fr) 28px;
-  row-gap: 4px;
-}
-
-.bank-bars[data-stacked] .bank-bar-label {
-  grid-column: 1 / -1;
-}
-
-.bank-bar-track {
-  height: 8px;
-  overflow: hidden;
-  border-radius: var(--prism-radius-control);
-  background: var(--prism-color-chart-track);
-}
-
-.bank-bar-fill {
-  display: block;
-  height: 100%;
-  border-radius: var(--prism-radius-control);
-  background: var(--prism-color-chart-track-strong);
-}
-
-.bank-bar-fill.function-ink {
-  background: currentColor;
-}
-
-.bank-bars li[data-active="true"] .bank-bar-fill {
-  background: var(--prism-color-brand);
-}
-
-.bank-bar-count {
-  text-align: right;
-  font-weight: var(--prism-text-panel-weight);
   font-variant-numeric: tabular-nums;
 }
 
-@media (max-width: 1200px) {
-  .bank-summary-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+/* Kalkulator OE */
+.bank-backlink {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  color: var(--prism-color-brand);
+  font-size: var(--prism-text-body-size);
+  line-height: var(--prism-text-body-line);
+  font-weight: 500;
+  text-decoration: none;
+}
 
-  .bank-summary-grid > .bank-library {
-    grid-column: 1 / -1;
+.bank-backlink:hover {
+  text-decoration: underline;
+}
+
+.bank-calculator-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px 0;
+}
+
+.bank-calculator-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--prism-color-ink);
+  font-size: var(--prism-text-panel-size);
+  line-height: var(--prism-text-panel-line);
+  font-weight: var(--prism-text-panel-weight);
+  letter-spacing: var(--prism-text-panel-tracking);
+}
+
+.bank-calculator-head h2 svg {
+  color: var(--prism-color-brand);
+}
+
+.bank-calculator-form {
+  display: grid;
+  grid-template-columns: minmax(0, 2.4fr) minmax(120px, 0.8fr) minmax(120px, 0.8fr);
+  align-items: start;
+  gap: 12px 16px;
+  padding: 16px 20px 20px;
+  border-bottom: 1px solid var(--prism-color-line);
+}
+
+/* A .field input otherwise loses the room the search icon needs. */
+.bank-calculator-form .search input {
+  width: 100%;
+  padding-left: 36px;
+}
+
+.bank-calculator-submit {
+  grid-column: 3;
+  justify-self: end;
+}
+
+.bank-calculator-message {
+  margin: 16px 20px;
+}
+
+.bank-calculator-result {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
+  align-items: start;
+  gap: 16px;
+  padding: 20px;
+}
+
+.bank-calculator-result[data-stale="true"] > * {
+  opacity: 0.45;
+}
+
+.bank-calculator-part {
+  min-width: 0;
+  border: 1px solid var(--prism-color-line);
+  border-radius: var(--prism-radius-card);
+  overflow: hidden;
+}
+
+.bank-calculator-part h3 {
+  margin: 0;
+  padding: 12px 16px;
+  background: var(--prism-color-selected);
+  color: var(--prism-color-ink);
+  font-size: var(--prism-text-panel-size);
+  line-height: var(--prism-text-panel-line);
+  font-weight: var(--prism-text-panel-weight);
+}
+
+.bank-calculator-part .table-scroll {
+  border: 0;
+  border-radius: 0;
+}
+
+.bank-reference-table :is(th, td) {
+  white-space: nowrap;
+}
+
+.bank-reference-table td {
+  vertical-align: top;
+}
+
+.bank-reference-table td:first-child {
+  width: 100%;
+  min-width: 200px;
+  white-space: normal;
+}
+
+.bank-reference-source strong {
+  white-space: nowrap;
+}
+
+.bank-reference-source {
+  display: grid;
+  min-width: 0;
+}
+
+.bank-reference-source > span {
+  color: var(--prism-color-muted);
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
+}
+
+.bank-source-link {
+  display: inline-flex;
+  justify-self: start;
+  margin-top: 4px;
+  align-items: center;
+  gap: 6px;
+  color: var(--prism-color-brand);
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.bank-source-link:hover {
+  text-decoration: underline;
+}
+
+.bank-calculator-out {
+  display: grid;
+  gap: 12px;
+  padding-bottom: 16px;
+}
+
+.bank-calculator-out > :not(h3) {
+  margin: 0 16px;
+}
+
+.bank-unit-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 16px;
+  border-radius: var(--prism-radius-control);
+  background: var(--prism-color-summary);
+}
+
+.bank-unit-price strong,
+.bank-result-big {
+  color: var(--prism-color-brand);
+  font-size: var(--prism-text-title-size);
+  line-height: var(--prism-text-title-line);
+  font-weight: var(--prism-text-title-weight);
+  letter-spacing: var(--prism-text-title-tracking);
+  font-variant-numeric: tabular-nums;
+}
+
+.bank-result-lines {
+  display: grid;
+}
+
+.bank-result-lines > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--prism-color-line);
+}
+
+.bank-result-lines dt {
+  color: var(--prism-color-ink);
+}
+
+.bank-result-lines dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.bank-result-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--prism-color-line-strong);
+}
+
+.bank-result-total > div {
+  display: grid;
+}
+
+.bank-result-total span {
+  color: var(--prism-color-muted);
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 1365px) {
+  .bank-calculator-result {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (max-width: 1023px) {
-  .bank-two-col,
-  .bank-page .bank-estimate,
-  .bank-summary-grid {
+  .bank-two-col {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .bank-estimate-result {
-    border-top: 1px solid var(--prism-color-line);
-    border-left: 0;
   }
 }
 
@@ -775,11 +737,12 @@
     width: 100%;
   }
 
-  .bank-estimate-fields {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .bank-tools,
+  .bank-calculator-form {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .bank-estimate-fields > :first-child {
+  .bank-calculator-form > * {
     grid-column: 1 / -1;
   }
 

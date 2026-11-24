@@ -75,7 +75,6 @@ it("keeps historical estimation delay before adapter validation and does not cre
       description: "Tank",
       quantity: "1",
       unit: "unknown-unit",
-      referenceIds: [],
     }),
   ).rejects.toMatchObject({ code: "INSUFFICIENT_DATA" });
   expect(calls).toEqual(["delay:800", "estimate"]);

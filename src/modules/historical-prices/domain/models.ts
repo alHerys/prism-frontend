@@ -18,18 +18,24 @@ export interface HistoricalItem {
   comparable: boolean;
 }
 
-export interface Estimate {
+/** Harga satuan acuan and the totals for the requested quantity, as decimal strings. */
+export interface EstimatePrice {
+  material: string;
+  service: string;
+  /** Material plus Jasa. */
+  unitPrice: string;
+  totalMaterial: string;
+  totalService: string;
+  total: string;
+}
+
+/** One Kalkulator OE result: the Bantuan Estimasi for an uraian, unit and quantity. */
+export interface Estimate extends EstimatePrice {
   id: string;
   description: string;
   unit: string;
   quantity: string;
+  /** The Referensi Historis the price comes from. */
   referenceIds: string[];
-  /** Harga Satuan of each reference used, Material plus Jasa, by reference id. */
-  referencePrices: Record<string, string>;
-  unitPrice: string;
-  total: string;
-  min: string;
-  max: string;
-  median: string;
   createdAt: string;
 }

@@ -1,10 +1,13 @@
-import { estimateMedian } from "../../../modules/historical-prices/infrastructure/median-estimator";
 import {
   reviewedMetadata,
   assertPublishable,
 } from "../../../modules/historical-prices/domain/publication";
 import type { Estimate } from "../../../modules/historical-prices/domain/models";
-import { referencePrice } from "../../../modules/historical-prices/infrastructure/reference-price";
+import {
+  estimateAid,
+  referencePrice,
+  type EstimateRequest,
+} from "../../../modules/historical-prices/domain/estimate-aid";
 import { snapshot } from "../evaluations/snapshots";
 import type { LocalStore } from "../state/store";
 import type { LocalDocumentRecord } from "../state/state";
@@ -66,35 +69,21 @@ export async function setComparable(store: LocalStore, id: string, value: boolea
   item.comparable = value;
   store.emit();
 }
-export async function estimate(
-  store: LocalStore,
-  input: { description: string; unit: string; quantity: string; referenceIds: string[] },
-) {
+export async function estimate(store: LocalStore, input: EstimateRequest) {
   return buildEstimate(store, input);
 }
-export function buildEstimate(
-  store: LocalStore,
-  input: {
-    description: string;
-    unit: string;
-    quantity: string;
-    referenceIds: string[];
-  },
-) {
-  requireText(input.description, "Uraian kebutuhan");
-  // Selection belongs to the application: callers cannot silently omit an available reference.
-  const refs = store.state.historicalItems.filter((item) => item.unit === input.unit);
-  const values = estimateMedian(refs.map(referencePrice), input.quantity);
+export function buildEstimate(store: LocalStore, input: EstimateRequest) {
+  requireText(input.description, "Uraian pekerjaan");
+  // Every Referensi Historis in Bank Data OE is considered; the caller cannot narrow the selection.
+  const { references, price } = estimateAid(store.state.historicalItems, input);
+  if (!price) throw new DomainError("INSUFFICIENT_DATA", "Tidak ada acuan harga yang cocok.");
   const e: Estimate = {
-    ...input,
-    referenceIds: refs.map((item) => item.id),
-    referencePrices: Object.fromEntries(refs.map((item) => [item.id, referencePrice(item)])),
     id: store.id("estimate"),
-    unitPrice: values.unitPrice,
-    total: values.total,
-    min: values.min,
-    max: values.max,
-    median: values.median,
+    description: input.description,
+    unit: input.unit,
+    quantity: input.quantity,
+    referenceIds: references.map((item) => item.id),
+    ...price,
     createdAt: new Date().toISOString(),
   };
   store.state.estimates.unshift(e);

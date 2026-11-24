@@ -1,29 +1,27 @@
+import { Calculator } from "@phosphor-icons/react/dist/csr/Calculator";
 import { CircleNotch } from "@phosphor-icons/react/dist/csr/CircleNotch";
 import { Plus } from "@phosphor-icons/react/dist/csr/Plus";
+import { Table } from "@phosphor-icons/react/dist/csr/Table";
+import { Link } from "react-router";
 import "./bank.css";
 import { HeaderAction } from "../../../shared/ui/header-action";
 import { HistoricalDraft } from "./HistoricalDraft";
-import { HistoricalEstimate } from "./HistoricalEstimate";
 import { HistoricalLibraryPanel } from "./HistoricalLibraryPanel";
 import { HistoricalUpload } from "./HistoricalUpload";
-import { ReferenceBars } from "./ReferenceBars";
+import { bankRoutes } from "./routes";
 import type { BankPageModel } from "./view-models";
 
 export function BankPageView(model: BankPageModel) {
-  const { state, library, showUpload, toggleUpload, error, notice, busy } = model;
+  const { state, library, workspace, showUpload, openUpload, error, notice, busy } = model;
   return (
     <div className="page bank-page">
       <HeaderAction>
-        <button className="btn" aria-expanded={showUpload} onClick={toggleUpload}>
+        <button className="btn" onClick={openUpload}>
           <Plus size={17} />
-          Tambah dokumen historis
+          Tambah OE Historis
         </button>
       </HeaderAction>
-      <p className="bank-meta">
-        <span>{library.total} dokumen</span>
-        <span>{state.historicalItems.length} Referensi Historis</span>
-      </p>
-      {error && (
+      {!showUpload && error && (
         <p role="alert" className="bank-notice bank-error">
           {error}
         </p>
@@ -33,28 +31,36 @@ export function BankPageView(model: BankPageModel) {
           {notice}
         </p>
       )}
-      {busy && (
+      {!showUpload && busy && (
         <p role="status" className="bank-notice">
           <CircleNotch size={16} className="spin" /> {busy}…
         </p>
       )}
       <HistoricalUpload {...model} />
       <HistoricalDraft {...model} />
-      <HistoricalEstimate {...model} />
-      <div className="bank-summary-grid">
-        <HistoricalLibraryPanel
-          library={library}
-          openDraftId={model.draft?.id}
-          continueDraft={model.continueDraft}
-        />
-        <ReferenceBars
-          title="Referensi per satuan"
-          rows={model.referencesByUnit}
-          active={model.unit}
-          onPick={model.setUnit}
-        />
-        <ReferenceBars title="Referensi per Fungsi" rows={model.referencesByFunction} accented />
-      </div>
+      <nav className="bank-tools" aria-label="Alat Bank Data OE">
+        <Link className="bank-tool" to={bankRoutes.calculator}>
+          <span className="bank-tool-icon" aria-hidden="true">
+            <Calculator size={28} />
+          </span>
+          <strong>Kalkulator OE</strong>
+          <span className="bank-tool-meta">{state.historicalItems.length} Referensi Historis</span>
+        </Link>
+        <Link className="bank-tool" to={bankRoutes.workspace}>
+          <span className="bank-tool-icon" aria-hidden="true">
+            <Table size={28} />
+          </span>
+          <strong>OE Workspace</strong>
+          <span className="bank-tool-meta">
+            {workspace.draft} Draft · {workspace.done} Selesai
+          </span>
+        </Link>
+      </nav>
+      <HistoricalLibraryPanel
+        library={library}
+        openDraftId={model.draft?.id}
+        continueDraft={model.continueDraft}
+      />
     </div>
   );
 }

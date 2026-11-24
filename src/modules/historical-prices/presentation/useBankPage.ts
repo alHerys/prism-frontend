@@ -2,61 +2,39 @@ import type { BankPageModel } from "./view-models";
 import { useMemo, useState } from "react";
 import { matchFungsi } from "../../../shared/kernel/fungsi";
 import type { DocumentRecord } from "../../documents/domain/models";
-import { countReferences, historicalLibrary } from "./bank-overview";
+import { historicalLibrary } from "./bank-overview";
 import { useHistoricalPricesCommands, useHistoricalPricesData } from "./binding";
 import { useWorkspacePreferences } from "../../../shared/ui/workspace-preferences";
+
+/** OE Workspace keeps no Draft yet; its counts start at 0. */
+const NO_WORKSPACE = { draft: 0, done: 0 };
 
 export function useBankPage(): BankPageModel {
   const { shouldNotify } = useWorkspacePreferences();
   const service = useHistoricalPricesCommands();
   const state = useHistoricalPricesData();
-  const preparedEstimate = state.estimates[0];
-  const [showUpload, setShowUpload] = useState(false);
+  const [showUpload, setShowUploadValue] = useState(false);
   const [draftId, setDraftId] = useState("");
   const [functionName, setFunctionName] = useState("");
   const [period, setPeriod] = useState("");
   const [busy, setBusy] = useState("");
+  const [uploaded, setUploaded] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
-  const [need, setNeed] = useState(preparedEstimate?.description ?? "");
-  const [unit, setUnit] = useState(preparedEstimate?.unit ?? "m²");
-  const [quantity, setQuantityValue] = useState(preparedEstimate?.quantity ?? "");
-  const [quantityError, setQuantityError] = useState("");
-  const [estimateId, setEstimateId] = useState(preparedEstimate?.id ?? "");
   const draft = state.documents.find((d) => d.id === draftId);
-  const estimate = state.estimates.find((e) => e.id === estimateId);
-  const selected = state.historicalItems.filter((item) => item.unit === unit);
-  const selectedIds = selected.map((item) => item.id);
-  const estimateReferences = useMemo(
-    () =>
-      estimate
-        ? state.historicalItems.filter((item) => estimate.referenceIds.includes(item.id))
-        : [],
-    [estimate, state.historicalItems],
-  );
-  const setQuantity: typeof setQuantityValue = (value) => {
-    setQuantityError("");
-    setQuantityValue(value);
-  };
-  const units = [
-    ...new Set(["m²", "m", "unit", ...state.historicalItems.map((item) => item.unit)]),
-  ];
   const library = useMemo(() => historicalLibrary(state.documents), [state.documents]);
-  const referencesByUnit = useMemo(
-    () => countReferences(state.historicalItems, (item) => item.unit),
-    [state.historicalItems],
-  );
-  const referencesByFunction = useMemo(
-    () => countReferences(state.historicalItems, (item) => item.functionName),
-    [state.historicalItems],
-  );
-  const toggleUpload = () => {
-    setShowUpload((open) => !open);
-    setDraftId("");
+  const setShowUpload = (open: boolean) => {
+    // A file being read keeps the dialog open.
+    if (busy) return;
+    setShowUploadValue(open);
+    setUploaded(false);
     setError("");
   };
+  const openUpload = () => {
+    setShowUpload(true);
+    setNotice("");
+  };
   const continueDraft = (document: DocumentRecord) => {
-    setShowUpload(false);
     // Only a name that is exactly one of the fixed Fungsi is taken over; otherwise the Evaluator picks.
     setFunctionName(matchFungsi(document.functionName) ?? "");
     setPeriod(document.period ?? "");
@@ -82,7 +60,8 @@ export function useBankPage(): BankPageModel {
       setDraftId(record.id);
       setPeriod(record.period ?? "");
       setFunctionName(matchFungsi(record.functionName) ?? "");
-      setShowUpload(false);
+      setUploaded(true);
+      setShowUploadValue(false);
       setNotice("Dokumen selesai dibaca. Periksa metadata dan sumber sebelum publikasi.");
     });
   };
@@ -108,32 +87,14 @@ export function useBankPage(): BankPageModel {
       setDraftId("");
     });
   };
-  const createEstimate = async () => {
-    if (!/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(quantity.trim())) {
-      setQuantityError("Isi dengan angka, misalnya 10 atau 2.5");
-      return;
-    }
-    await run("Menelaah referensi dan kebutuhan", async () => {
-      const result = await service.estimate({
-        description: need,
-        unit,
-        quantity,
-        referenceIds: selectedIds,
-      });
-      setEstimateId(result.id);
-      setNotice("Estimasi selesai. Tinjau sumber dan batas penggunaannya.");
-    });
-  };
   return {
     state,
     library,
-    referencesByUnit,
-    referencesByFunction,
-    toggleUpload,
+    workspace: NO_WORKSPACE,
+    openUpload,
     continueDraft,
     showUpload,
     setShowUpload,
-    setDraftId,
     functionName,
     setFunctionName,
     period,
@@ -141,23 +102,11 @@ export function useBankPage(): BankPageModel {
     busy,
     notice,
     error,
-    setError,
-    need,
-    setNeed,
-    unit,
-    setUnit,
-    quantity,
-    setQuantity,
-    quantityError,
     draft,
-    estimate,
-    estimateReferences,
-    selected,
-    units,
     upload,
+    uploaded,
     saveDraft,
     confirmDraft,
     publishDraft,
-    createEstimate,
   };
 }

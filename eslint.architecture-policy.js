@@ -14,6 +14,7 @@ export const publicViews = new Set([
   "src/modules/hea/presentation/WhatIfWorkspace",
   "src/modules/price-deviation/presentation/PDPanel",
   "src/modules/historical-prices/presentation/BankPage",
+  "src/modules/historical-prices/presentation/CalculatorPage",
   "src/modules/evaluations/presentation/ResultPanel",
   "src/modules/evaluations/presentation/SnapshotInputs",
 ]);

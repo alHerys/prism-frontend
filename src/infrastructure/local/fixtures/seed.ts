@@ -34,12 +34,7 @@ function prepareBankData(store: LocalStore) {
     store,
     painting.map((item) => item.id),
   );
-  buildEstimate(store, {
-    description: "Pengecatan tangki",
-    unit: "m²",
-    quantity: "10",
-    referenceIds: painting.map((item) => item.id),
-  });
+  buildEstimate(store, { description: "Pengecatan tangki", unit: "m²", quantity: "10" });
 }
 export function initializeSession(store: LocalStore, seed: boolean, prepared: boolean) {
   if (seed) {

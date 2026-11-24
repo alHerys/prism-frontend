@@ -64,7 +64,7 @@ export const HELP_FAQS = [
     topic: "history",
     title: "Bagaimana menambahkan referensi OE historis?",
     answer:
-      "Di Bank Data OE, pilih Tambah dokumen historis. Unggah dokumen, periksa metadata serta sumber, konfirmasikan, lalu publikasikan. Seluruh referensi dengan satuan yang sama digunakan otomatis untuk estimasi.",
+      "Di Bank Data OE, pilih Tambah OE Historis. Unggah dokumen, periksa metadata serta sumber, konfirmasikan, lalu publikasikan. Setiap Item Pekerjaan di dalamnya menjadi Referensi Historis untuk Kalkulator OE.",
     link: "/bank",
     action: "Buka Bank Data OE",
   },
@@ -73,7 +73,7 @@ export const HELP_FAQS = [
     topic: "history",
     title: "Bagaimana menelusuri aktivitas, statistik, dan estimasi?",
     answer:
-      "Riwayat & Statistik menyediakan aktivitas dan ringkasan menurut filter modul, pengadaan, atau rentang tanggal. Bank Data OE menggunakan median seluruh referensi dengan satuan yang sama, dikalikan kuantitas kebutuhan. Periksa sumber serta batas penggunaannya pada hasil. Filter dan pengelompokan tanggal aktivitas mengikuti WIB.",
+      "Riwayat & Statistik menyediakan aktivitas dan ringkasan menurut filter modul, pengadaan, atau rentang tanggal. Kalkulator OE memakai Referensi Historis dengan satuan sama dan uraian yang memuat semua kata yang diketik; tabel Acuan harga menunjukkan sumber setiap angka. Filter dan pengelompokan tanggal aktivitas mengikuti WIB.",
     link: "/riwayat",
     action: "Telusuri riwayat",
   },

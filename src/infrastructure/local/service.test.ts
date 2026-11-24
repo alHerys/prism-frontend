@@ -294,18 +294,28 @@ describe("historical references", () => {
     expect(snapshot.inputs).toMatchObject({ references: [{ id: ids[0] }, { id: ids[1] }] });
     expect(snapshot.inputs).not.toHaveProperty("statistics");
   });
-  it("estimates from all matching-unit references, Material plus Jasa, even when caller selection is incomplete", async () => {
+  it("estimates from every reference with the same unit and every typed word, Material and Jasa apart", async () => {
     const s = createTestSession(true, true);
     const before = structuredClone(s.getState().historicalItems);
-    const m2 = before.filter((item) => item.unit === "m²");
-    const input = { description: "Kebutuhan baru", unit: "m²", quantity: "17", referenceIds: [] };
+    const painting = before.filter(
+      (item) =>
+        item.unit === "m²" &&
+        /pengecatan/i.test(item.description) &&
+        /tangki/i.test(item.description),
+    );
+    const input = { description: "Pengecatan tangki", unit: "m²", quantity: "10" };
     const result = await s.estimate(input);
-    // 40.000, 42.000, 85.000, 90.000 and 95.000 per m²: the middle one is 85.000.
+    // OE-Historis 2024–2026: Material 55.000, 60.000, 65.000 and Jasa 30.000 per m².
     expect(result).toMatchObject({
-      unitPrice: "85000",
-      total: "1445000",
-      referenceIds: m2.map((item) => item.id),
+      material: "60000",
+      service: "30000",
+      unitPrice: "90000",
+      total: "900000",
+      totalMaterial: "600000",
+      totalService: "300000",
+      referenceIds: painting.map((item) => item.id),
     });
+    expect(painting).toHaveLength(3);
     expect(s.getState().historicalItems).toEqual(before);
     await expect(s.estimate({ ...input, unit: "unit" })).rejects.toMatchObject({
       code: "INSUFFICIENT_DATA",

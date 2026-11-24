@@ -32,6 +32,9 @@ const DriveBatchReview = lazy(() =>
   })),
 );
 const Bank = lazy(() => import("../../modules/historical-prices/presentation/BankPage"));
+const BankCalculator = lazy(
+  () => import("../../modules/historical-prices/presentation/CalculatorPage"),
+);
 const HistoryPage = lazy(() => import("../../pages/history/HistoryPage"));
 const SettingsPage = lazy(() => import("../../pages/settings/SettingsPage"));
 const HelpPage = lazy(() => import("../../pages/help/HelpPage"));
@@ -74,6 +77,7 @@ export function AppRoutes() {
         <Route path="/what-if" element={<WhatIfListPage />} />
         <Route path={secondLevelRoutes.whatIf} element={<WhatIfPage key={location.pathname} />} />
         <Route path="/bank" element={<Bank />} />
+        <Route path="/bank/kalkulator" element={<BankCalculator />} />
         <Route path="/pengaturan" element={<SettingsPage />} />
         <Route path="/bantuan" element={<HelpPage />} />
         <Route path="/riwayat" element={<HistoryPage />} />

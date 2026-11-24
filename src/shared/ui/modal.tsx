@@ -9,6 +9,7 @@ export function Modal({
   title,
   description,
   fallbackFocus,
+  closeFocus,
   children,
 }: {
   className?: string;
@@ -18,6 +19,8 @@ export function Modal({
   description?: string;
   /** Where focus goes when the element that opened this dialog is gone or disabled. */
   fallbackFocus?: string;
+  /** Where focus goes on closing instead of the opener, when that element is there. */
+  closeFocus?: string;
   children: ReactNode;
 }) {
   const opener = useRef<HTMLElement | null>(null);
@@ -34,10 +37,12 @@ export function Modal({
               document.activeElement instanceof HTMLElement ? document.activeElement : null;
           }}
           onCloseAutoFocus={(event) => {
-            const target =
-              opener.current?.isConnected &&
-              opener.current !== document.body &&
-              !opener.current.matches(":disabled")
+            const preferred = closeFocus ? document.querySelector<HTMLElement>(closeFocus) : null;
+            const target = preferred
+              ? preferred
+              : opener.current?.isConnected &&
+                  opener.current !== document.body &&
+                  !opener.current.matches(":disabled")
                 ? opener.current
                 : fallbackFocus
                   ? document.querySelector<HTMLElement>(fallbackFocus)

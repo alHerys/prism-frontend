@@ -1,5 +1,4 @@
 import type { DocumentRecord } from "../../documents/domain/models";
-import type { HistoricalItem } from "../domain/models";
 
 export type HistoricalDocumentState = "published" | "confirmed" | "draft";
 
@@ -14,11 +13,6 @@ export const historicalDocumentStateLabel: Record<HistoricalDocumentState, strin
   confirmed: "Terkonfirmasi",
   draft: "Draft",
 };
-
-export interface ReferenceCount {
-  label: string;
-  count: number;
-}
 
 export interface HistoricalLibrary {
   /** Every current historical OE document, whatever its state. */
@@ -44,19 +38,4 @@ export function historicalLibrary(documents: readonly DocumentRecord[]): Histori
     if (state !== "published") open.push({ document, state });
   }
   return { total: current.length, counts, open };
-}
-
-/** Number of references per value, most first, then alphabetical. */
-export function countReferences(
-  items: readonly HistoricalItem[],
-  pick: (item: HistoricalItem) => string,
-): ReferenceCount[] {
-  const counts = new Map<string, number>();
-  for (const item of items) {
-    const label = pick(item).trim() || "–";
-    counts.set(label, (counts.get(label) ?? 0) + 1);
-  }
-  return [...counts]
-    .map(([label, count]) => ({ label, count }))
-    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "id-ID"));
 }
