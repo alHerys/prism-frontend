@@ -72,6 +72,7 @@ export function createLocalRuntime(
     historicalPrices: {
       gateway: historicalPricesGateway,
       queries: queries.historicalPrices,
+      drive: services.historicalDrive,
     },
     evaluations: {
       gateway: evaluationsGateway,

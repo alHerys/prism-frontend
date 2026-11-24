@@ -46,7 +46,7 @@ it("prepares the fixture kit with original bytes and an optional external guide"
   const manifest = JSON.parse(
     readFileSync(path.join(root, "fixture-kit/manifest.json"), "utf8"),
   ) as { files: { name: string; sha256: string; folder: string }[] };
-  expect(manifest.files).toHaveLength(28);
+  expect(manifest.files).toHaveLength(29);
   for (const file of manifest.files) {
     const copied = readFileSync(path.join(root, "fixture-kit", file.folder, file.name));
     expect(createHash("sha256").update(copied).digest("hex")).toBe(file.sha256);

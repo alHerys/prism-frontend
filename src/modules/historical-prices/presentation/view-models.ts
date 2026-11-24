@@ -1,6 +1,7 @@
 import type * as React from "react";
 import type { DocumentRecord } from "../../documents/domain/models";
 import type { HistoricalPricesData } from "../application/queries";
+import type { HistoricalFolderUseCases } from "../application/commands";
 import type { HistoricalLibrary } from "./bank-overview";
 
 export interface BankPageModel {
@@ -21,6 +22,12 @@ export interface BankPageModel {
   error: string;
   draft: DocumentRecord | undefined;
   upload: (file?: File | undefined) => Promise<void>;
+  /** "Link Google Drive" in the dialog; absent where Drive is not offered for OE Historis. */
+  folder: HistoricalFolderUseCases | undefined;
+  /** "Ambil N berkas" is running; the upload waits. */
+  takingFolder: boolean;
+  /** The OE of a Drive folder became Drafts: the dialog closes. */
+  takeFolder: (records: DocumentRecord[]) => void;
   /** A file was just read; its Draft review takes the focus. */
   uploaded: boolean;
   saveDraft: () => Promise<void>;

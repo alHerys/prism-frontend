@@ -80,6 +80,7 @@ export function createApplication(
         delay: runtime.delay,
         documents: documents,
         evaluations: evaluations,
+        drive: runtime.historicalPrices.drive,
       }),
       queries: runtime.historicalPrices.queries,
     },

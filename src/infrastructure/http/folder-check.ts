@@ -12,6 +12,7 @@ import type {
   FolderFileProblem,
   FolderFileRole,
 } from "../../modules/documents/domain/folder";
+import type { HistoricalFolderCheck } from "../../modules/historical-prices/domain/historical-folder";
 import { readA5Candidate } from "./a5-intelligence";
 
 function object(value: unknown): Record<string, unknown> {
@@ -122,4 +123,24 @@ export function readFolderCheck(data: unknown): FolderCheck {
 /** Reads the answer to taking the files of a check. */
 export function readFolderTake(data: unknown): { batchId: string } {
   return { batchId: text(object(data).batch_id, 200) };
+}
+
+/**
+ * Reads the check of a Drive folder of OE Historis: the same answer without `used_by`, where
+ * `already_present` means the contents are already in Bank Data OE.
+ */
+export function readHistoricalFolderCheck(data: unknown): HistoricalFolderCheck {
+  const check = readFolderCheck({ ...object(data), used_by: [] });
+  if (check.status === "FAILED") return check;
+  return {
+    status: "READY",
+    checkId: check.checkId,
+    folder: check.folder,
+    // Only an OE is read here; no Form A5 candidate comes with it.
+    files: check.files.map((file) => {
+      const { formA5, ...rest } = file;
+      void formA5;
+      return rest;
+    }),
+  };
 }

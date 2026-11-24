@@ -2,8 +2,10 @@ import { CircleNotch } from "@phosphor-icons/react/dist/csr/CircleNotch";
 import { CloudArrowUp } from "@phosphor-icons/react/dist/csr/CloudArrowUp";
 import { Modal } from "../../../shared/ui/modal";
 import "./bank.css";
+import { HistoricalDriveSection } from "./HistoricalDriveSection";
 import type { BankPageModel } from "./view-models";
 
+/** "Tambah OE Historis": a Drive folder above, where Drive is offered, then a file upload. */
 export function HistoricalUpload({
   showUpload,
   setShowUpload,
@@ -11,23 +13,45 @@ export function HistoricalUpload({
   error,
   upload,
   uploaded,
-}: Pick<BankPageModel, "showUpload" | "setShowUpload" | "busy" | "error" | "upload" | "uploaded">) {
+  folder,
+  takingFolder,
+  takeFolder,
+}: Pick<
+  BankPageModel,
+  | "showUpload"
+  | "setShowUpload"
+  | "busy"
+  | "error"
+  | "upload"
+  | "uploaded"
+  | "folder"
+  | "takingFolder"
+  | "takeFolder"
+>) {
   return (
     <Modal
-      className="bank-upload-dialog"
+      className={`bank-upload-dialog${folder ? " bank-upload-dialog-drive" : ""}`}
       open={showUpload}
       onOpenChange={setShowUpload}
       title="Tambah OE Historis"
       // A file read opens its Draft review, which takes the focus.
       closeFocus={uploaded ? "#bank-draft-title" : undefined}
     >
+      {folder && (
+        <>
+          <HistoricalDriveSection folder={folder} disabled={!!busy} onTaken={takeFolder} />
+          <div className="bank-or" role="separator">
+            <span>atau</span>
+          </div>
+        </>
+      )}
       <label
         className="bank-dropzone"
-        data-busy={!!busy}
+        data-busy={!!busy || takingFolder}
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => {
           e.preventDefault();
-          if (!busy) void upload(e.dataTransfer.files[0]);
+          if (!busy && !takingFolder) void upload(e.dataTransfer.files[0]);
         }}
       >
         <CloudArrowUp size={28} aria-hidden="true" />
@@ -37,7 +61,7 @@ export function HistoricalUpload({
           aria-label="Pilih OE historis"
           type="file"
           accept=".xlsx"
-          disabled={!!busy}
+          disabled={!!busy || takingFolder}
           onChange={(e) => {
             void upload(e.target.files?.[0]);
             e.target.value = "";

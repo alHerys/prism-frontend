@@ -62,39 +62,50 @@ export function kopFungsi(heading: readonly string[] = []): Fungsi | undefined {
   return named.size === 1 ? [...named][0] : undefined;
 }
 
+/** Whether contents (SHA-256) are already in Bank Data OE as an OE Historis. */
+export function inBank(store: LocalStore, hash: string) {
+  return store.state.documents.some(
+    (d) => d.kind === "HISTORICAL_OE" && d.sha256 === hash && !d.removedAt,
+  );
+}
+
+const ALREADY_IN_BANK = "Sudah ada di Bank Data OE.";
+
 /**
  * Upload of an OE Historis: read with the OE reader, kept apart from every Pengadaan. A file whose
- * contents are already in Bank Data OE is refused.
+ * contents are already in Bank Data OE is refused. Several files are kept all or nothing.
  */
 export function createHistoricalUploads(store: LocalStore) {
   const sources = new Map<string, DocumentSource>();
-  return {
-    sources: () => [...sources.values()].map(copy),
-    upload: async (file: BinarySource, progress: (label: string) => void) => {
-      if (!file.name.toLowerCase().endsWith(".xlsx") || file.size <= 0 || file.size > MAX_SIZE)
-        throw new DomainError("INVALID_FILE", OE_PREPARATION.invalidFile);
-      progress("Memeriksa berkas");
-      const bytes = await file.arrayBuffer();
-      if (bytes.byteLength !== file.size)
-        throw new DomainError("INVALID_FILE", OE_PREPARATION.sizeMismatch);
-      const hash = await sha256(bytes);
-      const present = () =>
-        store.state.documents.some(
-          (d) => d.kind === "HISTORICAL_OE" && d.sha256 === hash && !d.removedAt,
-        );
-      if (present()) throw new DomainError("DUPLICATE", "Sudah ada di Bank Data OE.");
-      progress(OE_PREPARATION.progress);
-      const sheets = await OE_PREPARATION.parse(bytes);
-      return store.transaction(() => {
-        // The same file may have been taken while this one was read.
-        if (present()) throw new DomainError("DUPLICATE", "Sudah ada di Bank Data OE.");
+  /** Checks and reads one file; nothing is kept yet. */
+  async function read(file: BinarySource, progress: (label: string) => void) {
+    if (!file.name.toLowerCase().endsWith(".xlsx") || file.size <= 0 || file.size > MAX_SIZE)
+      throw new DomainError("INVALID_FILE", OE_PREPARATION.invalidFile);
+    progress("Memeriksa berkas");
+    const bytes = await file.arrayBuffer();
+    if (bytes.byteLength !== file.size)
+      throw new DomainError("INVALID_FILE", OE_PREPARATION.sizeMismatch);
+    const hash = await sha256(bytes);
+    if (inBank(store, hash)) throw new DomainError("DUPLICATE", ALREADY_IN_BANK);
+    progress(OE_PREPARATION.progress);
+    const sheets = await OE_PREPARATION.parse(bytes);
+    return { name: file.name, bytes, hash, sheet: sheets[0] };
+  }
+  /** Keeps every read file as a Draft in one transaction, or none of them. */
+  function keep(files: Awaited<ReturnType<typeof read>>[]) {
+    return store.transaction(() => {
+      // The same file may have been taken while these were read, or be twice in this batch.
+      const hashes = files.map((file) => file.hash);
+      if (hashes.some((hash, index) => inBank(store, hash) || hashes.indexOf(hash) !== index))
+        throw new DomainError("DUPLICATE", ALREADY_IN_BANK);
+      const documents = files.map(({ name, bytes, hash, sheet }) => {
         const fixture = registry.find((f) => f.kind === "HISTORICAL_OE" && f.sha256 === hash);
         const id = store.id("doc");
         const fixtureId = fixture?.id ?? `history-source-${id}`;
         if (!fixture)
           sources.set(fixtureId, {
             id: fixtureId,
-            name: file.name,
+            name,
             path: URL.createObjectURL(
               new Blob([bytes], {
                 type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -102,12 +113,23 @@ export function createHistoricalUploads(store: LocalStore) {
             ),
             kind: "HISTORICAL_OE",
           });
-        const document = historicalDocument(id, fixtureId, file.name, hash, sheets[0]);
+        const document = historicalDocument(id, fixtureId, name, hash, sheet);
         store.state.documents.unshift(document);
-        store.event({ module: "BANK", type: "UPLOADED", summary: `${file.name} selesai dibaca` });
-        store.emit();
-        return copy(document);
+        store.event({ module: "BANK", type: "UPLOADED", summary: `${name} selesai dibaca` });
+        return document;
       });
+      store.emit();
+      return documents.map(copy);
+    });
+  }
+  return {
+    sources: () => [...sources.values()].map(copy),
+    upload: async (file: BinarySource, progress: (label: string) => void) =>
+      keep([await read(file, progress)])[0],
+    uploadMany: async (files: BinarySource[]) => {
+      const readFiles: Awaited<ReturnType<typeof read>>[] = [];
+      for (const file of files) readFiles.push(await read(file, () => undefined));
+      return keep(readFiles);
     },
   };
 }

@@ -185,6 +185,32 @@
   color: var(--prism-color-muted);
 }
 
+.folder-preview-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px solid var(--prism-color-error);
+  border-radius: var(--prism-radius-card);
+  background: var(--prism-color-error-soft);
+  color: var(--prism-color-error);
+}
+
+.folder-preview-banner > span {
+  flex: 1;
+  color: var(--prism-color-ink);
+  font-weight: 600;
+}
+
+.folder-preview-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
 @media (max-width: 639px) {
   .folder-preview-unused li {
     grid-template-columns: minmax(0, 1fr);

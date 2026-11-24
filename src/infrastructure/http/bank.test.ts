@@ -210,6 +210,11 @@ const calls = (backend: ReturnType<typeof fakeBackend>) =>
   backend.request.mock.calls.map(([url, init]) => `${init.method} ${url}`);
 
 describe("Bank Data OE on the server", () => {
+  it("offers no Drive folder for OE Historis, only the upload", () => {
+    expect(createServerRuntime({ modules: [] }).runtime.historicalPrices.drive).toBeDefined();
+    expect(connect(fakeBackend()).runtime.historicalPrices.drive).toBeUndefined();
+  });
+
   it("reads the XLSX in the browser and sends the file and its OE table as a Draft", async () => {
     const backend = fakeBackend();
     const { runtime, reload } = connect(backend);

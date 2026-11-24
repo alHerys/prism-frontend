@@ -2,7 +2,7 @@ import type { PricePair } from "../../../../modules/price-deviation/domain/model
 import type { Source } from "../../../../modules/documents/domain/models";
 import { OWNER_NAME, SYNTHETIC_PROCUREMENTS } from "./data";
 import { formatDate } from "./form-a5";
-import { SYNTHETIC_HISTORICAL_OE } from "./historical-oe";
+import { DRIVE_HISTORICAL_OE, SYNTHETIC_HISTORICAL_OE } from "./historical-oe";
 import type {
   SyntheticOffer,
   SyntheticOwnerEstimate,
@@ -290,7 +290,10 @@ export function oeKop(procurement: Pick<SyntheticProcurement, "name">, oe: Synth
 
 /** Every OE Historis as a file of the work it was made for. */
 export const historicalPriceFiles = (): PriceFile[] =>
-  SYNTHETIC_HISTORICAL_OE.map(({ work }) => ({ procurement: work, oe: work.ownerEstimate! }));
+  [...SYNTHETIC_HISTORICAL_OE, DRIVE_HISTORICAL_OE].map(({ work }) => ({
+    procurement: work,
+    oe: work.ownerEstimate!,
+  }));
 
 /** The registry entry of an OE Historis; the generator adds the SHA-256 of the written workbook. */
 export function historicalRegistryEntry(file: PriceFile) {

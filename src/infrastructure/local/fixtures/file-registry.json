@@ -884,5 +884,16 @@
     "warnings": [],
     "groups": ["Harga satuan material dan jasa", "Ringkasan total"],
     "sha256": "a37816a9b34af037a37d8eb1816d3577351fac5405b4f5216c533dc5996cf6a7"
+  },
+  {
+    "id": "history-2023",
+    "name": "OE-Historis-2023.xlsx",
+    "path": "/files/OE-Historis-2023.xlsx",
+    "kind": "HISTORICAL_OE",
+    "period": "2023",
+    "sources": [],
+    "warnings": [],
+    "groups": [],
+    "sha256": "81921dccb44c2862d741e6ddd299b13b2fca18a490ab8d1a2fbc116a0ff7473d"
   }
 ]

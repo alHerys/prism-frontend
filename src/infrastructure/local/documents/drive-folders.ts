@@ -9,7 +9,7 @@ import { DRIVE_SAMPLE_FOLDERS } from "../fixtures/synthetic/drive-folders";
 import type { SampleFailure, SampleFile, SampleFolder } from "../fixtures/synthetic/drive-folders";
 
 /** The folder a link points to, or why the backend would refuse the link. */
-function folderOf(link: string): { folderId: string } | { error: FolderCheckError } {
+export function folderOf(link: string): { folderId: string } | { error: FolderCheckError } {
   let url: URL;
   try {
     url = new URL(link);
@@ -37,7 +37,7 @@ export function storedName(file: FolderFile) {
 }
 
 /** Waits, unless the check is cancelled first. */
-function pause(milliseconds: number, signal: AbortSignal) {
+export function pause(milliseconds: number, signal: AbortSignal) {
   return new Promise<void>((resolve, reject) => {
     if (signal.aborted) return reject(new Error("Pemeriksaan dibatalkan."));
     const stop = () => {
