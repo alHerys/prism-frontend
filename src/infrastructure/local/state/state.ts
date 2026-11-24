@@ -12,6 +12,11 @@ export interface LocalState {
   historicalItems: HistoricalItem[];
   events: Activity[];
   estimates: Estimate[];
+  /**
+   * Bank Data OE as the server counts it. The server runtime keeps only the Referensi Historis an
+   * estimate brought; without it the count and Satuan come from `historicalItems`.
+   */
+  bankSummary?: { referenceCount: number; units: string[] };
 }
 
 export type LocalDocumentRecord = Omit<DocumentRecord, "sourceId"> & { fixtureId: string };

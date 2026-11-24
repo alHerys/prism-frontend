@@ -260,7 +260,7 @@ const UPLOAD_MESSAGES: Record<Kind, Record<string, string>> = {
   },
 };
 const UNREADABLE = "Berkas XLSX tidak dapat dibaca. Periksa berkas dan unggah kembali.";
-const SHARED_UPLOAD_MESSAGES: Record<string, string> = {
+export const SHARED_UPLOAD_MESSAGES: Record<string, string> = {
   DOCUMENT_TYPE_MISMATCH: UNREADABLE,
   DOCUMENT_UNREADABLE: UNREADABLE,
   DOCUMENT_LIMIT_EXCEEDED: UNREADABLE,
@@ -300,7 +300,7 @@ function worded(error: unknown, ...tables: Record<string, string>[]): unknown {
 }
 
 /** Base64 of the original file, in slices so a 10 MiB workbook does not overflow the stack. */
-function base64(bytes: ArrayBuffer) {
+export function base64(bytes: ArrayBuffer) {
   const view = new Uint8Array(bytes);
   let binary = "";
   for (let start = 0; start < view.length; start += 0x8000)

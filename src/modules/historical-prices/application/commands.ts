@@ -4,7 +4,7 @@ import type { HistoricalPricesGateway } from "./ports";
 export interface HistoricalPricesUseCases {
   exportReferences(ids: string[]): Promise<Snapshot>;
   uploadHistorical: HistoricalPricesGateway["uploadHistorical"];
-  confirmDocument: DocumentsUseCases["confirmDocument"];
+  confirmDocument: HistoricalPricesGateway["confirmHistorical"];
   /** Original files, to open the source of a Referensi Historis. */
   availableSources: DocumentsUseCases["availableSources"];
   setHistoricalMetadata: HistoricalPricesGateway["setHistoricalMetadata"];

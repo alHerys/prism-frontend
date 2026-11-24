@@ -52,8 +52,13 @@ function selectPriceDeviation(state: LocalState): PriceDeviationData {
   };
 }
 function selectHistoricalPrices(state: LocalState): HistoricalPricesData {
+  const units = state.bankSummary?.units ?? [
+    ...new Set(state.historicalItems.map((item) => item.unit)),
+  ];
   return {
     historicalItems: state.historicalItems,
+    referenceCount: state.bankSummary?.referenceCount ?? state.historicalItems.length,
+    units: Object.freeze([...units].sort((a, b) => a.localeCompare(b, "id-ID"))),
     estimates: state.estimates,
     procurements: state.procurements,
     documents: Object.freeze(

@@ -44,7 +44,7 @@ export function BankPageView(model: BankPageModel) {
             <Calculator size={28} />
           </span>
           <strong>Kalkulator OE</strong>
-          <span className="bank-tool-meta">{state.historicalItems.length} Referensi Historis</span>
+          <span className="bank-tool-meta">{state.referenceCount} Referensi Historis</span>
         </Link>
         <Link className="bank-tool" to={bankRoutes.workspace}>
           <span className="bank-tool-icon" aria-hidden="true">

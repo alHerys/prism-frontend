@@ -26,13 +26,7 @@ export function useCalculator() {
   const [busy, setBusy] = useState(false);
   const [noMatch, setNoMatch] = useState(false);
   const [error, setError] = useState("");
-  const units = useMemo(
-    () =>
-      [...new Set(state.historicalItems.map((item) => item.unit))].sort((a, b) =>
-        a.localeCompare(b, "id-ID"),
-      ),
-    [state.historicalItems],
-  );
+  const units = state.units;
   const estimate = noMatch ? undefined : state.estimates.find((e) => e.id === estimateId);
   const references = useMemo<CalculatorReference[]>(() => {
     if (!estimate) return [];

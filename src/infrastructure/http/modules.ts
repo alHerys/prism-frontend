@@ -1,3 +1,4 @@
+import { bankServerModule } from "./bank";
 import { documentsServerModule } from "./documents";
 import { driveServerModule } from "./drive";
 import { heaServerModule } from "./hea";
@@ -16,4 +17,6 @@ export const SERVER_MODULES: readonly ServerModule[] = [
   documentsServerModule(),
   heaServerModule,
   priceDeviationServerModule,
+  // After documents: its write puts the OE Historis next to the documents of every Pengadaan.
+  bankServerModule(),
 ];

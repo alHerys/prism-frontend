@@ -59,8 +59,10 @@ dibaca kode halaman.
 
 Pengadaan, Vendor, dan Aktivitas tersimpan di server
 (`src/infrastructure/http/procurement.ts`): membuat Pengadaan dan menambah Vendor dikirim ke
-`/api/procurements`, lalu Pengadaan dan `/api/activities` dimuat ulang. Modul lain (dokumen,
-review Form A5, preferensi, HEA, Harga Timpang, Bank Data OE) masih berjalan di browser di atas
+`/api/procurements`, lalu Pengadaan dan `/api/activities` dimuat ulang. OE Historis, Referensi
+Historis, dan Kalkulator OE memakai `/api/bank` (`src/infrastructure/http/bank.ts`); XLSX OE
+Historis dibaca di browser lalu berkas dan tabelnya dikirim ke server. OE Workspace dan modul lain
+(dokumen, review Form A5, preferensi, HEA, Harga Timpang) masih berjalan di browser di atas
 Pengadaan dari server. Data browser itu, termasuk Vendor yang ditambahkan bersama Form A5-nya,
 bertahan saat dimuat ulang dari server, tetapi hilang saat tab dimuat ulang dan tidak terlihat
 oleh Akun lain.

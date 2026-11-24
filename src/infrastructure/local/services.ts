@@ -128,6 +128,8 @@ export function createLocalServices(store: LocalStore, extraction?: A5Extraction
     setHistoricalMetadata: async (
       ...args: Parameters<HistoricalPricesGateway["setHistoricalMetadata"]>
     ) => toDocument(await setHistoricalMetadata(store, ...args)),
+    confirmHistorical: async (id, expectedRevision, acknowledged) =>
+      toDocument(await confirmDocument(store, id, expectedRevision, acknowledged)),
     publishHistory: async (...args: Parameters<HistoricalPricesGateway["publishHistory"]>) =>
       toDocument(await publishHistory(store, ...args)),
     setComparable: (...args: Parameters<HistoricalPricesGateway["setComparable"]>) =>

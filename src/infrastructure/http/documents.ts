@@ -211,8 +211,8 @@ export function toLocalRecord(document: ServerDocument): LocalDocumentRecord {
 
 /**
  * Puts the server's documents into the browser store, newest first: Form A5, OE and Rincian
- * Penawaran as records of the pages, given in the server's order. Bank Data documents still
- * live in the browser and stay as they are.
+ * Penawaran as records of the pages, given in the server's order. OE Historis stay as they are;
+ * the Bank Data OE module writes them.
  */
 export function mergeServerDocuments(
   state: LocalState,

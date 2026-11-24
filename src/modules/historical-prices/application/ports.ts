@@ -18,6 +18,12 @@ export interface HistoricalPricesGateway {
     },
     expectedRevision: number,
   ): Promise<DocumentRecord>;
+  /** Confirms an OE Historis Draft; its source warnings need acknowledging. */
+  confirmHistorical(
+    id: string,
+    expectedRevision: number,
+    acknowledged: boolean,
+  ): Promise<DocumentRecord>;
   publishHistory(id: string, expectedRevision: number): Promise<DocumentRecord>;
   setComparable(id: string, value: boolean): Promise<void>;
   /**

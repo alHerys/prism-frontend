@@ -17,6 +17,8 @@ it("composes only supplied ports and preserves query identity, errors and delay 
       snapshots: [],
       events: [],
       historicalItems: [],
+      referenceCount: 0,
+      units: [],
       estimates: [],
       scenarios: [],
     }),
@@ -64,6 +66,7 @@ it("composes only supplied ports and preserves query identity, errors and delay 
     historicalPrices: {
       gateway: {
         setHistoricalMetadata: reject,
+        confirmHistorical: reject,
         publishHistory: reject,
         setComparable: reject,
         estimate: reject,

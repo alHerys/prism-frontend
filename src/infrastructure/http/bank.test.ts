@@ -1,0 +1,420 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it, vi } from "vitest";
+import { createHttpClient } from "./client";
+import { createServerRuntime } from "./runtime";
+import { bankServerModule } from "./bank";
+
+const ACTOR = { account_id: "acc-dewi", name: "Dewi Evaluator" };
+
+const file = (name: string, as = name) => {
+  const bytes = new Uint8Array(readFileSync(`public/files/${name}`)).buffer;
+  return { name: as, size: bytes.byteLength, arrayBuffer: async () => bytes.slice(0) };
+};
+const progress = () => undefined;
+
+const error = (status: number, code: string) =>
+  Response.json({ error: { code, message: "rejected", issues: [] } }, { status });
+
+interface WireDocument {
+  id: string;
+  filename: string;
+  byte_size: number;
+  sha256: string;
+  sheet_name: string;
+  warnings: string[];
+  item_count: number;
+  reference_count: number;
+  function_name: string | null;
+  period: string | null;
+  status: "DRAFT" | "CONFIRMED" | "PUBLISHED";
+  revision: number;
+  acknowledged: boolean;
+  uploaded_at: string;
+  uploaded_by: typeof ACTOR;
+  updated_at: string;
+  updated_by: typeof ACTOR;
+  confirmed_at: null;
+  confirmed_by: null;
+  published_at: null;
+  published_by: null;
+  items: {
+    description: string;
+    unit: string;
+    material: string | null;
+    services: string | null;
+    location: string;
+  }[];
+}
+
+const procurementReference = {
+  id: "oe-proc-1:4",
+  source: "PROCUREMENT_OE",
+  document_id: "oe-proc-1",
+  document_name: "OE Pengecatan.xlsx",
+  procurement_id: "proc-1",
+  function_name: "HSSE Kalimantan",
+  period: "2026",
+  description: "Pengecatan tangki timbun",
+  unit: "m²",
+  material: "60000",
+  services: "30000",
+  total: "90000",
+  location: "OE · 1.1",
+};
+
+/** A backend answering as `/api/bank` does, with one OE Pengadaan already confirmed. */
+function fakeBackend() {
+  const documents: WireDocument[] = [];
+  const state = { refuse: undefined as Response | undefined };
+  let sequence = 0;
+  const summaryOf = (d: WireDocument) => {
+    const { items, ...rest } = d;
+    void items;
+    return rest;
+  };
+  const published = () =>
+    documents
+      .filter((d) => d.status === "PUBLISHED")
+      .flatMap((d) =>
+        d.items.map((item, position) => ({
+          id: `ref-${d.id}-${position}`,
+          source: "HISTORICAL_OE",
+          document_id: d.id,
+          document_name: d.filename,
+          procurement_id: null,
+          function_name: d.function_name,
+          period: d.period,
+          ...item,
+          total: "0",
+        })),
+      );
+  const request = vi.fn(async (url: string, init: RequestInit): Promise<Response> => {
+    if (state.refuse && init.method !== undefined && init.method !== "GET") return state.refuse;
+    const body = init.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+    if (url === "/api/bank/historical-documents" && init.method === "POST") {
+      const sheet = body.sheet as {
+        name: string;
+        rows: {
+          kind: string;
+          description: string;
+          unit?: { state: string; value: string | null };
+          unitPrice?: {
+            material?: { state: string; value: string | null };
+            services?: { state: string; value: string | null };
+          };
+        }[];
+      };
+      const value = (a?: { state: string; value: string | null }) =>
+        a?.state === "VALUE" ? a.value : null;
+      const created: WireDocument = {
+        id: `hist-${++sequence}`,
+        filename: String(body.filename),
+        byte_size: atob(String(body.content)).length,
+        sha256: "a".repeat(64),
+        sheet_name: sheet.name,
+        warnings: [],
+        item_count: 0,
+        reference_count: 0,
+        function_name: null,
+        period: null,
+        status: "DRAFT",
+        revision: 1,
+        acknowledged: false,
+        uploaded_at: "2026-11-24T01:00:00+00:00",
+        uploaded_by: ACTOR,
+        updated_at: "2026-11-24T01:00:00+00:00",
+        updated_by: ACTOR,
+        confirmed_at: null,
+        confirmed_by: null,
+        published_at: null,
+        published_by: null,
+        items: sheet.rows
+          .filter((row) => row.kind === "ITEM" && value(row.unit))
+          .map((row, index) => ({
+            description: row.description,
+            unit: value(row.unit)!,
+            material: value(row.unitPrice?.material),
+            services: value(row.unitPrice?.services),
+            location: `${sheet.name} · ${index + 1}`,
+          })),
+      };
+      created.item_count = created.items.length;
+      documents.unshift(created);
+      return Response.json(created, { status: 201 });
+    }
+    if (url === "/api/bank/historical-documents")
+      return Response.json({ items: documents.map(summaryOf) });
+    if (url === "/api/bank/summary") {
+      const references = [...published(), procurementReference];
+      return Response.json({
+        reference_count: references.length,
+        units: [...new Set(references.map((r) => r.unit))].sort(),
+        documents: { draft: 0, confirmed: 0, published: 0 },
+      });
+    }
+    if (url === "/api/bank/estimate") {
+      const words = String(body.description).toLowerCase().split(/\s+/);
+      const found = [...published(), procurementReference].filter(
+        (r) => r.unit === body.unit && words.every((w) => r.description.toLowerCase().includes(w)),
+      );
+      if (!found.length)
+        return Response.json({
+          references: [],
+          material_unit_price: null,
+          services_unit_price: null,
+          unit_price: null,
+          material_total: null,
+          services_total: null,
+          total: null,
+        });
+      return Response.json({
+        references: found,
+        material_unit_price: "60000",
+        services_unit_price: "30000",
+        unit_price: "90000",
+        material_total: "600000",
+        services_total: "300000",
+        total: "900000",
+      });
+    }
+    const path = /^\/api\/bank\/historical-documents\/([^/]+)(?:\/(\w+))?$/.exec(url);
+    const document = documents.find((d) => d.id === path?.[1]);
+    if (!path || !document) return error(404, "RESOURCE_NOT_FOUND");
+    if (!path[2]) return Response.json(document);
+    if (body.expected_revision !== document.revision) return error(409, "STALE_REVISION");
+    if (path[2] === "metadata") {
+      document.function_name = String(body.function_name);
+      document.period = String(body.period);
+      document.status = "DRAFT";
+    } else if (path[2] === "confirmation") {
+      document.status = "CONFIRMED";
+      document.acknowledged = Boolean(body.acknowledged);
+    } else if (path[2] === "publication") {
+      if (!document.function_name) return error(422, "METADATA_REQUIRED");
+      document.status = "PUBLISHED";
+      document.reference_count = document.item_count;
+    } else return error(404, "RESOURCE_NOT_FOUND");
+    document.revision++;
+    return Response.json(document);
+  });
+  return { documents, request, state };
+}
+
+function connect(backend: ReturnType<typeof fakeBackend>) {
+  return createServerRuntime({
+    client: createHttpClient({ request: backend.request }),
+    modules: [bankServerModule()],
+  });
+}
+const calls = (backend: ReturnType<typeof fakeBackend>) =>
+  backend.request.mock.calls.map(([url, init]) => `${init.method} ${url}`);
+
+describe("Bank Data OE on the server", () => {
+  it("reads the XLSX in the browser and sends the file and its OE table as a Draft", async () => {
+    const backend = fakeBackend();
+    const { runtime, reload } = connect(backend);
+    await reload();
+    const upload = file("OE-Historis-2025.xlsx");
+    const draft = await runtime.historicalPrices.gateway.uploadHistorical(upload, progress);
+    const [, init] = backend.request.mock.calls.find(([, i]) => i.method === "POST")!;
+    const sent = JSON.parse(String(init.body)) as {
+      filename: string;
+      content: string;
+      sheet: { rows: unknown[] };
+    };
+    expect(sent.filename).toBe("OE-Historis-2025.xlsx");
+    expect(atob(sent.content).length).toBe(upload.size);
+    expect(sent.sheet.rows.length).toBeGreaterThan(0);
+    expect(draft).toMatchObject({
+      id: "hist-1",
+      kind: "HISTORICAL_OE",
+      procurementId: "",
+      status: "REVIEW_REQUIRED",
+      published: false,
+      revision: 1,
+    });
+    expect(draft.historicalItems?.find((item) => item.description === "Galian tanah")).toEqual(
+      expect.objectContaining({ unit: "m³", service: "98000" }),
+    );
+    expect(draft.historicalItems?.some((item) => item.material && !item.service)).toBe(true);
+    const shown = runtime.historicalPrices.queries.getSnapshot();
+    expect(shown.documents.map((d) => d.id)).toEqual(["hist-1"]);
+    expect(shown.referenceCount).toBe(1);
+  });
+
+  it("keeps the OE Historis after the page is reloaded, asking again only for what changed", async () => {
+    const backend = fakeBackend();
+    const first = connect(backend);
+    await first.reload();
+    const draft = await first.runtime.historicalPrices.gateway.uploadHistorical(
+      file("OE-Historis-2024.xlsx"),
+      progress,
+    );
+    const again = connect(backend);
+    await again.reload();
+    await again.reload();
+    const loaded = again.runtime.historicalPrices.queries.getSnapshot().documents;
+    expect(loaded.map((d) => [d.id, d.name, d.revision])).toEqual([
+      [draft.id, "OE-Historis-2024.xlsx", 1],
+    ]);
+    expect(loaded[0].historicalItems).toEqual(draft.historicalItems);
+    expect(
+      calls(backend).filter((c) => c === `GET /api/bank/historical-documents/${draft.id}`),
+    ).toHaveLength(1);
+  });
+
+  it("sets Fungsi and periode, confirms and publishes with the server's revision", async () => {
+    const backend = fakeBackend();
+    const { runtime, reload } = connect(backend);
+    await reload();
+    const gateway = runtime.historicalPrices.gateway;
+    const draft = await gateway.uploadHistorical(file("OE-Historis-2025.xlsx"), progress);
+    await expect(gateway.publishHistory(draft.id, draft.revision)).rejects.toMatchObject({
+      code: "CONFIRMATION_REQUIRED",
+      message: "Lengkapi fungsi/periode dan konfirmasi dokumen.",
+    });
+    await expect(
+      gateway.setHistoricalMetadata(draft.id, { functionName: "", period: "2025" }, 1),
+    ).rejects.toThrow("Pilih Fungsi.");
+    await expect(
+      gateway.setHistoricalMetadata(draft.id, { functionName: "HSSE Kalimantan", period: "25" }, 1),
+    ).rejects.toThrow("Periode harus berupa tahun empat digit.");
+    // The page's own checks refuse before anything is sent.
+    expect(calls(backend).filter((c) => c.startsWith("PUT") || c.endsWith("/publication"))).toEqual(
+      [],
+    );
+    const saved = await gateway.setHistoricalMetadata(
+      draft.id,
+      { functionName: "hsse kalimantan", period: "2025" },
+      1,
+    );
+    expect(saved).toMatchObject({ functionName: "HSSE Kalimantan", period: "2025", revision: 2 });
+    const [, init] = backend.request.mock.calls.find(([, i]) => i.method === "PUT")!;
+    expect(JSON.parse(String(init.body))).toEqual({
+      expected_revision: 1,
+      function_name: "HSSE Kalimantan",
+      period: "2025",
+    });
+    const confirmed = await gateway.confirmHistorical(draft.id, 2, true);
+    expect(confirmed).toMatchObject({ status: "CONFIRMED", published: false, revision: 3 });
+    const published = await gateway.publishHistory(draft.id, 3);
+    expect(published).toMatchObject({ status: "CONFIRMED", published: true, revision: 4 });
+    const shown = runtime.historicalPrices.queries.getSnapshot();
+    expect(shown.referenceCount).toBe(draft.historicalItems!.length + 1);
+    expect(shown.units).toContain("m³");
+  });
+
+  it("tells a refused command in the words of the mock runtime", async () => {
+    const backend = fakeBackend();
+    const { runtime, reload } = connect(backend);
+    await reload();
+    const gateway = runtime.historicalPrices.gateway;
+    const draft = await gateway.uploadHistorical(file("OE-Historis-2025.xlsx"), progress);
+    backend.state.refuse = error(409, "ALREADY_IN_BANK");
+    await expect(
+      gateway.uploadHistorical(file("OE-Historis-2025.xlsx"), progress),
+    ).rejects.toMatchObject({ code: "DUPLICATE", message: "Sudah ada di Bank Data OE." });
+    backend.state.refuse = undefined;
+    // Another computer saved first: the page says so and shows the newer revision.
+    backend.documents[0].revision = 5;
+    await expect(
+      gateway.setHistoricalMetadata(
+        draft.id,
+        { functionName: "HSSE Kalimantan", period: "2025" },
+        1,
+      ),
+    ).rejects.toMatchObject({
+      code: "STALE_REVISION",
+      message: "Data telah berubah. Buka kembali versi terbaru.",
+    });
+    expect(runtime.historicalPrices.queries.getSnapshot().documents[0].revision).toBe(5);
+    backend.state.refuse = error(422, "METADATA_REQUIRED");
+    await expect(gateway.confirmHistorical(draft.id, 5, true)).rejects.toMatchObject({
+      message: "Lengkapi fungsi/periode dan konfirmasi dokumen.",
+    });
+    await expect(
+      gateway.uploadHistorical({ ...file("OE-Historis-2025.xlsx"), name: "OE.pdf" }, progress),
+    ).rejects.toThrow("Pilih XLSX OE dengan ukuran maksimal 10 MiB.");
+  });
+
+  it("estimates on the server, OE Pengadaan included, and opens each source", async () => {
+    const backend = fakeBackend();
+    const { runtime, reload } = connect(backend);
+    await reload();
+    const gateway = runtime.historicalPrices.gateway;
+    const estimate = await gateway.estimate({
+      description: "pengecatan TANGKI",
+      unit: "m²",
+      quantity: "10",
+    });
+    const [, init] = backend.request.mock.calls.find(([url]) => url === "/api/bank/estimate")!;
+    expect(JSON.parse(String(init.body))).toEqual({
+      description: "pengecatan TANGKI",
+      unit: "m²",
+      quantity: "10",
+    });
+    expect(estimate).toMatchObject({
+      referenceIds: ["oe-proc-1:4"],
+      material: "60000",
+      service: "30000",
+      unitPrice: "90000",
+      totalMaterial: "600000",
+      totalService: "300000",
+      total: "900000",
+    });
+    const shown = runtime.historicalPrices.queries.getSnapshot();
+    expect(shown.estimates[0].id).toBe(estimate.id);
+    expect(shown.historicalItems).toEqual([
+      expect.objectContaining({
+        id: "oe-proc-1:4",
+        documentId: "oe-proc-1",
+        documentName: "OE Pengecatan.xlsx",
+        functionName: "HSSE Kalimantan",
+        period: "2026",
+        material: "60000",
+        service: "30000",
+      }),
+    ]);
+    await expect(
+      gateway.estimate({ description: "galian", unit: "m²", quantity: "1" }),
+    ).rejects.toMatchObject({ code: "INSUFFICIENT_DATA" });
+    await expect(
+      gateway.estimate({ description: " ", unit: "m²", quantity: "1" }),
+    ).rejects.toThrow();
+
+    const draft = await gateway.uploadHistorical(file("OE-Historis-2026.xlsx"), progress);
+    expect(runtime.processing.availableSources()).toContainEqual({
+      id: draft.id,
+      name: "OE-Historis-2026.xlsx",
+      path: `/api/bank/historical-documents/${draft.id}/content`,
+      kind: "HISTORICAL_OE",
+    });
+  });
+
+  it("reads a published OE Historis from the list alone and a blank uraian as printed", async () => {
+    const backend = fakeBackend();
+    const first = connect(backend);
+    await first.reload();
+    const draft = await first.runtime.historicalPrices.gateway.uploadHistorical(
+      file("OE-Historis-2025.xlsx"),
+      progress,
+    );
+    backend.documents[0].items[0].description = "";
+    backend.documents[0].revision = 2;
+    const again = connect(backend);
+    await again.reload();
+    expect(again.runtime.historicalPrices.queries.getSnapshot().documents[0]).toMatchObject({
+      revision: 2,
+      historicalItems: expect.arrayContaining([expect.objectContaining({ description: "" })]),
+    });
+    backend.documents[0].status = "PUBLISHED";
+    backend.documents[0].revision = 3;
+    backend.request.mockClear();
+    await again.reload();
+    expect(calls(backend)).not.toContain(`GET /api/bank/historical-documents/${draft.id}`);
+    expect(again.runtime.historicalPrices.queries.getSnapshot().documents[0]).toMatchObject({
+      published: true,
+      revision: 3,
+    });
+  });
+});
