@@ -31,7 +31,9 @@ import {
   estimate,
   createBankSnapshot,
 } from "./historical/historical";
-import { createHistoricalUploads } from "./historical/historical-upload";
+import { createHistoricalUploads, inBank } from "./historical/historical-upload";
+import { createLocalHistoricalDrive } from "./historical/historical-drive";
+import type { HistoricalDrivePort } from "../../modules/historical-prices/application/ports";
 import { discardWorkspaceDraft, saveWorkspaceDraft } from "./historical/oe-workspace";
 import { recordExport } from "./evaluations/snapshots";
 import { processLocalDocument } from "./documents/process-document";
@@ -54,6 +56,11 @@ export function createLocalServices(store: LocalStore, extraction?: A5Extraction
   const ownerEstimate = createOwnerEstimateAdapter(store);
   const offerSpreadsheet = createOfferSpreadsheetAdapter(store);
   const historicalUploads = createHistoricalUploads(store);
+  /** Drive folders of OE Historis exist only here, in the mock runtime. */
+  const historicalDrive = createLocalHistoricalDrive({
+    inBank: (hash) => inBank(store, hash),
+    keep: async (files) => (await historicalUploads.uploadMany(files)).map(toDocument),
+  });
   const recalculateHEA = (procurementId: string) => {
     refreshHEA(store, procurementId);
   };
@@ -158,6 +165,7 @@ export function createLocalServices(store: LocalStore, extraction?: A5Extraction
     heaGateway,
     priceDeviationGateway,
     historicalPricesGateway,
+    historicalDrive: historicalDrive as HistoricalDrivePort | undefined,
     evaluationsGateway,
     reviewWorkflow: "SEPARATE_CONFIRMATION" as ReviewWorkflow,
   };

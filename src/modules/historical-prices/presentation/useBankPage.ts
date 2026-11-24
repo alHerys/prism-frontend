@@ -1,11 +1,13 @@
 import type { BankPageModel } from "./view-models";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { matchFungsi } from "../../../shared/kernel/fungsi";
 import type { DocumentRecord } from "../../documents/domain/models";
 import { historicalLibrary } from "./bank-overview";
 import { workspaceChoices, workspaceCounts } from "./oe-workspace-overview";
 import { useHistoricalPricesCommands, useHistoricalPricesData } from "./binding";
 import { useWorkspacePreferences } from "../../../shared/ui/workspace-preferences";
+
+const NO_SUBSCRIPTION = () => () => undefined;
 
 export function useBankPage(): BankPageModel {
   const { shouldNotify } = useWorkspacePreferences();
@@ -22,9 +24,18 @@ export function useBankPage(): BankPageModel {
   const draft = state.documents.find((d) => d.id === draftId);
   const library = useMemo(() => historicalLibrary(state.documents), [state.documents]);
   const workspace = useMemo(() => workspaceCounts(workspaceChoices(state)), [state]);
+  const folder = service.folder;
+  const folderState = useSyncExternalStore(folder?.subscribe ?? NO_SUBSCRIPTION, () =>
+    folder?.getSnapshot(),
+  );
+  const takingFolder = folderState?.phase === "ready" && Boolean(folderState.taking);
+  // Leaving the page stops a check and forgets the link, like closing the dialog.
+  useEffect(() => () => folder?.reset(), [folder]);
   const setShowUpload = (open: boolean) => {
-    // A file being read keeps the dialog open.
-    if (busy) return;
+    // A file being read, or the files of a folder being taken, keep the dialog open.
+    if (busy || takingFolder) return;
+    // The link is not kept: a closed dialog stops its check and forgets it.
+    if (!open) folder?.reset();
     setShowUploadValue(open);
     setUploaded(false);
     setError("");
@@ -60,6 +71,8 @@ export function useBankPage(): BankPageModel {
       setPeriod(record.period ?? "");
       setFunctionName(matchFungsi(record.functionName) ?? "");
       setUploaded(true);
+      // The link is not kept once the dialog closes.
+      folder?.reset();
       setShowUploadValue(false);
       setNotice("Dokumen selesai dibaca. Periksa metadata dan sumber sebelum publikasi.");
     });
@@ -86,8 +99,17 @@ export function useBankPage(): BankPageModel {
       setDraftId("");
     });
   };
+  const takeFolder = (records: DocumentRecord[]) => {
+    setShowUploadValue(false);
+    setUploaded(false);
+    setError("");
+    setNotice(`${records.length} Draft OE Historis ditambahkan.`);
+  };
   return {
     state,
+    folder,
+    takingFolder,
+    takeFolder,
     library,
     workspace,
     openUpload,

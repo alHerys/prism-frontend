@@ -414,6 +414,99 @@
   width: 480px;
 }
 
+/* With "Link Google Drive" above the upload, as on the Drive tab of Detail Pengadaan. */
+.bank-upload-dialog-drive {
+  width: min(640px, calc(100vw - 32px));
+}
+
+.bank-drive fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.bank-drive-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.bank-drive-label svg,
+.bank-drive-preview header svg {
+  flex-shrink: 0;
+  color: var(--prism-color-brand);
+}
+
+.bank-drive-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid var(--prism-color-line);
+  border-radius: var(--prism-radius-card);
+}
+
+.bank-drive-preview header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.bank-drive-preview h3 {
+  margin: 0;
+  font-size: var(--prism-text-body-size);
+  line-height: var(--prism-text-body-line);
+}
+
+.bank-drive-preview header > span,
+.bank-drive-empty {
+  margin: 0;
+  color: var(--prism-color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.bank-drive-oes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bank-drive-oes li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  padding: 8px 0;
+  border-top: 1px solid var(--prism-color-line);
+}
+
+.bank-drive-oes li:first-child {
+  border-top: 0;
+}
+
+.bank-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 20px 0;
+  color: var(--prism-color-muted);
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
+}
+
+.bank-or::before,
+.bank-or::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--prism-color-line);
+}
+
 .bank-upload-dialog .bank-notice {
   margin: 12px 0 0;
 }

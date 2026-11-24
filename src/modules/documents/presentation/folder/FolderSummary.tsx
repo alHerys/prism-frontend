@@ -8,7 +8,8 @@ import { SelectField } from "../../../../shared/ui/select-field";
 import type { FolderFile, ReadyFolderCheck } from "../../domain/folder";
 import { folderPreview } from "../../domain/folder-preview";
 import type { FolderPreviewVendor, ProcurementDocuments } from "../../domain/folder-preview";
-import { DocumentChip, FileName, UnusedFiles } from "./FolderPreviewParts";
+import { FileName, UnusedFiles } from "../../../../shared/ui/drive-folder/drive-files";
+import { DocumentChip } from "./FolderPreviewParts";
 import "./folder-preview.css";
 
 /** A document of the folder, or the chip that says it is missing or already in the Pengadaan. */

@@ -147,6 +147,41 @@ const lines2026: Bab[] = [
   },
 ];
 
+const lines2023: Bab[] = [
+  {
+    description: "PEKERJAAN PERSIAPAN",
+    groups: [
+      {
+        description: "Mobilisasi",
+        items: [
+          item("Mobilisasi dan demobilisasi peralatan", "Ls", 1, "J", undefined, 11_800_000, exact),
+        ],
+      },
+    ],
+  },
+  {
+    description: "PEKERJAAN TANAH",
+    groups: [
+      {
+        description: "Galian",
+        items: [item("Galian tanah", "m³", 60, "J", undefined, 90_000, exact)],
+      },
+    ],
+  },
+  {
+    description: "PEKERJAAN PENGECATAN",
+    groups: [
+      {
+        description: "Pengecatan Tangki",
+        items: [
+          item("Pengecatan tangki timbun", "m²", 720, "MJ", 50_000, 28_000, exact),
+          item("Pengecatan pipa penyalur", "m²", 180, "MJ", 32_000, 18_000, exact),
+        ],
+      },
+    ],
+  },
+];
+
 /** One OE Historis: the work it was made for, and its year. */
 export interface SyntheticHistoricalOE {
   period: string;
@@ -223,3 +258,18 @@ export const SYNTHETIC_HISTORICAL_OE: readonly SyntheticHistoricalOE[] = [
     "Damar Seta Prakoso",
   ),
 ];
+
+/**
+ * An OE Historis that only the demo Drive folder holds: it is not seeded, so it can be taken from
+ * the folder and published. Its kop names a Fungsi exactly.
+ */
+export const DRIVE_HISTORICAL_OE: SyntheticHistoricalOE = historical(
+  "2023",
+  "Supply & Distribution Kalimantan",
+  "Pengecatan Tangki dan Pipa Penyalur",
+  "Depot Sungai Ambalat",
+  "Supply & Distribution Kalimantan",
+  lines2023,
+  "Laras Pitaloka Ayu",
+  "Damar Seta Prakoso",
+);

@@ -361,3 +361,13 @@ berkas sintetis di `public/files/`; berkas yang bukan input (foto, notulen, subf
 | `https://drive.google.com/drive/folders/contoh-kosong`            | Folder kosong                                                                                                                |
 | `https://drive.google.com/drive/folders/contoh-sibuk`             | Google Drive sibuk                                                                                                           |
 | `https://drive.google.com/drive/folders/contoh-terhenti`          | Pemeriksaan terhenti                                                                                                         |
+
+"Tambah OE Historis" di Bank Data OE juga menerima link folder, hanya di runtime lokal. Link
+contohnya di bawah; link yang salah dan folder error di atas berlaku juga. OE yang isinya sudah ada
+di Bank Data OE ditandai "Sudah ada"; di runtime contoh, OE-Historis 2024–2026 sudah dipublikasikan,
+sedangkan OE-Historis 2023 hanya ada di folder contoh.
+
+| Link contoh                                                 | Jawaban                                                                            |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `https://drive.google.com/drive/folders/contoh-oe-historis` | OE Historis 2023 (Google Sheets), OE-Historis 2024–2026, satu berkas tidak dipakai |
+| `https://drive.google.com/drive/folders/contoh-oe-tanpa-oe` | Tidak ada OE                                                                       |

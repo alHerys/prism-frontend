@@ -455,6 +455,8 @@ export function bankServerModule(baseUrl = "/api"): ServerModule {
           cache,
           services.historicalPricesGateway,
         ),
+        // The server reads no Drive folder of OE Historis yet; the dialog offers upload only.
+        historicalDrive: undefined,
       };
     },
   };

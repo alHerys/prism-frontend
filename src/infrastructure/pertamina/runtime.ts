@@ -35,6 +35,8 @@ export function createPertaminaRuntime(
     seedPertamina(store, catalog, sheets, evaluations);
     return {
       ...base,
+      // The demo folders of OE Historis hold synthetic files only.
+      historicalDrive: undefined,
       reviewWorkflow: "SAVE_CONFIRMS",
       ownerEstimate,
       offerSpreadsheet,

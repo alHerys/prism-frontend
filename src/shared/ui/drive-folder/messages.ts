@@ -1,4 +1,4 @@
-import type { FolderCheckError, FolderFileProblem } from "../../domain/folder";
+import type { FolderCheckError, FolderFileProblem } from "../../kernel/drive-folder";
 
 /** Why a file is "Tidak dipakai" in the preview. */
 export const unusedReasons: Record<FolderFileProblem, string> = {

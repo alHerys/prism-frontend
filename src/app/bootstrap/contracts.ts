@@ -18,7 +18,10 @@ import type {
   PriceDeviationQueries,
 } from "../../modules/price-deviation/application/queries";
 import type { HistoricalPricesUseCases } from "../../modules/historical-prices/application/commands";
-import type { HistoricalPricesGateway } from "../../modules/historical-prices/application/ports";
+import type {
+  HistoricalDrivePort,
+  HistoricalPricesGateway,
+} from "../../modules/historical-prices/application/ports";
 import type {
   HistoricalPricesData,
   HistoricalPricesQueries,
@@ -65,7 +68,12 @@ export interface ApplicationDependencies {
     scenarios: SavedScenarioGateway;
   };
   priceDeviation: { gateway: PriceDeviationGateway; queries: PriceDeviationQueries };
-  historicalPrices: { gateway: HistoricalPricesGateway; queries: HistoricalPricesQueries };
+  historicalPrices: {
+    gateway: HistoricalPricesGateway;
+    queries: HistoricalPricesQueries;
+    /** Drive folders of OE Historis; only the mock runtime offers them. */
+    drive?: HistoricalDrivePort;
+  };
   evaluations: { gateway: EvaluationsGateway; queries: EvaluationsQueries };
   intake: {
     store: IntakeStore;

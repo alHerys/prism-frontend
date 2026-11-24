@@ -1,0 +1,122 @@
+import { CircleNotch } from "@phosphor-icons/react/dist/csr/CircleNotch";
+import { LinkSimple } from "@phosphor-icons/react/dist/csr/LinkSimple";
+import { Warning } from "@phosphor-icons/react/dist/csr/Warning";
+import { WarningCircle } from "@phosphor-icons/react/dist/csr/WarningCircle";
+import type { ReactNode, Ref } from "react";
+import { Button } from "../button";
+import type { FolderCheckProgress } from "../../kernel/drive-folder";
+import type { FolderCheckMessage } from "./messages";
+import "./drive-folder.css";
+
+/** A message about the link or the check, with an action such as "Coba lagi" after it. */
+export function DriveNotice({
+  id,
+  message,
+  className,
+  children,
+}: {
+  id?: string;
+  message: Pick<FolderCheckMessage, "text" | "tone">;
+  className: string;
+  children?: ReactNode;
+}) {
+  const Icon = message.tone === "error" ? WarningCircle : Warning;
+  return (
+    <div id={id} className={className} data-tone={message.tone} role="alert">
+      <Icon size={18} weight="fill" aria-hidden="true" />
+      <span>{message.text}</span>
+      {children}
+    </div>
+  );
+}
+
+/** Where a folder is read: the link field and "Periksa folder", which turns into Batal. */
+export function DriveLinkForm({
+  link,
+  checking,
+  invalid,
+  describedBy,
+  inputRef,
+  onEdit,
+  onCheck,
+  onCancel,
+}: {
+  link: string;
+  checking: boolean;
+  invalid?: boolean;
+  /** The message under the field. */
+  describedBy?: string;
+  inputRef?: Ref<HTMLInputElement>;
+  onEdit: (link: string) => void;
+  onCheck: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <form
+      className="folder-link-form"
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!checking) onCheck();
+      }}
+    >
+      <div className="folder-link-input">
+        <LinkSimple size={18} aria-hidden="true" />
+        <input
+          ref={inputRef}
+          aria-label="Link Google Drive"
+          placeholder="Tempel link folder Google Drive"
+          inputMode="url"
+          autoComplete="off"
+          spellCheck={false}
+          value={link}
+          readOnly={checking}
+          aria-invalid={invalid || undefined}
+          aria-describedby={describedBy}
+          onChange={(event) => onEdit(event.target.value)}
+        />
+      </div>
+      {/* One button that turns into Batal, so focus stays on it. The second click of a
+        double-click on "Periksa folder" must not cancel the check it started. Batal turns
+        the button back into "Periksa folder" before the click ends, so the click must not
+        go on to submit the form. */}
+      <Button
+        type={checking ? "button" : "submit"}
+        disabled={!checking && !link.trim()}
+        onClick={
+          checking
+            ? (event) => {
+                event.preventDefault();
+                if (event.detail < 2) onCancel();
+              }
+            : undefined
+        }
+      >
+        {checking ? "Batal" : "Periksa folder"}
+      </Button>
+    </form>
+  );
+}
+
+/** "Membaca berkas 3 dari 8" once the folder is listed; until then, "Memeriksa folder…". */
+export function DriveCheckProgress({ progress }: { progress?: FolderCheckProgress }) {
+  return (
+    <div className="folder-link-progress" role="status">
+      {progress ? (
+        <>
+          <span className="folder-link-meter" aria-hidden="true">
+            <span style={{ width: `${(100 * progress.read) / progress.total}%` }} />
+          </span>
+          <span>
+            Membaca berkas {progress.read} dari {progress.total}
+          </span>
+        </>
+      ) : (
+        <>
+          <CircleNotch className="loading-indicator" size={18} aria-hidden="true" />
+          <span>Memeriksa folder…</span>
+        </>
+      )}
+    </div>
+  );
+}

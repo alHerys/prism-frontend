@@ -1,37 +1,15 @@
 import { ArrowsClockwise } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
-import { CircleNotch } from "@phosphor-icons/react/dist/csr/CircleNotch";
 import { GoogleDriveLogo } from "@phosphor-icons/react/dist/csr/GoogleDriveLogo";
-import { LinkSimple } from "@phosphor-icons/react/dist/csr/LinkSimple";
-import { Warning } from "@phosphor-icons/react/dist/csr/Warning";
-import { WarningCircle } from "@phosphor-icons/react/dist/csr/WarningCircle";
 import { useId, useRef } from "react";
-import type { ReactNode } from "react";
 import { dateTime } from "../../../../shared/formatting/display";
 import { Button } from "../../../../shared/ui/button";
+import {
+  DriveCheckProgress,
+  DriveLinkForm,
+  DriveNotice as Notice,
+} from "../../../../shared/ui/drive-folder/drive-link";
+import { folderCheckMessages } from "../../../../shared/ui/drive-folder/messages";
 import type { FolderCheckState } from "../../domain/folder";
-import { folderCheckMessages } from "./messages";
-import type { FolderCheckMessage } from "./messages";
-
-function Notice({
-  id,
-  message,
-  className,
-  children,
-}: {
-  id: string;
-  message: Pick<FolderCheckMessage, "text" | "tone">;
-  className: string;
-  children?: ReactNode;
-}) {
-  const Icon = message.tone === "error" ? WarningCircle : Warning;
-  return (
-    <div id={id} className={className} data-tone={message.tone} role="alert">
-      <Icon size={18} weight="fill" aria-hidden="true" />
-      <span>{message.text}</span>
-      {children}
-    </div>
-  );
-}
 
 export function FolderLinkCardView({
   state,
@@ -123,75 +101,22 @@ export function FolderLinkCardView({
           </span>
         </div>
       ) : (
-        <form
-          className="folder-link-form"
-          noValidate
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!checking) onCheck();
+        <DriveLinkForm
+          link={state.link}
+          checking={checking}
+          invalid={failure?.place === "field" && failure.tone === "error"}
+          describedBy={underField ? messageId : undefined}
+          inputRef={(node) => {
+            if (!node || !focusField.current) return;
+            focusField.current = false;
+            node.focus();
           }}
-        >
-          <div className="folder-link-input">
-            <LinkSimple size={18} aria-hidden="true" />
-            <input
-              ref={(node) => {
-                if (!node || !focusField.current) return;
-                focusField.current = false;
-                node.focus();
-              }}
-              aria-label="Link Google Drive"
-              placeholder="Tempel link folder Google Drive"
-              inputMode="url"
-              autoComplete="off"
-              spellCheck={false}
-              value={state.link}
-              readOnly={checking}
-              aria-invalid={
-                failure?.place === "field" && failure.tone === "error" ? true : undefined
-              }
-              aria-describedby={underField ? messageId : undefined}
-              onChange={(event) => onEdit(event.target.value)}
-            />
-          </div>
-          {/* One button that turns into Batal, so focus stays on it. The second click of a
-            double-click on "Periksa folder" must not cancel the check it started. Batal turns
-            the button back into "Periksa folder" before the click ends, so the click must not
-            go on to submit the form. */}
-          <Button
-            type={checking ? "button" : "submit"}
-            disabled={!checking && !state.link.trim()}
-            onClick={
-              checking
-                ? (event) => {
-                    event.preventDefault();
-                    if (event.detail < 2) onCancel();
-                  }
-                : undefined
-            }
-          >
-            {checking ? "Batal" : "Periksa folder"}
-          </Button>
-        </form>
+          onEdit={onEdit}
+          onCheck={onCheck}
+          onCancel={onCancel}
+        />
       )}
-      {state.phase === "checking" && (
-        <div className="folder-link-progress" role="status">
-          {state.progress ? (
-            <>
-              <span className="folder-link-meter" aria-hidden="true">
-                <span style={{ width: `${(100 * state.progress.read) / state.progress.total}%` }} />
-              </span>
-              <span>
-                Membaca berkas {state.progress.read} dari {state.progress.total}
-              </span>
-            </>
-          ) : (
-            <>
-              <CircleNotch className="loading-indicator" size={18} aria-hidden="true" />
-              <span>Memeriksa folder…</span>
-            </>
-          )}
-        </div>
-      )}
+      {state.phase === "checking" && <DriveCheckProgress progress={state.progress} />}
       {failure && (
         <Notice
           id={messageId}

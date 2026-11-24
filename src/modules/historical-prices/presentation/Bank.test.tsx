@@ -2,7 +2,7 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import { readFileSync } from "node:fs";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createTestSession } from "../../../infrastructure/local/testing/test-session";
 import { createLocalRuntime } from "../../../infrastructure/local/runtime";
 import { createTestApplication as createApplication } from "../../../testing/application";
@@ -47,6 +47,19 @@ const renderBank = (runtime: ReturnType<typeof createLocalRuntime>, path = "/ban
   );
 
 const location = () => screen.getByTestId("location").textContent;
+
+/** The demo files PRISM would serve, read from public/ since jsdom cannot fetch them. */
+function serveDemoFiles() {
+  vi.stubGlobal("fetch", async (url: string) => new Response(readFileSync(`public${url}`)));
+  // A Draft keeps its source under an object URL, which jsdom lacks.
+  vi.stubGlobal(
+    "URL",
+    Object.assign(class extends URL {}, { createObjectURL: () => "blob:oe-historis" }),
+  );
+}
+afterEach(() => vi.unstubAllGlobals());
+
+const SAMPLE_FOLDER = "https://drive.google.com/drive/folders/contoh-oe-historis";
 
 describe("Bank Data OE", () => {
   it("offers Kalkulator OE and OE Workspace with their counts, above Dokumen historis", async () => {
@@ -109,6 +122,108 @@ describe("Bank Data OE", () => {
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(
       "Sudah ada di Bank Data OE.",
     );
+  });
+
+  it("takes the OE of a Drive folder as Drafts, leaving out what Bank Data OE already has", async () => {
+    serveDemoFiles();
+    const runtime = createLocalRuntime(true, true),
+      service = createTestSession(true, false, runtime);
+    const drafts = () => service.getState().documents.filter((d) => d.status === "REVIEW_REQUIRED");
+    renderBank(runtime);
+    await userEvent.click(screen.getByRole("button", { name: "Tambah OE Historis" }));
+    const dialog = screen.getByRole("dialog", { name: "Tambah OE Historis" });
+    const drive = within(dialog).getByRole("group", { name: "Link Google Drive" });
+    expect(within(dialog).getByRole("separator")).toHaveTextContent("atau");
+    expect(within(dialog).getByLabelText("Pilih OE historis")).toBeInTheDocument();
+    await userEvent.type(
+      within(drive).getByRole("textbox", { name: "Link Google Drive" }),
+      SAMPLE_FOLDER,
+    );
+    await userEvent.click(within(drive).getByRole("button", { name: "Periksa folder" }));
+    expect(within(drive).getByRole("status")).toBeInTheDocument();
+    expect(within(drive).getByRole("button", { name: "Batal" })).toBeInTheDocument();
+    const preview = await within(drive).findByRole(
+      "region",
+      { name: "Arsip OE Historis" },
+      { timeout: 5000 },
+    );
+    expect(preview).toHaveTextContent("5 berkas · 4 OE");
+    const oes = within(within(preview).getByRole("list", { name: "OE" })).getAllByRole("listitem");
+    expect(oes.map((item) => [item.textContent?.includes("Sudah ada"), item.textContent])).toEqual([
+      [false, expect.stringContaining("OE Historis 2023")],
+      [true, expect.stringContaining("OE-Historis-2024.xlsx")],
+      [true, expect.stringContaining("OE-Historis-2025.xlsx")],
+      [true, expect.stringContaining("OE-Historis-2026.xlsx")],
+    ]);
+    await userEvent.click(within(preview).getByRole("button", { name: "Tidak dipakai (1)" }));
+    expect(within(preview).getByText("Notulen rapat.docx").closest("li")).toHaveTextContent(
+      "Format tidak didukung",
+    );
+    const before = drafts().length;
+    await userEvent.click(within(preview).getByRole("button", { name: "Ambil 1 berkas" }));
+    expect(await screen.findByText("1 Draft OE Historis ditambahkan.", {}, { timeout: 5000 }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(drafts().map((d) => [d.name, d.procurementId])).toEqual([
+      ["OE Historis 2023.xlsx", ""],
+      ...Array.from({ length: before }, () => expect.anything()),
+    ]);
+    const library = screen.getByRole("region", { name: "Dokumen historis" });
+    expect(within(library).getByRole("list", { name: "Draft" })).toHaveTextContent(
+      "OE Historis 2023.xlsx",
+    );
+    // The link is not kept.
+    await userEvent.click(screen.getByRole("button", { name: "Tambah OE Historis" }));
+    expect(screen.getByRole("textbox", { name: "Link Google Drive" })).toHaveValue("");
+    // The demo folder is read with the pauses of the mock adapter.
+  }, 20_000);
+
+  it("shows why a link cannot be read, and forgets it when the dialog closes", async () => {
+    const runtime = createLocalRuntime(true, true);
+    renderBank(runtime);
+    await userEvent.click(screen.getByRole("button", { name: "Tambah OE Historis" }));
+    const field = screen.getByRole("textbox", { name: "Link Google Drive" });
+    await userEvent.type(field, "https://drive.google.com/drive/folders/contoh-sampah");
+    await userEvent.click(screen.getByRole("button", { name: "Periksa folder" }));
+    expect(await screen.findByRole("alert", {}, { timeout: 5000 })).toHaveTextContent(
+      "Folder ada di sampah Google Drive.",
+    );
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    await userEvent.click(screen.getByRole("button", { name: "Tutup" }));
+    await userEvent.click(screen.getByRole("button", { name: "Tambah OE Historis" }));
+    expect(screen.getByRole("textbox", { name: "Link Google Drive" })).toHaveValue("");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("says when a folder holds no OE, with each file left out and why", async () => {
+    const runtime = createLocalRuntime(true, true);
+    renderBank(runtime);
+    await userEvent.click(screen.getByRole("button", { name: "Tambah OE Historis" }));
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Link Google Drive" }),
+      "https://drive.google.com/drive/folders/contoh-oe-tanpa-oe",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Periksa folder" }));
+    const preview = await screen.findByRole(
+      "region",
+      { name: "Arsip Pengadaan" },
+      { timeout: 5000 },
+    );
+    expect(within(preview).getByText("Tidak ada OE.")).toBeInTheDocument();
+    // Nothing can be used, so the files left out are open.
+    expect(within(preview).getByText("Perhitungan HEA.xlsx").closest("li")).toHaveTextContent(
+      "Bukan OE",
+    );
+    expect(within(preview).getByRole("button", { name: "Ambil 0 berkas" })).toBeDisabled();
+  });
+
+  it("offers only the upload where Drive is not read for OE Historis", async () => {
+    const runtime = createLocalRuntime(true, true);
+    renderBank({ ...runtime, historicalPrices: { ...runtime.historicalPrices, drive: undefined } });
+    await userEvent.click(screen.getByRole("button", { name: "Tambah OE Historis" }));
+    const dialog = screen.getByRole("dialog", { name: "Tambah OE Historis" });
+    expect(within(dialog).queryByRole("textbox", { name: "Link Google Drive" })).toBeNull();
+    expect(within(dialog).queryByRole("separator")).toBeNull();
+    expect(within(dialog).getByLabelText("Pilih OE historis")).toBeInTheDocument();
   });
 
   it("counts documents by state and continues an unpublished Draft from the list", async () => {
