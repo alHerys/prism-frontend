@@ -152,7 +152,6 @@ describe("OE Workspace", () => {
     await userEvent.click(screen.getByRole("button", { name: "Item pekerjaan di awal I" }));
     await addRow("Mobilisasi", "1", "Ls");
     expect(rows()).toEqual(["I PERSIAPAN", "1.1 Mobilisasi", "1.2 Pengecatan tangki"]);
-    expect(within(table()).getAllByText("Belum dihitung")).toHaveLength(2);
     expect(within(table()).getByText("2,5")).toBeVisible();
 
     // Escape drops the row; an Item needs its satuan.
@@ -260,6 +259,99 @@ describe("OE Workspace", () => {
     // The Draft kept the first Kelompok it started with.
     expect(drafts()[0].tree.map((n) => n.description)).toEqual(["PERSIAPAN"]);
   });
+
+  it("prices Items from Bantuan Estimasi, lets the Evaluator type a harga and go back to it", async () => {
+    const { drafts } = renderBank(`/bank/workspace/${TANK}`);
+    await userEvent.click(screen.getByRole("button", { name: "Tambah kelompok" }));
+    await addRow("PEMELIHARAAN");
+    await userEvent.click(screen.getByRole("button", { name: "Item pekerjaan di awal I" }));
+    await addRow("Pengecatan tangki", "10", "m²");
+    await userEvent.click(screen.getByRole("button", { name: "Item pekerjaan setelah 1.1" }));
+    await addRow("Pembersihan area", "1", "Ls");
+    const cells = (number: string) => {
+      const row = within(table())
+        .getAllByRole("row")
+        .find((r) => r.querySelector(".oew-num")?.textContent === number)!;
+      return within(row)
+        .getAllByRole("cell")
+        .slice(3)
+        .map((cell) => cell.textContent);
+    };
+    await waitFor(() => expect(cells("1.1")).toEqual(["Rp600.000", "Rp300.000", "Rp900.000"]));
+    expect(cells("1.2")).toEqual(["–", "–", "Belum dihitung"]);
+    expect(cells("I")).toEqual(["Rp600.000", "Rp300.000", "Rp900.000"]);
+    const footer = screen.getByRole("contentinfo");
+    expect(footer).toHaveTextContent("1 dari 2 item dihitung");
+    expect(footer).toHaveTextContent("Total OE sementara Rp900.000");
+    expect(screen.getByRole("region", { name: "Rincian estimasi" })).toHaveTextContent(
+      "Total OE sementara Rp900.000",
+    );
+
+    // An opened row shows its harga satuan and the Acuan harga it comes from.
+    await userEvent.click(screen.getByRole("button", { name: "Buka harga 1.1" }));
+    const acuan = screen.getByRole("region", { name: "Acuan harga 1.1" });
+    expect(
+      within(acuan)
+        .getAllByRole("row")
+        .slice(1)
+        .map((r) =>
+          within(r)
+            .getAllByRole("cell")
+            .map((c) => c.textContent),
+        ),
+    ).toEqual([
+      ["OE-Historis-2024.xlsxPengecatan tangki timbun", "2024", "Rp55.000", "Rp30.000", "Rp85.000"],
+      ["OE-Historis-2025.xlsxPengecatan tangki", "2025", "Rp60.000", "Rp30.000", "Rp90.000"],
+      [
+        "OE-Historis-2026.xlsxPengecatan ulang tangki timbun",
+        "2026",
+        "Rp65.000",
+        "Rp30.000",
+        "Rp95.000",
+      ],
+    ]);
+    const prices = screen.getByRole("region", { name: "Harga satuan 1.1" });
+    const material = within(prices).getByRole("textbox", { name: "Material / m²" });
+    expect(material).toHaveValue("60.000");
+    expect(within(prices).getByRole("textbox", { name: "Jasa / m²" })).toHaveValue("30.000");
+
+    // A typed harga is marked Diketik and kept with the Draft.
+    await userEvent.clear(material);
+    await userEvent.type(material, "70.000");
+    expect(within(prices).getByText("Diketik")).toBeVisible();
+    expect(cells("1.1")).toEqual(["Rp700.000", "Rp300.000", "DiketikRp1.000.000"]);
+    expect(footer).toHaveTextContent("Total OE sementara Rp1.000.000");
+    await userEvent.click(screen.getByRole("button", { name: "Simpan draft" }));
+    await waitFor(() =>
+      expect(drafts()[0].tree[0].children[0].typed).toEqual({
+        material: "70000",
+        service: "30000",
+      }),
+    );
+    await userEvent.type(material, "x");
+    expect(within(prices).getByRole("alert")).toHaveTextContent("Isi dengan angka");
+    expect(cells("1.1")[2]).toBe("DiketikRp1.000.000");
+
+    // Pakai acuan goes back to the Bantuan Estimasi.
+    await userEvent.click(within(prices).getByRole("button", { name: "Pakai acuan" }));
+    expect(within(prices).queryByText("Diketik")).toBeNull();
+    expect(material).toHaveValue("60.000");
+    expect(cells("1.1")).toEqual(["Rp600.000", "Rp300.000", "Rp900.000"]);
+
+    // An Item without acuan is counted once its harga is typed.
+    await userEvent.click(screen.getByRole("button", { name: "Buka harga 1.2" }));
+    expect(
+      within(screen.getByRole("region", { name: "Acuan harga 1.2" })).getByText(
+        "Tidak ada acuan harga",
+      ),
+    ).toBeVisible();
+    const clean = screen.getByRole("region", { name: "Harga satuan 1.2" });
+    await userEvent.type(within(clean).getByRole("textbox", { name: "Jasa / Ls" }), "250000");
+    expect(within(clean).queryByRole("button", { name: "Pakai acuan" })).toBeNull();
+    expect(cells("1.2")).toEqual(["Rp0", "Rp250.000", "DiketikRp250.000"]);
+    expect(footer).toHaveTextContent("2 dari 2 item dihitung");
+    expect(footer).toHaveTextContent("Total OE sementara Rp1.150.000");
+  }, 30_000);
 
   it("deletes the Draft after confirming, back to Belum ada", async () => {
     const { drafts, path } = renderBank(`/bank/workspace/${TANK}`);

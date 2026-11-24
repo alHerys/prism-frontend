@@ -71,6 +71,7 @@ it("composes only supplied ports and preserves query identity, errors and delay 
         publishHistory: reject,
         setComparable: reject,
         estimate: reject,
+        unitPriceAids: reject,
         uploadHistorical: reject,
         createBankSnapshot: reject,
         saveWorkspaceDraft: reject,

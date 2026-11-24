@@ -422,4 +422,75 @@ describe("Bank Data OE on the server", () => {
       revision: 3,
     });
   });
+
+  it("prices OE Workspace Items with the server's Bantuan Estimasi, asking once per uraian", async () => {
+    const backend = fakeBackend();
+    const { runtime, reload } = connect(backend);
+    await reload();
+    const gateway = runtime.historicalPrices.gateway;
+    const asked = () =>
+      backend.request.mock.calls
+        .filter(([url]) => url === "/api/bank/estimate")
+        .map(([, init]) => JSON.parse(String(init.body)) as Record<string, string>);
+    const paint = { description: "pengecatan tangki", unit: "m²" };
+    const dig = { description: "galian", unit: "m³" };
+    const aids = await gateway.unitPriceAids([paint, dig, paint]);
+    expect(aids[0]).toEqual({
+      references: [expect.objectContaining({ id: "oe-proc-1:4" })],
+      price: { material: "60000", service: "30000" },
+    });
+    expect(aids[1]).toEqual({ references: [] });
+    expect(aids[2]).toBe(aids[0]);
+    expect(asked()).toEqual([
+      { ...paint, quantity: "1" },
+      { ...dig, quantity: "1" },
+    ]);
+    // Known Bantuan Estimasi are not asked again, and nothing joins the Kalkulator's results.
+    await gateway.unitPriceAids([dig, paint]);
+    expect(asked()).toHaveLength(2);
+    expect(runtime.historicalPrices.queries.getSnapshot().estimates).toEqual([]);
+
+    // A new OE Historis in Bank Data OE: every Bantuan Estimasi is asked again.
+    const draft = await gateway.uploadHistorical(file("OE-Historis-2025.xlsx"), progress);
+    await gateway.setHistoricalMetadata(
+      draft.id,
+      { functionName: "HSSE Kalimantan", period: "2025" },
+      1,
+    );
+    await gateway.confirmHistorical(draft.id, 2, true);
+    await gateway.publishHistory(draft.id, 3);
+    await gateway.unitPriceAids([paint]);
+    expect(asked()).toHaveLength(3);
+  });
+
+  it("asks at most four Bantuan Estimasi at once, and again after a failure", async () => {
+    const backend = fakeBackend();
+    const { runtime, reload } = connect(backend);
+    await reload();
+    const serve = backend.request.getMockImplementation()!;
+    let open = 0;
+    let most = 0;
+    backend.request.mockImplementation(async (url, init) => {
+      if (url !== "/api/bank/estimate") return serve(url, init);
+      open++;
+      most = Math.max(most, open);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      open--;
+      return serve(url, init);
+    });
+    const requests = Array.from({ length: 10 }, (_, i) => ({
+      description: `pekerjaan ${i}`,
+      unit: "Ls",
+    }));
+    expect(await runtime.historicalPrices.gateway.unitPriceAids(requests)).toHaveLength(10);
+    expect(most).toBe(4);
+
+    backend.state.refuse = error(500, "INTERNAL_ERROR");
+    const broken = { description: "baru", unit: "Ls" };
+    await expect(runtime.historicalPrices.gateway.unitPriceAids([broken])).rejects.toThrow();
+    backend.state.refuse = undefined;
+    await expect(runtime.historicalPrices.gateway.unitPriceAids([broken])).resolves.toEqual([
+      { references: [] },
+    ]);
+  });
 });

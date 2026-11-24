@@ -47,6 +47,7 @@ import type { DocumentsGateway } from "../../modules/documents/application/ports
 import type { HEAGateway } from "../../modules/hea/application/ports";
 import type { PriceDeviationGateway } from "../../modules/price-deviation/application/ports";
 import type { HistoricalPricesGateway } from "../../modules/historical-prices/application/ports";
+import { unitPriceAid } from "../../modules/historical-prices/domain/oe-workspace-prices";
 import type { EvaluationsGateway } from "../../modules/evaluations/application/ports";
 
 import type { ReviewWorkflow } from "../../modules/documents/application/ports";
@@ -146,6 +147,8 @@ export function createLocalServices(store: LocalStore, extraction?: A5Extraction
       estimate(store, ...args),
     createBankSnapshot: (...args: Parameters<HistoricalPricesGateway["createBankSnapshot"]>) =>
       createBankSnapshot(store, ...args),
+    unitPriceAids: async (requests) =>
+      requests.map((request) => unitPriceAid(store.state.historicalItems, request)),
     saveWorkspaceDraft: async (procurementId, tree) =>
       saveWorkspaceDraft(store, procurementId, tree),
     discardWorkspaceDraft: async (procurementId) => discardWorkspaceDraft(store, procurementId),

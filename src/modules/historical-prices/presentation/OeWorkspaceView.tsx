@@ -10,15 +10,18 @@ import { MagnifyingGlass } from "@phosphor-icons/react/dist/csr/MagnifyingGlass"
 import { PencilSimple } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { Plus } from "@phosphor-icons/react/dist/csr/Plus";
 import { Trash } from "@phosphor-icons/react/dist/csr/Trash";
-import { Fragment, useId } from "react";
+import { Fragment, useId, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { Link } from "react-router";
+import { money } from "../../../shared/formatting/display";
+import { errorMessage } from "../../../shared/kernel/error-message";
 import { Badge } from "../../../shared/ui/badge";
 import { FunctionChip } from "../../../shared/ui/function-accent";
 import { Modal } from "../../../shared/ui/modal";
 import { SelectField } from "../../../shared/ui/select-field";
 import { SkipToContent } from "../../../shared/ui/skip-to-content";
-import type { OeRow } from "../domain/oe-workspace";
+import { referencePrice } from "../domain/estimate-aid";
+import { typedAmount, type PricedRow, type UnitPrice } from "../domain/oe-workspace-prices";
 import { oeStatusLabel, oeStatusTone } from "./oe-workspace-overview";
 import { bankRoutes } from "./routes";
 import type { NewEntry, OeWorkspaceModel, WorkEntry } from "./useOeWorkspace";
@@ -50,6 +53,7 @@ export function OeWorkspaceView(model: OeWorkspaceModel) {
     return rows[end].node.id;
   })();
   const newRow = adding && <NewRow {...model} unitsId={unitsId} />;
+  const totalLabel = readOnly ? "Total OE" : "Total OE sementara";
   return (
     <div className="oew-ws">
       <SkipToContent />
@@ -88,6 +92,9 @@ export function OeWorkspaceView(model: OeWorkspaceModel) {
                 value={model.query}
                 onChange={(e) => model.setQuery(e.target.value)}
               />
+            </span>
+            <span className="oew-ws-total">
+              {totalLabel} <strong>{money(model.total)}</strong>
             </span>
             <button type="button" className="btn" onClick={model.toggleAll} disabled={!rows.length}>
               {model.allOpen ? (
@@ -134,6 +141,9 @@ export function OeWorkspaceView(model: OeWorkspaceModel) {
                     ) : (
                       <WorkRow {...model} row={row} />
                     )}
+                    {row.node.kind === "item" &&
+                      model.opened.has(row.node.id) &&
+                      model.editing?.id !== row.node.id && <ItemDetail {...model} row={row} />}
                     {anchor === row.node.id && newRow}
                   </Fragment>
                 ))}
@@ -156,17 +166,23 @@ export function OeWorkspaceView(model: OeWorkspaceModel) {
           </div>
         </section>
       </main>
-      {!readOnly && (
-        <footer className="oew-ws-footer">
-          {model.hasDraft && (
-            <button
-              type="button"
-              className="btn quiet oew-danger"
-              onClick={() => model.setConfirm({ kind: "discard" })}
-            >
-              <Trash size={16} aria-hidden="true" /> Hapus draft
-            </button>
-          )}
+      <footer className="oew-ws-footer">
+        <span className="oew-ws-count">
+          {model.pricedCount} dari {model.itemCount} item dihitung
+        </span>
+        <span className="oew-ws-total">
+          {totalLabel} <strong>{money(model.total)}</strong>
+        </span>
+        {!readOnly && model.hasDraft && (
+          <button
+            type="button"
+            className="btn quiet oew-danger"
+            onClick={() => model.setConfirm({ kind: "discard" })}
+          >
+            <Trash size={16} aria-hidden="true" /> Hapus draft
+          </button>
+        )}
+        {!readOnly && (
           <button
             type="button"
             className="btn primary"
@@ -175,8 +191,8 @@ export function OeWorkspaceView(model: OeWorkspaceModel) {
           >
             <FloppyDisk size={16} aria-hidden="true" /> Simpan draft
           </button>
-        </footer>
-      )}
+        )}
+      </footer>
       <Modal
         open={confirm?.kind === "group"}
         onOpenChange={(open) => !open && model.setConfirm(undefined)}
@@ -244,10 +260,12 @@ export function OeWorkspaceView(model: OeWorkspaceModel) {
 
 const indent = (depth: number) => ({ paddingLeft: `calc(12px + ${depth} * 20px)` });
 
-function WorkRow({ row, ...model }: OeWorkspaceModel & { row: OeRow }) {
+const sum = (value: string | undefined) => (value === undefined ? "–" : money(value));
+
+function WorkRow({ row, ...model }: OeWorkspaceModel & { row: PricedRow }) {
   const { node } = row;
   const isGroup = node.kind === "group";
-  const open = isGroup && !model.collapsed.has(node.id);
+  const open = isGroup ? !model.collapsed.has(node.id) : model.opened.has(node.id);
   const quiet = model.readOnly || Boolean(model.adding) || Boolean(model.editing);
   return (
     <div className="oew-row" role="row" data-kind={node.kind} data-depth={Math.min(row.depth, 2)}>
@@ -263,7 +281,15 @@ function WorkRow({ row, ...model }: OeWorkspaceModel & { row: OeRow }) {
             {open ? <CaretDown size={14} /> : <CaretRight size={14} />}
           </button>
         ) : (
-          <span className="oew-caret-space" aria-hidden="true" />
+          <button
+            type="button"
+            className="oew-caret"
+            aria-expanded={open}
+            aria-label={`${open ? "Tutup" : "Buka"} harga ${row.number}`}
+            onClick={() => model.toggleItem(node.id)}
+          >
+            {open ? <CaretDown size={14} /> : <CaretRight size={14} />}
+          </button>
         )}
         <span className="oew-num">{row.number}</span>
         <span className="oew-text">{node.description}</span>
@@ -295,15 +321,28 @@ function WorkRow({ row, ...model }: OeWorkspaceModel & { row: OeRow }) {
         {node.unit}
       </div>
       <div className="oew-c oew-c-num" role="cell">
-        {isGroup ? "" : "–"}
+        {sum(row.amount?.material)}
       </div>
       <div className="oew-c oew-c-num" role="cell">
-        {isGroup ? "" : "–"}
+        {sum(row.amount?.service)}
       </div>
-      <div className="oew-c oew-c-num" role="cell">
-        {isGroup ? "" : <Badge>Belum dihitung</Badge>}
+      <div className="oew-c oew-c-num oew-c-total" role="cell">
+        {row.typed && (
+          <span className="oew-typed" title="Diketik">
+            <PencilSimple size={12} weight="bold" aria-hidden="true" />
+            <span className="sr-only">Diketik</span>
+          </span>
+        )}
+        {row.amount || isGroup ? (
+          sum(row.amount?.total)
+        ) : row.aid ? (
+          <Badge>Belum dihitung</Badge>
+        ) : (
+          <span className="oew-pending">Menghitung…</span>
+        )}
       </div>
-      {!quiet && (
+      {/* An opened Item shows its harga below; the line comes back once it is closed. */}
+      {!quiet && !(open && !isGroup) && (
         <div className="oew-addline">
           <button
             type="button"
@@ -483,7 +522,7 @@ function NewRow(model: OeWorkspaceModel & { unitsId: string }) {
   );
 }
 
-function EditRow({ row, ...model }: OeWorkspaceModel & { row: OeRow; unitsId: string }) {
+function EditRow({ row, ...model }: OeWorkspaceModel & { row: PricedRow; unitsId: string }) {
   const entry = model.editing!;
   const cancel = () => model.setEditing(null);
   return (
@@ -513,6 +552,133 @@ function EditRow({ row, ...model }: OeWorkspaceModel & { row: OeRow; unitsId: st
             Simpan
           </button>
         </span>
+      </div>
+    </div>
+  );
+}
+
+/** A harga for its input: 600.000 or 1.250,5. */
+const typedText = (value: string | undefined) => (value === undefined ? "" : money(value).slice(2));
+const priceText = (price: UnitPrice | undefined) => ({
+  material: typedText(price?.material),
+  service: typedText(price?.service),
+});
+
+/** An opened Item: its harga satuan, typed or from Bantuan Estimasi, and its Acuan harga. */
+function ItemDetail({ row, ...model }: OeWorkspaceModel & { row: PricedRow }) {
+  const { node, aid } = row;
+  const unit = node.unit ?? "";
+  // What the Evaluator types stays as typed; until then the fields follow the price in use.
+  const [own, setOwn] = useState<{ material: string; service: string } | null>(
+    row.typed ? priceText(row.price) : null,
+  );
+  const [error, setError] = useState("");
+  const shown = own ?? priceText(row.price);
+  const change = (key: keyof UnitPrice, value: string) => {
+    const next = { ...shown, [key]: value };
+    setOwn(next);
+    try {
+      model.setPrice(node.id, {
+        material: typedAmount(next.material),
+        service: typedAmount(next.service),
+      });
+      setError("");
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  };
+  const errorId = `oew-price-error-${node.id}`;
+  return (
+    <div className="oew-detail" role="row">
+      <div className="oew-detail-cell" role="cell">
+        <section className="oew-detail-prices" aria-label={`Harga satuan ${row.number}`}>
+          <h3>Harga satuan</h3>
+          {(["material", "service"] as const).map((key) => (
+            <label key={key} className="oew-price-field">
+              <span>
+                {key === "material" ? "Material" : "Jasa"} / {unit}
+              </span>
+              <input
+                inputMode="decimal"
+                disabled={model.readOnly}
+                placeholder="0"
+                value={shown[key]}
+                aria-invalid={Boolean(error) || undefined}
+                aria-describedby={error ? errorId : undefined}
+                onChange={(e) => change(key, e.target.value)}
+              />
+            </label>
+          ))}
+          <div className="oew-price-total">
+            <span>Total / {unit}</span>
+            <strong>{row.price ? money(referencePrice(row.price)) : "–"}</strong>
+          </div>
+          {error && (
+            <p className="oew-entry-error" id={errorId} role="alert">
+              {error}
+            </p>
+          )}
+          {row.typed && (
+            <div className="oew-detail-typed">
+              <Badge tone="info">
+                <PencilSimple size={12} weight="bold" aria-hidden="true" /> Diketik
+              </Badge>
+              {aid?.price && !model.readOnly && (
+                <button
+                  type="button"
+                  className="btn small"
+                  onClick={() => {
+                    model.setPrice(node.id, undefined);
+                    setOwn(null);
+                    setError("");
+                  }}
+                >
+                  Pakai acuan
+                </button>
+              )}
+            </div>
+          )}
+        </section>
+        <section className="oew-detail-refs" aria-label={`Acuan harga ${row.number}`}>
+          <h3>Acuan harga</h3>
+          {!aid ? (
+            <p className="muted">Menghitung…</p>
+          ) : aid.references.length ? (
+            <div className="table-scroll">
+              <table className="table bank-reference-table">
+                <thead>
+                  <tr>
+                    <th>Sumber</th>
+                    <th>Tahun</th>
+                    <th className="numeric">Material / {unit}</th>
+                    <th className="numeric">Jasa / {unit}</th>
+                    <th className="numeric">Total / {unit}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {aid.references.map((item) => (
+                    <tr key={item.id}>
+                      <td>
+                        <span className="bank-reference-source">
+                          <strong>{item.documentName}</strong>
+                          <span>{item.description}</span>
+                        </span>
+                      </td>
+                      <td>{item.period}</td>
+                      <td className="numeric">{sum(item.material)}</td>
+                      <td className="numeric">{sum(item.service)}</td>
+                      <td className="numeric">
+                        <strong>{money(referencePrice(item))}</strong>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="muted">Tidak ada acuan harga</p>
+          )}
+        </section>
       </div>
     </div>
   );

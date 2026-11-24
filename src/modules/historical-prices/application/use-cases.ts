@@ -43,6 +43,8 @@ export function createHistoricalPricesUseCases({
       await delay(800);
       return gateway.estimate(...args);
     },
+    unitPriceAids: (...args: Parameters<HistoricalPricesGateway["unitPriceAids"]>) =>
+      gateway.unitPriceAids(...args),
     createBankSnapshot: (...args: Parameters<HistoricalPricesGateway["createBankSnapshot"]>) =>
       gateway.createBankSnapshot(...args),
     saveWorkspaceDraft: (...args: Parameters<HistoricalPricesGateway["saveWorkspaceDraft"]>) =>

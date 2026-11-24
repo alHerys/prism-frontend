@@ -124,8 +124,15 @@ function quantityOf(text: string) {
 function checked(node: OeNode): OeNode {
   requireText(node.description, "Uraian pekerjaan");
   const description = node.description.trim();
-  if (node.kind === "group") return { ...node, description };
+  if (node.kind === "group") {
+    if (node.typed) throw new DomainError("INVALID_TREE", "Harga hanya untuk item pekerjaan.");
+    return { ...node, description };
+  }
   requireText(node.unit ?? "", "Satuan");
+  if (node.typed) {
+    decimal(node.typed.material);
+    decimal(node.typed.service);
+  }
   return {
     ...node,
     description,

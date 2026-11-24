@@ -6,7 +6,6 @@ import {
   findWork,
   insertWork,
   newWork,
-  oeRows,
   oeStatusOf,
   removeWork,
   rowsUnder,
@@ -17,6 +16,14 @@ import {
   type OeRow,
   type OeSlot,
 } from "../domain/oe-workspace";
+import {
+  aidKey,
+  aidRequests,
+  pricedOe,
+  setTypedPrice,
+  type UnitPrice,
+  type UnitPriceAid,
+} from "../domain/oe-workspace-prices";
 import { useHistoricalPricesCommands, useHistoricalPricesData } from "./binding";
 import { workspaceChoices } from "./oe-workspace-overview";
 import { bankRoutes, workspaceOf } from "./routes";
@@ -89,7 +96,10 @@ export function useOeWorkspace(procurementId: string) {
     return () => window.removeEventListener("beforeunload", guard);
   }, [dirty]);
 
-  const rows = useMemo(() => oeRows(tree), [tree]);
+  const aids = useUnitPriceAids(tree);
+  const priced = useMemo(() => pricedOe(tree, aids), [tree, aids]);
+  const rows = priced.rows;
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   const q = lower(query.trim());
   const visible = useMemo(() => {
     const parentOf = new Map(rows.map((r) => [r.node.id, r.parentId]));
@@ -217,6 +227,23 @@ export function useOeWorkspace(procurementId: string) {
       setCollapsed(next);
     },
     allOpen,
+    /** Item rows opened to show their harga satuan and Acuan harga. */
+    opened,
+    toggleItem: (id: string) => {
+      const next = new Set(opened);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      setOpened(next);
+    },
+    /** Types the harga satuan of an Item, or with nothing goes back to its Bantuan Estimasi. */
+    setPrice: (id: string, price: UnitPrice | undefined) => {
+      if (readOnly) return;
+      setTree(setTypedPrice(tree, id, price));
+    },
+    /** Total OE sementara and "x dari y item dihitung". */
+    total: priced.total,
+    pricedCount: priced.priced,
+    itemCount: priced.items,
     toggleAll: () => setCollapsed(allOpen ? new Set(groups.map((g) => g.node.id)) : new Set()),
     adding,
     setAdding,
@@ -263,6 +290,50 @@ export function useOeWorkspace(procurementId: string) {
     switchTo: (id: string) => navigate(workspaceOf(id)),
     blocker,
   };
+}
+
+/**
+ * Bantuan Estimasi for every uraian and satuan of the tree, asked again when the tree's Items or
+ * Bank Data OE change. Known ones stay shown while new ones come; one that fails shows no acuan.
+ */
+function useUnitPriceAids(tree: readonly OeNode[]): ReadonlyMap<string, UnitPriceAid> {
+  const commands = useHistoricalPricesCommands();
+  const { referenceCount, documents, historicalItems } = useHistoricalPricesData();
+  // The toast changes with every toast shown; asking again for that is not wanted.
+  const showToast = useToast();
+  const toast = useRef(showToast);
+  useEffect(() => {
+    toast.current = showToast;
+  });
+  const [aids, setAids] = useState<ReadonlyMap<string, UnitPriceAid>>(new Map());
+  const requests = useMemo(() => aidRequests(tree), [tree]);
+  const asked = JSON.stringify(requests);
+  useEffect(() => {
+    let current = true;
+    const wanted = JSON.parse(asked) as ReturnType<typeof aidRequests>;
+    // Each uraian on its own, so one that fails leaves the others priced.
+    void Promise.allSettled(wanted.map((r) => commands.unitPriceAids([r]))).then((settled) => {
+      if (!current) return;
+      if (settled.some((s) => s.status === "rejected"))
+        toast.current("Harga acuan belum berhasil dimuat.", true);
+      setAids((known) => {
+        const next = new Map<string, UnitPriceAid>();
+        settled.forEach((s, i) => {
+          const key = aidKey(wanted[i]);
+          // A failed one keeps what was known, or shows no acuan until asked again.
+          const aid =
+            s.status === "fulfilled" ? s.value[0] : (known.get(key) ?? { references: [] });
+          next.set(key, aid);
+        });
+        return next;
+      });
+    });
+    return () => {
+      current = false;
+    };
+    // Bank Data OE may have changed whenever its references or documents do.
+  }, [asked, commands, referenceCount, documents, historicalItems]);
+  return aids;
 }
 
 export type OeWorkspaceModel = ReturnType<typeof useOeWorkspace>;

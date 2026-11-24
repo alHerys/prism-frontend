@@ -36,6 +36,7 @@ export interface HistoricalPricesUseCases {
   publishHistory: HistoricalPricesGateway["publishHistory"];
   setComparable: HistoricalPricesGateway["setComparable"];
   estimate: HistoricalPricesGateway["estimate"];
+  unitPriceAids: HistoricalPricesGateway["unitPriceAids"];
   createBankSnapshot: HistoricalPricesGateway["createBankSnapshot"];
   saveWorkspaceDraft: HistoricalPricesGateway["saveWorkspaceDraft"];
   discardWorkspaceDraft: HistoricalPricesGateway["discardWorkspaceDraft"];

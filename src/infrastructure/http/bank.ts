@@ -1,6 +1,11 @@
 import type { HistoricalPricesGateway } from "../../modules/historical-prices/application/ports";
 import { assertPublishable } from "../../modules/historical-prices/domain/publication";
 import type { Estimate, HistoricalItem } from "../../modules/historical-prices/domain/models";
+import {
+  aidKey,
+  type AidRequest,
+  type UnitPriceAid,
+} from "../../modules/historical-prices/domain/oe-workspace-prices";
 import type { SpreadsheetSheet } from "../../modules/documents/domain/spreadsheet";
 import type { DocumentSource } from "../../modules/documents/application/ports";
 import type { BinarySource } from "../../shared/kernel/binary-source";
@@ -220,6 +225,82 @@ export function toHistoricalRecord(document: ServerHistoricalDetail): LocalDocum
   };
 }
 
+/** At most this many Bantuan Estimasi requests run at once for an OE Workspace. */
+const AID_REQUESTS = 4;
+
+/**
+ * What the Referensi Historis on the server depend on, as far as this page knows: their count and
+ * every OE Historis and OE Pengadaan with its revision. A change forgets the known Bantuan Estimasi.
+ */
+function bankVersion(state: LocalState) {
+  return JSON.stringify([
+    state.bankSummary?.referenceCount,
+    state.documents
+      .filter((d) => d.kind === "HISTORICAL_OE" || d.kind === "OE")
+      .map((d) => [d.id, d.revision, d.status, d.published, d.removedAt, d.supersededBy]),
+  ]);
+}
+
+/**
+ * Bantuan Estimasi per satuan for OE Workspace from the server's `/bank/estimate`, the Kalkulator's
+ * own rule and references. One request per uraian and satuan, a few at a time, each kept until
+ * Bank Data OE changes, so an OE of hundreds of Items asks only for what is new.
+ */
+export function createUnitPriceAids(client: HttpClient, store: LocalStore) {
+  let version = "";
+  const known = new Map<string, Promise<UnitPriceAid>>();
+  const waiting: (() => void)[] = [];
+  let running = 0;
+  const limited = <T>(task: () => Promise<T>) =>
+    new Promise<T>((resolve, reject) => {
+      const run = () => {
+        running++;
+        task()
+          .then(resolve, reject)
+          .finally(() => {
+            running--;
+            waiting.shift()?.();
+          });
+      };
+      if (running < AID_REQUESTS) run();
+      else waiting.push(run);
+    });
+  const ask = (request: AidRequest) =>
+    limited(() =>
+      client.request("/bank/estimate", {
+        method: "POST",
+        body: { description: request.description, unit: request.unit, quantity: "1" },
+        read: readEstimate,
+      }),
+    ).then(({ references, price }): UnitPriceAid =>
+      price
+        ? { references, price: { material: price.material, service: price.service } }
+        : { references },
+    );
+  return (requests: readonly AidRequest[]): Promise<UnitPriceAid[]> => {
+    const now = bankVersion(store.state);
+    if (now !== version) {
+      version = now;
+      known.clear();
+    }
+    return Promise.all(
+      requests.map((request) => {
+        const key = aidKey(request);
+        let aid = known.get(key);
+        if (!aid) {
+          aid = ask(request).catch((error: unknown) => {
+            // A failed request is asked again next time.
+            if (known.get(key) === aid) known.delete(key);
+            throw explained(error);
+          });
+          known.set(key, aid);
+        }
+        return aid;
+      }),
+    );
+  };
+}
+
 /** The page's own words, as in the mock runtime, for what the server refused. */
 const MESSAGES: Record<string, [code: string, message: string]> = {
   ALREADY_IN_BANK: ["DUPLICATE", "Sudah ada di Bank Data OE."],
@@ -308,6 +389,7 @@ export function createServerHistoricalPrices(
   cache: HistoricalCache,
   local: HistoricalPricesGateway,
 ): HistoricalPricesGateway {
+  const unitPriceAids = createUnitPriceAids(client, store);
   /** Writes the document the server answered with, when a reload has not brought it in yet. */
   function keep(detail: ServerHistoricalDetail) {
     cache.remember(detail);
@@ -342,6 +424,7 @@ export function createServerHistoricalPrices(
   };
   return {
     ...local,
+    unitPriceAids,
     async uploadHistorical(file: BinarySource, progress: (label: string) => void) {
       if (!file.name.toLowerCase().endsWith(".xlsx") || file.size <= 0 || file.size > MAX_SIZE)
         throw new DomainError("INVALID_FILE", OE_PREPARATION.invalidFile);

@@ -6,6 +6,7 @@ import type { Snapshot } from "../../evaluations/domain/models";
 import type { OeNode, OeStatus } from "../domain/oe-workspace";
 import type { FolderCheckProgress } from "../../../shared/kernel/drive-folder";
 import type { HistoricalFolderCheck } from "../domain/historical-folder";
+import type { AidRequest, UnitPriceAid } from "../domain/oe-workspace-prices";
 
 export interface HistoricalPricesGateway {
   /**
@@ -34,6 +35,11 @@ export interface HistoricalPricesGateway {
    * it is refused with INSUFFICIENT_DATA.
    */
   estimate(input: EstimateRequest): Promise<Estimate>;
+  /**
+   * Bantuan Estimasi per satuan for the Item Pekerjaan of an OE Workspace, in request order, from
+   * the same Referensi Historis and rule as `estimate`. Nothing is kept.
+   */
+  unitPriceAids(requests: readonly AidRequest[]): Promise<UnitPriceAid[]>;
   createBankSnapshot(referenceIds: string[]): Promise<Snapshot>;
   /**
    * Keeps the OE Workspace tree of a Pengadaan in the browser. Without a Draft an empty tree keeps

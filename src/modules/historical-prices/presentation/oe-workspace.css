@@ -391,6 +391,91 @@
   opacity: 1;
 }
 
+.oew-c-total {
+  gap: 6px;
+  font-weight: var(--prism-text-panel-weight);
+}
+
+.oew-typed {
+  display: inline-grid;
+  place-items: center;
+  color: var(--prism-color-brand);
+}
+
+.oew-pending {
+  color: var(--prism-color-muted);
+  font-weight: normal;
+}
+
+/* An opened Item: harga satuan and Acuan harga */
+.oew-detail {
+  border-bottom: 1px solid var(--prism-color-line);
+  background: var(--prism-color-canvas);
+}
+
+.oew-detail-cell {
+  display: grid;
+  grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
+  gap: 24px;
+  padding: 16px 20px 20px 54px;
+}
+
+.oew-detail h3 {
+  margin: 0 0 8px;
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
+  font-weight: var(--prism-text-panel-weight);
+  color: var(--prism-color-muted);
+}
+
+.oew-detail-prices {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+
+.oew-price-field {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.oew-price-field input {
+  width: 100%;
+  min-width: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.oew-price-total {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 8px;
+  border-top: 1px solid var(--prism-color-line);
+  font-variant-numeric: tabular-nums;
+}
+
+.oew-detail-typed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.oew-detail-typed .badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.oew-detail-refs {
+  min-width: 0;
+}
+
+.oew-detail-refs p {
+  margin: 0;
+}
+
 /* "+ Item pekerjaan" and "+ Subkelompok" on the line under the row */
 .oew-addline {
   position: absolute;
@@ -564,8 +649,33 @@
 }
 
 .btn.oew-danger {
-  margin-right: auto;
   color: var(--prism-color-error);
+}
+
+.oew-ws-count {
+  margin-right: auto;
+  color: var(--prism-color-muted);
+}
+
+/* Total OE sementara, in the toolbar and the footer */
+.oew-ws-total {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 12px;
+  color: var(--prism-color-muted);
+}
+
+.oew-ws-total strong {
+  color: var(--prism-color-ink);
+  font-size: var(--prism-text-panel-size);
+  line-height: var(--prism-text-panel-line);
+  font-variant-numeric: tabular-nums;
+}
+
+.oew-ws-toolbar .oew-ws-total {
+  padding: 6px 12px;
+  border-radius: var(--prism-radius-control);
+  background: var(--prism-color-canvas);
 }
 
 .oew-ws-closed {
@@ -583,5 +693,14 @@
 
   .oew-ws-pick {
     flex-wrap: wrap;
+  }
+
+  .oew-ws-footer {
+    flex-wrap: wrap;
+  }
+
+  .oew-detail-cell {
+    grid-template-columns: minmax(0, 1fr);
+    padding-left: 20px;
   }
 }
