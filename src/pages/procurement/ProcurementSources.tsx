@@ -1,12 +1,16 @@
-import { GoogleDriveLogo } from "@phosphor-icons/react/dist/csr/GoogleDriveLogo";
 import { UploadSimple } from "@phosphor-icons/react/dist/csr/UploadSimple";
 import { useId } from "react";
-import type { ReactNode } from "react";
+import type { ComponentType, ReactNode } from "react";
+import { GoogleDriveMark } from "../../shared/ui/google-drive-mark";
 
 export type DocumentSource = "drive" | "manual";
 
-const tabs: { source: DocumentSource; label: string; Icon: typeof GoogleDriveLogo }[] = [
-  { source: "drive", label: "Link Google Drive", Icon: GoogleDriveLogo },
+const tabs: {
+  source: DocumentSource;
+  label: string;
+  Icon: ComponentType<{ size?: number; "aria-hidden"?: "true" }>;
+}[] = [
+  { source: "drive", label: "Link Google Drive", Icon: GoogleDriveMark },
   { source: "manual", label: "Unggah manual", Icon: UploadSimple },
 ];
 

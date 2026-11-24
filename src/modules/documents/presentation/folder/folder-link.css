@@ -9,6 +9,12 @@
   margin: 0;
 }
 
+/* Until a folder is linked, the card is tinted so the Drive way in stands out. */
+.panel.folder-link-card.is-empty {
+  border-color: var(--prism-color-brand-lifted);
+  background: var(--prism-color-selected);
+}
+
 .folder-link-form {
   display: flex;
   gap: 12px;

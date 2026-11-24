@@ -1,13 +1,12 @@
 import { ArrowsClockwise } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
 import { CircleNotch } from "@phosphor-icons/react/dist/csr/CircleNotch";
-import { GoogleDriveLogo } from "@phosphor-icons/react/dist/csr/GoogleDriveLogo";
-import { LinkSimple } from "@phosphor-icons/react/dist/csr/LinkSimple";
 import { Warning } from "@phosphor-icons/react/dist/csr/Warning";
 import { WarningCircle } from "@phosphor-icons/react/dist/csr/WarningCircle";
 import { useId, useRef } from "react";
 import type { ReactNode } from "react";
 import { dateTime } from "../../../../shared/formatting/display";
 import { Button } from "../../../../shared/ui/button";
+import { GoogleDriveMark } from "../../../../shared/ui/google-drive-mark";
 import type { FolderCheckState } from "../../domain/folder";
 import { folderCheckMessages } from "./messages";
 import type { FolderCheckMessage } from "./messages";
@@ -72,14 +71,17 @@ export function FolderLinkCardView({
       : undefined;
   const underField = failure?.place === "field" || Boolean(inUse);
   return (
-    <section className="panel folder-link-card" aria-labelledby={titleId}>
+    <section
+      className={`panel folder-link-card${linked ? "" : " is-empty"}`}
+      aria-labelledby={titleId}
+    >
       {/* The tab above names the card; the heading stays for screen readers. */}
       <h2 id={titleId} className="sr-only">
         Link Google Drive
       </h2>
       {linked ? (
         <div className="folder-link-linked">
-          <GoogleDriveLogo size={24} aria-hidden="true" />
+          <GoogleDriveMark size={24} />
           <div className="folder-link-linked-text">
             <a href={linked.url} target="_blank" rel="noreferrer">
               {linked.name}
@@ -132,7 +134,7 @@ export function FolderLinkCardView({
           }}
         >
           <div className="folder-link-input">
-            <LinkSimple size={18} aria-hidden="true" />
+            <GoogleDriveMark size={18} />
             <input
               ref={(node) => {
                 if (!node || !focusField.current) return;
@@ -140,7 +142,7 @@ export function FolderLinkCardView({
                 node.focus();
               }}
               aria-label="Link Google Drive"
-              placeholder="Tempel link folder Google Drive"
+              placeholder="Tempel link folder Google Drive yang berisi OE, Rincian Penawaran, dan Form A5"
               inputMode="url"
               autoComplete="off"
               spellCheck={false}
@@ -208,7 +210,7 @@ export function FolderLinkCardView({
       )}
       {resume && !linked && (
         <div className="folder-link-resume">
-          <GoogleDriveLogo size={20} aria-hidden="true" />
+          <GoogleDriveMark size={20} />
           <strong>{resume.folder}</strong>
           <span>
             {resume.done} dari {resume.total} selesai
