@@ -210,12 +210,13 @@ export function useOeWorkspace(procurementId: string) {
     }
   };
 
-  /** "Ekspor Excel" of the tree as shown, saved or not; harga satuan as typed. */
+  /** "Ekspor Excel" of the tree as shown, saved or not, with the harga satuan the table shows. */
   const exportExcel = async () => {
     if (!procurement || exporting) return;
     setExporting(true);
     try {
-      await commands.exportOe(oeWorkbook(procurement, status, tree));
+      const shown = new Map(rows.map((row) => [row.node.id, row.price]));
+      await commands.exportOe(oeWorkbook(procurement, status, tree, (node) => shown.get(node.id)));
     } catch (e) {
       toast(errorMessage(e), true);
     } finally {

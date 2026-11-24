@@ -389,5 +389,8 @@ describe("OE Workspace", () => {
         .filter((row) => row.kind === "CATEGORY" || row.kind === "ITEM")
         .map((row) => `${row.number} ${row.description}`),
     ).toEqual(["I PERSIAPAN", "1.1 Mobilisasi"]);
+    // The harga satuan comes from the table, Bantuan Estimasi included, not only typed harga.
+    const item = sheet.rows.find((row) => row.kind === "ITEM")!;
+    expect(item.unitPrice).toBeDefined();
   });
 });
