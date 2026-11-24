@@ -1,3 +1,4 @@
+import { OE_COLUMNS, OE_DETAIL, OE_FILLS } from "../../../owner-estimate/layout";
 import type { PricePair } from "../../../../modules/price-deviation/domain/models";
 import type { Source } from "../../../../modules/documents/domain/models";
 import { OWNER_NAME, SYNTHETIC_PROCUREMENTS } from "./data";
@@ -23,19 +24,8 @@ export const SHEETS = {
   offer: { summary: "Rekapitulasi", detail: "BOQ" },
 } as const;
 /** The detail table: two header rows, then one row per printed line. */
-export const DETAIL = { headerRow: 8, firstRow: 10 } as const;
-export const COLUMNS = {
-  no: "A",
-  bab: "B",
-  group: "C",
-  item: "D",
-  volume: "E",
-  unit: "F",
-  priceMaterial: "G",
-  priceServices: "H",
-  amountMaterial: "I",
-  amountServices: "J",
-} as const;
+export const DETAIL = OE_DETAIL;
+export const COLUMNS = OE_COLUMNS;
 
 export type DetailRow =
   | { row: number; kind: "line"; line: WorkLine }
@@ -71,12 +61,7 @@ export function detailRows(lines: readonly WorkLine[]): DetailRow[] {
 }
 
 /** Fills of the detail table, as ARGB. */
-export const FILLS = {
-  oeHead: "FFB4C2D3",
-  offerHead: "FFBDD7EE",
-  bab: "FFD9D9D9",
-  subtotal: "FFFFFF00",
-} as const;
+export const FILLS = OE_FILLS;
 
 /** A Jumlah Harga cell: the formula written and the result stored with it. */
 export interface StoredFormula {

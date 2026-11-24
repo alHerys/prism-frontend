@@ -3,7 +3,7 @@ import type { Estimate } from "../domain/models";
 import type { EstimateRequest } from "../domain/estimate-aid";
 import type { BinarySource } from "../../../shared/kernel/binary-source";
 import type { Snapshot } from "../../evaluations/domain/models";
-import type { OeNode, OeStatus } from "../domain/oe-workspace";
+import type { OeNode, OeStatus, OeWorkbook } from "../domain/oe-workspace";
 import type { FolderCheckProgress } from "../../../shared/kernel/drive-folder";
 import type { HistoricalFolderCheck } from "../domain/historical-folder";
 
@@ -62,4 +62,11 @@ export interface HistoricalDrivePort {
    * nothing: when one is refused (not an OE, or already in Bank Data OE), none is kept.
    */
   take(checkId: string): Promise<DocumentRecord[]>;
+}
+
+/** Writes the OE file of an OE Workspace and hands it to the Evaluator. */
+export interface OeWorkbookPort {
+  /** The XLSX in the layout of an OE Pertamina, which the OE reader reads back. */
+  write(oe: OeWorkbook): Promise<Uint8Array<ArrayBuffer>>;
+  download(bytes: Uint8Array<ArrayBuffer>, fileName: string): void;
 }

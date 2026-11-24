@@ -245,3 +245,81 @@ export function oeStatusOf(
   if (uploaded) return "uploaded";
   return drafts.find((d) => d.procurementId === procurementId)?.status ?? "none";
 }
+
+/** Harga satuan Material and Jasa of an Item as an OE file prints it; an absent side stays empty. */
+export interface OePrice {
+  material?: string;
+  service?: string;
+}
+
+/** One printed line of an OE file: a Kelompok Pekerjaan or an Item Pekerjaan, with its number. */
+export interface OeSheetLine {
+  kind: OeNode["kind"];
+  number: string;
+  /** 0 for a top Kelompok. */
+  depth: number;
+  description: string;
+  quantity?: string;
+  unit?: string;
+  price?: OePrice;
+}
+
+/** What "Ekspor Excel" writes: the kop of the Pengadaan and every line of its OE. */
+export interface OeWorkbook {
+  procurement: { name: string; number: string; functionName: string };
+  status: "draft" | "done";
+  lines: OeSheetLine[];
+}
+
+/** Typed harga satuan of an Item; an empty side is not a price. */
+export function typedPrice(node: OeNode): OePrice | undefined {
+  if (!node.typed) return undefined;
+  const side = (text: string) => {
+    const value = text.trim().replace(",", ".");
+    if (!value) return undefined;
+    decimal(value);
+    return normalize(value);
+  };
+  const material = side(node.typed.material);
+  const service = side(node.typed.service);
+  if (material === undefined && service === undefined) return undefined;
+  return {
+    ...(material === undefined ? {} : { material }),
+    ...(service === undefined ? {} : { service }),
+  };
+}
+
+/**
+ * The OE of a Pengadaan as a file prints it, from a checked tree. Prices come from `priceOf`; an
+ * Item without one keeps empty price cells.
+ */
+export function oeWorkbook(
+  procurement: OeWorkbook["procurement"],
+  status: OeStatus,
+  tree: readonly OeNode[],
+  priceOf: (node: OeNode) => OePrice | undefined = typedPrice,
+): OeWorkbook {
+  return {
+    procurement: {
+      name: procurement.name,
+      number: procurement.number,
+      functionName: procurement.functionName,
+    },
+    status: status === "done" ? "done" : "draft",
+    lines: oeRows(checkedTree(tree)).map(({ node, number, depth }) => {
+      const base = { kind: node.kind, number, depth, description: node.description };
+      if (node.kind === "group") return base;
+      const price = priceOf(node);
+      return {
+        ...base,
+        quantity: node.quantity,
+        unit: node.unit,
+        ...(price ? { price } : {}),
+      };
+    }),
+  };
+}
+
+/** The file name of an exported OE: its Pengadaan number. */
+export const oeWorkbookFileName = (number: string) =>
+  `OE-${number.trim().replace(/[^\w.-]+/g, "-") || "Pengadaan"}.xlsx`;

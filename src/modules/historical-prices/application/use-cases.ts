@@ -1,7 +1,8 @@
 import type { HistoricalPricesUseCases } from "./commands";
 import type { EvaluationsUseCases } from "../../evaluations/application/commands";
 import type { DocumentsUseCases } from "../../documents/application/commands";
-import type { HistoricalDrivePort, HistoricalPricesGateway } from "./ports";
+import type { HistoricalDrivePort, HistoricalPricesGateway, OeWorkbookPort } from "./ports";
+import { oeWorkbookFileName } from "../domain/oe-workspace";
 import { createHistoricalFolderUseCases } from "./historical-folder-use-cases";
 import type { Delay } from "../../../shared/kernel/binary-source";
 
@@ -12,6 +13,7 @@ export interface HistoricalPricesDependencies {
   evaluations: Pick<EvaluationsUseCases, "exportSnapshot">;
   /** Reads Drive folders of OE Historis; absent where no Drive is offered for them. */
   drive?: HistoricalDrivePort;
+  workbook: OeWorkbookPort;
 }
 export function createHistoricalPricesUseCases({
   gateway,
@@ -19,6 +21,7 @@ export function createHistoricalPricesUseCases({
   documents,
   evaluations,
   drive,
+  workbook,
 }: HistoricalPricesDependencies): HistoricalPricesUseCases {
   return {
     exportReferences: async (ids: string[]) => {
@@ -50,5 +53,9 @@ export function createHistoricalPricesUseCases({
     discardWorkspaceDraft: (
       ...args: Parameters<HistoricalPricesGateway["discardWorkspaceDraft"]>
     ) => gateway.discardWorkspaceDraft(...args),
+    exportOe: async (oe) => {
+      const bytes = await workbook.write(oe);
+      workbook.download(bytes, oeWorkbookFileName(oe.procurement.number));
+    },
   };
 }

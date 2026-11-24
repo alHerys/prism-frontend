@@ -76,6 +76,7 @@ it("composes only supplied ports and preserves query identity, errors and delay 
         saveWorkspaceDraft: reject,
         discardWorkspaceDraft: reject,
       },
+      workbook: { write: reject, download: () => {} },
       queries: read,
     },
     evaluations: { gateway: { recordExport: reject }, queries: read },

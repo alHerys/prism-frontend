@@ -81,6 +81,7 @@ export function createApplication(
         documents: documents,
         evaluations: evaluations,
         drive: runtime.historicalPrices.drive,
+        workbook: runtime.historicalPrices.workbook,
       }),
       queries: runtime.historicalPrices.queries,
     },

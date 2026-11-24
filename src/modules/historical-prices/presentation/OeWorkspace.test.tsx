@@ -10,6 +10,7 @@ import { ToastProvider } from "../../../shared/ui/toast-provider";
 import { createTestApplication as createApplication } from "../../../testing/application";
 import BankPage from "./BankPage";
 import OeWorkspacePage from "./OeWorkspacePage";
+import { parseOwnerEstimate } from "../../../infrastructure/owner-estimate/parser";
 
 // The Node Request constructor requires a Node AbortSignal rather than jsdom's.
 beforeEach(() => vi.stubGlobal("AbortController", transferableAbortController().constructor));
@@ -28,6 +29,11 @@ const TANK = "proc-tank";
 
 function renderBank(path: string) {
   const runtime = createLocalRuntime(true, true);
+  const downloads: { bytes: Uint8Array<ArrayBuffer>; fileName: string }[] = [];
+  runtime.historicalPrices.workbook = {
+    ...runtime.historicalPrices.workbook,
+    download: (bytes, fileName) => downloads.push({ bytes, fileName }),
+  };
   const router = createMemoryRouter(
     [
       { path: "/bank", element: <BankPage /> },
@@ -44,7 +50,7 @@ function renderBank(path: string) {
     </ApplicationProviders>,
   );
   const drafts = () => runtime.historicalPrices.queries.getSnapshot().workspaceDrafts;
-  return { router, drafts, path: () => router.state.location.pathname };
+  return { router, drafts, downloads, path: () => router.state.location.pathname };
 }
 
 const table = () => screen.getByRole("table", { name: "Rincian estimasi" });
@@ -272,5 +278,24 @@ describe("OE Workspace", () => {
     expect(drafts()).toEqual([]);
     const card = (await screen.findByText("Pengecatan Tangki Penyimpanan")).closest("li")!;
     expect(within(card).getByText("Belum ada")).toBeVisible();
+  });
+
+  it("exports the OE as shown to Excel, named after the Pengadaan number", async () => {
+    const { downloads } = renderBank(`/bank/workspace/${TANK}`);
+    const exportButton = screen.getByRole("button", { name: "Ekspor Excel" });
+    expect(exportButton).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Tambah kelompok" }));
+    await addRow("PERSIAPAN");
+    await userEvent.click(screen.getByRole("button", { name: "Item pekerjaan di awal I" }));
+    await addRow("Mobilisasi", "1", "Ls");
+    await userEvent.click(exportButton);
+    await waitFor(() => expect(downloads).toHaveLength(1));
+    expect(downloads[0].fileName).toBe("OE-PRC-2026-002.xlsx");
+    const [sheet] = await parseOwnerEstimate(downloads[0].bytes.buffer);
+    expect(
+      sheet.rows
+        .filter((row) => row.kind === "CATEGORY" || row.kind === "ITEM")
+        .map((row) => `${row.number} ${row.description}`),
+    ).toEqual(["I PERSIAPAN", "1.1 Mobilisasi"]);
   });
 });

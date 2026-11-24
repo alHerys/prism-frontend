@@ -8,6 +8,7 @@ import {
   newWork,
   oeRows,
   oeStatusOf,
+  oeWorkbook,
   removeWork,
   rowsUnder,
   slotBelow,
@@ -71,6 +72,7 @@ export function useOeWorkspace(procurementId: string) {
   const [query, setQuery] = useState("");
   const [confirm, setConfirm] = useState<{ kind: "group"; id: string } | { kind: "discard" }>();
   const [busy, setBusy] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const readOnly = status === "done";
   const dirty = !same(tree, saved);
   /** Set right before a navigation that needs no unsaved-changes question. */
@@ -198,6 +200,19 @@ export function useOeWorkspace(procurementId: string) {
     }
   };
 
+  /** "Ekspor Excel" of the tree as shown, saved or not; harga satuan as typed. */
+  const exportExcel = async () => {
+    if (!procurement || exporting) return;
+    setExporting(true);
+    try {
+      await commands.exportOe(oeWorkbook(procurement, status, tree));
+    } catch (e) {
+      toast(errorMessage(e), true);
+    } finally {
+      setExporting(false);
+    }
+  };
+
   return {
     procurement,
     status,
@@ -259,6 +274,8 @@ export function useOeWorkspace(procurementId: string) {
       if (await save(tree, true)) setTree(tree);
     },
     discard,
+    exporting,
+    exportExcel,
     hasDraft: Boolean(draft),
     switchTo: (id: string) => navigate(workspaceOf(id)),
     blocker,
