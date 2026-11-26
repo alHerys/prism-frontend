@@ -4,6 +4,7 @@ import { checkedTree, type OeNode } from "./oe-workspace";
 import {
   aidKey,
   aidRequests,
+  finishedOe,
   pricedOe,
   setTypedPrice,
   typedAmount,
@@ -221,5 +222,41 @@ describe("Harga in OE Workspace", () => {
     const wrong = [group("A", [item("Galian", "1", "m³", { material: "x", service: "5" })])];
     expect(() => checkedTree(wrong)).toThrow();
     expect(() => setTypedPrice(tree, tree[0].id, { material: "1", service: "1" })).toThrow();
+  });
+});
+
+describe("Selesaikan OE", () => {
+  it("is refused while an Item has no harga, or without any Item", () => {
+    const priced = item("Pengecatan tangki", "10", "m²");
+    const unpriced = item("Pembersihan area", "1", "Ls");
+    const tree = [group("Pemeliharaan", [priced, unpriced])];
+    const prices = { [priced.id]: { material: "65000", service: "25000" } };
+    expect(() => finishedOe(tree, prices)).toThrow("Semua Item Pekerjaan harus punya harga.");
+    expect(() => finishedOe([group("Kosong")], {})).toThrow("OE belum punya Item Pekerjaan.");
+    expect(() =>
+      finishedOe(tree, { ...prices, [unpriced.id]: { material: "x", service: "0" } }),
+    ).toThrow();
+  });
+
+  it("keeps the harga satuan of every Item as finished, and nothing for a Kelompok", () => {
+    const painting = item("Pengecatan tangki", "10", "m²");
+    const typed = item("Pembersihan area", "1", "Ls", { material: "0", service: "250000" });
+    const tree = [group("Pemeliharaan", [painting, typed])];
+    const done = finishedOe(tree, {
+      [tree[0].id]: { material: "1", service: "1" },
+      [painting.id]: { material: "65000.0", service: "25000" },
+      [typed.id]: { material: "0", service: "250000" },
+    });
+    expect(done.prices).toEqual({
+      [painting.id]: { material: "65000", service: "25000" },
+      [typed.id]: { material: "0", service: "250000" },
+    });
+    // A finished OE shows those prices whatever Bank Data OE gives later; typed ones stay marked.
+    const later = aidsOf(tree, [reference("Pengecatan tangki", "m²", "1", "1")]);
+    expect(pricedOe(done.tree, later, done.prices).rows.map((r) => [r.price, r.typed])).toEqual([
+      [undefined, false],
+      [{ material: "65000", service: "25000" }, false],
+      [{ material: "0", service: "250000" }, true],
+    ]);
   });
 });

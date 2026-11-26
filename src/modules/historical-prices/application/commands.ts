@@ -4,7 +4,8 @@ import type { HistoricalPricesGateway } from "./ports";
 import type { ReadStore } from "../../../shared/kernel/read-store";
 import type { DocumentRecord } from "../../documents/domain/models";
 import type { HistoricalFolderState } from "../domain/historical-folder";
-import type { OeWorkbook } from "../domain/oe-workspace";
+import type { OeNode, OeStatus, OeWorkbook } from "../domain/oe-workspace";
+import type { UnitPrice } from "../domain/oe-workspace-prices";
 
 /** "Link Google Drive" in "Tambah OE Historis"; its state is the open dialog's. */
 export interface HistoricalFolderUseCases extends ReadStore<HistoricalFolderState> {
@@ -43,4 +44,14 @@ export interface HistoricalPricesUseCases {
   discardWorkspaceDraft: HistoricalPricesGateway["discardWorkspaceDraft"];
   /** "Ekspor Excel": downloads the OE as an XLSX named after the Pengadaan number. */
   exportOe(oe: OeWorkbook): Promise<void>;
+  /**
+   * "Selesaikan OE": with every Item priced as `prices` shows, writes the OE file as Ekspor Excel
+   * does, puts it in as the confirmed OE Pengadaan through the OE upload, and makes the Workspace
+   * Selesai. Refused while an Item has no harga, and for an OE that is uploaded or Selesai.
+   */
+  finishOe(input: {
+    procurement: OeWorkbook["procurement"] & { id: string };
+    tree: readonly OeNode[];
+    prices: Readonly<Record<string, UnitPrice | undefined>>;
+  }): Promise<OeStatus>;
 }

@@ -11,8 +11,10 @@ it("preserves all seeded values, IDs, event order and prepared snapshots", () =>
       createTestSession().getState(),
       createTestSession(true, true).getState(),
     ];
+    // The views now count the confirmed OE Pengadaan of the example data in Bank Data OE; without
+    // those references the hash is the earlier 998dafcf….
     expect(createHash("sha256").update(JSON.stringify(states)).digest("hex")).toBe(
-      "998dafcfa93f2d12928e31daaa042d7ab8fd11bcb8bfc303185fe82a96b3bae7",
+      "830ecdd73d1eb18123f5b40b4faf06b14764f8a2254d4e9da0bf87d83274b8da",
     );
   } finally {
     vi.useRealTimers();

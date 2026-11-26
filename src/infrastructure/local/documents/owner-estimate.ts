@@ -120,6 +120,7 @@ export function createOwnerEstimateAdapter(
         // All checks complete before a single publication. Original extraction stays intact.
         current.ownerEstimate = { candidate: current.ownerEstimate.candidate, reviewed };
         current.status = "CONFIRMED";
+        current.confirmedAt = new Date().toISOString();
         current.acknowledged = input.acknowledged;
         current.revision++;
         store.event({

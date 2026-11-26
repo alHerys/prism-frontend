@@ -147,4 +147,28 @@ describe("OE status of a Pengadaan", () => {
     expect(oeStatusOf("p2", [draft], [oe])).toBe("draft");
     expect(oeStatusOf("p3", [draft], [oe])).toBe("none");
   });
+
+  it("is Selesai while the OE the Workspace finished is the current OE of the Pengadaan", () => {
+    const done = {
+      procurementId: "p1",
+      status: "done" as const,
+      tree: [],
+      savedAt: "",
+      documentId: "oe-1",
+    };
+    const file = { ...oe, id: "oe-1" };
+    expect(oeStatusOf("p1", [done], [file])).toBe("done");
+    // Replaced by an upload, it is the upload that counts; removed, the Pengadaan has no OE.
+    expect(
+      oeStatusOf(
+        "p1",
+        [done],
+        [
+          { ...file, supersededBy: "oe-2" },
+          { ...oe, id: "oe-2" },
+        ],
+      ),
+    ).toBe("uploaded");
+    expect(oeStatusOf("p1", [done], [{ ...file, removedAt: "2026-11-27" }])).toBe("none");
+  });
 });

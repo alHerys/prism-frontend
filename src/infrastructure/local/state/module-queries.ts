@@ -7,6 +7,7 @@ import type { PriceDeviationData } from "../../../modules/price-deviation/applic
 import type { HistoricalPricesData } from "../../../modules/historical-prices/application/queries";
 import type { EvaluationsData } from "../../../modules/evaluations/application/queries";
 import { projection } from "./projection";
+import { bankReferences } from "../historical/bank-references";
 import type { LocalStateSource } from "./projection";
 function selectProcurement(state: LocalState): ProcurementData {
   return {
@@ -52,12 +53,11 @@ function selectPriceDeviation(state: LocalState): PriceDeviationData {
   };
 }
 function selectHistoricalPrices(state: LocalState): HistoricalPricesData {
-  const units = state.bankSummary?.units ?? [
-    ...new Set(state.historicalItems.map((item) => item.unit)),
-  ];
+  const references = bankReferences(state);
+  const units = state.bankSummary?.units ?? [...new Set(references.map((item) => item.unit))];
   return {
-    historicalItems: state.historicalItems,
-    referenceCount: state.bankSummary?.referenceCount ?? state.historicalItems.length,
+    historicalItems: references,
+    referenceCount: state.bankSummary?.referenceCount ?? references.length,
     units: Object.freeze([...units].sort((a, b) => a.localeCompare(b, "id-ID"))),
     estimates: state.estimates,
     procurements: state.procurements,

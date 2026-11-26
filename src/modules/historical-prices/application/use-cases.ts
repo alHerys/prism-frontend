@@ -2,14 +2,25 @@ import type { HistoricalPricesUseCases } from "./commands";
 import type { EvaluationsUseCases } from "../../evaluations/application/commands";
 import type { DocumentsUseCases } from "../../documents/application/commands";
 import type { HistoricalDrivePort, HistoricalPricesGateway, OeWorkbookPort } from "./ports";
-import { oeWorkbookFileName } from "../domain/oe-workspace";
+import { oeWorkbook, oeWorkbookFileName } from "../domain/oe-workspace";
+import { finishedOe } from "../domain/oe-workspace-prices";
 import { createHistoricalFolderUseCases } from "./historical-folder-use-cases";
 import type { Delay } from "../../../shared/kernel/binary-source";
+import { DomainError } from "../../../shared/kernel/validation";
 
 export interface HistoricalPricesDependencies {
   gateway: HistoricalPricesGateway;
   delay: Delay;
-  documents: Pick<DocumentsUseCases, "availableSources">;
+  documents: Pick<
+    DocumentsUseCases,
+    | "availableSources"
+    | "prepareOwnerEstimate"
+    | "publishOwnerEstimate"
+    | "releaseOwnerEstimate"
+    | "saveAndConfirmOwnerEstimate"
+    | "discardUpload"
+    | "removeOwnerEstimate"
+  >;
   evaluations: Pick<EvaluationsUseCases, "exportSnapshot">;
   /** Reads Drive folders of OE Historis; absent where no Drive is offered for them. */
   drive?: HistoricalDrivePort;
@@ -58,6 +69,57 @@ export function createHistoricalPricesUseCases({
     exportOe: async (oe) => {
       const bytes = await workbook.write(oe);
       workbook.download(bytes, oeWorkbookFileName(oe.procurement.number));
+    },
+    finishOe: async ({ procurement, tree, prices }) => {
+      const oe = finishedOe(tree, prices);
+      // Keeps the tree as finished; an OE already uploaded or Selesai is refused here.
+      await gateway.saveWorkspaceDraft(procurement.id, oe.tree);
+      const bytes = await workbook.write(
+        oeWorkbook(procurement, "done", oe.tree, (node) => oe.prices[node.id]),
+      );
+      const file = {
+        name: oeWorkbookFileName(procurement.number),
+        size: bytes.byteLength,
+        arrayBuffer: async () =>
+          bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+      };
+      const read = await documents.prepareOwnerEstimate(file, () => {});
+      const sheet = read.sheets[0];
+      if (!sheet || sheet.table.warnings.length) {
+        documents.releaseOwnerEstimate(read.id);
+        throw new DomainError(
+          "OE_UNREADABLE",
+          sheet
+            ? `Berkas OE perlu diperiksa: ${sheet.table.warnings[0]}`
+            : "Tabel OE tidak terbaca.",
+        );
+      }
+      const uploaded = await documents.publishOwnerEstimate({
+        pendingId: read.id,
+        sheetId: sheet.id,
+        procurementId: procurement.id,
+      });
+      let confirmed;
+      try {
+        confirmed = await documents.saveAndConfirmOwnerEstimate({
+          documentId: uploaded.id,
+          expectedRevision: uploaded.revision,
+          edits: [],
+          acknowledged: false,
+        });
+      } catch (error) {
+        await documents.discardUpload(uploaded).catch(() => undefined);
+        throw error;
+      }
+      try {
+        return await gateway.finishWorkspaceDraft(procurement.id, oe, confirmed.id);
+      } catch (error) {
+        // The Draft stays a Draft, so it must not leave an OE Pengadaan behind.
+        await documents
+          .removeOwnerEstimate(procurement.id, confirmed.id, confirmed.revision)
+          .catch(() => undefined);
+        throw error;
+      }
     },
   };
 }

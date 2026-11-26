@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createHistoricalPricesUseCases } from "../../../modules/historical-prices/application/use-cases";
+import { createTestApplication } from "../../../testing/application";
 import type { OeNode } from "../../../modules/historical-prices/domain/oe-workspace";
 import { createLocalRuntime } from "../runtime";
 import { oeWorkbook } from "../../../modules/historical-prices/domain/oe-workspace";
@@ -8,16 +8,11 @@ import { parseOwnerEstimate } from "../../owner-estimate/parser";
 const setup = () => {
   const runtime = createLocalRuntime(true, true);
   const downloads: { bytes: Uint8Array<ArrayBuffer>; fileName: string }[] = [];
-  const useCases = createHistoricalPricesUseCases({
-    gateway: runtime.historicalPrices.gateway,
-    delay: async () => {},
-    documents: { availableSources: () => [] },
-    evaluations: { exportSnapshot: async () => {} },
-    workbook: {
-      ...runtime.historicalPrices.workbook,
-      download: (bytes, fileName) => downloads.push({ bytes, fileName }),
-    },
-  });
+  runtime.historicalPrices.workbook = {
+    ...runtime.historicalPrices.workbook,
+    download: (bytes, fileName) => downloads.push({ bytes, fileName }),
+  };
+  const useCases = createTestApplication(runtime).historicalPrices.commands;
   const data = () => runtime.historicalPrices.queries.getSnapshot();
   return { useCases, data, downloads };
 };

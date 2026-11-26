@@ -25,6 +25,10 @@ export interface OeWorkspaceDraft {
   status: "draft" | "done";
   tree: OeNode[];
   savedAt: string;
+  /** Selesai: the OE Pengadaan it became. */
+  documentId?: string;
+  /** Selesai: the harga satuan of each Item, by id, as it was finished. */
+  prices?: Record<string, { material: string; service: string }>;
 }
 
 /** Where a row goes: under a Kelompok (or at the top when `parentId` is null), at `index`. */
@@ -234,23 +238,29 @@ export function removeWork(tree: readonly OeNode[], id: string): OeNode[] {
 
 /** An OE file of the Pengadaan, as far as its status needs. */
 interface OeFile {
+  id?: string;
   procurementId?: string;
   kind: string;
   removedAt?: string;
   supersededBy?: string;
 }
 
-/** Diunggah when the Pengadaan has a current OE file; otherwise its OE Workspace decides. */
+/**
+ * Diunggah when the Pengadaan has a current OE file, Selesai when that file is the OE its
+ * Workspace finished. Otherwise a Draft is Draft; a finished OE that was removed leaves Belum ada.
+ */
 export function oeStatusOf(
   procurementId: string,
   drafts: readonly OeWorkspaceDraft[],
   documents: readonly OeFile[],
 ): OeStatus {
-  const uploaded = documents.some(
+  const draft = drafts.find((d) => d.procurementId === procurementId);
+  const current = documents.find(
     (d) => d.procurementId === procurementId && d.kind === "OE" && !d.removedAt && !d.supersededBy,
   );
-  if (uploaded) return "uploaded";
-  return drafts.find((d) => d.procurementId === procurementId)?.status ?? "none";
+  if (current)
+    return draft?.status === "done" && draft.documentId === current.id ? "done" : "uploaded";
+  return draft?.status === "draft" ? "draft" : "none";
 }
 
 /** Harga satuan Material and Jasa of an Item as an OE file prints it; an absent side stays empty. */

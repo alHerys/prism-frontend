@@ -12,6 +12,7 @@ export const eventLabel: Record<string, string> = {
   CONFIRMED: "Data dikonfirmasi",
   EVALUATED: "Evaluasi selesai",
   PUBLISHED: "OE dipublikasikan",
+  COMPLETED: "OE diselesaikan",
   ESTIMATED: "Estimasi selesai",
   EXPORTED: "Laporan diekspor",
   PREFERENCES_UPDATED: "Preferensi diperbarui",

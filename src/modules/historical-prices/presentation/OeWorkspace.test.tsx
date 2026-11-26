@@ -23,12 +23,13 @@ beforeAll(() => {
   Element.prototype.scrollIntoView ??= () => {};
   Element.prototype.hasPointerCapture ??= () => false;
   Element.prototype.releasePointerCapture ??= () => {};
+  // The OE file Selesaikan OE puts in is opened through an object URL.
+  URL.createObjectURL ??= () => "blob:oe";
 });
 
 const TANK = "proc-tank";
 
-function renderBank(path: string) {
-  const runtime = createLocalRuntime(true, true);
+function renderBank(path: string, runtime = createLocalRuntime(true, true)) {
   const downloads: { bytes: Uint8Array<ArrayBuffer>; fileName: string }[] = [];
   runtime.historicalPrices.workbook = {
     ...runtime.historicalPrices.workbook,
@@ -50,7 +51,8 @@ function renderBank(path: string) {
     </ApplicationProviders>,
   );
   const drafts = () => runtime.historicalPrices.queries.getSnapshot().workspaceDrafts;
-  return { router, drafts, downloads, path: () => router.state.location.pathname };
+  const documents = () => runtime.historicalPrices.queries.getSnapshot().documents;
+  return { router, drafts, documents, downloads, path: () => router.state.location.pathname };
 }
 
 const table = () => screen.getByRole("table", { name: "Rincian estimasi" });
@@ -119,6 +121,30 @@ describe("OE Workspace", () => {
     renderBank("/bank/workspace/proc-dermaga");
     expect(screen.getByRole("heading", { name: "OE Pengadaan ini sudah diunggah" })).toBeVisible();
     expect(screen.queryByRole("table")).toBeNull();
+  });
+
+  it("stays closed for a Draft whose Pengadaan got an uploaded OE elsewhere", async () => {
+    const runtime = createLocalRuntime(true, true);
+    const app = createApplication(runtime);
+    const tree = [{ id: "g1", kind: "group" as const, description: "PERSIAPAN", children: [] }];
+    await app.historicalPrices.commands.saveWorkspaceDraft(TANK, tree);
+    const bytes = await runtime.historicalPrices.workbook.write({
+      procurement: { name: "Pengecatan", number: "PRC-2026-002", functionName: "HSSE" },
+      status: "draft",
+      lines: [{ kind: "group", number: "I", depth: 0, description: "PERSIAPAN" }],
+    });
+    const read = await app.documents.commands.prepareOwnerEstimate(
+      { name: "OE.xlsx", size: bytes.byteLength, arrayBuffer: async () => bytes.buffer },
+      () => {},
+    );
+    await app.documents.commands.publishOwnerEstimate({
+      pendingId: read.id,
+      sheetId: read.sheets[0].id,
+      procurementId: TANK,
+    });
+    renderBank(`/bank/workspace/${TANK}`, runtime);
+    expect(screen.getByRole("heading", { name: "OE Pengadaan ini sudah diunggah" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Selesaikan OE" })).toBeNull();
   });
 
   it("stays Belum ada when left without work, and becomes Draft with the first Kelompok", async () => {
@@ -393,4 +419,41 @@ describe("OE Workspace", () => {
     const item = sheet.rows.find((row) => row.kind === "ITEM")!;
     expect(item.unitPrice).toBeDefined();
   });
+
+  it("finishes the OE once every Item has a harga: it becomes the OE Pengadaan and only reads", async () => {
+    const { drafts, documents } = renderBank(`/bank/workspace/${TANK}`);
+    const finish = screen.getByRole("button", { name: "Selesaikan OE" });
+    expect(finish).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Tambah kelompok" }));
+    await addRow("PEMELIHARAAN");
+    await userEvent.click(screen.getByRole("button", { name: "Item pekerjaan di awal I" }));
+    await addRow("Pengecatan tangki", "10", "m²");
+    await userEvent.click(screen.getByRole("button", { name: "Item pekerjaan setelah 1.1" }));
+    await addRow("Pembersihan area", "1", "Ls");
+    const footer = screen.getByRole("contentinfo");
+    await waitFor(() => expect(footer).toHaveTextContent("1 dari 2 item dihitung"));
+    expect(finish).toBeDisabled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Buka harga 1.2" }));
+    const clean = screen.getByRole("region", { name: "Harga satuan 1.2" });
+    await userEvent.type(within(clean).getByRole("textbox", { name: "Jasa / Ls" }), "250000");
+    expect(finish).toBeEnabled();
+    await userEvent.click(finish);
+    const confirm = screen.getByRole("dialog", { name: "Selesaikan OE?" });
+    expect(confirm).toHaveTextContent(
+      "OE yang selesai menjadi OE Pengadaan dan tidak dapat diubah lagi.",
+    );
+    await userEvent.click(within(confirm).getByRole("button", { name: "Selesaikan OE" }));
+
+    await waitFor(() => expect(drafts()[0]?.status).toBe("done"));
+    const oe = documents().find((d) => d.procurementId === TANK && d.kind === "OE")!;
+    expect(oe).toMatchObject({ name: "OE-PRC-2026-002.xlsx", status: "CONFIRMED" });
+    expect(await screen.findByText("Selesai")).toBeVisible();
+    expect(screen.getByRole("contentinfo")).toHaveTextContent("Total OE Rp1.150.000");
+    expect(screen.queryByRole("button", { name: "Selesaikan OE" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Simpan draft" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Hapus draft" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Tambah kelompok" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Ekspor Excel" })).toBeEnabled();
+  }, 30_000);
 });

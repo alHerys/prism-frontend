@@ -22,7 +22,11 @@ export interface LocalState {
   bankSummary?: { referenceCount: number; units: string[] };
 }
 
-export type LocalDocumentRecord = Omit<DocumentRecord, "sourceId"> & { fixtureId: string };
+export type LocalDocumentRecord = Omit<DocumentRecord, "sourceId"> & {
+  fixtureId: string;
+  /** When an OE Pengadaan was last confirmed; its periode in Bank Data OE is that year. */
+  confirmedAt?: string;
+};
 export type LocalUploadInput = Omit<UploadInput, "sourceId"> & { fixtureId: string };
 
 /** A session with no records at all, as PRISM opens when it is connected to the server. */

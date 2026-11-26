@@ -23,6 +23,7 @@ import {
   reviewPairs,
   confirmPairs,
   evaluateDeviation,
+  evaluateConfirmedOe,
 } from "./evaluations/price-deviation";
 import {
   setHistoricalMetadata,
@@ -34,7 +35,12 @@ import {
 import { createHistoricalUploads, inBank } from "./historical/historical-upload";
 import { createLocalHistoricalDrive } from "./historical/historical-drive";
 import type { HistoricalDrivePort } from "../../modules/historical-prices/application/ports";
-import { discardWorkspaceDraft, saveWorkspaceDraft } from "./historical/oe-workspace";
+import {
+  discardWorkspaceDraft,
+  finishWorkspaceDraft,
+  saveWorkspaceDraft,
+} from "./historical/oe-workspace";
+import { bankReferences } from "./historical/bank-references";
 import { recordExport } from "./evaluations/snapshots";
 import { processLocalDocument } from "./documents/process-document";
 import { availableDocuments } from "./documents/file-registry";
@@ -54,7 +60,10 @@ import type { ReviewWorkflow } from "../../modules/documents/application/ports";
 
 export function createLocalServices(store: LocalStore, extraction?: A5ExtractionPort) {
   const assets = createIntakeAssets();
-  const ownerEstimate = createOwnerEstimateAdapter(store);
+  // Harga Timpang follows a confirmed OE that is not an example file, as the server would.
+  const ownerEstimate = createOwnerEstimateAdapter(store, {
+    saved: (documentId) => evaluateConfirmedOe(store, documentId),
+  });
   const offerSpreadsheet = createOfferSpreadsheetAdapter(store);
   const historicalUploads = createHistoricalUploads(store);
   /** Drive folders of OE Historis exist only here, in the mock runtime. */
@@ -148,10 +157,12 @@ export function createLocalServices(store: LocalStore, extraction?: A5Extraction
     createBankSnapshot: (...args: Parameters<HistoricalPricesGateway["createBankSnapshot"]>) =>
       createBankSnapshot(store, ...args),
     unitPriceAids: async (requests) =>
-      requests.map((request) => unitPriceAid(store.state.historicalItems, request)),
+      requests.map((request) => unitPriceAid(bankReferences(store.state), request)),
     saveWorkspaceDraft: async (procurementId, tree) =>
       saveWorkspaceDraft(store, procurementId, tree),
     discardWorkspaceDraft: async (procurementId) => discardWorkspaceDraft(store, procurementId),
+    finishWorkspaceDraft: async (procurementId, oe, documentId) =>
+      finishWorkspaceDraft(store, procurementId, oe, documentId),
   };
   const evaluationsGateway: EvaluationsGateway = {
     recordExport: (...args: Parameters<EvaluationsGateway["recordExport"]>) =>

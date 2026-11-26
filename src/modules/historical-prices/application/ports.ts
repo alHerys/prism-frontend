@@ -6,7 +6,7 @@ import type { Snapshot } from "../../evaluations/domain/models";
 import type { OeNode, OeStatus, OeWorkbook } from "../domain/oe-workspace";
 import type { FolderCheckProgress } from "../../../shared/kernel/drive-folder";
 import type { HistoricalFolderCheck } from "../domain/historical-folder";
-import type { AidRequest, UnitPriceAid } from "../domain/oe-workspace-prices";
+import type { AidRequest, FinishedOe, UnitPriceAid } from "../domain/oe-workspace-prices";
 
 export interface HistoricalPricesGateway {
   /**
@@ -49,6 +49,15 @@ export interface HistoricalPricesGateway {
   saveWorkspaceDraft(procurementId: string, tree: readonly OeNode[]): Promise<OeStatus>;
   /** Deletes the Draft; the OE goes back to Belum ada. */
   discardWorkspaceDraft(procurementId: string): Promise<void>;
+  /**
+   * Marks the Draft Selesai once `documentId`, the OE written from it, is the confirmed OE of the
+   * Pengadaan. From then on the OE Workspace only reads, with the harga it was finished with.
+   */
+  finishWorkspaceDraft(
+    procurementId: string,
+    oe: FinishedOe,
+    documentId: string,
+  ): Promise<OeStatus>;
 }
 
 /**

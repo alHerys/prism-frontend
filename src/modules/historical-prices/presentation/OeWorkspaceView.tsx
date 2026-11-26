@@ -2,6 +2,7 @@ import { ArrowLeft } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import { ArrowsInLineVertical } from "@phosphor-icons/react/dist/csr/ArrowsInLineVertical";
 import { ArrowsOutLineVertical } from "@phosphor-icons/react/dist/csr/ArrowsOutLineVertical";
 import { CaretDown } from "@phosphor-icons/react/dist/csr/CaretDown";
+import { Check } from "@phosphor-icons/react/dist/csr/Check";
 import { CaretRight } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { DownloadSimple } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { FileText } from "@phosphor-icons/react/dist/csr/FileText";
@@ -195,14 +196,49 @@ export function OeWorkspaceView(model: OeWorkspaceModel) {
         {!readOnly && (
           <button
             type="button"
-            className="btn primary"
+            className="btn"
             disabled={!model.dirty || model.busy}
             onClick={() => void model.saveDraft()}
           >
             <FloppyDisk size={16} aria-hidden="true" /> Simpan draft
           </button>
         )}
+        {status !== "done" && (
+          <button
+            type="button"
+            className="btn primary"
+            disabled={!model.canFinish}
+            onClick={() => model.setConfirm({ kind: "finish" })}
+          >
+            <Check size={16} aria-hidden="true" /> Selesaikan OE
+          </button>
+        )}
       </footer>
+      <Modal
+        open={confirm?.kind === "finish"}
+        onOpenChange={(open) => !open && !model.finishing && model.setConfirm(undefined)}
+        title="Selesaikan OE?"
+        description="OE yang selesai menjadi OE Pengadaan dan tidak dapat diubah lagi."
+      >
+        <div className="modal-actions">
+          <button
+            type="button"
+            className="btn"
+            disabled={model.finishing}
+            onClick={() => model.setConfirm(undefined)}
+          >
+            Batal
+          </button>
+          <button
+            type="button"
+            className="btn primary"
+            disabled={model.finishing}
+            onClick={() => void model.finish()}
+          >
+            {model.finishing ? "Menyelesaikan…" : "Selesaikan OE"}
+          </button>
+        </div>
+      </Modal>
       <Modal
         open={confirm?.kind === "group"}
         onOpenChange={(open) => !open && model.setConfirm(undefined)}

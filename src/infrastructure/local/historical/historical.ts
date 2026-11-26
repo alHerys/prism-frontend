@@ -9,6 +9,7 @@ import {
   type EstimateRequest,
 } from "../../../modules/historical-prices/domain/estimate-aid";
 import { snapshot } from "../evaluations/snapshots";
+import { bankReferences } from "./bank-references";
 import type { LocalStore } from "../state/store";
 import type { LocalDocumentRecord } from "../state/state";
 import { DomainError, copy, requireText } from "../../../shared/kernel/validation";
@@ -75,7 +76,7 @@ export async function estimate(store: LocalStore, input: EstimateRequest) {
 export function buildEstimate(store: LocalStore, input: EstimateRequest) {
   requireText(input.description, "Uraian pekerjaan");
   // Every Referensi Historis in Bank Data OE is considered; the caller cannot narrow the selection.
-  const { references, price } = estimateAid(store.state.historicalItems, input);
+  const { references, price } = estimateAid(bankReferences(store.state), input);
   if (!price) throw new DomainError("INSUFFICIENT_DATA", "Tidak ada acuan harga yang cocok.");
   const e: Estimate = {
     id: store.id("estimate"),

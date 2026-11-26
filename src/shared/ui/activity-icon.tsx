@@ -19,6 +19,7 @@ const actionIcons = {
   CORRECTED: PencilSimpleLine,
   CONFIRMED: CheckCircle,
   PUBLISHED: Database,
+  COMPLETED: CheckCircle,
   ESTIMATED: Calculator,
   EXPORTED: DownloadSimple,
   PREFERENCES_UPDATED: SlidersHorizontal,

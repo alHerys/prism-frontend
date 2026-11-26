@@ -2,7 +2,7 @@ import { DomainError, decimal, normalize } from "../../../shared/kernel/validati
 import { estimateAid } from "./estimate-aid";
 import { exact, plus, text, times, type Exact } from "./exact-decimal";
 import type { HistoricalItem } from "./models";
-import { findWork, oeRows, type OeNode, type OeRow } from "./oe-workspace";
+import { checkedTree, findWork, oeRows, type OeNode, type OeRow } from "./oe-workspace";
 
 /** Harga satuan Material and Jasa, as decimal text. */
 export interface UnitPrice {
@@ -89,12 +89,14 @@ const amountOf = ({ material, service }: Sum): Amount => ({
 });
 
 /**
- * Prices the tree: each Item from its typed harga or its Bantuan Estimasi, each Kelompok as the
- * sum of its rows. Nothing here is kept; the tree holds only typed prices.
+ * Prices the tree: each Item from its typed harga, from the harga it was finished with, or from
+ * its Bantuan Estimasi; each Kelompok as the sum of its rows. Nothing here is kept; the tree holds
+ * only typed prices.
  */
 export function pricedOe(
   tree: readonly OeNode[],
   aids: ReadonlyMap<string, UnitPriceAid>,
+  finished?: Readonly<Record<string, UnitPrice>>,
 ): PricedOe {
   const rows: PricedRow[] = oeRows(tree).map((row) => ({ ...row, typed: false }));
   const byId = new Map(rows.map((row) => [row.node.id, row]));
@@ -108,7 +110,7 @@ export function pricedOe(
       const aid = aids.get(aidKey({ description: node.description, unit: node.unit ?? "" }));
       if (aid) row.aid = aid;
       row.typed = Boolean(node.typed);
-      const price = node.typed ?? aid?.price;
+      const price = node.typed ?? finished?.[node.id] ?? aid?.price;
       if (!price) return undefined;
       priced++;
       row.price = { ...price };
@@ -173,4 +175,31 @@ export function typedAmount(value: string): string {
     throw new DomainError("INVALID_VALUE", "Isi dengan angka, misalnya 600.000");
   }
   return normalize(plain);
+}
+
+/** What "Selesaikan OE" keeps: the checked tree and the harga satuan of each Item. */
+export interface FinishedOe {
+  tree: OeNode[];
+  prices: Record<string, UnitPrice>;
+}
+
+/**
+ * The OE as Selesaikan OE takes it, with `prices` as the table shows them. Refused without any
+ * Item Pekerjaan or while an Item has no harga.
+ */
+export function finishedOe(
+  tree: readonly OeNode[],
+  prices: Readonly<Record<string, UnitPrice | undefined>>,
+): FinishedOe {
+  const checked = checkedTree(tree);
+  const kept: Record<string, UnitPrice> = {};
+  for (const { node } of oeRows(checked)) {
+    if (node.kind !== "item") continue;
+    const price = prices[node.id];
+    if (!price) throw new DomainError("OE_UNPRICED", "Semua Item Pekerjaan harus punya harga.");
+    kept[node.id] = checkedPrice(price);
+  }
+  if (!Object.keys(kept).length)
+    throw new DomainError("OE_UNPRICED", "OE belum punya Item Pekerjaan.");
+  return { tree: checked, prices: kept };
 }

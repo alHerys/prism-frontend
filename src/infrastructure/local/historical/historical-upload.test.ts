@@ -158,7 +158,10 @@ describe("prepared Bank Data OE", () => {
       ["OE-Historis-2025.xlsx", "2025", "", true],
       ["OE-Historis-2026.xlsx", "2026", "", true],
     ]);
-    const references = s.getState().historicalItems;
+    // The confirmed OE Pengadaan of the example data are in Bank Data OE too; these are the others.
+    const references = s
+      .getState()
+      .historicalItems.filter((r) => documents.some((d) => d.id === r.documentId));
     const count = SYNTHETIC_HISTORICAL_OE.reduce(
       (sum, oe) => sum + workItems(oe.work.ownerEstimate!.lines).length,
       0,

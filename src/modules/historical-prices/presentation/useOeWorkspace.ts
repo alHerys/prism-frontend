@@ -77,10 +77,13 @@ export function useOeWorkspace(procurementId: string) {
   const [editing, setEditing] = useState<EditEntry | null>(null);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [query, setQuery] = useState("");
-  const [confirm, setConfirm] = useState<{ kind: "group"; id: string } | { kind: "discard" }>();
+  const [confirm, setConfirm] = useState<
+    { kind: "group"; id: string } | { kind: "discard" } | { kind: "finish" }
+  >();
   const [busy, setBusy] = useState(false);
+  const [finishing, setFinishing] = useState(false);
   const [exporting, setExporting] = useState(false);
-  const readOnly = status === "done";
+  const readOnly = status === "done" || finishing;
   const dirty = !same(tree, saved);
   /** Set right before a navigation that needs no unsaved-changes question. */
   const leaving = useRef(false);
@@ -98,8 +101,24 @@ export function useOeWorkspace(procurementId: string) {
     return () => window.removeEventListener("beforeunload", guard);
   }, [dirty]);
 
-  const aids = useUnitPriceAids(tree);
-  const priced = useMemo(() => pricedOe(tree, aids), [tree, aids]);
+  const asked = useUnitPriceAids(tree);
+  // A finished OE keeps the harga it was finished with, whatever Bank Data OE gives now, and its
+  // own Items, now in Bank Data OE, are no acuan for it.
+  const finished = draft?.status === "done" ? draft.prices : undefined;
+  const own = draft?.status === "done" ? draft.documentId : undefined;
+  const aids = useMemo(
+    () =>
+      own
+        ? new Map(
+            [...asked].map(([key, aid]) => [
+              key,
+              { references: aid.references.filter((r) => r.documentId !== own) },
+            ]),
+          )
+        : asked,
+    [asked, own],
+  );
+  const priced = useMemo(() => pricedOe(tree, aids, finished), [tree, aids, finished]);
   const rows = priced.rows;
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   const q = lower(query.trim());
@@ -210,6 +229,24 @@ export function useOeWorkspace(procurementId: string) {
     }
   };
 
+  /** "Selesaikan OE" with the harga the table shows; it becomes the OE Pengadaan. */
+  const finish = async () => {
+    if (!procurement || finishing) return;
+    setFinishing(true);
+    try {
+      const prices = Object.fromEntries(
+        rows.filter((row) => row.node.kind === "item").map((row) => [row.node.id, row.price]),
+      );
+      await commands.finishOe({ procurement, tree, prices });
+      toast("OE selesai dan menjadi OE Pengadaan.");
+    } catch (e) {
+      toast(errorMessage(e), true);
+    } finally {
+      setFinishing(false);
+      setConfirm(undefined);
+    }
+  };
+
   /** "Ekspor Excel" of the tree as shown, saved or not, with the harga satuan the table shows. */
   const exportExcel = async () => {
     if (!procurement || exporting) return;
@@ -302,6 +339,16 @@ export function useOeWorkspace(procurementId: string) {
       if (await save(tree, true)) setTree(tree);
     },
     discard,
+    /** Every Item has a harga and nothing is under way. */
+    canFinish:
+      !readOnly &&
+      !busy &&
+      !adding &&
+      !editing &&
+      priced.items > 0 &&
+      priced.priced === priced.items,
+    finishing,
+    finish,
     exporting,
     exportExcel,
     hasDraft: Boolean(draft),
