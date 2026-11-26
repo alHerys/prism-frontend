@@ -137,7 +137,8 @@ describe("OE Workspace", () => {
       { name: "OE.xlsx", size: bytes.byteLength, arrayBuffer: async () => bytes.buffer },
       () => {},
     );
-    await app.documents.commands.publishOwnerEstimate({
+    // Uploaded where this Draft is not known, such as on another device: the server keeps it.
+    await runtime.ownerEstimate.publish({
       pendingId: read.id,
       sheetId: read.sheets[0].id,
       procurementId: TANK,

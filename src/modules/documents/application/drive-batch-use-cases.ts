@@ -10,6 +10,8 @@ import type { DriveBatchStore, DriveFolderPort } from "./folder-ports";
 import type { A5ExtractionPort, A5PublicationPort, IntakeAssets } from "./intake-ports";
 import type { OfferSpreadsheetPort } from "./offer-spreadsheet-ports";
 import type { OwnerEstimatePort } from "./owner-estimate-ports";
+import { refuseOeDuringWorkspaceDraft } from "./owner-estimate-draft";
+import type { OeWorkspaceDraftCheck } from "./owner-estimate-draft";
 import type { ReviewWorkflow } from "./ports";
 import type { ProcurementGateway } from "../../procurement/application/ports";
 
@@ -26,6 +28,8 @@ export interface DriveBatchDependencies {
   ownerEstimate: OwnerEstimatePort;
   offerSpreadsheet: OfferSpreadsheetPort;
   reviewWorkflow?: ReviewWorkflow;
+  /** Refuses the OE of a Pengadaan that has an OE Workspace Draft. */
+  oeWorkspaceDraft?: OeWorkspaceDraftCheck;
 }
 
 export function createDriveBatchUseCases({
@@ -38,6 +42,7 @@ export function createDriveBatchUseCases({
   offerSpreadsheet,
   vendors,
   reviewWorkflow = "SEPARATE_CONFIRMATION",
+  oeWorkspaceDraft,
 }: DriveBatchDependencies): DriveBatchUseCases {
   const find = (batchId: string) => store.getSnapshot().batches.find((b) => b.id === batchId);
   function formA5(batchId: string, itemId: string): DriveA5Item {
@@ -101,6 +106,8 @@ export function createDriveBatchUseCases({
     changeSheet(batch.id, item.id, { saving: true, error: undefined });
     try {
       let document = item.document;
+      if (!document && item.kind === "OE")
+        refuseOeDuringWorkspaceDraft(oeWorkspaceDraft, batch.procurementId);
       if (!document) {
         const table = {
           pendingId: item.workbook.id,

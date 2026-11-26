@@ -100,6 +100,7 @@ function setup({
     offer("rp-bayu", "CV Bayu Contoh"),
   ],
   reviewWorkflow = "SAVE_CONFIRMS" as ReviewWorkflow,
+  drafting = false,
 } = {}) {
   const sources: Record<string, IntakeSource> = Object.fromEntries(
     files
@@ -177,6 +178,7 @@ function setup({
     offerSpreadsheet,
     vendors: { addVendor },
     reviewWorkflow,
+    oeWorkspaceDraft: (procurementId) => drafting && procurementId === "proc",
   });
   const batch = () => store.getSnapshot().batches[0];
   const item = (id: string) => batch().items.find((entry) => entry.id === id)!;
@@ -416,6 +418,20 @@ describe("reviewing the OE and Rincian Penawaran of a Folder Pengadaan", () => {
     });
     expect(s.status("oe")).toBe("terkonfirmasi");
     expect(driveBatchProgress(s.batch())).toEqual({ done: 1, total: 5 });
+  });
+
+  it("refuses the OE of a Pengadaan that has an OE Workspace Draft", async () => {
+    const s = setup({ drafting: true });
+    await s.commands.open("batch", "oe");
+    await expect(s.commands.confirm("batch", "oe")).rejects.toThrow(
+      "OE sedang disusun di OE Workspace.",
+    );
+    expect(s.sheet("oe")).toMatchObject({ error: "OE sedang disusun di OE Workspace." });
+    // Simpan semua leaves it too, and saves the rest.
+    await s.commands.confirmRest("batch");
+    expect(s.ownerEstimate.publish).not.toHaveBeenCalled();
+    expect(s.status("oe")).not.toBe("terkonfirmasi");
+    expect(s.status("a5-arus")).toBe("terkonfirmasi");
   });
 
   it("confirms nothing that was not read, and reads a failed table again", async () => {

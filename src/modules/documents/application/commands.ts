@@ -17,7 +17,10 @@ export interface DocumentsUseCases {
   releaseOfferSpreadsheet: OfferSpreadsheetPort["release"];
   saveAndConfirmOfferSpreadsheet: OfferSpreadsheetPort["saveAndConfirm"];
   prepareOwnerEstimate: OwnerEstimatePort["prepare"];
+  /** Refused while the Pengadaan has an OE Workspace Draft. */
   publishOwnerEstimate: OwnerEstimatePort["publish"];
+  /** The OE a finished OE Workspace Draft becomes; that Draft does not refuse it. */
+  publishWorkspaceOwnerEstimate: OwnerEstimatePort["publish"];
   releaseOwnerEstimate: OwnerEstimatePort["release"];
   saveAndConfirmOwnerEstimate: OwnerEstimatePort["saveAndConfirm"];
   removeVendorDocument: DocumentsGateway["removeVendorDocument"];

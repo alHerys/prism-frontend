@@ -15,7 +15,7 @@ export interface HistoricalPricesDependencies {
     DocumentsUseCases,
     | "availableSources"
     | "prepareOwnerEstimate"
-    | "publishOwnerEstimate"
+    | "publishWorkspaceOwnerEstimate"
     | "releaseOwnerEstimate"
     | "saveAndConfirmOwnerEstimate"
     | "discardUpload"
@@ -94,7 +94,7 @@ export function createHistoricalPricesUseCases({
             : "Tabel OE tidak terbaca.",
         );
       }
-      const uploaded = await documents.publishOwnerEstimate({
+      const uploaded = await documents.publishWorkspaceOwnerEstimate({
         pendingId: read.id,
         sheetId: sheet.id,
         procurementId: procurement.id,

@@ -9,11 +9,17 @@ import { createHEAUseCases } from "../../modules/hea/application/use-cases";
 import { createPriceDeviationUseCases } from "../../modules/price-deviation/application/use-cases";
 import { createHistoricalPricesUseCases } from "../../modules/historical-prices/application/use-cases";
 import { createEvaluationsUseCases } from "../../modules/evaluations/application/use-cases";
+import { oeStatusOf } from "../../modules/historical-prices/domain/oe-workspace";
 
 export function createApplication(
   runtime: ApplicationDependencies,
   exporter: SnapshotExporter,
 ): Application {
+  // A Draft closes the OE upload only while the Pengadaan has no OE; one uploaded elsewhere wins.
+  const oeWorkspaceDraft = (procurementId: string) => {
+    const bank = runtime.historicalPrices.queries.getSnapshot();
+    return oeStatusOf(procurementId, bank.workspaceDrafts, bank.documents) === "draft";
+  };
   const documents = createDocumentsUseCases({
     gateway: runtime.documents.gateway,
     processing: runtime.processing,
@@ -21,6 +27,7 @@ export function createApplication(
     ownerEstimate: runtime.ownerEstimate,
     offerSpreadsheet: runtime.offerSpreadsheet,
     reviewWorkflow: runtime.reviewWorkflow,
+    oeWorkspaceDraft,
   });
   const evaluations = createEvaluationsUseCases(
     runtime.evaluations.gateway,
@@ -57,6 +64,7 @@ export function createApplication(
         offerSpreadsheet: runtime.offerSpreadsheet,
         vendors: runtime.procurement.gateway,
         reviewWorkflow: runtime.reviewWorkflow,
+        oeWorkspaceDraft,
       }),
       queries: runtime.folders.batches,
     },

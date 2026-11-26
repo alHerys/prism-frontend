@@ -55,6 +55,18 @@
   padding-block: 16px;
 }
 
+/* The other way to an OE: building it in OE Workspace. */
+.upload-card .upload-workspace-link {
+  margin: 12px 0 0;
+}
+
+.upload-card .upload-workspace-link .inline-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: var(--prism-text-panel-weight);
+}
+
 .upload-card .procurement-document-kind {
   padding: 12px 16px;
   border-radius: var(--prism-radius-control);

@@ -5,6 +5,8 @@ import type { BinarySource } from "../../../shared/kernel/binary-source";
 import type { A5Values, DocumentKind, DocumentRecord, UploadInput } from "../domain/models";
 import type { OfferSpreadsheetPort } from "./offer-spreadsheet-ports";
 import type { OwnerEstimatePort } from "./owner-estimate-ports";
+import { refuseOeDuringWorkspaceDraft } from "./owner-estimate-draft";
+import type { OeWorkspaceDraftCheck } from "./owner-estimate-draft";
 export interface DocumentsDependencies {
   gateway: DocumentsGateway;
   processing: DocumentProcessing;
@@ -12,6 +14,8 @@ export interface DocumentsDependencies {
   ownerEstimate?: OwnerEstimatePort;
   offerSpreadsheet?: OfferSpreadsheetPort;
   reviewWorkflow?: ReviewWorkflow;
+  /** Closes the OE upload of a Pengadaan while it has an OE Workspace Draft. */
+  oeWorkspaceDraft?: OeWorkspaceDraftCheck;
 }
 export function createDocumentsUseCases({
   gateway,
@@ -20,6 +24,7 @@ export function createDocumentsUseCases({
   ownerEstimate,
   offerSpreadsheet,
   reviewWorkflow = "SEPARATE_CONFIRMATION",
+  oeWorkspaceDraft,
 }: DocumentsDependencies): DocumentsUseCases {
   const oe = () => {
     if (!ownerEstimate) throw new Error("Pembacaan OE belum tersedia.");
@@ -40,7 +45,11 @@ export function createDocumentsUseCases({
       offer().saveAndConfirm(...args),
     prepareOwnerEstimate: (...args: Parameters<OwnerEstimatePort["prepare"]>) =>
       oe().prepare(...args),
-    publishOwnerEstimate: (...args: Parameters<OwnerEstimatePort["publish"]>) =>
+    publishOwnerEstimate: async (...args: Parameters<OwnerEstimatePort["publish"]>) => {
+      refuseOeDuringWorkspaceDraft(oeWorkspaceDraft, args[0].procurementId);
+      return oe().publish(...args);
+    },
+    publishWorkspaceOwnerEstimate: (...args: Parameters<OwnerEstimatePort["publish"]>) =>
       oe().publish(...args),
     releaseOwnerEstimate: (id: string) => oe().release(id),
     saveAndConfirmOwnerEstimate: (...args: Parameters<OwnerEstimatePort["saveAndConfirm"]>) =>

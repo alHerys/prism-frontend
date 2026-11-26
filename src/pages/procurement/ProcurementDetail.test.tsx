@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { transferableAbortController } from "node:util";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -27,14 +27,15 @@ function setup(url: string) {
     ],
     { initialEntries: [url] },
   );
+  const application = createApplication(runtime);
   render(
-    <ApplicationProviders application={createApplication(runtime)}>
+    <ApplicationProviders application={application}>
       <ToastProvider>
         <RouterProvider router={router} />
       </ToastProvider>
     </ApplicationProviders>,
   );
-  return { runtime, router };
+  return { runtime, router, application };
 }
 
 it("redirects the retired document stage while preserving parameters and all workspace actions", async () => {
@@ -155,4 +156,47 @@ it("keeps the documents below the Drive tab once the Pengadaan has them", async 
   setup("/pengadaan/proc-pipa-penyalur");
   expect(await screen.findByRole("heading", { name: "Owner Estimate (OE)" })).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Identitas & vendor" })).toBeInTheDocument();
+});
+
+it("offers OE Workspace beside the OE upload of a Pengadaan without an OE", () => {
+  setup("/pengadaan/proc-tank?sumber=manual");
+  expect(screen.getByRole("heading", { name: "Unggah Owner Estimate (OE)" })).toBeInTheDocument();
+  expect(screen.getByLabelText("Pilih berkas dokumen")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Susun di OE Workspace" })).toHaveAttribute(
+    "href",
+    "/bank/workspace/proc-tank",
+  );
+});
+
+it("closes the OE upload while OE Workspace has a Draft, and opens it again once deleted", async () => {
+  const { application } = setup("/pengadaan/proc-tank");
+  const bank = application.historicalPrices.commands;
+  await act(() =>
+    bank.saveWorkspaceDraft("proc-tank", [
+      { id: "g1", kind: "group", description: "PERSIAPAN", children: [] },
+    ]),
+  );
+  // Shown on Drive too: the Draft is the OE of the Pengadaan.
+  expect(screen.getByRole("heading", { name: "Owner Estimate (OE)" })).toBeInTheDocument();
+  expect(screen.getByText("OE sedang disusun di OE Workspace")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Lanjutkan" })).toHaveAttribute(
+    "href",
+    "/bank/workspace/proc-tank",
+  );
+  expect(screen.queryByLabelText("Pilih berkas dokumen")).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Susun di OE Workspace" })).not.toBeInTheDocument();
+
+  await act(() => bank.discardWorkspaceDraft("proc-tank"));
+  fireEvent.click(screen.getByRole("tab", { name: /manual/i }));
+  expect(await screen.findByLabelText("Pilih berkas dokumen")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Susun di OE Workspace" })).toBeInTheDocument();
+  expect(screen.queryByText("OE sedang disusun di OE Workspace")).not.toBeInTheDocument();
+});
+
+it("shows an uploaded OE as before, without OE Workspace", () => {
+  setup("/pengadaan/proc-pipa-penyalur");
+  expect(screen.getByRole("heading", { name: "Owner Estimate (OE)" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Ganti OE" })).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Susun di OE Workspace" })).not.toBeInTheDocument();
+  expect(screen.queryByText("OE sedang disusun di OE Workspace")).not.toBeInTheDocument();
 });

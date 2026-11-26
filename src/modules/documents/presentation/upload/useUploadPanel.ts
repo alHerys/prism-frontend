@@ -9,6 +9,7 @@ import type { DocumentKind, DocumentRecord } from "../../domain/models";
 import { useToast } from "../../../../shared/ui/toast-provider";
 import { useSpreadsheetImport } from "./useSpreadsheetImport";
 import { useOwnerEstimateImport } from "./useOwnerEstimateImport";
+import type { OeWorkspaceLink } from "../input-models";
 
 export function useUploadPanel({
   procurementId,
@@ -16,12 +17,14 @@ export function useUploadPanel({
   scope = "vendor",
   embedded = false,
   initialKind,
+  oeWorkspace,
 }: {
   procurementId: string;
   vendorId?: string;
   scope?: "vendor" | "procurement";
   embedded?: boolean;
   initialKind?: "FORM_A5" | "OFFER";
+  oeWorkspace?: OeWorkspaceLink;
 }): UploadPanelModel {
   const service = useDocumentsCommands();
   const state = useDocumentsData();
@@ -150,5 +153,6 @@ export function useUploadPanel({
     oeChoice: oe.choice,
     chooseOESheet: oe.choose,
     cancelOEImport: oe.cancel,
+    oeWorkspace: scope === "procurement" && !currentDocument ? oeWorkspace : undefined,
   };
 }

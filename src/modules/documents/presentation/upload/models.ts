@@ -24,4 +24,5 @@ export interface UploadPanelModel {
   processing: string;
   failure: string;
   upload: (file: File) => Promise<void>;
+  oeWorkspace: import("../input-models").OeWorkspaceLink | undefined;
 }

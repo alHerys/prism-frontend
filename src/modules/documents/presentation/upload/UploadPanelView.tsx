@@ -11,6 +11,8 @@ import { Trash } from "@phosphor-icons/react/dist/csr/Trash";
 import { Modal } from "../../../../shared/ui/modal";
 import { OwnerEstimateRemoval } from "../OwnerEstimateRemoval";
 import { OESheetChoice } from "../OESheetChoice";
+import { Link } from "react-router";
+import { Table } from "@phosphor-icons/react/dist/csr/Table";
 
 export function UploadPanelView({
   scope,
@@ -36,11 +38,13 @@ export function UploadPanelView({
   oeChoice,
   chooseOESheet,
   cancelOEImport,
+  oeWorkspace,
 }: UploadPanelModel) {
+  const drafting = Boolean(oeWorkspace?.drafting);
   const title =
     scope === "vendor"
       ? "Unggah dokumen"
-      : currentDocument
+      : currentDocument || drafting
         ? "Owner Estimate (OE)"
         : "Unggah Owner Estimate (OE)";
   const uploadContent = (
@@ -128,7 +132,33 @@ export function UploadPanelView({
           </div>
         </div>
       )}
-      {!currentDocument && uploadContent}
+      {!currentDocument &&
+        (oeWorkspace?.drafting ? (
+          <div className="owner-estimate-document">
+            <div className="owner-estimate-identity">
+              <span className="owner-estimate-symbol">
+                <Table size={28} aria-hidden="true" />
+              </span>
+              <strong>OE sedang disusun di OE Workspace</strong>
+            </div>
+            <div className="owner-estimate-actions">
+              <Link className="btn small" to={oeWorkspace.to}>
+                Lanjutkan
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <>
+            {uploadContent}
+            {oeWorkspace && !oeChoice && (
+              <p className="upload-workspace-link">
+                <Link className="inline-link" to={oeWorkspace.to}>
+                  <Table size={16} aria-hidden="true" /> Susun di OE Workspace
+                </Link>
+              </p>
+            )}
+          </>
+        ))}
       <Modal
         className="owner-estimate-edit"
         open={replacing}

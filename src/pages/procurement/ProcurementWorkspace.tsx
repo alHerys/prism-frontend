@@ -8,6 +8,8 @@ import { A5DropArea } from "../../modules/documents/presentation/A5DropArea";
 import { FolderLinkCard } from "../../modules/documents/presentation/FolderLinkCard";
 import { ProcurementSources } from "./ProcurementSources";
 import type { DocumentSource } from "./ProcurementSources";
+import { useHistoricalPricesData } from "../../modules/historical-prices/presentation/binding";
+import { oeStatusOf } from "../../modules/historical-prices/domain/oe-workspace";
 
 export function ProcurementWorkspace({
   procurement,
@@ -21,6 +23,16 @@ export function ProcurementWorkspace({
   onAddVendor: () => void;
 }) {
   const [params, setParams] = useSearchParams();
+  const bank = useHistoricalPricesData();
+  const oeStatus = oeStatusOf(procurement.id, bank.workspaceDrafts, bank.documents);
+  // OE Workspace opens only for a Pengadaan whose OE was not uploaded.
+  const oeWorkspace =
+    oeStatus === "none" || oeStatus === "draft"
+      ? {
+          to: `/bank/workspace/${encodeURIComponent(procurement.id)}`,
+          drafting: oeStatus === "draft",
+        }
+      : undefined;
   // On the evaluation the vendor parameter selects a Harga Timpang result instead.
   const showsEvaluation = ["hea", "harga"].includes(params.get("tab") ?? "");
   const selectedVendor = showsEvaluation
@@ -33,9 +45,12 @@ export function ProcurementWorkspace({
   };
   // Every Pengadaan opens on Drive; a tab chosen on the page is kept in the address while it stays open.
   const source: DocumentSource = params.get("sumber") === "manual" ? "manual" : "drive";
-  // An empty Pengadaan on Drive shows only the link; once it has an OE or a Vendor, its documents
-  // stay below the tabs whatever their source.
-  const empty = vendors.length === 0 && !documents.some((document) => document.kind === "OE");
+  // An empty Pengadaan on Drive shows only the link; once it has an OE, an OE Workspace Draft or a
+  // Vendor, its documents stay below the tabs whatever their source.
+  const empty =
+    vendors.length === 0 &&
+    !oeWorkspace?.drafting &&
+    !documents.some((document) => document.kind === "OE");
   const showsDocuments = source === "manual" || !empty;
   const chooseSource = (next: DocumentSource) => {
     const copy = new URLSearchParams(params);
@@ -58,7 +73,11 @@ export function ProcurementWorkspace({
               onClose={closeDocuments}
             />
           )}
-          <UploadPanel procurementId={procurement.id} scope="procurement" />
+          <UploadPanel
+            procurementId={procurement.id}
+            scope="procurement"
+            oeWorkspace={oeWorkspace}
+          />
           <A5DropArea procurementId={procurement.id} onManualAdd={onAddVendor}>
             {(addButton, emptyUpload) => (
               <VendorCollection
