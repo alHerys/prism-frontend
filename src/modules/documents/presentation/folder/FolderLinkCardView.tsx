@@ -1,5 +1,4 @@
 import { ArrowsClockwise } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
-import { GoogleDriveLogo } from "@phosphor-icons/react/dist/csr/GoogleDriveLogo";
 import { useId, useRef } from "react";
 import { dateTime } from "../../../../shared/formatting/display";
 import { Button } from "../../../../shared/ui/button";
@@ -10,6 +9,7 @@ import {
 } from "../../../../shared/ui/drive-folder/drive-link";
 import { folderCheckMessages } from "../../../../shared/ui/drive-folder/messages";
 import type { FolderCheckState } from "../../domain/folder";
+import { GoogleDriveMark } from "../../../../shared/ui/google-drive-mark";
 
 export function FolderLinkCardView({
   state,
@@ -50,14 +50,17 @@ export function FolderLinkCardView({
       : undefined;
   const underField = failure?.place === "field" || Boolean(inUse);
   return (
-    <section className="panel folder-link-card" aria-labelledby={titleId}>
+    <section
+      className={`panel folder-link-card${linked ? "" : " is-empty"}`}
+      aria-labelledby={titleId}
+    >
       {/* The tab above names the card; the heading stays for screen readers. */}
       <h2 id={titleId} className="sr-only">
         Link Google Drive
       </h2>
       {linked ? (
         <div className="folder-link-linked">
-          <GoogleDriveLogo size={24} aria-hidden="true" />
+          <GoogleDriveMark size={24} />
           <div className="folder-link-linked-text">
             <a href={linked.url} target="_blank" rel="noreferrer">
               {linked.name}
@@ -103,6 +106,7 @@ export function FolderLinkCardView({
       ) : (
         <DriveLinkForm
           link={state.link}
+          placeholder="Tempel link folder Google Drive yang berisi OE, Rincian Penawaran, dan Form A5"
           checking={checking}
           invalid={failure?.place === "field" && failure.tone === "error"}
           describedBy={underField ? messageId : undefined}
@@ -133,7 +137,7 @@ export function FolderLinkCardView({
       )}
       {resume && !linked && (
         <div className="folder-link-resume">
-          <GoogleDriveLogo size={20} aria-hidden="true" />
+          <GoogleDriveMark size={20} />
           <strong>{resume.folder}</strong>
           <span>
             {resume.done} dari {resume.total} selesai

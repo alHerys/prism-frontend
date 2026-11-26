@@ -6,7 +6,6 @@ import { UploadPanel } from "../../modules/documents/presentation/UploadPanel";
 import { VendorCollection } from "../../modules/procurement/presentation/VendorCollection";
 import { A5DropArea } from "../../modules/documents/presentation/A5DropArea";
 import { FolderLinkCard } from "../../modules/documents/presentation/FolderLinkCard";
-import { useFolderIntakeData } from "../../modules/documents/presentation/binding";
 import { ProcurementSources } from "./ProcurementSources";
 import type { DocumentSource } from "./ProcurementSources";
 
@@ -22,7 +21,6 @@ export function ProcurementWorkspace({
   onAddVendor: () => void;
 }) {
   const [params, setParams] = useSearchParams();
-  const folders = useFolderIntakeData();
   // On the evaluation the vendor parameter selects a Harga Timpang result instead.
   const showsEvaluation = ["hea", "harga"].includes(params.get("tab") ?? "");
   const selectedVendor = showsEvaluation
@@ -33,15 +31,8 @@ export function ProcurementWorkspace({
     next.delete("vendor");
     setParams(next);
   };
-  // Uploads stay first, as before; a Pengadaan with a folder link or a folder being checked opens on Drive.
-  const hasFolder =
-    folders.links.some((link) => link.procurementId === procurement.id) ||
-    folders.checks.some(
-      (check) => check.procurementId === procurement.id && check.phase !== "idle",
-    );
-  const chosen = params.get("sumber");
-  const source: DocumentSource =
-    chosen === "drive" || chosen === "manual" ? chosen : hasFolder ? "drive" : "manual";
+  // Every Pengadaan opens on Drive; a tab chosen on the page is kept in the address while it stays open.
+  const source: DocumentSource = params.get("sumber") === "manual" ? "manual" : "drive";
   // An empty Pengadaan on Drive shows only the link; once it has an OE or a Vendor, its documents
   // stay below the tabs whatever their source.
   const empty = vendors.length === 0 && !documents.some((document) => document.kind === "OE");

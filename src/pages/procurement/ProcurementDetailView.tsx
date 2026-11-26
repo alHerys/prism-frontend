@@ -1,6 +1,5 @@
 import { SlidersHorizontal } from "@phosphor-icons/react/dist/csr/SlidersHorizontal";
 import { ResultPanel } from "../../modules/evaluations/presentation/ResultPanel";
-import { useEffect, useRef } from "react";
 import type { ComponentProps } from "react";
 import { Link } from "react-router";
 import "../../shared/styles/focus.css";
@@ -32,7 +31,6 @@ function HEAResult(props: ComponentProps<typeof ResultPanel>) {
 export function ProcurementDetailView({
   setParams,
   evaluation,
-  arrivedAtEvaluation,
   p,
   vendorOpen,
   setVendorOpen,
@@ -43,14 +41,6 @@ export function ProcurementDetailView({
   addVendor,
   dateTime,
 }: ProcurementDetailModel) {
-  const evaluationSection = useRef<HTMLElement>(null);
-  const arrived = useRef(arrivedAtEvaluation);
-  useEffect(() => {
-    if (!arrived.current) return;
-    // Runs after the shell has reset the scroll position for the new route.
-    const frame = requestAnimationFrame(() => evaluationSection.current?.scrollIntoView());
-    return () => cancelAnimationFrame(frame);
-  }, []);
   if (!p)
     return (
       <div className="work-screen">
@@ -76,7 +66,6 @@ export function ProcurementDetailView({
             onAddVendor={() => setVendorOpen(true)}
           />
           <section
-            ref={evaluationSection}
             className="procurement-evaluation"
             id="evaluasi"
             aria-labelledby="evaluasi-heading"

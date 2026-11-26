@@ -110,19 +110,35 @@ it("keeps the Harga Timpang vendor out of the vendor document dialog", async () 
   expect(screen.queryByRole("dialog", { name: "Pilih Dokumen" })).not.toBeInTheDocument();
 });
 
-it("scrolls to the evaluation when a link asks for it, and not otherwise", async () => {
+it("opens at the top, even when the address points at the evaluation", async () => {
   const scroll = vi.fn();
   HTMLElement.prototype.scrollIntoView = scroll;
-  setup("/pengadaan/proc-pipa-penyalur?tab=ringkasan");
+  setup("/pengadaan/proc-pipa-penyalur?tab=harga");
+  expect(await screen.findByRole("button", { name: "Harga Timpang" })).toBeInTheDocument();
   await new Promise((resolve) => setTimeout(resolve, 40));
   expect(scroll).not.toHaveBeenCalled();
+});
+
+it("opens on the Drive tab, whether the Pengadaan is empty or already has documents", async () => {
+  setup("/pengadaan/proc-tank");
+  expect(await screen.findByRole("tab", { name: "Link Google Drive" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
   cleanup();
-  setup("/pengadaan/proc-pipa-penyalur?tab=harga");
-  await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1));
+  setup("/pengadaan/proc-pipa-penyalur");
+  expect(await screen.findByRole("tab", { name: "Link Google Drive" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  expect(screen.getByRole("textbox", { name: "Link Google Drive" })).toHaveAttribute(
+    "placeholder",
+    "Tempel link folder Google Drive yang berisi OE, Rincian Penawaran, dan Form A5",
+  );
 });
 
 it("shows no empty OE and Vendor cards on the Drive tab until the Pengadaan has a document", async () => {
-  const { router } = setup("/pengadaan/proc-tank?sumber=drive");
+  const { router } = setup("/pengadaan/proc-tank");
   expect(await screen.findByRole("tab", { name: "Link Google Drive" })).toHaveAttribute(
     "aria-selected",
     "true",
@@ -136,7 +152,7 @@ it("shows no empty OE and Vendor cards on the Drive tab until the Pengadaan has 
 });
 
 it("keeps the documents below the Drive tab once the Pengadaan has them", async () => {
-  setup("/pengadaan/proc-pipa-penyalur?sumber=drive");
+  setup("/pengadaan/proc-pipa-penyalur");
   expect(await screen.findByRole("heading", { name: "Owner Estimate (OE)" })).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Identitas & vendor" })).toBeInTheDocument();
 });

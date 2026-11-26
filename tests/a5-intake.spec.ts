@@ -54,6 +54,8 @@ async function newProcurement(page: Page) {
   await page.getByLabel("Nama pengadaan", { exact: true }).fill("Impor vendor uji");
   await fillProcurementKind(page);
   await page.getByRole("button", { name: "Buat pengadaan", exact: true }).click();
+  // A new Pengadaan opens on Drive; Form A5 uploads are under "Unggah manual".
+  await page.getByRole("tab", { name: "Unggah manual", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Tambahkan vendor melalui Form A5" }),
   ).toBeVisible();
@@ -173,7 +175,12 @@ test("five PDFs stay candidates until confirmation, preserve drafts/tabs and ret
   await expect(page.getByRole("tab").filter({ hasText: "Terkonfirmasi" })).toHaveCount(5);
   expect(calls).toHaveLength(5);
   await page.getByRole("button", { name: "Selesai", exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(procurement + "\\?tab=ringkasan"));
+  await expect(page).toHaveURL(new RegExp(procurement + "\\?tab=ringkasan&sumber=manual"));
+  // Back from a manual upload, the page stays on "Unggah manual".
+  await expect(page.getByRole("tab", { name: "Unggah manual", exact: true })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
   await expect(page.locator(".procurement-vendor-card")).toHaveCount(5);
   await page.getByRole("link", { name: "PT Vendor 1 · Buka dokumen", exact: true }).click();
   await page.getByRole("link", { name: "Buka Form A5", exact: true }).click();

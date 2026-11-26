@@ -273,13 +273,7 @@ test("history keeps activity statistics without the removed evaluation browser",
   await expect(page.getByRole("button", { name: "Ekspor Excel" })).toHaveCount(0);
 });
 
-test("old links land on the right part of the single page", async ({ page }) => {
-  // A short page stops at its end; a long one brings the section to the top.
-  const arrived = () =>
-    page.locator("#evaluasi").evaluate((section) => {
-      const atEnd = scrollY + innerHeight >= document.documentElement.scrollHeight - 2;
-      return scrollY > 0 && (section.getBoundingClientRect().top < 40 || atEnd);
-    });
+test("old links open the single page at the top with the right module", async ({ page }) => {
   for (const [link, module] of [
     ["hea", "HEA"],
     [`harga&vendor=${tanjung.id}`, "Harga Timpang"],
@@ -289,12 +283,17 @@ test("old links land on the right part of the single page", async ({ page }) => 
       "aria-pressed",
       "true",
     );
-    await expect.poll(arrived).toBe(true);
+    await page.waitForTimeout(100);
+    expect(await page.evaluate(() => scrollY)).toBe(0);
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
       .toBe(true);
   }
   await page.goto(`/pengadaan/${PIPELINE.id}?tab=ringkasan`);
+  await expect(page.getByRole("tab", { name: "Link Google Drive" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
   await expect(page.getByRole("heading", { name: "Owner Estimate (OE)" })).toBeVisible();
   await page.waitForTimeout(100);
   expect(await page.evaluate(() => scrollY)).toBe(0);

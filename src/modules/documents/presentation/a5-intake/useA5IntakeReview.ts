@@ -68,11 +68,11 @@ export function useA5IntakeReview() {
     setLeaving(true);
     commands.discard(batchId);
     if (blocker.state === "blocked") blocker.proceed();
-    else setTimeout(() => navigate(`/pengadaan/${id}?tab=ringkasan`), 0);
+    else setTimeout(() => navigate(`/pengadaan/${id}?tab=ringkasan&sumber=manual`), 0);
   }
   function back() {
     // The guard asks about the unconfirmed files before leaving.
-    if (unresolved) void navigate(`/pengadaan/${id}?tab=ringkasan`);
+    if (unresolved) void navigate(`/pengadaan/${id}?tab=ringkasan&sumber=manual`);
     else exit();
   }
   function requestConfirm() {

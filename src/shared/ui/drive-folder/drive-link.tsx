@@ -1,5 +1,4 @@
 import { CircleNotch } from "@phosphor-icons/react/dist/csr/CircleNotch";
-import { LinkSimple } from "@phosphor-icons/react/dist/csr/LinkSimple";
 import { Warning } from "@phosphor-icons/react/dist/csr/Warning";
 import { WarningCircle } from "@phosphor-icons/react/dist/csr/WarningCircle";
 import type { ReactNode, Ref } from "react";
@@ -7,6 +6,7 @@ import { Button } from "../button";
 import type { FolderCheckProgress } from "../../kernel/drive-folder";
 import type { FolderCheckMessage } from "./messages";
 import "./drive-folder.css";
+import { GoogleDriveMark } from "../google-drive-mark";
 
 /** A message about the link or the check, with an action such as "Coba lagi" after it. */
 export function DriveNotice({
@@ -33,6 +33,7 @@ export function DriveNotice({
 /** Where a folder is read: the link field and "Periksa folder", which turns into Batal. */
 export function DriveLinkForm({
   link,
+  placeholder = "Tempel link folder Google Drive",
   checking,
   invalid,
   describedBy,
@@ -42,6 +43,7 @@ export function DriveLinkForm({
   onCancel,
 }: {
   link: string;
+  placeholder?: string;
   checking: boolean;
   invalid?: boolean;
   /** The message under the field. */
@@ -61,11 +63,11 @@ export function DriveLinkForm({
       }}
     >
       <div className="folder-link-input">
-        <LinkSimple size={18} aria-hidden="true" />
+        <GoogleDriveMark size={18} />
         <input
           ref={inputRef}
           aria-label="Link Google Drive"
-          placeholder="Tempel link folder Google Drive"
+          placeholder={placeholder}
           inputMode="url"
           autoComplete="off"
           spellCheck={false}

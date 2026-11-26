@@ -49,7 +49,6 @@ export function useProcurementDetail(): ProcurementDetailModel {
     id,
     setParams,
     evaluation: tab === "harga" ? "harga" : "hea",
-    arrivedAtEvaluation: tab === "hea" || tab === "harga",
     p,
     vendorOpen,
     setVendorOpen,

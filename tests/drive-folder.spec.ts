@@ -37,9 +37,14 @@ async function newProcurement(page: Page) {
   await page.getByLabel("Nama pengadaan", { exact: true }).fill("Impor Drive uji");
   await fillProcurementKind(page);
   await page.getByRole("button", { name: "Buat pengadaan", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "Tambahkan vendor melalui Form A5" }),
-  ).toBeVisible();
+  // A new Pengadaan opens on Drive, with only the link card.
+  await expect(page.getByRole("tab", { name: "Link Google Drive", exact: true })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(page.getByRole("heading", { name: "Tambahkan vendor melalui Form A5" })).toHaveCount(
+    0,
+  );
   const toastClose = page.getByRole("button", { name: "Tutup pemberitahuan", exact: true });
   if (await toastClose.count()) await toastClose.click();
   return new URL(page.url()).pathname;
