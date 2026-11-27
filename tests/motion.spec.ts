@@ -76,7 +76,7 @@ test("drawer motion, intermediate state and reduced motion preserve navigation",
 test("Bank estimation is immediately available with reduced motion", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/bank");
-  await expect(page.getByRole("heading", { name: "Buat estimasi", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Dokumen historis", exact: true })).toBeVisible();
   await expect(page.locator(".bank-overview-region")).toHaveCount(0);
   await expect(page.getByRole("tab")).toHaveCount(0);
 });

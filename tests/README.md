@@ -79,6 +79,14 @@ to an unreachable Harga Target and Preferensi at the TKDN Barang threshold, and 
 Timpang per Bab with the exact 110% and Rp0 items. Tests read document routes from the
 app's links (`tests/helpers/synthetic.ts`) instead of fixed document IDs.
 
+`bank-data-oe.spec.ts` (also run by `npm run test:desktop`) walks Bank Data OE in the mock
+runtime: an OE typed in OE Workspace for a Pengadaan without an OE, priced from Bantuan
+Estimasi and one typed harga, finished into the confirmed OE Pengadaan, seen in Detail
+Pengadaan and found as an acuan by the Kalkulator OE; OE Historis from an upload and from
+the sample Drive folder `contoh-oe-historis`, completed and published; the Kalkulator OE with
+and without acuan; and the OE card of Detail Pengadaan while a Draft exists. The team's data
+lives in the tab, so the suite moves between pages with links or `openInApp`, never a reload.
+
 For final verification prefer the built Vite preview, so development hot reload
 cannot reset the prepared in-memory state during a flow. After starting Storybook
 at port 6006, `npm run test:storybook:browser` runs a separate smoke suite over all

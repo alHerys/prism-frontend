@@ -23,6 +23,9 @@ async function routes(context: BrowserContext) {
     `/pengadaan/${JETTY.id}/vendor/missing`,
     `/pengadaan/${JETTY.id}/review/missing`,
     "/bank",
+    "/bank/kalkulator",
+    "/bank/workspace",
+    "/bank/workspace/proc-tank",
     "/riwayat",
     "/missing-page",
   ];
@@ -34,8 +37,8 @@ test("every route and tab remains readable without document overflow", async ({
   page,
   context,
 }, info) => {
-  // Eighteen full-page captures, three of them reading review routes, outgrow the default timeout.
-  test.setTimeout(240_000);
+  // Twenty-one full-page captures, three of them reading review routes, outgrow the default timeout.
+  test.setTimeout(300_000);
   const errors: string[] = [];
   const list = await routes(context);
   page.on("pageerror", (error) => errors.push(error.message));

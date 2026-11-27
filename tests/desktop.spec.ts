@@ -69,6 +69,14 @@ async function capture(page: Page, name: string) {
   }
 }
 const { lumut } = JETTY.vendors;
+/** Fills the Kalkulator OE and presses Hitung estimasi. */
+async function estimate(page: Page, uraian: string, unit: string, quantity: string) {
+  await page.getByLabel("Uraian pekerjaan").fill(uraian);
+  await page.getByRole("combobox", { name: "Satuan", exact: true }).click();
+  await page.getByRole("option", { name: unit, exact: true }).click();
+  await page.getByLabel("Kuantitas", { exact: true }).fill(quantity);
+  await click(page, "Hitung estimasi");
+}
 async function openProcurement(page: Page, name: string) {
   await page.getByRole("link", { name: "Semua pengadaan", exact: true }).click();
   // A row selects its Pengadaan for the preview; the preview opens it.
@@ -243,13 +251,13 @@ test("confirmed HEA, read-only price results and Bank Data preserve XLSX traceab
   ).toBeVisible();
   await page.getByRole("link", { name: "Semua pengadaan", exact: true }).click();
   await page.getByRole("link", { name: "Bank Data OE", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Dokumen historis", exact: true })).toBeVisible();
   await capture(page, "bank-documents");
   await expect(page.getByRole("tab")).toHaveCount(0);
   await expect(page.getByRole("checkbox")).toHaveCount(0);
-  await page.getByLabel("Uraian pekerjaan").fill("Pengecatan tangki");
-  await page.getByLabel("Kuantitas", { exact: true }).fill("10");
-  await click(page, "Buat estimasi");
-  await expect(page.getByRole("heading", { name: /Hasil estimasi/ })).toBeVisible();
+  await page.getByRole("link", { name: /Kalkulator OE/ }).click();
+  await estimate(page, "Pengecatan tangki", "m²", "10");
+  await expect(page.getByRole("heading", { name: "Hasil estimasi", exact: true })).toBeVisible();
   await capture(page, "bank-estimate");
   await page.getByRole("link", { name: "Riwayat & Statistik", exact: true }).click();
   // Statistics and activity share one page without tabs.
@@ -327,7 +335,7 @@ test("motion preference removes nonessential movement and active motion preserve
     .getByRole("link", { name: "Bank Data OE" })
     .click();
   await expect(page.getByRole("heading", { name: "Bank Data OE", exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Buat estimasi", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Dokumen historis", exact: true })).toBeVisible();
   await expect(page.getByRole("tab")).toHaveCount(0);
 });
 
@@ -335,13 +343,17 @@ test("historical XLSX upload requires metadata and confirmation before publicati
   page,
 }) => {
   await page.goto("/bank");
-  await click(page, "Tambah dokumen historis");
+  await click(page, "Tambah OE Historis");
   await page
+    .getByRole("dialog", { name: "Tambah OE Historis" })
     .getByLabel("Pilih OE historis")
     .setInputFiles(path.resolve("public/files/OE-Perbaikan-Dermaga.xlsx"));
   await expect(page.getByRole("heading", { name: "Review dokumen historis" })).toBeVisible();
   await expect(
-    page.getByRole("cell", { name: "Pembongkaran fender karet yang rusak", exact: true }),
+    page.getByRole("cell", {
+      name: "Penyusunan rencana mutu, rencana K3, dan metode kerja",
+      exact: true,
+    }),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Publikasikan", exact: true })).toBeDisabled();
   await expect(page.locator(".btn.primary:visible")).toHaveText(["Publikasikan"]);
@@ -351,9 +363,18 @@ test("historical XLSX upload requires metadata and confirmation before publicati
   await click(page, "Konfirmasi");
   await click(page, "Publikasikan");
   await expect(page.getByText("Dokumen telah ditambahkan ke Bank Data OE.")).toBeVisible();
-  await page.getByLabel("Uraian pekerjaan").fill("Pengecatan tangki");
-  await page.getByLabel("Kuantitas", { exact: true }).fill("10");
-  await expect(page.getByRole("button", { name: "Buat estimasi", exact: true })).toBeEnabled();
+  // Its rows are Referensi Historis now: the Kalkulator OE finds the one it holds.
+  await page.getByRole("link", { name: /Kalkulator OE/ }).click();
+  await estimate(page, "pembongkaran fender karet", "bh", "12");
+  const references = page.getByRole("table", { name: "Acuan harga" });
+  await expect(references.getByRole("row")).toHaveCount(2);
+  await expect(references).toContainText("OE-Perbaikan-Dermaga.xlsx");
+  await expect(references).toContainText("2023");
+  await expect(
+    page
+      .getByRole("region", { name: "Hasil estimasi" })
+      .locator("strong", { hasText: "Rp32.769.600" }),
+  ).toBeVisible();
 });
 
 test("procurement search and sorting reflect created records", async ({ page }) => {
@@ -423,10 +444,12 @@ test("direct routes and navigation load the same styles and preserve tab drafts"
     .getByRole("navigation", { name: "Navigasi utama" })
     .getByRole("link", { name: "Bank Data OE" })
     .click();
-  await compareStyles("/bank", "Buat estimasi", [
+  await compareStyles("/bank", "Dokumen historis", [".topbar", ".bank-page .panel", ".bank-tools"]);
+  await page.getByRole("link", { name: /Kalkulator OE/ }).click();
+  await compareStyles("/bank/kalkulator", "Kalkulator OE", [
     ".topbar",
-    ".bank-page .panel",
-    ".bank-estimate-form",
+    ".bank-calculator",
+    ".bank-calculator-form",
   ]);
   await page.getByLabel("Kuantitas", { exact: true }).fill("100");
   await expect(page.getByLabel("Kuantitas", { exact: true })).toHaveValue("100");

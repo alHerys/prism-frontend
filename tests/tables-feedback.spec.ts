@@ -77,8 +77,9 @@ test("all production table surfaces expose working sorting and bounded filter me
   await expect(chip).toHaveCount(0);
   await expect(activity.locator("tbody tr")).toHaveCount(rows);
   await page.goto("/bank");
-  await page.getByRole("button", { name: "Tambah dokumen historis", exact: true }).click();
+  await page.getByRole("button", { name: "Tambah OE Historis", exact: true }).click();
   await page
+    .getByRole("dialog", { name: "Tambah OE Historis", exact: true })
     .getByLabel("Pilih OE historis")
     .setInputFiles(path.resolve("public/files/OE-Perbaikan-Dermaga.xlsx"));
   await expect(
@@ -88,15 +89,16 @@ test("all production table surfaces expose working sorting and bounded filter me
   expect(errors).toEqual([]);
 });
 test("references are automatic without a manual selection table", async ({ page }) => {
-  await page.goto("/bank");
+  await page.goto("/bank/kalkulator");
   await expect(page.getByRole("checkbox")).toHaveCount(0);
   await expect(page.getByRole("tab")).toHaveCount(0);
-  // The estimate picks its references itself and lists the ones it used.
+  // The Kalkulator OE picks its acuan itself and lists the ones it used.
   await page.getByLabel("Uraian pekerjaan", { exact: true }).fill("Pengecatan tangki");
+  await page.getByRole("combobox", { name: "Satuan", exact: true }).click();
+  await page.getByRole("option", { name: "m²", exact: true }).click();
   await page.getByLabel("Kuantitas", { exact: true }).fill("10");
-  await page.getByRole("button", { name: "Buat estimasi", exact: true }).click();
-  const used = page.getByRole("list", { name: "Referensi yang dipakai", exact: true });
-  await expect(used.getByRole("listitem").first()).toBeVisible();
-  const count = await used.getByRole("listitem").count();
-  await expect(page.locator(".bank-result-top")).toContainText(`${count} referensi`);
+  await page.getByRole("button", { name: "Hitung estimasi", exact: true }).click();
+  const used = page.getByRole("table", { name: "Acuan harga", exact: true });
+  await expect(used.getByRole("row")).toHaveCount(4);
+  await expect(used.getByRole("checkbox")).toHaveCount(0);
 });

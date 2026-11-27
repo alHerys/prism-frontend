@@ -162,9 +162,12 @@ test("workflow lengkap: unggah PDF/Excel, koreksi, HEA, Harga Timpang, snapshot 
 
 test("Bank Data: Excel historis, publikasi dan estimasi otomatis", async ({ page }) => {
   await page.goto("/bank");
-  await button(page, "Tambah dokumen historis").click();
+  await button(page, "Tambah OE Historis").click();
   // OE-Historis 2024–2026 are already in Bank Data OE; an older OE in the same format is new.
-  await page.getByLabel("Pilih OE historis").setInputFiles(file("OE-Perbaikan-Dermaga.xlsx"));
+  await page
+    .getByRole("dialog", { name: "Tambah OE Historis" })
+    .getByLabel("Pilih OE historis")
+    .setInputFiles(file("OE-Perbaikan-Dermaga.xlsx"));
   await expect(page.getByRole("heading", { name: "Review dokumen historis" })).toBeVisible();
   await pickFungsi(page);
   await page.getByLabel("Periode").fill("2023");
@@ -174,10 +177,13 @@ test("Bank Data: Excel historis, publikasi dan estimasi otomatis", async ({ page
   await expect(page.getByText("Dokumen telah ditambahkan ke Bank Data OE.")).toBeVisible();
   await expect(page.getByRole("tab")).toHaveCount(0);
   await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await page.getByRole("link", { name: /Kalkulator OE/ }).click();
   await page.getByLabel("Uraian pekerjaan").fill("Pengecatan tangki");
+  await page.getByRole("combobox", { name: "Satuan", exact: true }).click();
+  await page.getByRole("option", { name: "m²", exact: true }).click();
   await page.getByLabel("Kuantitas", { exact: true }).fill("10");
-  await button(page, "Buat estimasi").click();
-  await expect(page.getByRole("heading", { name: /Hasil estimasi/ })).toBeVisible();
+  await button(page, "Hitung estimasi").click();
+  await expect(page.getByRole("heading", { name: "Hasil estimasi" })).toBeVisible();
   await expect(page.locator(".bank-result-total")).toBeVisible();
 });
 
@@ -195,7 +201,9 @@ test("annotation cleanup: procurement list and one-page history", async ({ page 
       .toBe(true);
     await page.screenshot({ path: info.outputPath(`procurement-${width}.png`), fullPage: true });
     await page.goto("/bank");
-    await expect(page.getByRole("heading", { name: "Buat estimasi", exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Dokumen historis", exact: true }),
+    ).toBeVisible();
     await expect(page.getByRole("tab")).toHaveCount(0);
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))

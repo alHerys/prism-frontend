@@ -139,7 +139,8 @@ const primaryAction: Record<(typeof firstLevelPages)[number][0], string[]> = {
   // "Tambah pengadaan" is secondary; the preview's link is the page's one primary action.
   "/pengadaan": ["Buka Pengadaan"],
   "/what-if": [],
-  "/bank": ["Buat estimasi"],
+  // "Tambah OE Historis" is secondary; the two tools are links.
+  "/bank": [],
   "/riwayat": [],
   "/pengaturan": ["Simpan perubahan"],
   "/bantuan": [],

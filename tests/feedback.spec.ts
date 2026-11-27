@@ -154,7 +154,7 @@ test("list sorting, search and arrow selection work with existing procurement da
 
 test("Bank and history filters remain functional in their new order", async ({ page }, info) => {
   await page.goto("/bank");
-  await expect(page.getByRole("heading", { name: "Buat estimasi", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Dokumen historis", exact: true })).toBeVisible();
   await expect(page.getByRole("tab")).toHaveCount(0);
   await page.goto("/riwayat");
   const historyFilters = page.getByRole("region", { name: "Filter riwayat" });
