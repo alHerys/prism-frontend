@@ -16,6 +16,7 @@ import { OE_PREPARATION } from "../local/documents/owner-estimate";
 import type { LocalDocumentRecord, LocalState } from "../local/state/state";
 import type { LocalStore } from "../local/state/store";
 import { ServerError, type HttpClient } from "./client";
+import { createServerHistoricalDrive } from "./bank-drive";
 import type { ServerModule } from "./server-module";
 import { SHARED_UPLOAD_MESSAGES, base64 } from "./spreadsheets";
 
@@ -501,8 +502,30 @@ export function createServerHistoricalPrices(
   };
 }
 
+/** A Draft OE Historis taken from a Drive folder, read from the server when a reload missed it. */
+async function historicalDraft(
+  client: HttpClient,
+  store: LocalStore,
+  cache: HistoricalCache,
+  id: string,
+) {
+  if (!store.state.documents.some((d) => d.id === id)) {
+    const detail = await client.request(documentPath(id), { read: readHistoricalDetail });
+    cache.remember(detail);
+    store.transaction(() => {
+      if (!store.state.documents.some((d) => d.id === id))
+        store.state.documents.unshift(toHistoricalRecord(detail));
+      store.emit();
+    });
+  }
+  return toDocument(copy(store.state.documents.find((d) => d.id === id)!));
+}
+
 /** OE Historis, Referensi Historis and Bantuan Estimasi live on the server; OE Workspace stays. */
-export function bankServerModule(baseUrl = "/api"): ServerModule {
+export function bankServerModule(
+  baseUrl = "/api",
+  drive: Pick<Parameters<typeof createServerHistoricalDrive>[0], "pollInterval" | "fetchFile"> = {},
+): ServerModule {
   const cache = createHistoricalCache();
   return {
     async load(client) {
@@ -538,8 +561,13 @@ export function bankServerModule(baseUrl = "/api"): ServerModule {
           cache,
           services.historicalPricesGateway,
         ),
-        // The server reads no Drive folder of OE Historis yet; the dialog offers upload only.
-        historicalDrive: undefined,
+        // Drive folder of OE Historis: see bank-drive.ts.
+        historicalDrive: createServerHistoricalDrive({
+          client,
+          reload,
+          draft: (id) => historicalDraft(client, store, cache, id),
+          ...drive,
+        }),
       };
     },
   };
