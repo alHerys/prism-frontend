@@ -67,7 +67,12 @@ function fakeBackend() {
   const documents: WireSpreadsheet[] = [];
   const tables = new Map<string, { candidate: SpreadsheetSheet; edits: Edit[] }>();
   const sent: { method: string; path: string; body: Record<string, unknown> }[] = [];
-  const state = { refuseConfirmation: undefined as Response | undefined, failList: false };
+  const state = {
+    refuseConfirmation: undefined as Response | undefined,
+    failList: false,
+    /** Pengadaan whose OE Workspace has a Draft. */
+    workspaceDrafts: new Set<string>(),
+  };
   let sequence = 0;
   const at = () => `2020-01-01T00:00:${String(++sequence).padStart(2, "0")}+00:00`;
   const reviewed = (id: string) => {
@@ -128,6 +133,8 @@ function fakeBackend() {
       );
       const replaces = body.replaces as
         { document_id: string; expected_revision: number } | undefined;
+      if (role === "OE" && state.workspaceDrafts.has(uploadPath[1]))
+        return refuse(409, "OE_WORKSPACE_DRAFT");
       if (role === "OE" && current && !replaces) return refuse(409, "OWNER_ESTIMATE_EXISTS");
       if (
         replaces &&
@@ -484,6 +491,17 @@ describe("OE kept on the server", () => {
       message: "Data telah berubah. Buka kembali versi terbaru.",
     });
     expect(documentsOf(app).find((d) => d.id === document.id)!.revision).toBe(2);
+  });
+
+  it("is refused while another Akun builds the OE in OE Workspace", async () => {
+    const backend = fakeBackend();
+    const app = connect(backend);
+    const { procurement } = await procurementWithVendor(app);
+    backend.state.workspaceDrafts.add(procurement.id);
+    await expect(publishOE(app, procurement.id)).rejects.toMatchObject({
+      code: "OE_WORKSPACE_DRAFT",
+      message: "OE sedang disusun di OE Workspace.",
+    });
   });
 
   it("keeps the page's own checks before any request", async () => {

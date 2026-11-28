@@ -251,6 +251,7 @@ const UPLOAD_MESSAGES: Record<Kind, Record<string, string>> = {
     OWNER_ESTIMATE_EXISTS:
       "Pengadaan ini sudah memiliki OE. Gunakan Ganti OE untuk memperbaruinya.",
     STALE_REVISION: "OE telah berubah. Buka kembali dokumen terbaru sebelum menggantinya.",
+    OE_WORKSPACE_DRAFT: "OE sedang disusun di OE Workspace.",
   },
   OFFER: {
     DOCUMENT_TOO_LARGE: OFFER_PREPARATION.invalidFile,
@@ -325,7 +326,7 @@ export function createServerSpreadsheets(
     OFFER: createPendingSpreadsheetSources(OFFER_PREPARATION),
   };
 
-  /** Runs a command; a refusal because the document changed reloads too. */
+  /** Runs a command; a refusal because the document or its Pengadaan changed reloads too. */
   async function settle<T>(command: () => Promise<T>, words: (error: unknown) => unknown) {
     try {
       const result = await command();
@@ -334,7 +335,10 @@ export function createServerSpreadsheets(
     } catch (error) {
       if (
         error instanceof ServerError &&
-        ["STALE_REVISION", "DOCUMENT_REMOVED", "DOCUMENT_REPLACED"].includes(error.code)
+        // A Draft started elsewhere closes the OE upload; the reload shows it.
+        ["STALE_REVISION", "DOCUMENT_REMOVED", "DOCUMENT_REPLACED", "OE_WORKSPACE_DRAFT"].includes(
+          error.code,
+        )
       )
         await reload().catch(() => undefined);
       throw words(error);

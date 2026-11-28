@@ -148,6 +148,32 @@ describe("OE Workspace", () => {
     expect(screen.queryByRole("button", { name: "Selesaikan OE" })).toBeNull();
   });
 
+  it("shows a Draft saved elsewhere while nothing is unsaved here, and keeps unsaved changes", async () => {
+    const runtime = createLocalRuntime(true, true);
+    const app = createApplication(runtime);
+    const group = (id: string, description: string) => ({
+      id,
+      kind: "group" as const,
+      description,
+      children: [],
+    });
+    await app.historicalPrices.commands.saveWorkspaceDraft(TANK, [group("g1", "PERSIAPAN")]);
+    renderBank(`/bank/workspace/${TANK}`, runtime);
+    expect(rows()).toEqual(["I PERSIAPAN"]);
+    // Saved by another Akun, as the reload after a server command brings it in.
+    await app.historicalPrices.commands.saveWorkspaceDraft(TANK, [
+      group("g1", "PERSIAPAN"),
+      group("g2", "PEKERJAAN SIPIL"),
+    ]);
+    await waitFor(() => expect(rows()).toEqual(["I PERSIAPAN", "II PEKERJAAN SIPIL"]));
+    await userEvent.click(screen.getByRole("button", { name: "Tambah kelompok" }));
+    await addRow("PEKERJAAN AKHIR");
+    await app.historicalPrices.commands.saveWorkspaceDraft(TANK, [group("g1", "PERSIAPAN")]);
+    await waitFor(() =>
+      expect(rows()).toEqual(["I PERSIAPAN", "II PEKERJAAN SIPIL", "III PEKERJAAN AKHIR"]),
+    );
+  });
+
   it("stays Belum ada when left without work, and becomes Draft with the first Kelompok", async () => {
     const { router, drafts, path } = renderBank(`/bank/workspace/${TANK}`);
     expect(screen.getByRole("link", { name: "Kembali ke Bank Data OE" })).toHaveAttribute(

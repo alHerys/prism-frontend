@@ -72,8 +72,10 @@ export function createHistoricalPricesUseCases({
     },
     finishOe: async ({ procurement, tree, prices }) => {
       const oe = finishedOe(tree, prices);
-      // Keeps the tree as finished; an OE already uploaded or Selesai is refused here.
-      await gateway.saveWorkspaceDraft(procurement.id, oe.tree);
+      const complete = gateway.completeWorkspaceDraft?.bind(gateway);
+      // Keeps the tree as finished; an OE already uploaded or Selesai is refused here. Where the
+      // server finishes in one step, it keeps the tree itself, or nothing when it refuses.
+      if (!complete) await gateway.saveWorkspaceDraft(procurement.id, oe.tree);
       const bytes = await workbook.write(
         oeWorkbook(procurement, "done", oe.tree, (node) => oe.prices[node.id]),
       );
@@ -93,6 +95,16 @@ export function createHistoricalPricesUseCases({
             ? `Berkas OE perlu diperiksa: ${sheet.table.warnings[0]}`
             : "Tabel OE tidak terbaca.",
         );
+      }
+      if (complete) {
+        documents.releaseOwnerEstimate(read.id);
+        return complete({
+          procurementId: procurement.id,
+          oe,
+          fileName: file.name,
+          bytes,
+          sheet: sheet.table,
+        });
       }
       const uploaded = await documents.publishWorkspaceOwnerEstimate({
         pendingId: read.id,

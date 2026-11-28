@@ -7,6 +7,12 @@ import type { OeNode, OeStatus, OeWorkbook } from "../domain/oe-workspace";
 import type { FolderCheckProgress } from "../../../shared/kernel/drive-folder";
 import type { HistoricalFolderCheck } from "../domain/historical-folder";
 import type { AidRequest, FinishedOe, UnitPriceAid } from "../domain/oe-workspace-prices";
+import type { DocumentsUseCases } from "../../documents/application/commands";
+
+/** An OE table as the OE reader reads a file. */
+type OeSheet = Awaited<
+  ReturnType<DocumentsUseCases["prepareOwnerEstimate"]>
+>["sheets"][number]["table"];
 
 export interface HistoricalPricesGateway {
   /**
@@ -42,7 +48,7 @@ export interface HistoricalPricesGateway {
   unitPriceAids(requests: readonly AidRequest[]): Promise<UnitPriceAid[]>;
   createBankSnapshot(referenceIds: string[]): Promise<Snapshot>;
   /**
-   * Keeps the OE Workspace tree of a Pengadaan in the browser. Without a Draft an empty tree keeps
+   * Keeps the OE Workspace tree of a Pengadaan. Without a Draft an empty tree keeps
    * nothing and the status stays Belum ada; the first work starts the Draft. A Pengadaan whose OE
    * is uploaded, or whose OE is Selesai, is refused.
    */
@@ -58,6 +64,19 @@ export interface HistoricalPricesGateway {
     oe: FinishedOe,
     documentId: string,
   ): Promise<OeStatus>;
+  /**
+   * Where the server finishes an OE in one step: it keeps the tree, puts the written OE file in as
+   * the confirmed OE Pengadaan and makes the Draft Selesai, or changes nothing. Absent where the OE
+   * upload and `finishWorkspaceDraft` do it one after another.
+   */
+  completeWorkspaceDraft?(input: {
+    procurementId: string;
+    oe: FinishedOe;
+    fileName: string;
+    bytes: Uint8Array<ArrayBuffer>;
+    /** The written file as the OE reader read it. */
+    sheet: OeSheet;
+  }): Promise<OeStatus>;
 }
 
 /**

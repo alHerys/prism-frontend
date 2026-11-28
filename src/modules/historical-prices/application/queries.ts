@@ -13,7 +13,7 @@ export interface HistoricalPricesData {
   readonly estimates: readonly Estimate[];
   readonly procurements: readonly Procurement[];
   readonly documents: readonly DocumentRecord[];
-  /** OE Workspace Drafts, kept in the browser in both runtimes. */
+  /** OE Workspace Drafts: in the browser in the mock runtime, from the server otherwise. */
   readonly workspaceDrafts: readonly OeWorkspaceDraft[];
 }
 export type HistoricalPricesQueries = ReadStore<HistoricalPricesData>;

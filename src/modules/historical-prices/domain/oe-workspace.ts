@@ -25,6 +25,8 @@ export interface OeWorkspaceDraft {
   status: "draft" | "done";
   tree: OeNode[];
   savedAt: string;
+  /** The server's revision of the Draft; absent where the Draft stays in the browser. */
+  revision?: number;
   /** Selesai: the OE Pengadaan it became. */
   documentId?: string;
   /** Selesai: the harga satuan of each Item, by id, as it was finished. */

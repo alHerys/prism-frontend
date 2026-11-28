@@ -11,7 +11,8 @@ import {
 import { DomainError, copy } from "../../../shared/kernel/validation";
 import type { LocalStore } from "../state/store";
 
-function openable(store: LocalStore, procurementId: string) {
+/** The OE status of a Pengadaan whose Workspace may still change; refused once uploaded or Selesai. */
+export function openableWorkspace(store: LocalStore, procurementId: string) {
   store.proc(procurementId);
   const status = oeStatusOf(procurementId, store.state.workspaceDrafts, store.state.documents);
   if (status === "uploaded")
@@ -26,7 +27,7 @@ export function saveWorkspaceDraft(
   procurementId: string,
   tree: readonly OeNode[],
 ): OeStatus {
-  const status = openable(store, procurementId);
+  const status = openableWorkspace(store, procurementId);
   const kept = checkedTree(tree);
   if (status === "none" && !kept.length) return "none";
   return store.transaction(() => {
@@ -45,7 +46,7 @@ export function saveWorkspaceDraft(
 }
 
 export function discardWorkspaceDraft(store: LocalStore, procurementId: string) {
-  openable(store, procurementId);
+  openableWorkspace(store, procurementId);
   store.transaction(() => {
     store.state.workspaceDrafts = store.state.workspaceDrafts.filter(
       (d) => d.procurementId !== procurementId,

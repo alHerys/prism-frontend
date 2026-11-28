@@ -73,6 +73,13 @@ export function useOeWorkspace(procurementId: string) {
   );
   const saved = draft?.tree ?? EMPTY;
   const [tree, setTree] = useState<readonly OeNode[]>(saved);
+  // A saved Draft that changes, as the server's after a reload, shows here while nothing is
+  // unsaved; changes not yet saved stay.
+  const [base, setBase] = useState(saved);
+  if (base !== saved) {
+    setBase(saved);
+    if (same(tree, base)) setTree(saved);
+  }
   const [adding, setAdding] = useState<NewEntry | null>(null);
   const [editing, setEditing] = useState<EditEntry | null>(null);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
