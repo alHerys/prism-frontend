@@ -142,6 +142,11 @@ test("empty preferences show guidance, and one click saves, confirms and calcula
     .getByRole("link", { name: "Buka Form A5", exact: true })
     .click();
   await expect(page.locator(".a5-review-header")).toBeVisible();
+  // Leaving does not confirm a Form A5; "Konfirmasi" in the review panel does.
+  const values = page.getByRole("button", { name: "Periksa nilai", exact: true });
+  if (await values.count()) await values.click();
+  await page.getByRole("button", { name: "Konfirmasi", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Simpan", exact: true })).toBeDisabled();
   await page.goBack();
   await page.getByRole("button", { name: "Tutup dokumen vendor", exact: true }).click();
   await expect(page.getByRole("region", { name: "Leaderboard HEA belum tersedia" })).toBeVisible();

@@ -97,6 +97,10 @@ test("native PDF and compact header retain correction, confirmation and vendor r
   await page.evaluate(() => document.fonts.ready);
   // Browser plugin contents cannot be captured reliably; the source response is checked above.
   await page.screenshot({ path: info.outputPath("a5-drawer-open.png"), fullPage: false });
+  // An unconfirmed Form A5 asks to keep it as a draft or discard it on leaving; a correction
+  // asks to be saved or discarded once the Form A5 is confirmed.
+  await page.getByRole("button", { name: "Konfirmasi", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Simpan", exact: true })).toBeDisabled();
   await page.getByLabel("TKDN jasa (%)", { exact: true }).fill("31.6");
   await expect(page.getByText("Dikoreksi", { exact: true })).toBeVisible();
   const originalFrame = await pdf.elementHandle();
@@ -195,17 +199,33 @@ test("A5 warnings stay visible on the review screen without a checkbox", async (
   await expect(page.getByRole("button", { name: "Konfirmasi data", exact: true })).toHaveCount(0);
 });
 
-test("only leaving the review screen makes a Form A5 count for evaluation", async ({ page }) => {
+test("a Form A5 counts for evaluation once confirmed, not when left as a draft", async ({
+  page,
+}) => {
   await page.goto(`/pengadaan/${JETTY.id}?tab=hea`);
   const lock = page.locator(".hea-result-empty");
   await expect(lock).toContainText("Buka Form A5 berikut");
   await expect(lock).toContainText(karang.a5);
-  await page.getByRole("link", { name: `${karang.name} · Buka dokumen`, exact: true }).click();
+  const openForm = async () => {
+    await page.getByRole("link", { name: `${karang.name} · Buka dokumen`, exact: true }).click();
+    await page
+      .getByRole("dialog", { name: "Pilih Dokumen", exact: true })
+      .getByRole("link", { name: "Buka Form A5", exact: true })
+      .click();
+    await expect(page.locator(".a5-review-header")).toBeVisible();
+  };
+  await openForm();
+  await page.goBack();
   await page
-    .getByRole("dialog", { name: "Pilih Dokumen", exact: true })
-    .getByRole("link", { name: "Buka Form A5", exact: true })
+    .getByRole("dialog", { name: "Simpan sebagai draf atau buang?", exact: true })
+    .getByRole("button", { name: "Simpan sebagai draf", exact: true })
     .click();
-  await expect(page.locator(".a5-review-header")).toBeVisible();
+  await page.getByRole("button", { name: "Tutup dokumen vendor", exact: true }).click();
+  await expect(lock).toContainText(karang.a5);
+  await openForm();
+  await openDrawer(page);
+  await page.getByRole("button", { name: "Konfirmasi", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Simpan", exact: true })).toBeDisabled();
   await page.goBack();
   await page.getByRole("button", { name: "Tutup dokumen vendor", exact: true }).click();
   await expect(lock).toBeVisible();

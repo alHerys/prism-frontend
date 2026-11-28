@@ -8,13 +8,11 @@ import { fillProcurementKind, pickFungsi } from "./helpers/fungsi";
 const file = (name: string) => path.resolve("public/files", name);
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const { karang, lumut } = JETTY.vendors;
-/** Saves any correction, then leaves the review screen, which confirms the document. */
+/** Confirms the Form A5, with any correction saved, then leaves the review screen. */
 async function leaveReview(page: Page) {
-  const save = button(page, "Simpan");
-  if (await save.isEnabled()) {
-    await save.click();
-    await expect(save).toBeDisabled();
-  }
+  // Unchanged figures are confirmed with "Konfirmasi", a correction with "Simpan".
+  await page.getByRole("button", { name: /^(Konfirmasi|Simpan)$/ }).click();
+  await expect(button(page, "Simpan")).toBeDisabled();
   await expect(page.getByRole("checkbox", { name: /Saya telah memeriksa/ })).toHaveCount(0);
   await button(page, "Kembali ke pengadaan").click();
   await expect(page.getByRole("dialog", { name: "Perubahan belum disimpan" })).toHaveCount(0);
@@ -86,6 +84,11 @@ test("workflow lengkap: unggah PDF/Excel, koreksi, HEA, Harga Timpang, snapshot 
   await page.getByLabel("Nama pengadaan", { exact: true }).fill("Perbaikan Dermaga Uji Regresi");
   await fillProcurementKind(page);
   await button(page, "Buat pengadaan").click();
+  // A new Pengadaan opens on Drive; uploads are under "Unggah manual".
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Perbaikan Dermaga Uji Regresi" }),
+  ).toBeVisible();
+  await page.getByRole("tab", { name: "Unggah manual", exact: true }).click();
   // One page: OE and vendors on top, the evaluation below and locked until a Form A5 counts.
   await expect(
     page.getByRole("heading", { name: "Unggah Owner Estimate (OE)", exact: true }),
@@ -142,11 +145,14 @@ test("workflow lengkap: unggah PDF/Excel, koreksi, HEA, Harga Timpang, snapshot 
   const rows = await exportRows(page, info, "hea");
   expect(rows).toContain("4121217587.9198015661097479848443603459697102702025");
   expect(rows).toContain("4177475925.8227694920040068804630002237783192423423");
+  // Leaving no longer confirms a table; "Konfirmasi" confirms it and goes back.
   await upload(page, JETTY.oe);
-  await button(page, "Kembali ke pengadaan").click();
+  await button(page, "Konfirmasi").click();
+  await expect(page).not.toHaveURL(/\/review\//);
   await page.getByRole("link", { name: `${karang.name} · Buka dokumen`, exact: true }).click();
   await upload(page, karang.offer, "Unggah Rincian Penawaran");
-  await button(page, "Kembali ke pengadaan").click();
+  await button(page, "Konfirmasi").click();
+  await expect(page).not.toHaveURL(/\/review\//);
   await closeVendorDocuments(page);
   await button(page, "Harga Timpang").click();
   await expect(

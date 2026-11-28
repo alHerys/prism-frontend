@@ -96,7 +96,8 @@ test("review editing and dirty-exit protection remain usable above the action ba
     .toBe(true);
   await expect(page.getByRole("button", { name: "Simpan", exact: true })).toBeEnabled();
   await page.getByRole("button", { name: "Kembali ke pengadaan", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Perubahan belum disimpan" });
+  // The Form A5 is not confirmed yet, so leaving asks to keep it as a draft or discard it.
+  const dialog = page.getByRole("dialog", { name: "Simpan sebagai draf atau buang?" });
   await expect(dialog).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);

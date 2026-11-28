@@ -186,7 +186,8 @@ test("OE replacement survives failure, requires review, preserves old evidence a
   await expect(page).toHaveURL(/\/review\/doc-/);
   await expect(page.locator(".oe-review-header")).toContainText("OE-Terbaru.xlsx");
   await expect(page.getByRole("tree", { name: "Daftar item" })).toBeVisible();
-  await page.getByRole("button", { name: "Kembali ke pengadaan", exact: true }).click();
+  // Leaving no longer confirms the replacement; "Konfirmasi" confirms it and goes back.
+  await page.getByRole("button", { name: "Konfirmasi", exact: true }).click();
   await expect(card).toContainText("OE-Terbaru.xlsx");
   await expect(card.locator(".badge")).toHaveCount(0);
   await expect(page.getByLabel("Pilih berkas dokumen", { exact: true })).toHaveCount(0);
@@ -205,7 +206,7 @@ test("OE replacement survives failure, requires review, preserves old evidence a
   ).toBeVisible();
   await expect(page.getByLabel("Pilih berkas dokumen", { exact: true })).toHaveAttribute(
     "accept",
-    ".xlsx",
+    ".xlsx,.xlsm,.xls",
   );
   expect(errors).toEqual([]);
 });
@@ -256,7 +257,7 @@ test("vendor document dialog supports available, mixed and empty slots and retur
   await expect(dialog.getByRole("link", { name: "Buka Form A5", exact: true })).toBeVisible();
   await expect(dialog.getByLabel("Unggah Rincian Penawaran", { exact: true })).toHaveAttribute(
     "accept",
-    ".xlsx",
+    ".xlsx,.xlsm,.xls",
   );
   await capture(page, info, "vendor-documents-mixed");
   await dialog.getByRole("button", { name: "Tutup dokumen vendor", exact: true }).click();
@@ -279,7 +280,7 @@ test("vendor document dialog supports available, mixed and empty slots and retur
   );
   await expect(dialog.getByLabel("Unggah Rincian Penawaran", { exact: true })).toHaveAttribute(
     "accept",
-    ".xlsx",
+    ".xlsx,.xlsm,.xls",
   );
   await capture(page, info, "vendor-documents-empty");
   await dialog.getByLabel("Unggah Form A5", { exact: true }).setInputFiles({
@@ -293,12 +294,16 @@ test("vendor document dialog supports available, mixed and empty slots and retur
     .setInputFiles(path.resolve(`public/files/${tanjung.a5}`));
   await expect(page).toHaveURL(/\/review\/doc-/);
   await page.getByRole("button", { name: "Kembali ke pengadaan", exact: true }).click();
+  // An unconfirmed upload is kept as a draft on leaving.
+  const unconfirmed = page.getByRole("dialog", { name: "Simpan sebagai draf atau buang?" });
+  await unconfirmed.getByRole("button", { name: "Simpan sebagai draf", exact: true }).click();
   await expect(dialog.getByRole("link", { name: "Buka Form A5", exact: true })).toBeVisible();
   await dialog
     .getByLabel("Unggah Rincian Penawaran", { exact: true })
     .setInputFiles(path.resolve(`public/files/${tanjung.offer}`));
   await expect(page.locator(".oe-review-title")).toContainText(tanjung.offer);
   await page.getByRole("button", { name: "Kembali ke pengadaan", exact: true }).click();
+  await unconfirmed.getByRole("button", { name: "Simpan sebagai draf", exact: true }).click();
   await expect(
     dialog.getByRole("link", { name: "Buka Rincian Penawaran", exact: true }),
   ).toBeVisible();

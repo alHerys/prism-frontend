@@ -151,12 +151,21 @@ test("desktop shell, sidebar, keyboard dialog and unsaved correction protection"
   await expect(page.getByRole("navigation", { name: "Navigasi utama" })).toHaveCount(0);
   await capture(page, "review");
   const confirmationRect = await page
-    .getByRole("button", { name: "Simpan", exact: true })
+    .getByRole("button", { name: "Konfirmasi", exact: true })
     .boundingBox();
   expect(confirmationRect).not.toBeNull();
   expect(confirmationRect!.y + confirmationRect!.height).toBeLessThanOrEqual(
     page.viewportSize()!.height,
   );
+  // An unconfirmed Form A5 asks to keep it as a draft or discard it on leaving.
+  await click(page, "Kembali ke pengadaan");
+  const unconfirmed = page.getByRole("dialog", { name: "Simpan sebagai draf atau buang?" });
+  await expect(unconfirmed).toBeVisible();
+  await unconfirmed.getByRole("button", { name: "Kembali memeriksa", exact: true }).click();
+  await expect(unconfirmed).toHaveCount(0);
+  // Once confirmed, an unsaved correction asks to save or discard it.
+  await click(page, "Konfirmasi");
+  await expect(page.getByRole("button", { name: "Simpan", exact: true })).toBeDisabled();
   await page.getByLabel("TKDN jasa (%)").fill("31.6");
   await expect(page.getByRole("button", { name: "Simpan", exact: true })).toBeEnabled();
   await click(page, "Kembali ke pengadaan");
@@ -302,6 +311,10 @@ test("real file upload rejects unsupported bytes and accepts registered PDF thro
   );
   await expect(page.getByRole("heading", { name: lumut.a5, exact: true })).toBeVisible();
   await click(page, "Kembali ke pengadaan");
+  await page
+    .getByRole("dialog", { name: "Simpan sebagai draf atau buang?" })
+    .getByRole("button", { name: "Simpan sebagai draf", exact: true })
+    .click();
   await expect(page).toHaveURL(/tab=ringkasan&vendor=/);
   await expect(
     page
