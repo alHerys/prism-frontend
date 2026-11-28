@@ -549,7 +549,7 @@ const finishing: Bab = {
   ],
 };
 
-const ROMAN = ["I", "II", "III", "IV"];
+const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
 
 /**
  * OE lines in printed order: Bab, Kelompok Pekerjaan, Item Pekerjaan and Keterangan. `seed` keeps

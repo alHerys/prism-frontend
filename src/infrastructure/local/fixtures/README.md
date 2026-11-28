@@ -43,17 +43,25 @@ mode standar dan pembuat berkas sama-sama membaca modul ini.
 
 ## Bank Data OE
 
-`synthetic/historical-oe.ts` memuat tiga OE Historis, `history-2024`–`history-2026`, dalam format
-OE yang sama dengan OE Pengadaan: Bab, Kelompok Pekerjaan, Item Pekerjaan dengan harga satuan
-Material dan Jasa, dan Keterangan. Ketiganya tidak terkait Pengadaan mana pun. Uraian dan satuan
-sengaja tumpang-tindih antar tahun (pengecatan tangki m², mobilisasi Ls, galian tanah m³), dan ada
-Item yang hanya punya Jasa atau hanya Material. Baris kop di bawah nama pemilik memuat nama unit
-kerja: berkas 2024 dan 2026 menulis nama Fungsi yang persis sama, berkas 2025 tidak, jadi Fungsi
-2025 dipilih Evaluator saat diunggah. Seed membaca tiap berkas dengan hasil baca yang
-sama dengan pembaca OE, lalu mempublikasikannya: setiap Item Pekerjaan yang punya satuan menjadi
-satu Referensi Historis. Tidak ada referensi atau statistik yang ditanam di kode. `proc-tank`
-(Pengecatan Tangki Penyimpanan) tetap ada sebagai Pengadaan contoh, tetapi tidak memuat OE
-Historis.
+`synthetic/historical-oe.ts` memuat sebelas OE Historis 2022–2026 dalam format OE yang sama dengan
+OE Pengadaan: Bab, Kelompok Pekerjaan, Item Pekerjaan dengan harga satuan Material dan Jasa, dan
+Keterangan. Tidak ada yang terkait Pengadaan mana pun. Tiga berkas kecil, `history-2024`–`history-2026`,
+mencetak harganya persis. Delapan berkas lain (`synthetic/historical-oe-archive.ts`, 62–140 Item per
+berkas) tersebar di Asset Operation, Supply & Distribution, Aviation, Distribution Reliability &
+Engineering, dan HSSE; nama berkas dan id-nya memuat periode dan kunci pekerjaan, misalnya
+`OE-Historis-2025-Revitalisasi-Tangki.xlsx` dan `history-2025-revitalisasi-tangki`. Kelompok
+Pekerjaannya berulang antarberkas dengan volume lain dan harga yang ikut tahun dan Fungsi.
+
+Uraian dan satuan sengaja tumpang-tindih (mobilisasi Ls, galian tanah m³, pengecatan tangki m²,
+perancah m², pengelasan pipa titik, urugan pasir m³), sehingga Kalkulator OE menemukan 4–8 acuan
+untuk pekerjaan umum itu. Ada juga Item yang hanya punya Jasa atau hanya Material, Item yang hanya
+muncul sekali, dan satuan yang jarang (btg, trip, lbr, km, sampel). Baris kop di bawah nama pemilik
+memuat nama unit kerja: semua berkas menulis nama Fungsi yang persis sama kecuali berkas 2025 yang
+kecil, jadi Fungsi berkas itu dipilih Evaluator saat diunggah. Seed membaca tiap berkas dengan hasil
+baca yang sama dengan pembaca OE, lalu mempublikasikannya: setiap Item Pekerjaan yang punya satuan
+menjadi satu Referensi Historis. Tidak ada referensi atau statistik yang ditanam di kode.
+`OE-Historis-2023.xlsx` hanya ada di folder Drive contoh dan tidak ditanam. `proc-tank` (Pengecatan
+Tangki Penyimpanan) tetap ada sebagai Pengadaan contoh, tetapi tidak memuat OE Historis.
 
 ## Batas data publik
 

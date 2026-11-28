@@ -305,17 +305,18 @@ describe("historical references", () => {
     );
     const input = { description: "Pengecatan tangki", unit: "m²", quantity: "10" };
     const result = await s.estimate(input);
-    // OE-Historis 2024–2026: Material 55.000, 60.000, 65.000 and Jasa 30.000 per m².
+    // Six OE Historis: Material 55.000, 60.000, 61.200, 64.800, 65.000 and 66.100, Jasa 30.000
+    // three times, 32.800, 32.900 and 37.900 per m²; each middle value is the mean of two.
     expect(result).toMatchObject({
-      material: "60000",
-      service: "30000",
-      unitPrice: "90000",
-      total: "900000",
-      totalMaterial: "600000",
-      totalService: "300000",
+      material: "63000",
+      service: "31400",
+      unitPrice: "94400",
+      total: "944000",
+      totalMaterial: "630000",
+      totalService: "314000",
       referenceIds: painting.map((item) => item.id),
     });
-    expect(painting).toHaveLength(3);
+    expect(painting).toHaveLength(6);
     expect(s.getState().historicalItems).toEqual(before);
     await expect(s.estimate({ ...input, unit: "unit" })).rejects.toMatchObject({
       code: "INSUFFICIENT_DATA",

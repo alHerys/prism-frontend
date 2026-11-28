@@ -75,7 +75,7 @@ describe("Bank Data OE", () => {
     expect(workspace).toHaveTextContent("0 Draft · 0 Selesai");
     expect(workspace).toHaveAttribute("href", "/bank/workspace");
     const library = screen.getByRole("region", { name: "Dokumen historis" });
-    expect(within(library).getByText("Dipublikasikan").nextElementSibling).toHaveTextContent("3");
+    expect(within(library).getByText("Dipublikasikan").nextElementSibling).toHaveTextContent("11");
     for (const old of ["Buat estimasi", "Referensi per satuan", "Referensi per Fungsi"])
       expect(screen.queryByText(old)).toBeNull();
     await userEvent.click(workspace);
@@ -306,6 +306,27 @@ describe("Kalkulator OE", () => {
         "Rp30.000",
         "Rp95.000",
       ],
+      [
+        "OE-Historis-2023-Fasilitas-Avtur.xlsxPengecatan tangki timbun avturLihat sumber OE-Historis-2023-Fasilitas-Avtur.xlsx",
+        "2023",
+        "Rp61.200",
+        "Rp32.800",
+        "Rp94.000",
+      ],
+      [
+        "OE-Historis-2025-Revitalisasi-Tangki.xlsxPengecatan tangki sistem epoksi tiga lapisLihat sumber OE-Historis-2025-Revitalisasi-Tangki.xlsx",
+        "2025",
+        "Rp64.800",
+        "Rp32.900",
+        "Rp97.700",
+      ],
+      [
+        "OE-Historis-2025-Bangunan-DPPU.xlsxPengecatan tangki avtur bagian luarLihat sumber OE-Historis-2025-Bangunan-DPPU.xlsx",
+        "2025",
+        "Rp66.100",
+        "Rp37.900",
+        "Rp104.000",
+      ],
     ]);
     for (const header of ["Sumber", "Tahun", "Material / m²", "Jasa / m²", "Total / m²"])
       expect(within(references()).getByRole("columnheader", { name: header })).toBeVisible();
@@ -313,13 +334,13 @@ describe("Kalkulator OE", () => {
       name: "Lihat sumber OE-Historis-2024.xlsx",
     });
     expect(source.getAttribute("href")).toMatch(/OE-Historis-2024\.xlsx$/);
-    expect(line("Harga satuan acuan")).toHaveTextContent("Rp90.000 / m²");
-    expect(line("Material / m²")).toHaveTextContent("Rp60.000");
-    expect(line("Jasa / m²")).toHaveTextContent("Rp30.000");
-    expect(within(result()).getByText("10 m² × Rp90.000 / m²")).toBeInTheDocument();
-    expect(within(result()).getByText("Rp900.000", { selector: "strong" })).toBeInTheDocument();
-    expect(line("Total material")).toHaveTextContent("Rp600.000");
-    expect(line("Total jasa")).toHaveTextContent("Rp300.000");
+    expect(line("Harga satuan acuan")).toHaveTextContent("Rp94.400 / m²");
+    expect(line("Material / m²")).toHaveTextContent("Rp63.000");
+    expect(line("Jasa / m²")).toHaveTextContent("Rp31.400");
+    expect(within(result()).getByText("10 m² × Rp94.400 / m²")).toBeInTheDocument();
+    expect(within(result()).getByText("Rp944.000", { selector: "strong" })).toBeInTheDocument();
+    expect(line("Total material")).toHaveTextContent("Rp630.000");
+    expect(line("Total jasa")).toHaveTextContent("Rp314.000");
     expect(screen.queryByText(/median/i)).toBeNull();
     expect(screen.queryByRole("combobox", { name: /Metode/ })).toBeNull();
   });
@@ -342,14 +363,14 @@ describe("Kalkulator OE", () => {
     await userEvent.type(screen.getByLabelText("Kuantitas"), "2.5");
     await userEvent.click(screen.getByRole("button", { name: "Hitung estimasi" }));
     // Jasa only: Galian tanah 95.000 and 98.000, Galian tanah untuk pondasi 102.000, Pembuangan
-    // tanah galian 45.000, and from the confirmed OE of Penggantian Pipa Penyalur 92.800, 65.300
-    // and 49.000; the middle one is 92.800.
-    await waitFor(() => expect(line("Harga satuan acuan")).toHaveTextContent("Rp92.800 / m³"));
-    expect(within(references()).getAllByRole("row")).toHaveLength(8);
+    // tanah galian 45.000, Galian tanah jalur pipa 84.900, and from the confirmed OE of
+    // Penggantian Pipa Penyalur 92.800, 65.300 and 49.000; the middle is (84.900 + 92.800) / 2.
+    await waitFor(() => expect(line("Harga satuan acuan")).toHaveTextContent("Rp88.850 / m³"));
+    expect(within(references()).getAllByRole("row")).toHaveLength(9);
     expect(line("Material / m³")).toHaveTextContent("Rp0");
-    expect(within(result()).getByText("2,5 m³ × Rp92.800 / m³")).toBeInTheDocument();
-    expect(within(result()).getByText("Rp232.000", { selector: "strong" })).toBeInTheDocument();
-    expect(service.getState().estimates[0]).toMatchObject({ unit: "m³", total: "232000" });
+    expect(within(result()).getByText("2,5 m³ × Rp88.850 / m³")).toBeInTheDocument();
+    expect(within(result()).getByText("Rp222.125", { selector: "strong" })).toBeInTheDocument();
+    expect(service.getState().estimates[0]).toMatchObject({ unit: "m³", total: "222125" });
 
     await userEvent.type(screen.getByLabelText("Uraian pekerjaan"), " batu");
     await userEvent.click(screen.getByRole("button", { name: "Hitung estimasi" }));

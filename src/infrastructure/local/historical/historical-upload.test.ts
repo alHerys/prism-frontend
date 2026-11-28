@@ -4,6 +4,8 @@ import { createTestSession } from "../testing/test-session";
 import { kopFungsi } from "./historical-upload";
 import { SYNTHETIC_HISTORICAL_OE } from "../fixtures/synthetic/historical-oe";
 import { workItems } from "../fixtures/synthetic/works";
+import { syntheticReading } from "../fixtures/synthetic/price-sheets";
+import { parseOwnerEstimate } from "../../owner-estimate/parser";
 
 const file = (name: string, as = name) => {
   const bytes = new Uint8Array(readFileSync(`public/files/${name}`)).buffer;
@@ -41,6 +43,24 @@ describe("OE Historis upload", () => {
     expect(pipe).not.toHaveProperty("service");
     expect(s.getState().historicalItems).toEqual([]);
   });
+
+  it("reads every synthetic OE Historis again without warnings, the Fungsi from an exact kop", async () => {
+    for (const { work, functionName } of SYNTHETIC_HISTORICAL_OE) {
+      const { fixtureId, fileName, workUnit, lines } = work.ownerEstimate!;
+      const bytes = await file(fileName).arrayBuffer();
+      const sheets = await parseOwnerEstimate(bytes);
+      expect(sheets).toEqual([syntheticReading(fixtureId)]);
+      expect(sheets[0].warnings).toEqual([]);
+      const s = createTestSession(true, false);
+      const doc = await s.uploadHistorical(file(fileName), progress);
+      expect(doc).toMatchObject({ fixtureId, warnings: [] });
+      // Only the 2025 kop spells its Fungsi differently.
+      expect(doc.functionName).toBe(workUnit === functionName ? functionName : undefined);
+      expect(doc.historicalItems?.map((item) => [item.description, item.unit])).toEqual(
+        workItems(lines).map((item) => [item.description, item.unit]),
+      );
+    }
+  }, 60_000);
 
   it("publishes one Referensi Historis per Item from the file once Fungsi and periode are set", async () => {
     const s = createTestSession(true, false);
@@ -150,13 +170,41 @@ describe("OE Historis upload", () => {
 });
 
 describe("prepared Bank Data OE", () => {
-  it("opens with the OE Historis 2024–2026 published and their references available", () => {
+  it("opens with the OE Historis 2022–2026 published and their references available", () => {
     const s = createTestSession(true, true);
     const documents = s.getState().documents.filter((d) => d.kind === "HISTORICAL_OE");
-    expect(documents.map((d) => [d.name, d.period, d.procurementId, d.published])).toEqual([
-      ["OE-Historis-2024.xlsx", "2024", "", true],
-      ["OE-Historis-2025.xlsx", "2025", "", true],
-      ["OE-Historis-2026.xlsx", "2026", "", true],
+    expect(
+      documents.map((d) => [d.name, d.functionName, d.period, d.procurementId, d.published]),
+    ).toEqual([
+      ["OE-Historis-2024.xlsx", "Asset Operation Kalimantan", "2024", "", true],
+      ["OE-Historis-2025.xlsx", "Supply & Distribution Kalimantan", "2025", "", true],
+      ["OE-Historis-2026.xlsx", "Asset Operation Kalimantan", "2026", "", true],
+      ["OE-Historis-2022-Pompa-Depot.xlsx", "Asset Operation Kalimantan", "2022", "", true],
+      [
+        "OE-Historis-2022-Gudang-Pelumas.xlsx",
+        "Supply & Distribution Kalimantan",
+        "2022",
+        "",
+        true,
+      ],
+      ["OE-Historis-2023-Fasilitas-Avtur.xlsx", "Aviation Kalimantan", "2023", "", true],
+      [
+        "OE-Historis-2023-Proteksi-Katodik.xlsx",
+        "Distribution Reliability & Engineering Kalimantan",
+        "2023",
+        "",
+        true,
+      ],
+      ["OE-Historis-2024-Tanggap-Darurat.xlsx", "HSSE Kalimantan", "2024", "", true],
+      ["OE-Historis-2025-Revitalisasi-Tangki.xlsx", "Asset Operation Kalimantan", "2025", "", true],
+      ["OE-Historis-2025-Bangunan-DPPU.xlsx", "Aviation Kalimantan", "2025", "", true],
+      [
+        "OE-Historis-2026-Manifold-Dermaga.xlsx",
+        "Distribution Reliability & Engineering Kalimantan",
+        "2026",
+        "",
+        true,
+      ],
     ]);
     // The confirmed OE Pengadaan of the example data are in Bank Data OE too; these are the others.
     const references = s
@@ -167,9 +215,10 @@ describe("prepared Bank Data OE", () => {
       0,
     );
     expect(references).toHaveLength(count);
+    expect(count).toBe(801);
     expect(
       references.filter((r) => /galian tanah/i.test(r.description)).map((r) => r.unit),
-    ).toEqual(["m³", "m³", "m³"]);
+    ).toEqual(["m³", "m³", "m³", "m³"]);
     expect(references.find((r) => r.description === "Pengecatan tangki")).toMatchObject({
       unit: "m²",
       material: "60000",

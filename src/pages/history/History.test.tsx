@@ -114,7 +114,7 @@ describe("Riwayat & Statistik", () => {
   it("searches activities and pages through them", async () => {
     renderPage();
     await userEvent.click(screen.getByRole("button", { name: /Selanjutnya/ }));
-    expect(screen.getByLabelText("Halaman 2 dari 3")).toBeInTheDocument();
+    expect(screen.getByLabelText("Halaman 2 dari 4")).toBeInTheDocument();
     await userEvent.type(
       screen.getByRole("textbox", { name: "Cari aktivitas" }),
       "Estimasi Pengecatan",

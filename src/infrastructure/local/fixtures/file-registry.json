@@ -895,5 +895,93 @@
     "warnings": [],
     "groups": [],
     "sha256": "81921dccb44c2862d741e6ddd299b13b2fca18a490ab8d1a2fbc116a0ff7473d"
+  },
+  {
+    "id": "history-2022-pompa-depot",
+    "name": "OE-Historis-2022-Pompa-Depot.xlsx",
+    "path": "/files/OE-Historis-2022-Pompa-Depot.xlsx",
+    "kind": "HISTORICAL_OE",
+    "period": "2022",
+    "sources": [],
+    "warnings": [],
+    "groups": [],
+    "sha256": "4c42d88016de1d570fb9367635f45eb2bf5150b6a4c9f70e39bf47f55d9a0391"
+  },
+  {
+    "id": "history-2022-gudang-pelumas",
+    "name": "OE-Historis-2022-Gudang-Pelumas.xlsx",
+    "path": "/files/OE-Historis-2022-Gudang-Pelumas.xlsx",
+    "kind": "HISTORICAL_OE",
+    "period": "2022",
+    "sources": [],
+    "warnings": [],
+    "groups": [],
+    "sha256": "e43dce51acf69575ebe95fdc4130e922fcc67563ac0dc3ca99b133862658e005"
+  },
+  {
+    "id": "history-2023-fasilitas-avtur",
+    "name": "OE-Historis-2023-Fasilitas-Avtur.xlsx",
+    "path": "/files/OE-Historis-2023-Fasilitas-Avtur.xlsx",
+    "kind": "HISTORICAL_OE",
+    "period": "2023",
+    "sources": [],
+    "warnings": [],
+    "groups": [],
+    "sha256": "58ee24589306356ede5b3e7d54b4a7d8cead9b43cf4f56c420599123c9c3f0c6"
+  },
+  {
+    "id": "history-2023-proteksi-katodik",
+    "name": "OE-Historis-2023-Proteksi-Katodik.xlsx",
+    "path": "/files/OE-Historis-2023-Proteksi-Katodik.xlsx",
+    "kind": "HISTORICAL_OE",
+    "period": "2023",
+    "sources": [],
+    "warnings": [],
+    "groups": [],
+    "sha256": "e2a5174ce5587aec9255cc7302f418c08f459396aac16478dac50105f62cab97"
+  },
+  {
+    "id": "history-2024-tanggap-darurat",
+    "name": "OE-Historis-2024-Tanggap-Darurat.xlsx",
+    "path": "/files/OE-Historis-2024-Tanggap-Darurat.xlsx",
+    "kind": "HISTORICAL_OE",
+    "period": "2024",
+    "sources": [],
+    "warnings": [],
+    "groups": [],
+    "sha256": "166d3701b7afd01d6824d4df706fe132ed74b3e106d86bf7cda2501359542f90"
+  },
+  {
+    "id": "history-2025-revitalisasi-tangki",
+    "name": "OE-Historis-2025-Revitalisasi-Tangki.xlsx",
+    "path": "/files/OE-Historis-2025-Revitalisasi-Tangki.xlsx",
+    "kind": "HISTORICAL_OE",
+    "period": "2025",
+    "sources": [],
+    "warnings": [],
+    "groups": [],
+    "sha256": "3bb3b2fc7f412015831e60956b8ed6d9e406c56b9c230bedb2dd03619a820661"
+  },
+  {
+    "id": "history-2025-bangunan-dppu",
+    "name": "OE-Historis-2025-Bangunan-DPPU.xlsx",
+    "path": "/files/OE-Historis-2025-Bangunan-DPPU.xlsx",
+    "kind": "HISTORICAL_OE",
+    "period": "2025",
+    "sources": [],
+    "warnings": [],
+    "groups": [],
+    "sha256": "82fd19f1f27685a0d5eb7de83b7853828a77847aa8c682551905f19bdb6c5da6"
+  },
+  {
+    "id": "history-2026-manifold-dermaga",
+    "name": "OE-Historis-2026-Manifold-Dermaga.xlsx",
+    "path": "/files/OE-Historis-2026-Manifold-Dermaga.xlsx",
+    "kind": "HISTORICAL_OE",
+    "period": "2026",
+    "sources": [],
+    "warnings": [],
+    "groups": [],
+    "sha256": "babb5bdd88e4d9f285c02ed6c49cfc261fcce95620c2d5e8d3e0ecb41f82d943"
   }
 ]

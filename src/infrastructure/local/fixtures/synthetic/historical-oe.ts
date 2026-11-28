@@ -1,10 +1,21 @@
 /**
- * The OE Historis of Bank Data OE: three OE of earlier work, 2024–2026, in the same layout as the
+ * The OE Historis of Bank Data OE: eleven OE of earlier work, 2022–2026, in the same layout as the
  * OE of a Pengadaan (Bab, Kelompok Pekerjaan, Item Pekerjaan with Material and Jasa, Keterangan).
  * None of them belongs to a Pengadaan in PRISM. Descriptions and units overlap across the years on
  * purpose (pengecatan tangki m², mobilisasi Ls, galian tanah m³), and some Items have only Jasa or
- * only Material. Every description, volume and price is invented; prices are printed exactly.
+ * only Material. Every description, volume and price is invented. The first three and the Drive
+ * folder's OE print their prices exactly; the eight in `historical-oe-archive.ts` spread them.
  */
+import {
+  AVIATION_BUILDING_2025,
+  AVTUR_FACILITY_2023,
+  CATHODIC_PROTECTION_2023,
+  EMERGENCY_EQUIPMENT_2024,
+  JETTY_MANIFOLD_2026,
+  LUBRICANT_WAREHOUSE_2022,
+  PUMP_DEPOT_2022,
+  TANK_REVITALIZATION_2025,
+} from "./historical-oe-archive";
 import { item, oeLines } from "./works";
 import type { Bab } from "./works";
 import type { SyntheticProcurement } from "./data";
@@ -191,85 +202,202 @@ export interface SyntheticHistoricalOE {
   work: SyntheticProcurement;
 }
 
-const historical = (
-  period: string,
-  functionName: Fungsi,
-  name: string,
-  location: string,
-  workUnit: string,
-  babs: Bab[],
-  preparedBy: string,
-  checkedBy: string,
-): SyntheticHistoricalOE => ({
+interface HistoricalSpec {
+  period: string;
+  /** Tells apart two files of one year in the file name and ID; the first files have none. */
+  key?: string;
+  /** Month of the OE date, two digits. */
+  month?: string;
+  functionName: Fungsi;
+  name: string;
+  location: string;
+  /** Unit kerja on the kop; when it is exactly a Fungsi, the reader fills the Fungsi in. */
+  workUnit: string;
+  babs: Bab[];
+  preparedBy: string;
+  checkedBy: string;
+}
+
+const historical = ({
   period,
+  key,
+  month = "03",
   functionName,
-  work: {
-    id: `history-${period}`,
-    name,
-    number: "",
+  name,
+  location,
+  workUnit,
+  babs,
+  preparedBy,
+  checkedBy,
+}: HistoricalSpec): SyntheticHistoricalOE => {
+  const id = key ? `history-${period}-${key.toLowerCase()}` : `history-${period}`;
+  return {
+    period,
     functionName,
-    category: "Jasa",
-    createdAt: `${period}-03-01T08:00:00+07:00`,
-    location,
-    vendors: [],
-    ownerEstimate: {
-      fixtureId: `history-${period}`,
-      fileName: `OE-Historis-${period}.xlsx`,
-      workUnit,
-      date: `${period}-03-01`,
-      revision: 0,
-      profitAndRisk: 10,
-      preparedBy: { name: preparedBy, title: "Perencana Teknik" },
-      checkedBy: { name: checkedBy, title: "Kepala Unit" },
-      lines: oeLines(babs, `history-${period}`),
+    work: {
+      id,
+      name,
+      number: "",
+      functionName,
+      category: "Jasa",
+      createdAt: `${period}-${month}-01T08:00:00+07:00`,
+      location,
+      vendors: [],
+      ownerEstimate: {
+        fixtureId: id,
+        fileName: key ? `OE-Historis-${period}-${key}.xlsx` : `OE-Historis-${period}.xlsx`,
+        workUnit,
+        date: `${period}-${month}-01`,
+        revision: 0,
+        profitAndRisk: 10,
+        preparedBy: { name: preparedBy, title: "Perencana Teknik" },
+        checkedBy: { name: checkedBy, title: "Kepala Unit" },
+        lines: oeLines(babs, id),
+      },
     },
-  },
-});
+  };
+};
 
 export const SYNTHETIC_HISTORICAL_OE: readonly SyntheticHistoricalOE[] = [
-  historical(
-    "2024",
-    "Asset Operation Kalimantan",
-    "Pemeliharaan Tangki Timbun Terminal",
-    "Terminal Teluk Rangas",
-    "Asset Operation Kalimantan",
-    lines2024,
-    "Bagas Wiradana Putra",
-    "Ratna Kemuning Sari",
-  ),
-  historical(
-    "2025",
-    "Supply & Distribution Kalimantan",
-    "Perbaikan Jalur Pipa dan Pengecatan Tangki",
-    "Depot Sungai Ambalat",
-    "Supply and Distribution Kalimantan",
-    lines2025,
-    "Laras Pitaloka Ayu",
-    "Ratna Kemuning Sari",
-  ),
-  historical(
-    "2026",
-    "Asset Operation Kalimantan",
-    "Pengecatan Ulang Tangki dan Pondasi Pompa",
-    "Terminal Teluk Rangas",
-    "Asset Operation Kalimantan",
-    lines2026,
-    "Bagas Wiradana Putra",
-    "Damar Seta Prakoso",
-  ),
+  historical({
+    period: "2024",
+    functionName: "Asset Operation Kalimantan",
+    name: "Pemeliharaan Tangki Timbun Terminal",
+    location: "Terminal Teluk Rangas",
+    workUnit: "Asset Operation Kalimantan",
+    babs: lines2024,
+    preparedBy: "Bagas Wiradana Putra",
+    checkedBy: "Ratna Kemuning Sari",
+  }),
+  historical({
+    period: "2025",
+    functionName: "Supply & Distribution Kalimantan",
+    name: "Perbaikan Jalur Pipa dan Pengecatan Tangki",
+    location: "Depot Sungai Ambalat",
+    workUnit: "Supply and Distribution Kalimantan",
+    babs: lines2025,
+    preparedBy: "Laras Pitaloka Ayu",
+    checkedBy: "Ratna Kemuning Sari",
+  }),
+  historical({
+    period: "2026",
+    functionName: "Asset Operation Kalimantan",
+    name: "Pengecatan Ulang Tangki dan Pondasi Pompa",
+    location: "Terminal Teluk Rangas",
+    workUnit: "Asset Operation Kalimantan",
+    babs: lines2026,
+    preparedBy: "Bagas Wiradana Putra",
+    checkedBy: "Damar Seta Prakoso",
+  }),
+  historical({
+    period: "2022",
+    key: "Pompa-Depot",
+    month: "04",
+    functionName: "Asset Operation Kalimantan",
+    name: "Pemeliharaan Pompa Transfer dan Jalur Pipa Depot",
+    location: "Depot Tanjung Selaras",
+    workUnit: "Asset Operation Kalimantan",
+    babs: PUMP_DEPOT_2022,
+    preparedBy: "Yudha Pranata Wibisono",
+    checkedBy: "Ratna Kemuning Sari",
+  }),
+  historical({
+    period: "2022",
+    key: "Gudang-Pelumas",
+    month: "09",
+    functionName: "Supply & Distribution Kalimantan",
+    name: "Perbaikan Gudang Pelumas dan Area Bongkar Muat",
+    location: "Depot Muara Lintang",
+    workUnit: "Supply & Distribution Kalimantan",
+    babs: LUBRICANT_WAREHOUSE_2022,
+    preparedBy: "Sekar Ayuningtyas",
+    checkedBy: "Damar Seta Prakoso",
+  }),
+  historical({
+    period: "2023",
+    key: "Fasilitas-Avtur",
+    month: "05",
+    functionName: "Aviation Kalimantan",
+    name: "Perbaikan Fasilitas Pengisian Avtur",
+    location: "DPPU Padang Seruling",
+    workUnit: "Aviation Kalimantan",
+    babs: AVTUR_FACILITY_2023,
+    preparedBy: "Galih Mahendra Saputra",
+    checkedBy: "Nirmala Kusumawardani",
+  }),
+  historical({
+    period: "2023",
+    key: "Proteksi-Katodik",
+    month: "10",
+    functionName: "Distribution Reliability & Engineering Kalimantan",
+    name: "Peningkatan Proteksi Katodik Jalur Pipa",
+    location: "Terminal Kuala Seruni",
+    workUnit: "Distribution Reliability & Engineering Kalimantan",
+    babs: CATHODIC_PROTECTION_2023,
+    preparedBy: "Arya Bimantara",
+    checkedBy: "Citra Larasati Dewanti",
+  }),
+  historical({
+    period: "2024",
+    key: "Tanggap-Darurat",
+    month: "07",
+    functionName: "HSSE Kalimantan",
+    name: "Penyediaan Sarana Tanggap Darurat dan Rambu K3",
+    location: "Terminal Teluk Rangas",
+    workUnit: "HSSE Kalimantan",
+    babs: EMERGENCY_EQUIPMENT_2024,
+    preparedBy: "Wulan Sasmita",
+    checkedBy: "Rendra Adiputra",
+  }),
+  historical({
+    period: "2025",
+    key: "Revitalisasi-Tangki",
+    month: "02",
+    functionName: "Asset Operation Kalimantan",
+    name: "Revitalisasi Tangki Timbun dan Dinding Penahan Tumpahan",
+    location: "Terminal Teluk Rangas",
+    workUnit: "Asset Operation Kalimantan",
+    babs: TANK_REVITALIZATION_2025,
+    preparedBy: "Yudha Pranata Wibisono",
+    checkedBy: "Damar Seta Prakoso",
+  }),
+  historical({
+    period: "2025",
+    key: "Bangunan-DPPU",
+    month: "08",
+    functionName: "Aviation Kalimantan",
+    name: "Penggantian Atap dan Perbaikan Bangunan DPPU",
+    location: "DPPU Bukit Kemuning",
+    workUnit: "Aviation Kalimantan",
+    babs: AVIATION_BUILDING_2025,
+    preparedBy: "Galih Mahendra Saputra",
+    checkedBy: "Nirmala Kusumawardani",
+  }),
+  historical({
+    period: "2026",
+    key: "Manifold-Dermaga",
+    month: "06",
+    functionName: "Distribution Reliability & Engineering Kalimantan",
+    name: "Penggantian Pipa Transfer dan Manifold Dermaga",
+    location: "Terminal Kuala Seruni",
+    workUnit: "Distribution Reliability & Engineering Kalimantan",
+    babs: JETTY_MANIFOLD_2026,
+    preparedBy: "Arya Bimantara",
+    checkedBy: "Citra Larasati Dewanti",
+  }),
 ];
 
 /**
  * An OE Historis that only the demo Drive folder holds: it is not seeded, so it can be taken from
  * the folder and published. Its kop names a Fungsi exactly.
  */
-export const DRIVE_HISTORICAL_OE: SyntheticHistoricalOE = historical(
-  "2023",
-  "Supply & Distribution Kalimantan",
-  "Pengecatan Tangki dan Pipa Penyalur",
-  "Depot Sungai Ambalat",
-  "Supply & Distribution Kalimantan",
-  lines2023,
-  "Laras Pitaloka Ayu",
-  "Damar Seta Prakoso",
-);
+export const DRIVE_HISTORICAL_OE: SyntheticHistoricalOE = historical({
+  period: "2023",
+  functionName: "Supply & Distribution Kalimantan",
+  name: "Pengecatan Tangki dan Pipa Penyalur",
+  location: "Depot Sungai Ambalat",
+  workUnit: "Supply & Distribution Kalimantan",
+  babs: lines2023,
+  preparedBy: "Laras Pitaloka Ayu",
+  checkedBy: "Damar Seta Prakoso",
+});

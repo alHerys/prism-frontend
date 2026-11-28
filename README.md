@@ -364,8 +364,8 @@ berkas sintetis di `public/files/`; berkas yang bukan input (foto, notulen, subf
 
 "Tambah OE Historis" di Bank Data OE juga menerima link folder, hanya di runtime lokal. Link
 contohnya di bawah; link yang salah dan folder error di atas berlaku juga. OE yang isinya sudah ada
-di Bank Data OE ditandai "Sudah ada"; di runtime contoh, OE-Historis 2024–2026 sudah dipublikasikan,
-sedangkan OE-Historis 2023 hanya ada di folder contoh.
+di Bank Data OE ditandai "Sudah ada"; di runtime contoh, OE-Historis 2024–2026 dan delapan OE
+Historis lain sudah dipublikasikan, sedangkan OE-Historis 2023 hanya ada di folder contoh.
 
 | Link contoh                                                 | Jawaban                                                                            |
 | ----------------------------------------------------------- | ---------------------------------------------------------------------------------- |

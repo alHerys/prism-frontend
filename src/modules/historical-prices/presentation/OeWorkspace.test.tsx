@@ -336,14 +336,14 @@ describe("OE Workspace", () => {
         .slice(3)
         .map((cell) => cell.textContent);
     };
-    await waitFor(() => expect(cells("1.1")).toEqual(["Rp600.000", "Rp300.000", "Rp900.000"]));
+    await waitFor(() => expect(cells("1.1")).toEqual(["Rp630.000", "Rp314.000", "Rp944.000"]));
     expect(cells("1.2")).toEqual(["–", "–", "Belum dihitung"]);
-    expect(cells("I")).toEqual(["Rp600.000", "Rp300.000", "Rp900.000"]);
+    expect(cells("I")).toEqual(["Rp630.000", "Rp314.000", "Rp944.000"]);
     const footer = screen.getByRole("contentinfo");
     expect(footer).toHaveTextContent("1 dari 2 item dihitung");
-    expect(footer).toHaveTextContent("Total OE sementara Rp900.000");
+    expect(footer).toHaveTextContent("Total OE sementara Rp944.000");
     expect(screen.getByRole("region", { name: "Rincian estimasi" })).toHaveTextContent(
-      "Total OE sementara Rp900.000",
+      "Total OE sementara Rp944.000",
     );
 
     // An opened row shows its harga satuan and the Acuan harga it comes from.
@@ -368,34 +368,55 @@ describe("OE Workspace", () => {
         "Rp30.000",
         "Rp95.000",
       ],
+      [
+        "OE-Historis-2023-Fasilitas-Avtur.xlsxPengecatan tangki timbun avtur",
+        "2023",
+        "Rp61.200",
+        "Rp32.800",
+        "Rp94.000",
+      ],
+      [
+        "OE-Historis-2025-Revitalisasi-Tangki.xlsxPengecatan tangki sistem epoksi tiga lapis",
+        "2025",
+        "Rp64.800",
+        "Rp32.900",
+        "Rp97.700",
+      ],
+      [
+        "OE-Historis-2025-Bangunan-DPPU.xlsxPengecatan tangki avtur bagian luar",
+        "2025",
+        "Rp66.100",
+        "Rp37.900",
+        "Rp104.000",
+      ],
     ]);
     const prices = screen.getByRole("region", { name: "Harga satuan 1.1" });
     const material = within(prices).getByRole("textbox", { name: "Material / m²" });
-    expect(material).toHaveValue("60.000");
-    expect(within(prices).getByRole("textbox", { name: "Jasa / m²" })).toHaveValue("30.000");
+    expect(material).toHaveValue("63.000");
+    expect(within(prices).getByRole("textbox", { name: "Jasa / m²" })).toHaveValue("31.400");
 
     // A typed harga is marked Diketik and kept with the Draft.
     await userEvent.clear(material);
     await userEvent.type(material, "70.000");
     expect(within(prices).getByText("Diketik")).toBeVisible();
-    expect(cells("1.1")).toEqual(["Rp700.000", "Rp300.000", "DiketikRp1.000.000"]);
-    expect(footer).toHaveTextContent("Total OE sementara Rp1.000.000");
+    expect(cells("1.1")).toEqual(["Rp700.000", "Rp314.000", "DiketikRp1.014.000"]);
+    expect(footer).toHaveTextContent("Total OE sementara Rp1.014.000");
     await userEvent.click(screen.getByRole("button", { name: "Simpan draft" }));
     await waitFor(() =>
       expect(drafts()[0].tree[0].children[0].typed).toEqual({
         material: "70000",
-        service: "30000",
+        service: "31400",
       }),
     );
     await userEvent.type(material, "x");
     expect(within(prices).getByRole("alert")).toHaveTextContent("Isi dengan angka");
-    expect(cells("1.1")[2]).toBe("DiketikRp1.000.000");
+    expect(cells("1.1")[2]).toBe("DiketikRp1.014.000");
 
     // Pakai acuan goes back to the Bantuan Estimasi.
     await userEvent.click(within(prices).getByRole("button", { name: "Pakai acuan" }));
     expect(within(prices).queryByText("Diketik")).toBeNull();
-    expect(material).toHaveValue("60.000");
-    expect(cells("1.1")).toEqual(["Rp600.000", "Rp300.000", "Rp900.000"]);
+    expect(material).toHaveValue("63.000");
+    expect(cells("1.1")).toEqual(["Rp630.000", "Rp314.000", "Rp944.000"]);
 
     // An Item without acuan is counted once its harga is typed.
     await userEvent.click(screen.getByRole("button", { name: "Buka harga 1.2" }));
@@ -409,7 +430,7 @@ describe("OE Workspace", () => {
     expect(within(clean).queryByRole("button", { name: "Pakai acuan" })).toBeNull();
     expect(cells("1.2")).toEqual(["Rp0", "Rp250.000", "DiketikRp250.000"]);
     expect(footer).toHaveTextContent("2 dari 2 item dihitung");
-    expect(footer).toHaveTextContent("Total OE sementara Rp1.150.000");
+    expect(footer).toHaveTextContent("Total OE sementara Rp1.194.000");
   }, 30_000);
 
   it("deletes the Draft after confirming, back to Belum ada", async () => {
@@ -476,7 +497,7 @@ describe("OE Workspace", () => {
     const oe = documents().find((d) => d.procurementId === TANK && d.kind === "OE")!;
     expect(oe).toMatchObject({ name: "OE-PRC-2026-002.xlsx", status: "CONFIRMED" });
     expect(await screen.findByText("Selesai")).toBeVisible();
-    expect(screen.getByRole("contentinfo")).toHaveTextContent("Total OE Rp1.150.000");
+    expect(screen.getByRole("contentinfo")).toHaveTextContent("Total OE Rp1.194.000");
     expect(screen.queryByRole("button", { name: "Selesaikan OE" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Simpan draft" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Hapus draft" })).toBeNull();

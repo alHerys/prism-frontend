@@ -125,7 +125,7 @@ test("an OE made in OE Workspace becomes the OE Pengadaan and an acuan of the Ka
   await expect(table(page).locator(".oew-num")).toHaveText(["I", "1.1", "1.2"]);
 
   // Bantuan Estimasi prices the Item with acuan; the other waits for a typed harga.
-  await expect.poll(() => amounts(page, "1.1")).toEqual(["Rp600.000", "Rp300.000", "Rp900.000"]);
+  await expect.poll(() => amounts(page, "1.1")).toEqual(["Rp630.000", "Rp314.000", "Rp944.000"]);
   expect(await amounts(page, "1.2")).toEqual(["–", "–", "Belum dihitung"]);
   await expect(footer(page)).toContainText("1 dari 2 item dihitung");
   await expect(button(page, "Selesaikan OE")).toBeDisabled();
@@ -138,7 +138,7 @@ test("an OE made in OE Workspace becomes the OE Pengadaan and an acuan of the Ka
   await prices.getByRole("textbox", { name: "Jasa / Ls" }).fill("4.500.000");
   await expect(prices.getByText("Diketik", { exact: true })).toBeVisible();
   await expect(footer(page)).toContainText("2 dari 2 item dihitung");
-  await expect(footer(page)).toContainText("Rp5.400.000");
+  await expect(footer(page)).toContainText("Rp5.444.000");
   await noSideScroll(page);
   await page.screenshot({ path: info.outputPath("oe-workspace-draft.png"), fullPage: true });
 
@@ -150,7 +150,7 @@ test("an OE made in OE Workspace becomes the OE Pengadaan and an acuan of the Ka
   );
   await button(confirm, "Selesaikan OE").click();
   await expect(page.getByText("OE selesai dan menjadi OE Pengadaan.")).toBeVisible();
-  await expect(footer(page)).toContainText("Total OE Rp5.400.000");
+  await expect(footer(page)).toContainText("Total OE Rp5.444.000");
   await expect(button(page, "Selesaikan OE")).toHaveCount(0);
   await expect(button(page, "Tambah kelompok")).toHaveCount(0);
   await expect(button(page, "Ekspor Excel")).toBeEnabled();
@@ -182,9 +182,9 @@ test("OE Historis from an upload and from the sample Drive folder become acuan o
   await page.goto("/bank");
   const library = page.getByRole("region", { name: "Dokumen historis" });
   const count = (label: string) => library.locator("dt", { hasText: label }).locator("+ dd");
-  await expect(count("Dipublikasikan")).toHaveText("3");
+  await expect(count("Dipublikasikan")).toHaveText("11");
   const calculator = tools(page).getByRole("link", { name: /Kalkulator OE/ });
-  await expect(calculator).toContainText("226 Referensi Historis");
+  await expect(calculator).toContainText("1008 Referensi Historis");
 
   // Upload: the file becomes a Draft, completed with Fungsi and periode, then published.
   await button(page, "Tambah OE Historis").click();
@@ -200,7 +200,7 @@ test("OE Historis from an upload and from the sample Drive folder become acuan o
   await button(page, "Konfirmasi").click();
   await button(page, "Publikasikan").click();
   await expect(page.getByText("Dokumen telah ditambahkan ke Bank Data OE.")).toBeVisible();
-  await expect(count("Dipublikasikan")).toHaveText("4");
+  await expect(count("Dipublikasikan")).toHaveText("12");
 
   // The same file again is already in Bank Data OE.
   await button(page, "Tambah OE Historis").click();
@@ -239,7 +239,7 @@ test("OE Historis from an upload and from the sample Drive folder become acuan o
   await button(page, "Simpan metadata").click();
   await button(page, "Konfirmasi").click();
   await button(page, "Publikasikan").click();
-  await expect(count("Dipublikasikan")).toHaveText("5");
+  await expect(count("Dipublikasikan")).toHaveText("13");
   await expect(library.getByText("Tidak ada Draft")).toBeVisible();
 
   // Both published OE are acuan of the Kalkulator OE.
@@ -268,10 +268,10 @@ test("the Kalkulator OE estimates with acuan and says when none matches", async 
   await expect(page).toHaveURL(/\/bank\/kalkulator$/);
 
   await estimate(page, "Pengecatan tangki", "m²", "10");
-  await expect(references(page).getByRole("row")).toHaveCount(4);
-  await expect(result(page)).toContainText("Rp90.000 / m²");
-  await expect(result(page)).toContainText("10 m² × Rp90.000 / m²");
-  await expect(result(page).locator("strong", { hasText: "Rp900.000" })).toBeVisible();
+  await expect(references(page).getByRole("row")).toHaveCount(7);
+  await expect(result(page)).toContainText("Rp94.400 / m²");
+  await expect(result(page)).toContainText("10 m² × Rp94.400 / m²");
+  await expect(result(page).locator("strong", { hasText: "Rp944.000" })).toBeVisible();
   await noSideScroll(page);
   await page.screenshot({ path: info.outputPath("kalkulator.png"), fullPage: true });
 
