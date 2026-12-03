@@ -16,6 +16,8 @@ export interface HistoricalItem {
   /** Where the Item is printed in the file. */
   source: string;
   comparable: boolean;
+  /** The "Perlu dicek" reasons the server's reader gave its row. */
+  checks?: string[];
 }
 
 /** Harga satuan acuan and the totals for the requested quantity, as decimal strings. */

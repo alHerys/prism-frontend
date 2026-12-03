@@ -1,10 +1,18 @@
 import { readFileSync, statSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createLocalDriveFolders } from "./drive-folders";
+import { createLocalDriveFolders, storedName } from "./drive-folders";
 import { DRIVE_SAMPLE_FOLDERS } from "../fixtures/synthetic/drive-folders";
 import type { SampleFile } from "../fixtures/synthetic/drive-folders";
 import { FOLDER_FILE_PROBLEMS } from "../../../modules/documents/domain/folder";
-import type { FolderCheck, FolderFile } from "../../../modules/documents/domain/folder";
+import type {
+  FolderCheck,
+  FolderReadProgress,
+  FolderFile,
+} from "../../../modules/documents/domain/folder";
+import type {
+  DriveFolderPort,
+  FolderCheckRequest,
+} from "../../../modules/documents/application/folder-ports";
 
 const request = (link: string) => ({ procurementId: "proc", link, sinceTakeId: null });
 const LISTING = 700;
@@ -12,12 +20,29 @@ const PER_FILE = 100;
 const adapter = () => createLocalDriveFolders({ listingDelay: LISTING, fileDelay: PER_FILE });
 const COMPLETE = "https://drive.google.com/drive/folders/contoh-lengkap";
 
+/** Lists a folder, then reads the files the choice starts with: the check as the Evaluator runs it. */
+async function run(
+  drive: DriveFolderPort,
+  request: FolderCheckRequest,
+  requestId: string,
+  progress?: (progress: FolderReadProgress) => void,
+): Promise<FolderCheck> {
+  const listing = await drive.list(request, requestId);
+  if (listing.status === "FAILED") return listing;
+  const fileIds = listing.items.filter((item) => item.chosen).map((item) => item.id);
+  return drive.read(
+    { procurementId: request.procurementId, checkId: listing.checkId, fileIds },
+    requestId,
+    progress,
+  );
+}
+
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
 /** Checks a sample folder that answers READY, running the pauses. */
 async function checked(drive: ReturnType<typeof createLocalDriveFolders>, link: string) {
-  const pending = drive.check(request(link), "request");
+  const pending = run(drive, request(link), "request");
   await vi.runAllTimersAsync();
   const check = await pending;
   if (check.status !== "READY") throw new Error("Folder contoh tidak terbaca.");
@@ -28,7 +53,7 @@ async function checked(drive: ReturnType<typeof createLocalDriveFolders>, link: 
 async function answer(link: string) {
   const drive = adapter();
   let settled: FolderCheck | undefined;
-  const pending = drive.check(request(link), "request").then((check) => (settled = check));
+  const pending = run(drive, request(link), "request").then((check) => (settled = check));
   await vi.advanceTimersByTimeAsync(LISTING - 1);
   const early = settled;
   await vi.runAllTimersAsync();
@@ -63,29 +88,31 @@ describe("local Drive folder adapter", () => {
     expect(check).toEqual({ status: "FAILED", errorCode });
   });
 
-  it("reads the files one by one after listing the folder", async () => {
+  it("reads the chosen files one by one, with their steps, after listing the folder", async () => {
     const progress = vi.fn();
     let settled: FolderCheck | undefined;
-    void adapter()
-      .check(request(COMPLETE), "request", progress)
-      .then((check) => (settled = check));
-    await vi.advanceTimersByTimeAsync(LISTING);
+    void run(adapter(), request(COMPLETE), "request", progress).then((check) => (settled = check));
+    await vi.advanceTimersByTimeAsync(LISTING - 1);
     expect(progress).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(PER_FILE);
-    expect(progress).toHaveBeenLastCalledWith({ read: 1, total: 9 });
-    await vi.advanceTimersByTimeAsync(PER_FILE * 7);
-    expect(progress).toHaveBeenLastCalledWith({ read: 8, total: 9 });
-    expect(settled).toBeUndefined();
-    await vi.advanceTimersByTimeAsync(PER_FILE);
-    expect(progress).toHaveBeenCalledTimes(9);
+    await vi.advanceTimersByTimeAsync(1);
+    const first: FolderReadProgress = progress.mock.calls[0][0];
+    expect(first).toMatchObject({ read: 0, total: 9 });
+    expect(first.files?.every((file) => file.state === "WAITING")).toBe(true);
+    const started: FolderReadProgress = progress.mock.calls[1][0];
+    expect(started.files?.[0]).toMatchObject({ state: "READING", step: null });
+    expect(started.files?.[1]).toMatchObject({ state: "WAITING" });
+    await vi.runAllTimersAsync();
+    const last: FolderReadProgress = progress.mock.lastCall?.[0];
+    expect(last).toMatchObject({ read: 9, total: 9 });
+    expect(last.files?.every((file) => file.state === "DONE")).toBe(true);
     expect(settled?.status).toBe("READY");
   });
 
   it("stops when cancelled, while listing or while reading files", async () => {
     const drive = adapter();
-    const listing = drive.check(request(COMPLETE), "listing");
+    const listing = run(drive, request(COMPLETE), "listing");
     const reading = vi.fn();
-    const read = drive.check(request(COMPLETE), "reading", reading);
+    const read = run(drive, request(COMPLETE), "reading", reading);
     const outcomes = Promise.allSettled([listing, read]);
     await vi.advanceTimersByTimeAsync(LISTING / 2);
     drive.cancel("listing");
@@ -95,7 +122,7 @@ describe("local Drive folder adapter", () => {
     const [first, second] = await outcomes;
     expect(first.status).toBe("rejected");
     expect(second.status).toBe("rejected");
-    expect(reading).toHaveBeenCalledTimes(2);
+    expect(reading).toHaveBeenCalled();
     expect(vi.getTimerCount()).toBe(0);
   });
 
@@ -177,7 +204,11 @@ describe("local Drive folder adapter", () => {
         .flatMap((check) => check.files)
         .map((file) => file.problem),
     );
-    expect([...FOLDER_FILE_PROBLEMS].filter((problem) => !problems.has(problem))).toEqual([]);
+    // A subfolder and another kind of file are listed, never read.
+    expect([...FOLDER_FILE_PROBLEMS].filter((problem) => !problems.has(problem))).toEqual([
+      "UNSUPPORTED_FORMAT",
+      "SUBFOLDER",
+    ]);
   });
 
   it("lists every demo link in the frontend README", () => {
@@ -214,7 +245,7 @@ describe("local Drive folder adapter", () => {
         },
       },
     });
-    const pending = drive.check(request("https://drive.google.com/drive/folders/uji"), "uji");
+    const pending = run(drive, request("https://drive.google.com/drive/folders/uji"), "uji");
     void vi.runAllTimersAsync();
     const check = await pending;
     if (check.status !== "READY") throw new Error("Folder tidak terbaca.");
@@ -235,7 +266,7 @@ describe("local Drive folder adapter", () => {
         },
       },
     });
-    const pending = drive.check(request("https://drive.google.com/drive/folders/uji"), "uji");
+    const pending = run(drive, request("https://drive.google.com/drive/folders/uji"), "uji");
     void vi.runAllTimersAsync();
     expect(await pending).toMatchObject({
       files: [{ sourceUrl: "https://api.prism.example/berkas/oe-1" }],
@@ -252,7 +283,7 @@ describe("local Drive folder adapter", () => {
         fileDelay: 0,
         folders: { uji: { name: "Uji", files } },
       });
-      const pending = drive.check(request("https://drive.google.com/drive/folders/uji"), "uji");
+      const pending = run(drive, request("https://drive.google.com/drive/folders/uji"), "uji");
       void vi.runAllTimersAsync();
       return pending;
     };
@@ -381,7 +412,7 @@ describe("local Drive folder adapter, checking since a pengambilan", () => {
     return (await taking).batchId;
   }
   async function since(drive: ReturnType<typeof quick>, link: string, sinceTakeId: string) {
-    const pending = drive.check({ procurementId: "proc", link, sinceTakeId }, "since");
+    const pending = run(drive, { procurementId: "proc", link, sinceTakeId }, "since");
     await vi.runAllTimersAsync();
     const check = await pending;
     if (check.status !== "READY") throw new Error("Folder contoh tidak terbaca.");
@@ -404,7 +435,6 @@ describe("local Drive folder adapter, checking since a pengambilan", () => {
       ["Penawaran-Karang-Bahari-Wiratama.xlsx", "CHANGED", true],
       ["Form-A5-Lumut-Samudra-Catindo.pdf", "NEW", false],
       ["Penawaran-Lumut-Samudra-Catindo.xlsx", "NEW", false],
-      ["Notulen klarifikasi.docx", "NEW", false],
     ]);
     expect(again.files[0].id).toBe(first.files[2].id);
     expect(again.files[0].version).not.toBe(first.files[2].version);
@@ -419,9 +449,9 @@ describe("local Drive folder adapter, checking since a pengambilan", () => {
     });
     const batchId = await take(drive, (await checked(drive, RECHECK)).checkId);
     const progress = vi.fn();
-    void drive.check({ procurementId: "proc", link: RECHECK, sinceTakeId: batchId }, "r", progress);
+    void run(drive, { procurementId: "proc", link: RECHECK, sinceTakeId: batchId }, "r", progress);
     await vi.runAllTimersAsync();
-    expect(progress).toHaveBeenLastCalledWith({ read: 4, total: 4 });
+    expect(progress.mock.lastCall?.[0]).toMatchObject({ read: 3, total: 3 });
   });
 
   it("answers no file when nothing changed since the pengambilan", async () => {
@@ -435,7 +465,8 @@ describe("local Drive folder adapter, checking since a pengambilan", () => {
   });
 
   it("refuses a pengambilan it does not know", async () => {
-    const pending = quick().check(
+    const pending = run(
+      quick(),
       { procurementId: "proc", link: RECHECK, sinceTakeId: "drive-batch-lain" },
       "since",
     );
@@ -447,10 +478,7 @@ describe("local Drive folder adapter, checking since a pengambilan", () => {
   it("shows the later folder only to the Pengadaan that took its files", async () => {
     const drive = quick();
     await take(drive, (await checked(drive, RECHECK)).checkId);
-    const other = drive.check(
-      { procurementId: "proc-lain", link: RECHECK, sinceTakeId: null },
-      "x",
-    );
+    const other = run(drive, { procurementId: "proc-lain", link: RECHECK, sinceTakeId: null }, "x");
     await vi.runAllTimersAsync();
     const check = await other;
     if (check.status !== "READY") throw new Error("Folder contoh tidak terbaca.");
@@ -459,5 +487,16 @@ describe("local Drive folder adapter, checking since a pengambilan", () => {
       ["Form-A5-Karang-Bahari-Wiratama.pdf", false],
       ["Penawaran-Karang-Bahari-Wiratama.xlsx", false],
     ]);
+  });
+});
+
+describe("the name a kept folder file is opened under", () => {
+  it.each([
+    ["Penawaran Lama.xls", "XLSX", "Penawaran Lama.xls"],
+    ["OE Bermakro.XLSM", "XLSX", "OE Bermakro.XLSM"],
+    ["Penawaran Lumut", "XLSX", "Penawaran Lumut.xlsx"],
+    ["Form A5", "PDF", "Form A5.pdf"],
+  ] as const)("%s (%s) opens as %s", (name, format, opened) => {
+    expect(storedName({ name, format } as FolderFile)).toBe(opened);
   });
 });

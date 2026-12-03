@@ -6,6 +6,7 @@ import { X } from "@phosphor-icons/react/dist/csr/X";
 import { ArrowRight } from "@phosphor-icons/react/dist/csr/ArrowRight";
 import { Modal } from "../../../shared/ui/modal";
 import { UploadZone } from "../../../shared/ui/upload-zone";
+import { WORKBOOK_EXTENSIONS } from "../../../shared/kernel/binary-source";
 import { ErrorState } from "../../../shared/ui/error-state";
 import { LoadingState } from "../../../shared/ui/loading-state";
 import { useWorkspaceTime } from "../../../shared/ui/workspace-time";
@@ -13,6 +14,7 @@ import type { Vendor } from "../../procurement/domain/models";
 import type { DocumentRecord } from "../domain/models";
 import { OESheetChoice } from "./OESheetChoice";
 import { useUploadPanel } from "./upload/useUploadPanel";
+import { ReadingStatus } from "./reading/ReadingStatus";
 import "./owner-estimate.css";
 import "./upload/upload-panel.css";
 import "./vendor-document-dialog.css";
@@ -92,10 +94,12 @@ function DocumentSlot({
               }}
               onCancel={model.cancelOfferImport}
             />
+          ) : kind === "OFFER" && model.offerReading ? (
+            <ReadingStatus reading={model.offerReading} />
           ) : (
             <UploadZone
               ariaLabel={`Unggah ${title}`}
-              accept={kind === "FORM_A5" ? ".pdf" : ".xlsx"}
+              accept={kind === "FORM_A5" ? ".pdf" : WORKBOOK_EXTENSIONS.join(",")}
               disabled={busy}
               onFiles={(files) => {
                 if (files[0]) void upload(files[0]);
@@ -104,13 +108,19 @@ function DocumentSlot({
               <p>
                 <strong>{model.busy ? `${model.processing}…` : `Unggah ${title}`}</strong>
               </p>
-              <small>Tarik berkas ke sini atau pilih berkas. Maks. 10 MiB.</small>
+              <small>
+                Tarik berkas ke sini atau pilih berkas. Maks.{" "}
+                {kind === "OFFER" ? model.offerMaxMiB : 10} MiB.
+              </small>
               {model.busy && <LoadingState label={model.processing} />}
             </UploadZone>
           )}
-          {model.failure && (
-            <ErrorState message={`${model.failure} Pilih berkas kembali untuk mencoba ulang.`} />
-          )}
+          {model.failure &&
+            (model.retry ? (
+              <ErrorState message={model.failure} onRetry={model.retry} onCancel={model.giveUp} />
+            ) : (
+              <ErrorState message={`${model.failure} Pilih berkas kembali untuk mencoba ulang.`} />
+            ))}
         </div>
       )}
     </section>

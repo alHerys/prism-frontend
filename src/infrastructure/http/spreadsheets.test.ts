@@ -8,6 +8,8 @@ import { procurementServerModule } from "./procurement";
 import { documentsServerModule } from "./documents";
 import { createDocumentsUseCases } from "../../modules/documents/application/use-cases";
 import type { SpreadsheetSheet } from "../../modules/documents/domain/spreadsheet";
+import { OE_PREPARATION } from "../local/documents/owner-estimate";
+import { OFFER_PREPARATION } from "../local/documents/offer-spreadsheet";
 
 vi.stubGlobal("crypto", webcrypto);
 
@@ -72,6 +74,10 @@ function fakeBackend() {
     failList: false,
     /** Pengadaan whose OE Workspace has a Draft. */
     workspaceDrafts: new Set<string>(),
+    /** The reader's answer; by default the tables the browser's reader finds in the file. */
+    reading: undefined as Response | undefined,
+    /** Answers of the reader's event stream, one per request, in order. */
+    streams: [] as ((signal: AbortSignal | undefined) => Response)[],
   };
   let sequence = 0;
   const at = () => `2020-01-01T00:00:${String(++sequence).padStart(2, "0")}+00:00`;
@@ -119,6 +125,21 @@ function fakeBackend() {
       };
       procurement.vendors.push(vendor);
       return Response.json({ ...vendor, procurement_revision: 2 }, { status: 201 });
+    }
+    if (path === "/api/spreadsheet-readings" && method === "POST") {
+      if (state.reading) return state.reading.clone();
+      // A Folder Pengadaan file is one the server keeps; these tests keep the synthetic files.
+      const bytes = body.drive_file
+        ? readFileSync(body.role === "OE" ? OE_FILE : OFFER_FILE)
+        : Buffer.from(body.content as string, "base64");
+      const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+      const sheets = await (body.role === "OE" ? OE_PREPARATION : OFFER_PREPARATION).parse(buffer);
+      return Response.json({ document_kind: body.role, sheet_id: sheets[0].id, sheets });
+    }
+    if (path === "/api/spreadsheet-readings/stream" && method === "POST") {
+      const answer = state.streams.shift();
+      if (!answer) throw new Error("No stream answer prepared");
+      return answer(init.signal ?? undefined);
     }
     const uploadPath = /^\/api\/procurements\/([^/]+)\/spreadsheets$/.exec(path);
     if (uploadPath && method === "POST") {
@@ -285,7 +306,7 @@ const itemRow = (sheet: SpreadsheetSheet) =>
   sheet.rows.find((row) => row.kind === "ITEM" && row.scope === "SPLIT")!;
 
 describe("OE kept on the server", () => {
-  it("sends the original file with the table read in the browser, and opens it again after a reload and for another Akun", async () => {
+  it("sends the original file with the table the server read, and opens it again after a reload and for another Akun", async () => {
     const backend = fakeBackend();
     const app = connect(backend);
     const { procurement } = await procurementWithVendor(app);
@@ -595,5 +616,524 @@ describe("Rincian Penawaran kept on the server", () => {
       }),
     ).rejects.toMatchObject({ code: "VENDOR_REQUIRED" });
     expect(backend.sent.some((s) => s.path.endsWith("/spreadsheets"))).toBe(false);
+  });
+});
+
+const amount = (
+  state: "VALUE" | "BLANK" | "UNAVAILABLE",
+  value: string | null,
+  cell: string,
+  extra: Record<string, unknown> = {},
+) => ({ state, value, cell, ...extra });
+
+/** A detail table as the server's reader answers it, with a label and a derived Harga Satuan. */
+const checkedSheet = (name: string): SpreadsheetSheet => ({
+  id: name,
+  name,
+  warnings: ["Total akhir tidak sama dengan jumlah Kelompok Pekerjaan."],
+  rows: [
+    {
+      id: `${name}:r4`,
+      sourceRow: 4,
+      level: 0,
+      number: "I",
+      description: "PERSIAPAN",
+      descriptionCells: ["B4"],
+      kind: "CATEGORY",
+      scope: "SPLIT",
+      material: amount("BLANK", null, "G4"),
+      services: amount("BLANK", null, "H4"),
+    },
+    {
+      id: `${name}:r5`,
+      sourceRow: 5,
+      parentId: `${name}:r4`,
+      level: 1,
+      number: "1",
+      description: "Biaya K3",
+      descriptionCells: ["B5"],
+      kind: "ITEM",
+      scope: "SPLIT",
+      material: amount("VALUE", "500000", "G5"),
+      services: amount("BLANK", null, "H5"),
+      checks: [{ code: "VOLUME_MISSING", reason: "Volume tidak terbaca" }],
+    },
+    {
+      id: `${name}:r6`,
+      sourceRow: 6,
+      parentId: `${name}:r4`,
+      level: 1,
+      number: "2",
+      description: "Urugan",
+      descriptionCells: ["B6"],
+      kind: "ITEM",
+      scope: "SPLIT",
+      material: amount("VALUE", "1000000", "G6"),
+      services: amount("BLANK", null, "H6"),
+      unit: { state: "VALUE", value: "m3", cell: "D6" },
+      volume: amount("VALUE", "4", "C6"),
+      unitPrice: {
+        material: amount("VALUE", "250000", "G6", { derived: true }),
+        services: amount("BLANK", null, "F6"),
+      },
+    },
+  ],
+});
+
+const readings = (backend: ReturnType<typeof fakeBackend>) =>
+  backend.sent.filter((s) => s.path === "/api/spreadsheet-readings");
+
+describe("OE and Rincian Penawaran read on the server", () => {
+  it("sends the file to the reader, offers only its detail tables with its choice first, and keeps the labels", async () => {
+    const backend = fakeBackend();
+    const app = connect(backend);
+    const { procurement } = await procurementWithVendor(app);
+    backend.state.reading = Response.json({
+      document_kind: "OE",
+      sheet_id: "RAB",
+      sheets: [checkedSheet("Lampiran"), checkedSheet("RAB")],
+    });
+    const labels: string[] = [];
+
+    const prepared = await app.documents.prepareOwnerEstimate(file(OE_FILE), (label) =>
+      labels.push(label),
+    );
+
+    expect(labels).toEqual(["Membaca berkas"]);
+    const [reading] = readings(backend);
+    expect(reading.body).toEqual({
+      filename: "OE-Perbaikan-Dermaga.xlsx",
+      content: readFileSync(OE_FILE).toString("base64"),
+      role: "OE",
+    });
+    expect(prepared.sheets.map((s) => [s.id, s.rows])).toEqual([
+      ["Lampiran", 3],
+      ["RAB", 3],
+    ]);
+    expect(prepared.sheetId).toBe("RAB");
+
+    const document = await app.documents.publishOwnerEstimate({
+      pendingId: prepared.id,
+      sheetId: "RAB",
+      procurementId: procurement.id,
+    });
+    const [upload] = backend.sent.filter((s) => s.path.endsWith("/spreadsheets"));
+    expect(upload.body.sheet).toEqual(checkedSheet("RAB"));
+
+    const other = connect(backend);
+    await other.reload();
+    const rows = documentsOf(other).find((d) => d.id === document.id)!.ownerEstimate!.candidate
+      .rows;
+    expect(rows[1].checks).toEqual([{ code: "VOLUME_MISSING", reason: "Volume tidak terbaca" }]);
+    expect(rows[2].unitPrice!.material).toMatchObject({ value: "250000", derived: true });
+  });
+
+  it.each(["OE Lama.xls", "OE Bermakro.xlsm"])(
+    "sends %s to the reader and keeps the file as it is",
+    async (name) => {
+      const backend = fakeBackend();
+      const app = connect(backend);
+      const { procurement } = await procurementWithVendor(app);
+      backend.state.reading = Response.json({
+        document_kind: "OE",
+        sheet_id: "RAB",
+        sheets: [checkedSheet("RAB")],
+      });
+
+      const prepared = await app.documents.prepareOwnerEstimate(
+        { ...file(OE_FILE), name },
+        () => undefined,
+      );
+      await app.documents.publishOwnerEstimate({
+        pendingId: prepared.id,
+        sheetId: "RAB",
+        procurementId: procurement.id,
+      });
+
+      expect(readings(backend)[0].body).toMatchObject({ filename: name, role: "OE" });
+      const [upload] = backend.sent.filter((s) => s.path.endsWith("/spreadsheets"));
+      expect(upload.body).toMatchObject({ filename: name });
+      expect(Buffer.from(upload.body.content as string, "base64")).toEqual(readFileSync(OE_FILE));
+    },
+  );
+
+  it("refuses a file of another format before sending it", async () => {
+    const backend = fakeBackend();
+    const app = connect(backend);
+    await procurementWithVendor(app);
+
+    await expect(
+      app.documents.prepareOfferSpreadsheet(
+        { ...file(OFFER_FILE), name: "Penawaran.csv" },
+        () => undefined,
+      ),
+    ).rejects.toThrow("Pilih XLSX, XLSM, atau XLS penawaran dengan ukuran maksimal 50 MiB.");
+    expect(readings(backend)).toEqual([]);
+  });
+
+  it("sends a workbook of up to 50 MiB to the reader and refuses a larger one first", async () => {
+    const backend = fakeBackend();
+    const app = connect(backend);
+    await procurementWithVendor(app);
+    const offer = readFileSync(OFFER_FILE);
+    const sheets = await OFFER_PREPARATION.parse(
+      offer.buffer.slice(offer.byteOffset, offer.byteOffset + offer.byteLength),
+    );
+    backend.state.reading = Response.json({
+      document_kind: "VENDOR_BID",
+      sheet_id: sheets[0].id,
+      sheets,
+    });
+    const sized = (size: number) => ({
+      name: "Penawaran Besar.xlsx",
+      size,
+      arrayBuffer: async () => new ArrayBuffer(size),
+    });
+
+    await expect(
+      app.documents.prepareOfferSpreadsheet(sized(50 * 1024 * 1024 + 1), () => undefined),
+    ).rejects.toThrow("Pilih XLSX, XLSM, atau XLS penawaran dengan ukuran maksimal 50 MiB.");
+    expect(readings(backend)).toEqual([]);
+    await expect(
+      app.documents.prepareOfferSpreadsheet(sized(50 * 1024 * 1024), () => undefined),
+    ).resolves.toMatchObject({ sheetId: sheets[0].id });
+    expect(readings(backend)).toHaveLength(1);
+    // Turning 50 MiB into base64 is slow under load.
+  }, 30_000);
+
+  it("reads a Rincian Penawaran as one", async () => {
+    const backend = fakeBackend();
+    const app = connect(backend);
+    await procurementWithVendor(app);
+
+    await app.documents.prepareOfferSpreadsheet(file(OFFER_FILE), () => undefined);
+
+    expect(readings(backend)[0].body).toMatchObject({
+      filename: "Penawaran-Karang-Bahari-Wiratama.xlsx",
+      role: "VENDOR_BID",
+    });
+  });
+
+  it("reads a Folder Pengadaan file the server keeps without sending it again", async () => {
+    const backend = fakeBackend();
+    const app = connect(backend);
+    await procurementWithVendor(app);
+
+    await app.documents.prepareOfferSpreadsheet(
+      { ...file(OFFER_FILE), stored: { driveFileId: "drive-file-1" } },
+      () => undefined,
+    );
+
+    expect(readings(backend)[0].body).toEqual({
+      filename: "Penawaran-Karang-Bahari-Wiratama.xlsx",
+      drive_file: {
+        id: "drive-file-1",
+        sha256: createHash("sha256").update(readFileSync(OFFER_FILE)).digest("hex"),
+      },
+      role: "VENDOR_BID",
+    });
+  });
+
+  it("reads the same file again after a reading that failed", async () => {
+    const backend = fakeBackend();
+    const app = connect(backend);
+    await procurementWithVendor(app);
+    backend.state.reading = refuse(503, "SPREADSHEET_NOT_READ");
+    const chosen = file(OE_FILE);
+
+    await expect(app.documents.prepareOwnerEstimate(chosen, () => undefined)).rejects.toMatchObject(
+      { code: "SPREADSHEET_NOT_READ", message: "Berkas belum bisa dibaca." },
+    );
+
+    backend.state.reading = undefined;
+    await expect(
+      app.documents.prepareOwnerEstimate(chosen, () => undefined),
+    ).resolves.toMatchObject({ name: "OE-Perbaikan-Dermaga.xlsx" });
+    expect(readings(backend)).toHaveLength(2);
+  });
+
+  it.each([
+    [415, "UNSUPPORTED_DOCUMENT", "Pilih XLSX, XLSM, atau XLS OE dengan ukuran maksimal 50 MiB."],
+    [422, "DOCUMENT_UNREADABLE", "Berkas tidak dapat dibaca. Periksa berkas dan unggah kembali."],
+  ])("words a refused reading (%s %s) for the page", async (status, code, message) => {
+    const backend = fakeBackend();
+    const app = connect(backend);
+    await procurementWithVendor(app);
+    backend.state.reading = refuse(status, code);
+
+    await expect(
+      app.documents.prepareOwnerEstimate(file(OE_FILE), () => undefined),
+    ).rejects.toMatchObject({ code, message });
+  });
+
+  it("reads a workbook PRISM wrote in its own OE layout in the browser, without the reader", async () => {
+    const backend = fakeBackend();
+    const app = connect(backend);
+    await procurementWithVendor(app);
+
+    const prepared = await app.documents.prepareOwnerEstimate(
+      { ...file(OE_FILE), ownLayout: true },
+      () => undefined,
+    );
+
+    expect(readings(backend)).toEqual([]);
+    expect(prepared.sheets[0].table).toEqual(
+      (await OE_PREPARATION.parse(await file(OE_FILE).arrayBuffer()))[0],
+    );
+  });
+});
+
+/** A message of the reader's event stream. */
+const message = (event: string, data: unknown) =>
+  `event: ${event}\r\ndata: ${JSON.stringify(data)}\r\n\r\n`;
+const progress = (step: string, done: number, parts: number, seconds: number) =>
+  message("progress", { step, done, parts, seconds });
+
+/**
+ * An event stream that sends `chunks` as they are, then closes, or breaks as a lost connection
+ * does (`ending: "break"`), or waits until the request is cancelled (`ending: "hold"`).
+ */
+function eventStream(chunks: string[], ending: "close" | "break" | "hold" = "close") {
+  return (signal: AbortSignal | undefined) => {
+    const encoder = new TextEncoder();
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (const chunk of chunks) controller.enqueue(encoder.encode(chunk));
+        if (ending === "close") controller.close();
+        if (ending === "break") controller.error(new TypeError("network error"));
+        signal?.addEventListener("abort", () =>
+          controller.error(new DOMException("The operation was aborted.", "AbortError")),
+        );
+      },
+    });
+    return new Response(body, { headers: { "Content-Type": "text/event-stream" } });
+  };
+}
+
+const streamed = (backend: ReturnType<typeof fakeBackend>) =>
+  backend.request.mock.calls.filter(([url]) => url === "/api/spreadsheet-readings/stream");
+
+describe("OE and Rincian Penawaran read with news of the reader's steps", () => {
+  it("follows the reader's steps over its event stream and ends with its tables", async () => {
+    const backend = fakeBackend();
+    const app = connect(backend);
+    await procurementWithVendor(app);
+    const result = { document_kind: "OE", sheet_id: "RAB", sheets: [checkedSheet("RAB")] };
+    const answer = message("result", result);
+    backend.state.streams.push(
+      eventStream([
+        ": ping\r\n\r\n",
+        progress("OPEN", 0, 2, 13),
+        // A message may arrive in pieces.
+        progress("READ", 1, 2, 13).slice(0, 20),
+        progress("READ", 1, 2, 13).slice(20),
+        ": ping\r\n\r\n",
+        progress("READ", 2, 2, 13) + progress("CHECK", 2, 2, 13),
+        answer.slice(0, answer.length - 7),
+        answer.slice(answer.length - 7),
+      ]),
+    );
+    const steps: unknown[] = [];
+
+    const prepared = await app.documents.prepareOwnerEstimate(file(OE_FILE), () => undefined, {
+      onProgress: (step) => steps.push(step),
+    });
+
+    expect(steps).toEqual([
+      { step: "OPEN", done: 0, parts: 2, seconds: 13 },
+      { step: "READ", done: 1, parts: 2, seconds: 13 },
+      { step: "READ", done: 2, parts: 2, seconds: 13 },
+      { step: "CHECK", done: 2, parts: 2, seconds: 13 },
+    ]);
+    expect(prepared).toMatchObject({ name: OE_FILE.split("/").pop(), sheetId: "RAB" });
+    expect(prepared.sheets.map((sheet) => sheet.table)).toEqual([checkedSheet("RAB")]);
+    const [[, init]] = streamed(backend);
+    expect(init.headers).toMatchObject({ Accept: "text/event-stream" });
+    expect(JSON.parse(String(init.body))).toEqual({
+      filename: "OE-Perbaikan-Dermaga.xlsx",
+      content: readFileSync(OE_FILE).toString("base64"),
+      role: "OE",
+    });
+    // The plain reading is not asked as well.
+    expect(readings(backend)).toEqual([]);
+  });
+
+  it("keeps the plain reading where nobody follows the steps", async () => {
+    const backend = fakeBackend();
+    const app = connect(backend);
+    await procurementWithVendor(app);
+
+    await app.documents.prepareOfferSpreadsheet(file(OFFER_FILE), () => undefined);
+
+    expect(readings(backend)).toHaveLength(1);
+    expect(streamed(backend)).toEqual([]);
+    expect(app.documents.readsSpreadsheetsWithSteps).toBe(true);
+  });
+
+  it("takes a Rincian Penawaran workbook of up to 50 MiB", () => {
+    expect(connect(fakeBackend()).documents.offerSpreadsheetMaxBytes).toBe(50 * 1024 * 1024);
+  });
+
+  it.each([
+    ["SPREADSHEET_NOT_READ", 503, "Berkas belum bisa dibaca."],
+    ["DOCUMENT_UNREADABLE", 422, "Berkas tidak dapat dibaca. Periksa berkas dan unggah kembali."],
+  ])("words the reader's error message %s as a refused reading", async (code, status, words) => {
+    const backend = fakeBackend();
+    const app = connect(backend);
+    await procurementWithVendor(app);
+    backend.state.streams.push(
+      eventStream([progress("OPEN", 0, 1, 6), message("error", { status, code })]),
+    );
+
+    await expect(
+      app.documents.prepareOwnerEstimate(file(OE_FILE), () => undefined, {}),
+    ).rejects.toMatchObject({ code, message: words });
+    // A refusal is the reader's answer, not a lost connection: it is not asked again.
+    expect(streamed(backend)).toHaveLength(1);
+  });
+
+  it.each([
+    [
+      "the session ended",
+      () => refuse(401, "SESSION_EXPIRED"),
+      "Sesi berakhir. Masuk lagi, lalu ulangi.",
+    ],
+    ["the server failed", () => refuse(500, "INTERNAL_ERROR"), "Berkas belum bisa dibaca."],
+    [
+      "a proxy answered for a stopped server",
+      () => new Response("<html>Bad gateway</html>", { status: 502 }),
+      "Jawaban server tidak dapat dibaca. Coba lagi.",
+    ],
+    [
+      "the reader is switched off",
+      eventStream([message("error", { status: 503, code: "SPREADSHEET_READING_DISABLED" })]),
+      "Pembacaan berkas sedang tidak tersedia.",
+    ],
+  ])("may read the same file again when %s", async (_, answer, words) => {
+    const backend = fakeBackend();
+    const app = connect(backend);
+    await procurementWithVendor(app);
+    backend.state.streams.push(answer);
+
+    await expect(
+      app.documents.prepareOwnerEstimate(file(OE_FILE), () => undefined, {}),
+    ).rejects.toMatchObject({ code: "SPREADSHEET_NOT_READ", message: words });
+    expect(streamed(backend)).toHaveLength(1);
+  });
+
+  it("finds no detail table in a file the reader judged no input", async () => {
+    const backend = fakeBackend();
+    const app = connect(backend);
+    await procurementWithVendor(app);
+    backend.state.streams.push(
+      eventStream([message("result", { document_kind: "NOT_INPUT", sheet_id: null, sheets: [] })]),
+    );
+
+    await expect(
+      app.documents.prepareOwnerEstimate(file(OE_FILE), () => undefined, {}),
+    ).rejects.toMatchObject({
+      code: "NOT_INPUT",
+      message: "Tabel rincian tidak ditemukan di berkas ini.",
+    });
+  });
+
+  it("sends the same file once more when the stream breaks, without asking", async () => {
+    const backend = fakeBackend();
+    const app = connect(backend);
+    await procurementWithVendor(app);
+    backend.state.streams.push(
+      eventStream([progress("OPEN", 0, 1, 6)], "break"),
+      eventStream([
+        progress("OPEN", 0, 1, 6),
+        message("result", { document_kind: "OE", sheet_id: "RAB", sheets: [checkedSheet("RAB")] }),
+      ]),
+    );
+
+    await expect(
+      app.documents.prepareOwnerEstimate(file(OE_FILE), () => undefined, {}),
+    ).resolves.toMatchObject({ sheetId: "RAB" });
+    const [first, second] = streamed(backend);
+    expect(second[1].body).toBe(first[1].body);
+  });
+
+  it.each([
+    ["breaks", "break" as const],
+    ["closes before its answer", "close" as const],
+  ])("fails as an unread file when the stream %s twice", async (_, ending) => {
+    const backend = fakeBackend();
+    const app = connect(backend);
+    await procurementWithVendor(app);
+    backend.state.streams.push(
+      eventStream([progress("OPEN", 0, 1, 6)], ending),
+      eventStream([], ending),
+    );
+
+    await expect(
+      app.documents.prepareOwnerEstimate(file(OE_FILE), () => undefined, {}),
+    ).rejects.toMatchObject({ code: "SPREADSHEET_NOT_READ" });
+    expect(streamed(backend)).toHaveLength(2);
+  });
+
+  it("sends once more when the server cannot be reached at first", async () => {
+    const backend = fakeBackend();
+    const app = connect(backend);
+    await procurementWithVendor(app);
+    backend.state.streams.push(
+      () => {
+        throw new TypeError("Failed to fetch");
+      },
+      eventStream([
+        message("result", { document_kind: "OE", sheet_id: "RAB", sheets: [checkedSheet("RAB")] }),
+      ]),
+    );
+
+    await expect(
+      app.documents.prepareOwnerEstimate(file(OE_FILE), () => undefined, {}),
+    ).resolves.toMatchObject({ sheetId: "RAB" });
+    expect(streamed(backend)).toHaveLength(2);
+  });
+
+  it("is refused before the stream as before, and not sent again", async () => {
+    const backend = fakeBackend();
+    const app = connect(backend);
+    await procurementWithVendor(app);
+    backend.state.streams.push(() => refuse(413, "DOCUMENT_TOO_LARGE"));
+
+    await expect(
+      app.documents.prepareOwnerEstimate(file(OE_FILE), () => undefined, {}),
+    ).rejects.toMatchObject({
+      code: "DOCUMENT_TOO_LARGE",
+      message: "Pilih XLSX, XLSM, atau XLS OE dengan ukuran maksimal 50 MiB.",
+    });
+    expect(streamed(backend)).toHaveLength(1);
+  });
+
+  it("stops when its caller cancels, without sending again or keeping the file", async () => {
+    const backend = fakeBackend();
+    const app = connect(backend);
+    const { procurement } = await procurementWithVendor(app);
+    backend.state.streams.push(eventStream([progress("OPEN", 0, 1, 6)], "hold"));
+    const controller = new AbortController();
+    const steps: unknown[] = [];
+
+    const reading = app.documents.prepareOwnerEstimate(file(OE_FILE), () => undefined, {
+      signal: controller.signal,
+      onProgress: (step) => {
+        steps.push(step);
+        controller.abort();
+      },
+    });
+
+    await expect(reading).rejects.toMatchObject({ name: "AbortError" });
+    expect(steps).toHaveLength(1);
+    expect(streamed(backend)).toHaveLength(1);
+    // Nothing is held to publish.
+    await expect(
+      app.documents.publishOwnerEstimate({
+        pendingId: "oe-source-1",
+        sheetId: "RAB",
+        procurementId: procurement.id,
+      }),
+    ).rejects.toThrow("Pembacaan OE tidak ditemukan. Unggah kembali.");
   });
 });

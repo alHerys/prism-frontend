@@ -45,6 +45,29 @@ export interface DriveSheetItem {
 
 export type DriveBatchItem = DriveA5Item | DriveSheetItem;
 
+/**
+ * An OE or Rincian Penawaran of the batch, waiting by default. One the folder check could not
+ * read and nothing has saved yet starts failed, so its tables are read on Coba lagi, not on
+ * opening it.
+ */
+export function sheetItem(
+  kind: DriveSheetItem["kind"],
+  file: FolderFile,
+  vendor?: string,
+  { phase = "ready", document }: Pick<Partial<DriveSheetItem>, "phase" | "document"> = {},
+): DriveSheetItem {
+  const unread = file.notRead && phase === "ready" && !document;
+  return {
+    kind,
+    id: file.id,
+    file,
+    ...(vendor ? { vendor } : {}),
+    phase,
+    ...(document ? { document } : {}),
+    ...(unread ? { error: "Berkas belum bisa dibaca." } : {}),
+  };
+}
+
 /** The files of one pengambilan, reviewed on one page. */
 export interface DriveBatch {
   id: string;
@@ -97,8 +120,7 @@ export function createDriveBatch({
 }): DriveBatch {
   const taken = new Set(preview.taken.map((file) => file.id));
   const items: DriveBatchItem[] = [];
-  if (preview.oe && taken.has(preview.oe.id))
-    items.push({ kind: "OE", id: preview.oe.id, file: preview.oe, phase: "ready" });
+  if (preview.oe && taken.has(preview.oe.id)) items.push(sheetItem("OE", preview.oe));
   for (const vendor of preview.vendors) {
     if (vendor.formA5 && taken.has(vendor.formA5.id)) {
       const source = sources[vendor.formA5.id];
@@ -106,13 +128,7 @@ export function createDriveBatch({
       items.push(formA5Item(vendor.formA5, vendor.name, source));
     }
     if (vendor.offer && taken.has(vendor.offer.id))
-      items.push({
-        kind: "OFFER",
-        id: vendor.offer.id,
-        file: vendor.offer,
-        vendor: vendor.name,
-        phase: "ready",
-      });
+      items.push(sheetItem("OFFER", vendor.offer, vendor.name));
   }
   return { id, procurementId, folder, items };
 }

@@ -3,6 +3,8 @@ import type { A5Values } from "../domain/models";
 import type { DocumentRecord } from "../domain/models";
 import type { UploadInput } from "../domain/models";
 import type { BinarySource } from "../../../shared/kernel/binary-source";
+// Any upload the server reads (an OE Historis too) may be refused so; the same file may be read again.
+export { SPREADSHEET_NOT_READ } from "./spreadsheet-ports";
 
 export type ReviewWorkflow = "SEPARATE_CONFIRMATION" | "SAVE_CONFIRMS";
 

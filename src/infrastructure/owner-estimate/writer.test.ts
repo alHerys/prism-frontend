@@ -57,23 +57,28 @@ const PROCUREMENT = {
   functionName: "Asset Operation Kalimantan",
 };
 
-/** A read tree with only what the OE carries: kind, number, uraian, and the printed values. */
+/**
+ * A read tree with only what the OE carries: kind, number, uraian, and the printed values.
+ * Subtotals and the total are compared by their numbers below.
+ */
 function shape(nodes: WorkNode[]): unknown[] {
   const value = (amount?: { state: string; value: string | null }) =>
     amount?.state === "VALUE" ? amount.value : null;
-  return nodes.map((node) => ({
-    kind: node.kind,
-    number: node.row.number,
-    description: node.row.description,
-    ...(node.kind === "ITEM"
-      ? {
-          volume: value(node.row.volume),
-          unit: value(node.row.unit),
-          price: [value(node.row.unitPrice?.material), value(node.row.unitPrice?.services)],
-          amount: [value(node.row.material), value(node.row.services)],
-        }
-      : { children: shape(node.children) }),
-  }));
+  return nodes
+    .filter((node) => node.kind !== "SUM")
+    .map((node) => ({
+      kind: node.kind,
+      number: node.row.number,
+      description: node.row.description,
+      ...(node.kind === "ITEM"
+        ? {
+            volume: value(node.row.volume),
+            unit: value(node.row.unit),
+            price: [value(node.row.unitPrice?.material), value(node.row.unitPrice?.services)],
+            amount: [value(node.row.material), value(node.row.services)],
+          }
+        : { children: shape(node.children) }),
+    }));
 }
 
 it("writes an OE Workspace tree that the OE reader reads back with the same tree and numbers", async () => {

@@ -1,6 +1,8 @@
 import type { BankPageModel } from "./view-models";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { matchFungsi } from "../../../shared/kernel/fungsi";
+import { DomainError } from "../../../shared/kernel/validation";
+import { SPREADSHEET_NOT_READ } from "../../documents/application/ports";
 import type { DocumentRecord } from "../../documents/domain/models";
 import { historicalLibrary } from "./bank-overview";
 import { workspaceChoices, workspaceCounts } from "./oe-workspace-overview";
@@ -21,6 +23,8 @@ export function useBankPage(): BankPageModel {
   const [uploaded, setUploaded] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  // A file the server could not read this time, read again on Coba lagi.
+  const [retryFile, setRetryFile] = useState<File>();
   const draft = state.documents.find((d) => d.id === draftId);
   const library = useMemo(() => historicalLibrary(state.documents), [state.documents]);
   const workspace = useMemo(() => workspaceCounts(workspaceChoices(state)), [state]);
@@ -39,6 +43,7 @@ export function useBankPage(): BankPageModel {
     setShowUploadValue(open);
     setUploaded(false);
     setError("");
+    setRetryFile(undefined);
   };
   const openUpload = () => {
     setShowUpload(true);
@@ -65,8 +70,12 @@ export function useBankPage(): BankPageModel {
   };
   const upload = async (file?: File) => {
     if (!file) return;
+    setRetryFile(undefined);
     await run("Membaca dokumen", async () => {
-      const record = await service.uploadHistorical(file, setBusy);
+      const record = await service.uploadHistorical(file, setBusy).catch((e: unknown) => {
+        if (e instanceof DomainError && e.code === SPREADSHEET_NOT_READ) setRetryFile(file);
+        throw e;
+      });
       setDraftId(record.id);
       setPeriod(record.period ?? "");
       setFunctionName(matchFungsi(record.functionName) ?? "");
@@ -105,8 +114,12 @@ export function useBankPage(): BankPageModel {
     setError("");
     setNotice(`${records.length} Draft OE Historis ditambahkan.`);
   };
+  const maxBytes = service.historicalMaxBytes;
   return {
     state,
+    uploadLimit: maxBytes
+      ? `XLSX, XLSM, XLS · maks. ${maxBytes / (1024 * 1024)} MiB`
+      : "XLSX · maksimal 10 MiB",
     folder,
     takingFolder,
     takeFolder,
@@ -125,6 +138,7 @@ export function useBankPage(): BankPageModel {
     error,
     draft,
     upload,
+    retry: retryFile ? () => void upload(retryFile) : undefined,
     uploaded,
     saveDraft,
     confirmDraft,

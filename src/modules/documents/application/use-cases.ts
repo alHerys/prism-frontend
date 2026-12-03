@@ -36,6 +36,10 @@ export function createDocumentsUseCases({
   };
   return {
     reviewWorkflow,
+    readsSpreadsheetsWithSteps: Boolean(
+      ownerEstimate?.reportsSteps && offerSpreadsheet?.reportsSteps,
+    ),
+    offerSpreadsheetMaxBytes: offerSpreadsheet?.maxBytes,
     prepareOfferSpreadsheet: (...args: Parameters<OfferSpreadsheetPort["prepare"]>) =>
       offer().prepare(...args),
     publishOfferSpreadsheet: (...args: Parameters<OfferSpreadsheetPort["publish"]>) =>

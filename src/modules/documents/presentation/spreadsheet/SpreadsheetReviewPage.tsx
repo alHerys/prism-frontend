@@ -1,10 +1,7 @@
-import { useRef } from "react";
 import { ArrowLeft } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import { PencilSimple } from "@phosphor-icons/react/dist/csr/PencilSimple";
-import { MagnifyingGlass } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
-import { X } from "@phosphor-icons/react/dist/csr/X";
 import type { ReactNode } from "react";
-import { SpreadsheetGrid } from "./SpreadsheetGrid";
+import { WorkTree } from "./WorkTree";
 import type { SpreadsheetReviewModel } from "./useSpreadsheetReview";
 import type { SpreadsheetProfile } from "./profiles";
 import { Modal } from "../../../../shared/ui/modal";
@@ -33,8 +30,7 @@ export function SpreadsheetReviewPage({
   headerActions?: ReactNode;
   missing: ReactNode;
 }) {
-  const exitButton = useRef<HTMLButtonElement>(null);
-  const saveButton = useRef<HTMLButtonElement>(null);
+  const editing = model.edit && !model.archived;
   return (
     <div
       className={`focus-shell review-screen oe-review ${profile.className ?? ""}`}
@@ -61,9 +57,11 @@ export function SpreadsheetReviewPage({
         </div>
         <div className={`oe-review-actions${model.edit ? " is-editing" : ""}`}>
           {model.edit && <span className="oe-mode">Mode Edit</span>}
+          {model.edit && model.changed.size > 0 && (
+            <span className="oe-changed">{model.changed.size} sel diubah</span>
+          )}
           {model.edit && model.dirty && (
             <button
-              ref={saveButton}
               type="button"
               className="btn primary"
               disabled={model.busy || model.archived}
@@ -84,7 +82,6 @@ export function SpreadsheetReviewPage({
           )}
           {model.edit ? (
             <button
-              ref={exitButton}
               type="button"
               className="btn"
               disabled={model.busy}
@@ -94,7 +91,6 @@ export function SpreadsheetReviewPage({
             </button>
           ) : (
             <button
-              ref={exitButton}
               type="button"
               className="btn oe-edit-button"
               disabled={!model.baseline || model.archived || model.busy}
@@ -115,27 +111,6 @@ export function SpreadsheetReviewPage({
         )}
         {model.baseline ? (
           <>
-            <div className="oe-toolbar">
-              <label className="oe-search">
-                <MagnifyingGlass size={18} aria-hidden="true" />
-                <input
-                  aria-label="Cari nomor atau uraian pekerjaan"
-                  placeholder="Cari nomor atau uraian pekerjaan…"
-                  value={model.query}
-                  onChange={(event) => model.setQuery(event.target.value)}
-                />
-                {model.query && (
-                  <button
-                    type="button"
-                    className="icon-button"
-                    aria-label={`Hapus pencarian ${label}`}
-                    onClick={() => model.setQuery("")}
-                  >
-                    <X size={16} aria-hidden="true" />
-                  </button>
-                )}
-              </label>
-            </div>
             {warnings.length > 0 && (
               <div className="oe-source-warning">
                 {warnings.map((warning) => (
@@ -148,10 +123,10 @@ export function SpreadsheetReviewPage({
                 {model.failure}
               </div>
             )}
-            <SpreadsheetGrid
-              profile={profile}
-              model={model}
-              onLeaveGrid={() => (saveButton.current ?? exitButton.current)?.focus()}
+            <WorkTree
+              sheet={model.baseline}
+              editing={editing ? model : undefined}
+              attention={model.attention}
             />
             {source && (
               <footer className="oe-review-footer">

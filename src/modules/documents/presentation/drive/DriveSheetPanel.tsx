@@ -7,6 +7,7 @@ import { SelectField } from "../../../../shared/ui/select-field";
 import type { OfferVendor } from "../../application/drive-batch-commands";
 import type { DriveItemStatus, DriveSheetItem } from "../../domain/drive-batch";
 import { WorkTree } from "../spreadsheet/WorkTree";
+import "../owner-estimate/owner-estimate-review.css";
 
 /** An OE or Rincian Penawaran as an uraian pekerjaan tree, on the table chosen. */
 export function DriveSheetPanel({
@@ -29,9 +30,11 @@ export function DriveSheetPanel({
 }) {
   const open = useRef(onOpen);
   open.current = onOpen;
-  // Opening the panel reads the tables; the batch keeps them once read.
+  // Opening the panel reads the tables; the batch keeps them once read. One that could not be
+  // read waits for Coba lagi.
+  const failed = useRef(status === "gagal");
   useEffect(() => {
-    open.current();
+    if (!failed.current) open.current();
   }, []);
   const sheets = item.workbook?.sheets ?? [];
   const sheet = sheets.find((entry) => entry.id === item.sheetId);
@@ -102,6 +105,13 @@ export function DriveSheetPanel({
           </p>
         ))}
       {item.reading && <LoadingState label="Membaca berkas…" />}
+      {sheet && sheet.warnings.length > 0 && (
+        <div className="oe-source-warning">
+          {sheet.warnings.map((warning) => (
+            <p key={warning}>{warning}</p>
+          ))}
+        </div>
+      )}
       {sheet && <WorkTree sheet={sheet} />}
     </section>
   );

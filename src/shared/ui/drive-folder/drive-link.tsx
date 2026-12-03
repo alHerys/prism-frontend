@@ -100,14 +100,32 @@ export function DriveLinkForm({
   );
 }
 
-/** "Membaca berkas 3 dari 8" once the folder is listed; until then, "Memeriksa folder…". */
-export function DriveCheckProgress({ progress }: { progress?: FolderCheckProgress }) {
+/**
+ * "Membaca berkas 3 dari 8" once the folder is listed; until then, "Memeriksa folder…". While the
+ * Evaluator chooses the files to read, "Pilih berkas yang dibaca".
+ */
+export function DriveCheckProgress({
+  progress,
+  choosing,
+}: {
+  progress?: FolderCheckProgress;
+  choosing?: boolean;
+}) {
   return (
     <div className="folder-link-progress" role="status">
-      {progress ? (
+      {choosing ? (
         <>
           <span className="folder-link-meter" aria-hidden="true">
-            <span style={{ width: `${(100 * progress.read) / progress.total}%` }} />
+            <span style={{ width: 0 }} />
+          </span>
+          <span>Pilih berkas yang dibaca</span>
+        </>
+      ) : progress ? (
+        <>
+          <span className="folder-link-meter" aria-hidden="true">
+            <span
+              style={{ width: `${progress.total ? (100 * progress.read) / progress.total : 0}%` }}
+            />
           </span>
           <span>
             Membaca berkas {progress.read} dari {progress.total}

@@ -9,6 +9,8 @@ import {
   useFolderIntakeData,
 } from "./binding";
 import { FolderLinkCardView } from "./folder/FolderLinkCardView";
+import { FolderReadDialog } from "./folder/FolderReadDialog";
+import type { FolderReadView } from "./folder/FolderReadDialog";
 import { FolderSummary } from "./folder/FolderSummary";
 import type { FolderCheckState } from "../domain/folder";
 import "./folder/folder-link.css";
@@ -44,6 +46,20 @@ export function FolderLinkCard({ procurementId }: { procurementId: string }) {
       commands.discard(procurementId);
     };
   }, [commands, procurementId]);
+  const view: FolderReadView | undefined =
+    state.phase === "choosing"
+      ? { phase: "choosing", listing: state.listing }
+      : state.phase === "reading"
+        ? state
+        : state.phase === "ready" && state.summary
+          ? { phase: "summary", check: state.check }
+          : undefined;
+  const folderName =
+    state.phase === "choosing" || state.phase === "reading"
+      ? state.listing.folder.name
+      : state.phase === "ready"
+        ? state.check.folder.name
+        : "";
   async function take(oeFileId: string | null) {
     const batchId = await commands.take(procurementId, oeFileId);
     if (batchId && mounted.current) navigate(reviewPath(procurementId, batchId));
@@ -75,7 +91,19 @@ export function FolderLinkCard({ procurementId }: { procurementId: string }) {
         onKeep={() => commands.keep(procurementId)}
         onDiscard={() => commands.discard(procurementId)}
       />
-      {state.phase === "ready" && (
+      {view && (
+        <FolderReadDialog
+          // One pop-up per check; the choice starts over with each listing.
+          key={view.phase === "summary" ? view.check.checkId : view.listing.checkId}
+          folder={folderName}
+          view={view}
+          onRead={(fileIds) => void commands.read(procurementId, fileIds)}
+          onRetry={(fileIds) => void commands.retry(procurementId, fileIds)}
+          onShow={() => commands.showResult(procurementId)}
+          onCancel={() => commands.cancel(procurementId)}
+        />
+      )}
+      {state.phase === "ready" && !state.summary && (
         <FolderSummary
           key={state.check.checkId}
           check={state.check}

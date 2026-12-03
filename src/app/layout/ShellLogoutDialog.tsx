@@ -9,6 +9,7 @@ export function ShellLogoutDialog({
   onCloseAutoFocus,
   onConfirm,
   leaving,
+  readings,
 }: {
   logoutOpen: boolean;
   setLogoutOpen: (open: boolean) => void;
@@ -18,6 +19,8 @@ export function ShellLogoutDialog({
   onConfirm: () => void;
   /** Keluar was confirmed and its answer is awaited; the page stays covered until Masuk opens. */
   leaving: boolean;
+  /** The files being read, or read and not yet used, that Keluar stops. */
+  readings: readonly string[];
 }) {
   return (
     <Dialog.Root open={logoutOpen} onOpenChange={(open) => leaving || setLogoutOpen(open)}>
@@ -27,11 +30,17 @@ export function ShellLogoutDialog({
           className="modal logout-dialog"
           onOpenAutoFocus={onOpenAutoFocus}
           onCloseAutoFocus={onCloseAutoFocus}
-          aria-describedby={undefined}
+          {...(readings.length ? {} : { "aria-describedby": undefined })}
         >
           <Dialog.Title asChild>
             <h2>Keluar dari PRISM?</h2>
           </Dialog.Title>
+          {readings.length > 0 && (
+            <Dialog.Description>
+              Pembacaan {readings.length === 1 ? readings[0] : `${readings.length} berkas`} akan
+              dibatalkan.
+            </Dialog.Description>
+          )}
           <div className="modal-actions">
             <button
               ref={logoutCancel}

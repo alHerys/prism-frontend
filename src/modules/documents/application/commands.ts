@@ -12,6 +12,13 @@ export interface SaveReviewInput {
 }
 export interface DocumentsUseCases {
   reviewWorkflow: ReviewWorkflow;
+  /**
+   * True where reading an OE or a Rincian Penawaran reports its steps and may go on while the
+   * Evaluator works elsewhere (the server runtime).
+   */
+  readsSpreadsheetsWithSteps?: boolean;
+  /** The largest Rincian Penawaran workbook taken, in bytes; 10 MiB when absent. */
+  offerSpreadsheetMaxBytes?: number | undefined;
   prepareOfferSpreadsheet: OfferSpreadsheetPort["prepare"];
   publishOfferSpreadsheet: OfferSpreadsheetPort["publish"];
   releaseOfferSpreadsheet: OfferSpreadsheetPort["release"];

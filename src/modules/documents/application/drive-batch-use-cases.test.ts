@@ -452,6 +452,20 @@ describe("reviewing the OE and Rincian Penawaran of a Folder Pengadaan", () => {
     expect(s.status("oe")).toBe("periksa");
   });
 
+  it("starts a table the folder check could not read as failed, and reads it on Coba lagi", async () => {
+    const unread = { ...oe, notRead: true as const };
+    const s = setup({ files: [unread] });
+    expect(s.sheet("oe").error).toBe("Berkas belum bisa dibaca.");
+    expect(s.status("oe")).toBe("gagal");
+    // Simpan semua leaves it for its own look.
+    expect(await s.commands.confirmRest("batch")).toBe(1);
+    expect(s.ownerEstimate.prepare).not.toHaveBeenCalled();
+    await s.commands.open("batch", "oe");
+    expect(s.ownerEstimate.prepare).toHaveBeenCalledTimes(1);
+    expect(s.sheet("oe")).toMatchObject({ error: undefined, sheetId: "RAB" });
+    expect(s.status("oe")).toBe("periksa");
+  });
+
   it("confirms a saved OE on the next Konfirmasi when confirming it failed", async () => {
     const s = setup();
     await s.commands.open("batch", "oe");

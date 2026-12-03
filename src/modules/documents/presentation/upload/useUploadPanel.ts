@@ -41,15 +41,23 @@ export function useUploadPanel({
   const [localFailure, setFailure] = useState("");
   const oe = useOwnerEstimateImport(procurementId, currentDocument);
   const offer = useSpreadsheetImport({
+    slot: { kind: "OFFER", procurementId, vendorId: vendor },
+    steps: service.readsSpreadsheetsWithSteps,
     prepare: service.prepareOfferSpreadsheet,
     release: service.releaseOfferSpreadsheet,
     publish: (pendingId, sheetId) =>
       service.publishOfferSpreadsheet({ pendingId, sheetId, procurementId, vendorId: vendor }),
     successMessage: "Tabel penawaran selesai dibaca. Periksa datanya sebelum keluar.",
   });
-  const busy = localBusy || oe.busy || offer.busy;
-  const processing = oe.progress || offer.progress || localProcessing;
-  const failure = localFailure || oe.failure || offer.failure;
+  // A card shows only its own import: the Pengadaan's OE, or the Vendor's Rincian Penawaran.
+  // The readings of the server runtime belong to the whole tab, not to this card.
+  const own = scope === "procurement" ? oe : kind === "OFFER" ? offer : undefined;
+  const busy = localBusy || Boolean(own?.busy);
+  const processing = own?.progress || localProcessing;
+  const failure = localFailure || own?.failure || "";
+  // Coba lagi and Batalkan belong to the import whose failure is shown.
+  const retry = localFailure ? undefined : own?.retry;
+  const giveUp = localFailure ? undefined : own?.giveUp;
   const [replacing, setReplacing] = useState(false);
   const [removalTarget, setRemovalTarget] = useState<DocumentRecord>();
   const [removalFailure, setRemovalFailure] = useState("");
@@ -137,6 +145,8 @@ export function useUploadPanel({
     busy,
     processing,
     failure,
+    retry,
+    giveUp,
     upload,
     currentDocument,
     replacing,
@@ -150,9 +160,12 @@ export function useUploadPanel({
     offerChoice: offer.choice,
     chooseOfferSheet: offer.choose,
     cancelOfferImport: offer.cancel,
+    oeReading: oe.reading,
+    offerReading: offer.reading,
     oeChoice: oe.choice,
     chooseOESheet: oe.choose,
     cancelOEImport: oe.cancel,
     oeWorkspace: scope === "procurement" && !currentDocument ? oeWorkspace : undefined,
+    offerMaxMiB: (service.offerSpreadsheetMaxBytes ?? 10 * 1024 * 1024) / (1024 * 1024),
   };
 }

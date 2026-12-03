@@ -17,8 +17,20 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
-function setup() {
-  const runtime = createLocalRuntime(true, true);
+const LABEL = { code: "MATERIAL_AMOUNT", reason: "Volume × harga Material ≠ jumlah" };
+const SHEET_WARNING = "Total akhir tidak sama dengan jumlah Kelompok Pekerjaan.";
+/** The offer as the server's reader checked it: a label on row 15 and a sheet warning. */
+const labelled: Parameters<typeof createLocalRuntime>[3] = (services, store) => {
+  const offer = store.state.documents.find(
+    (d) => d.vendorId === "vendor-karang-bahari" && d.kind === "OFFER",
+  )!;
+  const table = offer.offerSpreadsheet!.candidate;
+  table.rows.find((row) => row.sourceRow === 15)!.checks = [LABEL];
+  table.warnings = [SHEET_WARNING];
+  return services;
+};
+function setup(configure?: Parameters<typeof createLocalRuntime>[3]) {
+  const runtime = createLocalRuntime(true, true, undefined, configure);
   const app = createApplication(runtime);
   const offer = runtime.documents.queries
     .getSnapshot()
@@ -43,53 +55,85 @@ function setup() {
       </ToastProvider>
     </ApplicationProviders>,
   );
-  const cell = (field = "material", row = 15) =>
-    screen
-      .getByRole("treegrid")
-      .querySelector<HTMLElement>(`[data-source-row="${row}"] [data-field="${field}"]`)!;
-  const change = (value: string) => {
-    fireEvent.doubleClick(cell());
-    fireEvent.change(screen.getByLabelText("Jumlah Harga Material 1.1.3"), { target: { value } });
-    fireEvent.blur(screen.getByLabelText("Jumlah Harga Material 1.1.3"));
-  };
-  return { runtime, app, router, offer, review, cell, change };
+  return { runtime, app, router, offer, review };
 }
+const tree = () => screen.getByRole("tree", { name: "Daftar item" });
+const row = (sourceRow = 15) =>
+  tree().querySelector<HTMLElement>(`[data-source-row="${sourceRow}"]`);
+const cell = (field = "material", sourceRow = 15) =>
+  row(sourceRow)!.querySelector<HTMLElement>(`[data-field="${field}"]`)!;
+const box = () => screen.getByLabelText("Jumlah Harga Material 1.1.3");
+const change = (value: string) => fireEvent.change(box(), { target: { value } });
 const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
-it("defaults to the readonly source-styled sheet, keeps bullets and blank rows, and keeps legacy pairing URLs on the spreadsheet", async () => {
-  const { cell, router, review } = setup();
-  expect(screen.getByRole("treegrid").querySelector("input,textarea,.oe-expand")).toBeNull();
-  expect(cell()).toHaveTextContent("19.260.000");
-  expect(cell()).not.toHaveTextContent("Rp");
-  expect(cell("material", 76)).toHaveTextContent(/^-$/);
-  expect(cell("material", 12).textContent).toBe("");
-  expect(
-    screen.getByRole("treegrid").querySelector('[data-source-row="78"] [data-field]'),
-  ).toBeNull();
+it("shows the reader's labels and sheet warning, narrows to Perlu dicek, and still confirms", async () => {
+  const { runtime, offer } = setup(labelled);
+  expect(screen.getByText(SHEET_WARNING)).toBeVisible();
+  expect(within(row()!).getByText(LABEL.reason)).toBeVisible();
+  const items = () => screen.getAllByRole("treeitem").length;
+  const all = items();
+
+  click("Perlu dicek 1");
+  expect(screen.getByRole("button", { name: "Perlu dicek 1" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(row()).toBeInTheDocument();
+  expect(items()).toBeLessThan(all);
+  expect(row(16)).toBeNull();
+  // The subtotal of the Bab shown stays with it; other subtotals and the total do not.
+  expect(row(23)).toBeInTheDocument();
+  expect(row(49)).toBeNull();
+  expect(row(77)).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /^Semua \d+$/ }));
+  expect(items()).toBe(all);
+
+  // The labels stay in Mode Edit.
+  click("Edit Penawaran");
+  expect(within(row()!).getByText(LABEL.reason)).toBeVisible();
+  click("Keluar Mode Edit");
+
+  // A label does not hold up the confirmation, and stays with the table.
+  click("Konfirmasi");
+  await waitFor(() =>
+    expect(
+      runtime.documents.queries.getSnapshot().documents.find((d) => d.id === offer.id)!.status,
+    ).toBe("CONFIRMED"),
+  );
+  const kept = runtime.documents.queries
+    .getSnapshot()
+    .documents.find((d) => d.id === offer.id)!.offerSpreadsheet!;
+  expect(kept.reviewed!.rows.find((line) => line.sourceRow === 15)!.checks).toEqual([LABEL]);
+});
+it("starts read-only on the uraian tree, with subtotals and total but without signature lines, and keeps legacy pairing URLs on the spreadsheet", async () => {
+  const { router, review } = setup();
+  expect(tree().querySelector("input,textarea")).toBeNull();
+  expect(cell()).toHaveTextContent("Rp19.260.000");
+  expect(cell("material", 12)).toHaveTextContent("—");
+  expect(cell("services", 23)).toHaveTextContent("Rp534.548.000");
+  expect(cell("material", 77)).toHaveTextContent("Rp2.526.485.000");
+  expect(row(78)).toBeNull();
   expect(screen.queryByRole("button", { name: "Periksa Pasangan Harga" })).not.toBeInTheDocument();
   expect(document.querySelector(".oe-review-title p")).toHaveTextContent(
     /^Penawaran-Karang-Bahari-Wiratama\.xlsx$/,
   );
   await act(() => router.navigate(`${review}?view=pairs`));
-  expect(screen.getByRole("treegrid")).toBeVisible();
+  expect(tree()).toBeVisible();
   expect(screen.queryByLabelText("Kelompok harga yang digunakan")).not.toBeInTheDocument();
 });
 it("retains failed saves, handles invalid hidden cells and keeps stored evaluation data untouched", async () => {
-  const { runtime, app, offer, cell, change } = setup();
+  const { runtime, app, offer } = setup();
   const before = structuredClone(offer);
   vi.spyOn(app.documents.commands, "saveAndConfirmOfferSpreadsheet").mockRejectedValueOnce(
     new Error("Revisi berubah"),
   );
   click("Edit Penawaran");
   change("-1");
-  fireEvent.change(screen.getByLabelText("Cari nomor atau uraian pekerjaan"), {
+  fireEvent.change(screen.getByRole("textbox", { name: "Cari item" }), {
     target: { value: "tidak ada" },
   });
   click("Simpan Perubahan");
   await waitFor(() => expect(screen.getByLabelText("Jumlah Harga Material 1.1.3")).toHaveFocus());
-  expect(screen.getByLabelText("Jumlah Harga Material 1.1.3")).toHaveAttribute(
-    "aria-invalid",
-    "true",
-  );
+  expect(box()).toHaveAttribute("aria-invalid", "true");
   change("300.000,123456789");
   click("Simpan Perubahan");
   await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Revisi berubah"));
@@ -105,15 +149,17 @@ it("retains failed saves, handles invalid hidden cells and keeps stored evaluati
   ).toBe("300000.123456789");
   expect(after.offerSpreadsheet?.candidate).toEqual(before.offerSpreadsheet?.candidate);
   expect(after.pairs).toEqual(before.pairs);
+  // Shown in whole Rupiah; the value kept is exact.
+  expect(cell()).toHaveTextContent(/^Rp300\.000$/);
 });
 it("guards browser Back and deletion, then deletes using the revision returned by save", async () => {
-  const { router, cell, change } = setup();
+  const { router } = setup();
   click("Edit Penawaran");
   change("300.000");
   await act(() => router.navigate(-1));
   const dialog = () => within(screen.getByRole("dialog", { name: "Perubahan belum disimpan" }));
   fireEvent.click(dialog().getByRole("button", { name: "Lanjut Mengedit" }));
-  expect(cell()).toHaveTextContent("300.000");
+  expect(box()).toHaveValue("Rp300.000");
   click("Hapus Rincian Penawaran");
   fireEvent.click(dialog().getByRole("button", { name: "Simpan Perubahan" }));
   await screen.findByRole("dialog", { name: "Hapus Rincian Penawaran?" });

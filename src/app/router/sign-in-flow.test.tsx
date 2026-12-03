@@ -262,6 +262,92 @@ it("stays in PRISM when the Evaluator changes their mind", async () => {
   expect(path()).toBe("/bantuan");
 });
 
+it("names the files whose reading Keluar stops, and stops them", async () => {
+  const runtime = createLocalRuntime(true, true);
+  const procurement = await runtime.procurement.gateway.createProcurement({
+    name: "Gudang Uji",
+    functionName: "Asset Operation Kalimantan",
+    category: "Jasa",
+  });
+  const { application, router, user } = openPrism(["/bantuan"], {
+    signedInAs: "akun-dewi",
+    runtime,
+  });
+  const sidebar = await screen.findByRole("navigation", { name: "Navigasi umum" });
+  await user.click(within(sidebar).getByRole("button", { name: "Keluar" }));
+  expect(screen.getByRole("dialog", { name: "Keluar dari PRISM?" })).not.toHaveTextContent(
+    "dibatalkan",
+  );
+  await user.click(screen.getByRole("button", { name: "Tetap di PRISM" }));
+
+  const commands = application.documents.commands;
+  commands.readsSpreadsheetsWithSteps = true;
+  let signal!: AbortSignal;
+  vi.spyOn(commands, "prepareOwnerEstimate").mockImplementation((_, progress, watch) => {
+    progress("Membaca berkas");
+    signal = watch!.signal!;
+    return new Promise(() => undefined);
+  });
+  await act(() => router.navigate(`/pengadaan/${procurement.id}?sumber=manual`));
+  // The Pengadaan page is loaded on first use, which takes a while in a cold test run.
+  await user.upload(
+    await screen.findByLabelText("Pilih berkas dokumen", { selector: "input" }, { timeout: 8000 }),
+    new File(["oe"], "OE-Gudang.xlsx"),
+  );
+  expect(await screen.findByRole("list", { name: "Langkah membaca" })).toBeVisible();
+  await act(() => router.navigate("/bantuan"));
+
+  await user.click(
+    within(await screen.findByRole("navigation", { name: "Navigasi umum" })).getByRole("button", {
+      name: "Keluar",
+    }),
+  );
+  const dialog = screen.getByRole("dialog", { name: "Keluar dari PRISM?" });
+  expect(dialog).toHaveAccessibleDescription("Pembacaan OE-Gudang.xlsx akan dibatalkan.");
+  await user.click(within(dialog).getByRole("button", { name: "Keluar" }));
+  await signInPage();
+  expect(signal.aborted).toBe(true);
+});
+
+it("shows the steps of an OE being read when the Evaluator comes back to its Pengadaan", async () => {
+  const runtime = createLocalRuntime(true, true);
+  const procurement = await runtime.procurement.gateway.createProcurement({
+    name: "Gudang Kosong",
+    functionName: "Asset Operation Kalimantan",
+    category: "Jasa",
+  });
+  const { application, router, user } = openPrism(["/bantuan"], {
+    signedInAs: "akun-dewi",
+    runtime,
+  });
+  const commands = application.documents.commands;
+  commands.readsSpreadsheetsWithSteps = true;
+  vi.spyOn(commands, "prepareOwnerEstimate").mockImplementation((_, progress) => {
+    progress("Membaca berkas");
+    return new Promise(() => undefined);
+  });
+  await act(() => router.navigate(`/pengadaan/${procurement.id}?sumber=manual`));
+  await user.upload(
+    await screen.findByLabelText("Pilih berkas dokumen", { selector: "input" }, { timeout: 8000 }),
+    new File(["oe"], "OE-Gudang.xlsx"),
+  );
+  expect(await screen.findByRole("list", { name: "Langkah membaca" })).toBeVisible();
+
+  await act(() => router.navigate("/bantuan"));
+  // An empty Pengadaan opens on its Drive link, but the OE being read keeps its card in view.
+  await act(() => router.navigate(`/pengadaan/${procurement.id}`));
+
+  expect(await screen.findByRole("list", { name: "Langkah membaca" })).toBeVisible();
+  expect(screen.getByText("OE-Gudang.xlsx")).toBeVisible();
+});
+
+it("takes the old address of a reading to its Pengadaan", async () => {
+  const { path } = openPrism(["/pengadaan/proc-pipa-penyalur/membaca/reading-1"], {
+    signedInAs: "akun-dewi",
+  });
+  await waitFor(() => expect(path()).toBe("/pengadaan/proc-pipa-penyalur"));
+});
+
 it("lets the Evaluator try again when the answer cannot be read", async () => {
   const session: SessionPort = {
     current: async () => ({ status: "SIGNED_OUT" }),

@@ -1,5 +1,7 @@
 import { CircleNotch } from "@phosphor-icons/react/dist/csr/CircleNotch";
 import { CloudArrowUp } from "@phosphor-icons/react/dist/csr/CloudArrowUp";
+import { WORKBOOK_EXTENSIONS } from "../../../shared/kernel/binary-source";
+import { ErrorState } from "../../../shared/ui/error-state";
 import { Modal } from "../../../shared/ui/modal";
 import "./bank.css";
 import { HistoricalDriveSection } from "./HistoricalDriveSection";
@@ -12,6 +14,8 @@ export function HistoricalUpload({
   busy,
   error,
   upload,
+  uploadLimit,
+  retry,
   uploaded,
   folder,
   takingFolder,
@@ -23,6 +27,8 @@ export function HistoricalUpload({
   | "busy"
   | "error"
   | "upload"
+  | "uploadLimit"
+  | "retry"
   | "uploaded"
   | "folder"
   | "takingFolder"
@@ -56,11 +62,11 @@ export function HistoricalUpload({
       >
         <CloudArrowUp size={28} aria-hidden="true" />
         <strong>Pilih file atau tarik dokumen ke sini</strong>
-        <span className="muted">XLSX · maksimal 10 MiB</span>
+        <span className="muted">{uploadLimit}</span>
         <input
           aria-label="Pilih OE historis"
           type="file"
-          accept=".xlsx"
+          accept={WORKBOOK_EXTENSIONS.join(",")}
           disabled={!!busy || takingFolder}
           onChange={(e) => {
             void upload(e.target.files?.[0]);
@@ -73,11 +79,14 @@ export function HistoricalUpload({
           <CircleNotch size={16} className="spin" /> {busy}…
         </p>
       )}
-      {error && (
-        <p role="alert" className="bank-notice bank-error">
-          {error}
-        </p>
-      )}
+      {error &&
+        (retry && !busy ? (
+          <ErrorState message={error} onRetry={retry} />
+        ) : (
+          <p role="alert" className="bank-notice bank-error">
+            {error}
+          </p>
+        ))}
       <div className="modal-actions">
         <button
           type="button"

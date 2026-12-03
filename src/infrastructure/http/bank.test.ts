@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import { createHttpClient } from "./client";
 import { createServerRuntime } from "./runtime";
 import { bankServerModule } from "./bank";
+import { OE_PREPARATION } from "../local/documents/owner-estimate";
+import type { SpreadsheetSheet } from "../../modules/documents/domain/spreadsheet";
 
 const ACTOR = { account_id: "acc-dewi", name: "Dewi Evaluator" };
 
@@ -43,7 +45,31 @@ interface WireDocument {
     material: string | null;
     services: string | null;
     location: string;
+    checks?: { code: string; reason: string }[];
   }[];
+}
+
+const LABEL = { code: "MATERIAL_AMOUNT", reason: "Volume × harga Material ≠ jumlah" };
+const ROLE_WARNING = "Berkas ini tampak seperti Rincian Penawaran, bukan OE.";
+
+/**
+ * The server's reader, as the browser's OE reader would find the table: it labels the first Item
+ * Pekerjaan with a Satuan, warns the sheet, and chooses it over a summary table listed first.
+ */
+async function serverReading(content: string) {
+  const bytes = Uint8Array.from(atob(content), (c) => c.charCodeAt(0)).buffer;
+  const [sheet] = await OE_PREPARATION.parse(bytes);
+  const first = sheet.rows.find((row) => row.kind === "ITEM" && row.unit?.state === "VALUE");
+  const chosen: SpreadsheetSheet = {
+    ...sheet,
+    rows: sheet.rows.map((row) => (row === first ? { ...row, checks: [LABEL] } : row)),
+    warnings: [ROLE_WARNING],
+  };
+  return {
+    document_kind: "OE",
+    sheet_id: chosen.id,
+    sheets: [{ ...sheet, id: "REKAP", name: "REKAP" }, chosen],
+  };
 }
 
 const procurementReference = {
@@ -65,7 +91,10 @@ const procurementReference = {
 /** A backend answering as `/api/bank` does, with one OE Pengadaan already confirmed. */
 function fakeBackend() {
   const documents: WireDocument[] = [];
-  const state = { refuse: undefined as Response | undefined };
+  const state = {
+    refuse: undefined as Response | undefined,
+    refuseReading: undefined as Response | undefined,
+  };
   let sequence = 0;
   const summaryOf = (d: WireDocument) => {
     const { items, ...rest } = d;
@@ -89,14 +118,18 @@ function fakeBackend() {
         })),
       );
   const request = vi.fn(async (url: string, init: RequestInit): Promise<Response> => {
-    if (state.refuse && init.method !== undefined && init.method !== "GET") return state.refuse;
     const body = init.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+    if (url === "/api/spreadsheet-readings")
+      return state.refuseReading ?? Response.json(await serverReading(String(body.content)));
+    if (state.refuse && init.method !== undefined && init.method !== "GET") return state.refuse;
     if (url === "/api/bank/historical-documents" && init.method === "POST") {
       const sheet = body.sheet as {
         name: string;
+        warnings: string[];
         rows: {
           kind: string;
           description: string;
+          checks?: { code: string; reason: string }[];
           unit?: { state: string; value: string | null };
           unitPrice?: {
             material?: { state: string; value: string | null };
@@ -112,7 +145,7 @@ function fakeBackend() {
         byte_size: atob(String(body.content)).length,
         sha256: "a".repeat(64),
         sheet_name: sheet.name,
-        warnings: [],
+        warnings: sheet.warnings,
         item_count: 0,
         reference_count: 0,
         function_name: null,
@@ -136,6 +169,7 @@ function fakeBackend() {
             material: value(row.unitPrice?.material),
             services: value(row.unitPrice?.services),
             location: `${sheet.name} · ${index + 1}`,
+            checks: row.checks ?? [],
           })),
       };
       created.item_count = created.items.length;
@@ -214,21 +248,47 @@ describe("Bank Data OE on the server", () => {
     expect(connect(fakeBackend()).runtime.historicalPrices.drive).toBeDefined();
   });
 
-  it("reads the XLSX in the browser and sends the file and its OE table as a Draft", async () => {
+  it("takes an OE Historis workbook of up to 50 MiB", () => {
+    expect(connect(fakeBackend()).runtime.historicalPrices.gateway.historicalMaxBytes).toBe(
+      50 * 1024 * 1024,
+    );
+  });
+
+  it("reads the XLSX with the server's reader and sends the table it chose as a Draft", async () => {
     const backend = fakeBackend();
     const { runtime, reload } = connect(backend);
     await reload();
     const upload = file("OE-Historis-2025.xlsx");
-    const draft = await runtime.historicalPrices.gateway.uploadHistorical(upload, progress);
-    const [, init] = backend.request.mock.calls.find(([, i]) => i.method === "POST")!;
-    const sent = JSON.parse(String(init.body)) as {
+    const labels: string[] = [];
+    const draft = await runtime.historicalPrices.gateway.uploadHistorical(upload, (label) =>
+      labels.push(label),
+    );
+    expect(labels).toContain("Membaca berkas");
+    const posted = backend.request.mock.calls.filter(([, i]) => i.method === "POST");
+    expect(posted.map(([url]) => url)).toEqual([
+      "/api/spreadsheet-readings",
+      "/api/bank/historical-documents",
+    ]);
+    const asked = JSON.parse(String(posted[0][1].body)) as Record<string, string>;
+    expect(asked).toEqual({
+      filename: "OE-Historis-2025.xlsx",
+      content: expect.any(String),
+      role: "OE",
+    });
+    expect(atob(asked.content).length).toBe(upload.size);
+    const sent = JSON.parse(String(posted[1][1].body)) as {
       filename: string;
       content: string;
-      sheet: { rows: unknown[] };
+      sheet: SpreadsheetSheet;
     };
     expect(sent.filename).toBe("OE-Historis-2025.xlsx");
-    expect(atob(sent.content).length).toBe(upload.size);
-    expect(sent.sheet.rows.length).toBeGreaterThan(0);
+    expect(sent.content).toBe(asked.content);
+    // The table the reader chose, as answered: its labels and warnings go with it.
+    const reading = await serverReading(asked.content);
+    expect(sent.sheet).toEqual(reading.sheets[1]);
+    expect(draft.warnings).toEqual([ROLE_WARNING]);
+    expect(draft.historicalItems?.[0].checks).toEqual([LABEL.reason]);
+    expect(draft.historicalItems?.[1].checks).toBeUndefined();
     expect(draft).toMatchObject({
       id: "hist-1",
       kind: "HISTORICAL_OE",
@@ -338,7 +398,49 @@ describe("Bank Data OE on the server", () => {
     });
     await expect(
       gateway.uploadHistorical({ ...file("OE-Historis-2025.xlsx"), name: "OE.pdf" }, progress),
-    ).rejects.toThrow("Pilih XLSX OE dengan ukuran maksimal 10 MiB.");
+    ).rejects.toThrow("Pilih XLSX, XLSM, atau XLS OE dengan ukuran maksimal 50 MiB.");
+  });
+
+  it("sends an .xlsm or .xls OE Historis to the server's reader too", async () => {
+    const backend = fakeBackend();
+    const { runtime, reload } = connect(backend);
+    await reload();
+    const gateway = runtime.historicalPrices.gateway;
+    await gateway.uploadHistorical(file("OE-Historis-2024.xlsx", "OE Lama.XLS"), progress);
+    await gateway.uploadHistorical(file("OE-Historis-2025.xlsx", "OE Makro.xlsm"), progress);
+    const names = backend.request.mock.calls
+      .filter(([url]) => url === "/api/bank/historical-documents")
+      .filter(([, init]) => init.method === "POST")
+      .map(([, init]) => (JSON.parse(String(init.body)) as { filename: string }).filename);
+    expect(names).toEqual(["OE Lama.XLS", "OE Makro.xlsm"]);
+  });
+
+  it("keeps nothing when the server cannot read the file, and may read it again", async () => {
+    const backend = fakeBackend();
+    const { runtime, reload } = connect(backend);
+    await reload();
+    const gateway = runtime.historicalPrices.gateway;
+    backend.state.refuseReading = error(503, "SPREADSHEET_NOT_READ");
+    await expect(
+      gateway.uploadHistorical(file("OE-Historis-2025.xlsx"), progress),
+    ).rejects.toMatchObject({ code: "SPREADSHEET_NOT_READ", message: "Berkas belum bisa dibaca." });
+    backend.state.refuseReading = error(503, "SPREADSHEET_READING_DISABLED");
+    await expect(
+      gateway.uploadHistorical(file("OE-Historis-2025.xlsx"), progress),
+    ).rejects.toMatchObject({ message: "Pembacaan berkas sedang tidak tersedia." });
+    backend.state.refuseReading = Response.json({
+      document_kind: "NOT_INPUT",
+      sheet_id: null,
+      sheets: [],
+    });
+    await expect(gateway.uploadHistorical(file("OE-Historis-2025.xlsx"), progress)).rejects.toThrow(
+      "Tabel rincian tidak ditemukan di berkas ini.",
+    );
+    expect(calls(backend)).not.toContain("POST /api/bank/historical-documents");
+    backend.state.refuseReading = undefined;
+    // Coba lagi: the same file again.
+    await gateway.uploadHistorical(file("OE-Historis-2025.xlsx"), progress);
+    expect(runtime.historicalPrices.queries.getSnapshot().documents).toHaveLength(1);
   });
 
   it("estimates on the server, OE Pengadaan included, and opens each source", async () => {

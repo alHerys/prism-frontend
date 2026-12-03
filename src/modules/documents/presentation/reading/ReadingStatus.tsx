@@ -1,0 +1,81 @@
+import { Check } from "@phosphor-icons/react/dist/csr/Check";
+import { Circle } from "@phosphor-icons/react/dist/csr/Circle";
+import { CircleNotch } from "@phosphor-icons/react/dist/csr/CircleNotch";
+import { FileXls } from "@phosphor-icons/react/dist/csr/FileXls";
+import { useEffect, useState } from "react";
+import type { SlotReading } from "../upload/useSpreadsheetImport";
+import { readingSteps, timeLeft } from "./progress";
+import "./reading.css";
+
+/** Seconds since `from`, counted every second. */
+function useElapsed(from: number) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return Math.max(0, (now - from) / 1000);
+}
+
+const ICONS = {
+  DONE: <Check size={16} weight="bold" aria-hidden="true" />,
+  NOW: <CircleNotch className="loading-indicator" size={16} aria-hidden="true" />,
+  TODO: <Circle size={16} aria-hidden="true" />,
+};
+
+/** The card while its file is read: the reader's steps, the time left, and Batal. */
+function ReadingSteps({ reading }: { reading: SlotReading }) {
+  const left = timeLeft(reading.progress, useElapsed(reading.startedAt));
+  const steps = readingSteps(reading.progress);
+  return (
+    <div className="reading-card">
+      <p className="reading-file">
+        <FileXls size={20} aria-hidden="true" />
+        <strong>{reading.name}</strong>
+      </p>
+      <ol className="reading-steps" aria-label="Langkah membaca">
+        {steps.map((step, index) => (
+          <li
+            key={index}
+            data-state={step.state}
+            aria-current={step.state === "NOW" ? "step" : undefined}
+          >
+            {ICONS[step.state]}
+            {step.label}
+          </li>
+        ))}
+      </ol>
+      {/* Assistive tools hear the step under way; the list shows it. */}
+      <p className="sr-only" role="status">
+        {steps.find((step) => step.state === "NOW")?.label}
+      </p>
+      {left && <p className="reading-time">{left}</p>}
+      <button type="button" className="btn small" onClick={reading.cancel}>
+        Batal
+      </button>
+    </div>
+  );
+}
+
+/** A card's file that is read, or waits to be reviewed, while the Evaluator works anywhere. */
+export function ReadingStatus({ reading }: { reading: SlotReading }) {
+  if (reading.status === "READING") return <ReadingSteps reading={reading} />;
+  return (
+    <div className="reading-status">
+      <FileXls className="reading-status-icon" size={28} aria-hidden="true" />
+      <div className="reading-status-text">
+        <strong>{reading.name}</strong>
+        <span className="badge success">Siap direview</span>
+      </div>
+      <button
+        type="button"
+        className="btn small"
+        aria-label={`Lihat ${reading.name}`}
+        disabled={reading.publishing}
+        onClick={reading.open}
+      >
+        Lihat
+      </button>
+    </div>
+  );
+}

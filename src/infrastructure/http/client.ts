@@ -38,6 +38,11 @@ export interface ServerRequest<T> {
 /** The one way PRISM's HTTP adapters talk to the backend. */
 export interface HttpClient {
   request<T>(path: string, request: ServerRequest<T>): Promise<T>;
+  /**
+   * Sends a request whose answer the caller reads as it comes, such as an event stream. A refusal
+   * throws as for `request`; an accepted answer is returned unread.
+   */
+  open(path: string, request: Omit<ServerRequest<unknown>, "read">): Promise<Response>;
 }
 
 const UNREACHABLE_MESSAGE = "Server PRISM tidak dapat dihubungi. Periksa koneksi lalu coba lagi.";
@@ -106,47 +111,64 @@ export function createHttpClient({
   onSessionEnd?: (reason: SessionEndReason) => void;
 } = {}): HttpClient {
   const base = baseUrl.replace(/\/$/, "");
-  return {
-    async request(path, { method = "GET", body, headers = {}, signal, read }) {
-      const sent = { Accept: "application/json", ...headers };
-      let response: Response;
+  async function send(
+    path: string,
+    { method = "GET", body, headers = {}, signal }: Omit<ServerRequest<unknown>, "read">,
+  ) {
+    const sent = { Accept: "application/json", ...headers };
+    try {
+      return await request(`${base}/${path.replace(/^\//, "")}`, {
+        method,
+        headers: sent,
+        body: encode(body, sent),
+        credentials: "include",
+        signal,
+      });
+    } catch (error) {
+      // A cancelled request is the caller's choice, not a lost connection.
+      if (signal?.aborted) throw error;
+      throw new ServerError("UNREACHABLE", UNREACHABLE_MESSAGE, 0);
+    }
+  }
+  /** The refusal a response that is not ok carries; a session that ended is told first. */
+  function refusal(response: Response, readable: boolean, value: unknown) {
+    const error = readError(response.status, readable ? value : null);
+    if ((SESSION_END_REASONS as readonly string[]).includes(error.code)) {
+      const reason = error.code as SessionEndReason;
+      onSessionEnd(reason);
+      return new ServerError(reason, SESSION_END_MESSAGES[reason], error.status);
+    }
+    return error;
+  }
+  async function answer(response: Response) {
+    const text = await response.text().catch(() => null);
+    let value: unknown = undefined;
+    let readable = text !== null;
+    if (text)
       try {
-        response = await request(`${base}/${path.replace(/^\//, "")}`, {
-          method,
-          headers: sent,
-          body: encode(body, sent),
-          credentials: "include",
-          signal,
-        });
-      } catch (error) {
-        // A cancelled request is the caller's choice, not a lost connection.
-        if (signal?.aborted) throw error;
-        throw new ServerError("UNREACHABLE", UNREACHABLE_MESSAGE, 0);
+        value = JSON.parse(text);
+      } catch {
+        readable = false;
       }
-      const text = await response.text().catch(() => null);
-      let value: unknown = undefined;
-      let readable = text !== null;
-      if (text)
-        try {
-          value = JSON.parse(text);
-        } catch {
-          readable = false;
-        }
-      if (!response.ok) {
-        const error = readError(response.status, readable ? value : null);
-        if ((SESSION_END_REASONS as readonly string[]).includes(error.code)) {
-          const reason = error.code as SessionEndReason;
-          onSessionEnd(reason);
-          throw new ServerError(reason, SESSION_END_MESSAGES[reason], error.status);
-        }
-        throw error;
-      }
+    return { value, readable };
+  }
+  return {
+    async request(path, { read, ...options }) {
+      const response = await send(path, options);
+      const { value, readable } = await answer(response);
+      if (!response.ok) throw refusal(response, readable, value);
       if (!readable) throw new ServerError("INVALID_RESPONSE", INVALID_MESSAGE, response.status);
       try {
         return read(value);
       } catch {
         throw new ServerError("INVALID_RESPONSE", INVALID_MESSAGE, response.status);
       }
+    },
+    async open(path, options) {
+      const response = await send(path, options);
+      if (response.ok) return response;
+      const { value, readable } = await answer(response);
+      throw refusal(response, readable, value);
     },
   };
 }

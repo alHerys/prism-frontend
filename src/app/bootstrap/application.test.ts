@@ -100,7 +100,14 @@ it("composes only supplied ports and preserves query identity, errors and delay 
         subscribe: read.subscribe,
         replace: vi.fn(),
       },
-      drive: { check: reject, cancel: vi.fn(), take: reject, source: vi.fn() },
+      drive: {
+        list: reject,
+        read: reject,
+        cancel: vi.fn(),
+        drop: vi.fn(),
+        take: reject,
+        source: vi.fn(),
+      },
       batches: {
         getSnapshot: () => ({ batches: [] }),
         subscribe: read.subscribe,

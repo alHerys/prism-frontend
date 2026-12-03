@@ -110,7 +110,7 @@
   border-left: 1px solid var(--prism-color-line);
 }
 
-/* Volume and the two Harga Satuan columns line up on the right, like the numbers under them. */
+/* Volume and the two Jumlah columns line up on the right, like the numbers under them. */
 .work-tree-head span:nth-child(n + 3) {
   text-align: right;
 }
@@ -130,6 +130,12 @@
 .work-tree-main {
   min-width: 0;
   padding: 12px 12px 12px 0;
+}
+
+.work-tree-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
 }
 
 .work-tree-toggle {
@@ -221,8 +227,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-.work-tree-cell[data-dim] {
-  color: var(--prism-color-muted);
+.work-tree-combined {
+  grid-column: span 2;
 }
 
 .work-tree-summary {
@@ -278,6 +284,109 @@
   color: var(--prism-color-sheet-ink);
 }
 
-.work-tree-row[data-kind="ITEM"] .work-tree-title {
+.work-tree-row[data-kind="ITEM"] .work-tree-toggle .work-tree-title {
   font-weight: var(--prism-text-panel-weight);
+}
+
+/* A subtotal or total: bold on the canvas, no Satuan or Volume; the total of the table set off above. */
+.work-tree-row[data-kind="SUM"] {
+  background: var(--prism-color-canvas);
+  font-weight: var(--prism-text-panel-weight);
+}
+
+.work-tree-scroll .work-tree-row[data-kind="SUM"][data-top] {
+  border-top: 1px solid var(--prism-color-line-strong);
+}
+
+.work-tree-sum-gap {
+  grid-column: span 2;
+}
+
+/* Mode Edit: Uraian and Jumlah are boxes in place, their text where the read value stood. */
+.work-tree-list[data-editing] .work-tree-main {
+  padding-block: 6px;
+}
+
+.work-tree-list[data-editing] .work-tree-toggle {
+  width: auto;
+  margin-top: 6px;
+}
+
+.work-tree-uraian {
+  flex: 1;
+  min-width: 0;
+}
+
+.work-tree-list[data-editing] .work-tree-notes li {
+  padding: 4px 0;
+}
+
+.work-tree-list[data-editing] .work-tree-cell.has-input {
+  padding: 6px 8px;
+}
+
+.work-tree-list[data-editing] .work-tree-summary.is-short {
+  grid-column: 2 / 4;
+}
+
+.work-tree-list[data-editing] .work-tree-input {
+  display: block;
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 8px;
+  border: 1px solid var(--prism-color-line-strong);
+  border-radius: var(--prism-radius-control);
+  background: var(--prism-color-surface);
+  color: inherit;
+  font: inherit;
+  line-height: var(--prism-text-body-line);
+}
+
+.work-tree-list[data-editing] textarea.work-tree-input {
+  resize: none;
+  field-sizing: content;
+  overflow-wrap: anywhere;
+}
+
+.work-tree-row[data-kind="ITEM"] .work-tree-heading .work-tree-input,
+.work-tree-row[data-kind="SUM"] .work-tree-heading .work-tree-input {
+  font-weight: var(--prism-text-panel-weight);
+}
+
+.work-tree-list[data-editing] input.work-tree-input {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.work-tree-list[data-editing] .work-tree-input::placeholder {
+  color: var(--prism-color-pending);
+  font-style: italic;
+}
+
+.work-tree-list[data-editing] .is-changed input.work-tree-input,
+.work-tree-list[data-editing] .is-changed textarea.work-tree-input {
+  border-color: var(--prism-color-pending);
+  background: var(--prism-color-pending-soft);
+}
+
+.work-tree-list[data-editing] input.work-tree-input[aria-invalid="true"],
+.work-tree-list[data-editing] textarea.work-tree-input[aria-invalid="true"] {
+  border-color: var(--prism-color-error);
+}
+
+.work-tree-blank {
+  display: block;
+  margin: 4px 0 0 auto;
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
+}
+
+.work-tree-error {
+  display: block;
+  margin-top: 4px;
+  color: var(--prism-color-error);
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
+  font-weight: var(--prism-text-body-weight);
+  text-align: left;
 }

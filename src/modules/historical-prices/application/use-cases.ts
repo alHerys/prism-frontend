@@ -42,6 +42,7 @@ export function createHistoricalPricesUseCases({
     },
     uploadHistorical: (...args: Parameters<HistoricalPricesGateway["uploadHistorical"]>) =>
       gateway.uploadHistorical(...args),
+    historicalMaxBytes: gateway.historicalMaxBytes,
     ...(drive ? { folder: createHistoricalFolderUseCases(drive) } : {}),
     confirmDocument: (...args: Parameters<HistoricalPricesGateway["confirmHistorical"]>) =>
       gateway.confirmHistorical(...args),
@@ -84,6 +85,8 @@ export function createHistoricalPricesUseCases({
         size: bytes.byteLength,
         arrayBuffer: async () =>
           bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+        // Written just now in PRISM's own layout: nothing for the server's reader to work out.
+        ownLayout: true as const,
       };
       const read = await documents.prepareOwnerEstimate(file, () => {});
       const sheet = read.sheets[0];

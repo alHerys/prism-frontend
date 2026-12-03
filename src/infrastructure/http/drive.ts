@@ -1,23 +1,26 @@
 import type { IntakeAssets } from "../../modules/documents/application/intake-ports";
 import type { DriveFolderPort } from "../../modules/documents/application/folder-ports";
-import { formA5Item } from "../../modules/documents/domain/drive-batch";
-import type {
-  DriveBatch,
-  DriveBatchItem,
-  DriveSheetItem,
-} from "../../modules/documents/domain/drive-batch";
+import { formA5Item, sheetItem } from "../../modules/documents/domain/drive-batch";
+import type { DriveBatch, DriveBatchItem } from "../../modules/documents/domain/drive-batch";
 import type {
   FolderCheck,
-  FolderCheckProgress,
+  FolderReadProgress,
   FolderFile,
+  FolderFileProgress,
   FolderLink,
+  FolderListAnswer,
+} from "../../modules/documents/domain/folder";
+import {
+  FOLDER_FILE_PROBLEMS,
+  FOLDER_FILE_ROLES,
+  FOLDER_READ_STEPS,
 } from "../../modules/documents/domain/folder";
 import type { IntakeSource } from "../../modules/documents/domain/intake";
 import type { BinarySource } from "../../shared/kernel/binary-source";
 import type { LocalServices } from "../local/services";
 import { storedName } from "../local/documents/drive-folders";
 import type { HttpClient } from "./client";
-import { readFolderCheck, readFolderFile, readFolderTake } from "./folder-check";
+import { readFolderCheck, readFolderFile, readFolderListing, readFolderTake } from "./folder-check";
 import type { ServerModule } from "./server-module";
 
 function object(value: unknown): Record<string, unknown> {
@@ -48,20 +51,70 @@ const folderOf = (value: unknown) => {
   return { id: text(folder.id, 200), name: text(folder.name), url: httpsUrl(folder.url) };
 };
 
-type CheckAnswer =
-  | { status: "RUNNING"; checkId: string; progress: FolderCheckProgress }
-  | { status: "DONE"; check: FolderCheck };
+type Running = { status: "RUNNING"; checkId: string; progress: FolderReadProgress };
+type CheckAnswer = Running | { status: "DONE"; check: FolderCheck };
+type ListAnswer = Running | { status: "DONE"; listing: FolderListAnswer };
+
+function oneOf<T extends string>(values: readonly T[], value: unknown): T {
+  if (!values.includes(value as T)) throw new Error("Invalid value");
+  return value as T;
+}
+
+/** One chosen file while the chosen files are read; it never carries file content. */
+function readFileProgress(value: unknown): FolderFileProgress {
+  const raw = object(value);
+  const base = { id: text(raw.id, 200), name: text(raw.name) };
+  if (raw.state === "WAITING") return { ...base, state: "WAITING" };
+  if (raw.state === "READING") {
+    const file: FolderFileProgress = {
+      ...base,
+      state: "READING",
+      step: raw.step === null || raw.step === undefined ? null : oneOf(FOLDER_READ_STEPS, raw.step),
+    };
+    if (raw.parts !== undefined) {
+      file.done = count(raw.done);
+      file.parts = count(raw.parts);
+      file.seconds = count(raw.seconds);
+    }
+    return file;
+  }
+  if (raw.state !== "DONE") throw new Error("Invalid state");
+  return {
+    ...base,
+    state: "DONE",
+    role: oneOf(FOLDER_FILE_ROLES, raw.role),
+    problem: raw.problem === null ? null : oneOf(FOLDER_FILE_PROBLEMS, raw.problem),
+    ...(raw.not_read === true ? { notRead: true as const } : {}),
+  };
+}
+
+function readRunning(root: Record<string, unknown>): Running {
+  const progress = object(root.progress);
+  return {
+    status: "RUNNING",
+    checkId: text(root.check_id, 200),
+    progress: {
+      read: count(progress.read),
+      total: count(progress.total),
+      ...(progress.files === undefined
+        ? {}
+        : { files: list(progress.files).map(readFileProgress) }),
+    },
+  };
+}
 
 /** A check still running reports its progress; any other answer is the FolderCheck. */
 export function readCheckAnswer(value: unknown): CheckAnswer {
   const root = object(value);
   if (root.status !== "RUNNING") return { status: "DONE", check: readFolderCheck(value) };
-  const progress = object(root.progress);
-  return {
-    status: "RUNNING",
-    checkId: text(root.check_id, 200),
-    progress: { read: count(progress.read), total: count(progress.total) },
-  };
+  return readRunning(root);
+}
+
+/** A folder still being listed, or the listing (or why it failed). */
+export function readListAnswer(value: unknown): ListAnswer {
+  const root = object(value);
+  if (root.status !== "RUNNING") return { status: "DONE", listing: readFolderListing(value) };
+  return readRunning(root);
 }
 
 /** The server's id of the bytes it keeps for a checked file, read from its PRISM address. */
@@ -142,45 +195,88 @@ export function createServerDriveFolders({
         read: () => undefined,
       })
       .catch(() => undefined);
-  return {
-    async check({ procurementId, link, sinceTakeId }, requestId, onProgress) {
-      const controller = new AbortController();
-      const entry: { controller: AbortController; procurementId: string; checkId?: string } = {
-        controller,
-        procurementId,
-      };
-      running.set(requestId, entry);
-      const { signal } = controller;
-      try {
-        let answer = await client.request(`${procurementPath(procurementId)}/drive/checks`, {
-          method: "POST",
-          body: { link, since_take_id: sinceTakeId },
-          signal,
-          read: readCheckAnswer,
-        });
-        while (answer.status === "RUNNING") {
-          entry.checkId = answer.checkId;
-          if (signal.aborted) {
-            void stop(procurementId, answer.checkId);
-            throw new Error("Pemeriksaan dibatalkan.");
-          }
-          onProgress?.(answer.progress);
-          await pause(pollInterval, signal);
-          answer = await client.request(
-            `${procurementPath(procurementId)}/drive/checks/${encodeURIComponent(answer.checkId)}`,
-            { signal, read: readCheckAnswer },
-          );
+  const checkPath = (procurementId: string, checkId: string) =>
+    `${procurementPath(procurementId)}/drive/checks/${encodeURIComponent(checkId)}`;
+  /** Reads the check from `first` until it no longer runs, reporting its progress. */
+  async function follow<T extends { status: string }>(
+    requestId: string,
+    procurementId: string,
+    first: (signal: AbortSignal) => Promise<T | Running>,
+    readAnswer: (value: unknown) => T | Running,
+    onProgress?: (progress: FolderReadProgress) => void,
+    checkId?: string,
+  ): Promise<T> {
+    const controller = new AbortController();
+    // A check already known is stopped on Batal even before its first answer.
+    const entry: { controller: AbortController; procurementId: string; checkId?: string } = {
+      controller,
+      procurementId,
+      checkId,
+    };
+    running.set(requestId, entry);
+    const { signal } = controller;
+    try {
+      let answer = await first(signal);
+      while (answer.status === "RUNNING") {
+        const { checkId, progress } = answer as Running;
+        entry.checkId = checkId;
+        if (signal.aborted) {
+          void stop(procurementId, checkId);
+          throw new Error("Pemeriksaan dibatalkan.");
         }
-        return answer.check;
-      } finally {
-        if (running.get(requestId) === entry) running.delete(requestId);
+        onProgress?.(progress);
+        await pause(pollInterval, signal);
+        answer = await client.request(checkPath(procurementId, checkId), {
+          signal,
+          read: readAnswer,
+        });
       }
+      return answer as T;
+    } finally {
+      if (running.get(requestId) === entry) running.delete(requestId);
+    }
+  }
+  return {
+    async list({ procurementId, link, sinceTakeId }, requestId) {
+      const answer = await follow(
+        requestId,
+        procurementId,
+        (signal) =>
+          client.request(`${procurementPath(procurementId)}/drive/checks`, {
+            method: "POST",
+            body: { link, since_take_id: sinceTakeId },
+            signal,
+            read: readListAnswer,
+          }),
+        readListAnswer,
+      );
+      return (answer as { status: "DONE"; listing: FolderListAnswer }).listing;
+    },
+    async read({ procurementId, checkId, fileIds }, requestId, onProgress) {
+      const answer = await follow(
+        requestId,
+        procurementId,
+        (signal) =>
+          client.request(`${checkPath(procurementId, checkId)}/read`, {
+            method: "POST",
+            body: { file_ids: fileIds },
+            signal,
+            read: readCheckAnswer,
+          }),
+        readCheckAnswer,
+        onProgress,
+        checkId,
+      );
+      return (answer as { status: "DONE"; check: FolderCheck }).check;
     },
     cancel(requestId) {
       const entry = running.get(requestId);
       if (!entry) return;
       entry.controller.abort();
       if (entry.checkId) void stop(entry.procurementId, entry.checkId);
+    },
+    drop(procurementId, checkId) {
+      void stop(procurementId, checkId);
     },
     take: ({ checkId, oeFileId }) =>
       client.request("/drive/takes", {
@@ -315,15 +411,10 @@ export function toDriveBatch(
         return { ...item, phase: "confirmed", ...(document ? { documentId: document.id } : {}) };
       return status === "SKIPPED" ? { ...item, phase: "skipped" } : item;
     }
-    const sheet: DriveSheetItem = {
-      kind: file.role === "OE" ? "OE" : "OFFER",
-      id: file.id,
-      file,
-      ...(vendor ? { vendor } : {}),
+    return sheetItem(file.role === "OE" ? "OE" : "OFFER", file, vendor ?? undefined, {
       phase: status === "DONE" ? "confirmed" : status === "SKIPPED" ? "skipped" : "ready",
       ...(document && status !== "DONE" ? { document } : {}),
-    };
-    return sheet;
+    });
   });
   return { id: batch.id, procurementId: batch.procurementId, folder: batch.folder, items };
 }

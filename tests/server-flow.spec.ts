@@ -222,13 +222,15 @@ test("OE and Rincian Penawaran are kept on the server and seen by a second Akun"
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const cell = (who: Page) =>
-    who.locator('.oe-spreadsheet [data-source-row="22"] [data-field="material"]');
+    who
+      .getByRole("tree", { name: "Daftar item" })
+      .locator('[data-source-row="22"] [data-field="material"]');
   const openOE = async (who: Page) => {
     await who
       .locator(".owner-estimate-document")
       .getByRole("link", { name: "Lihat", exact: true })
       .click();
-    await expect(who.getByRole("treegrid")).toBeVisible();
+    await expect(who.getByRole("tree", { name: "Daftar item" })).toBeVisible();
   };
 
   await test.step("Masuk, Pengadaan dan Vendor", async () => {
@@ -260,7 +262,6 @@ test("OE and Rincian Penawaran are kept on the server and seen by a second Akun"
       /^\/api\/procurements\/.+\/content$/,
     );
     await button(page, "Edit OE").click();
-    await cell(page).dblclick();
     const editor = page.getByLabel("Jumlah Harga Material 1.3.1", { exact: true });
     await editor.fill("300.000");
     await editor.press("Tab");
@@ -279,7 +280,7 @@ test("OE and Rincian Penawaran are kept on the server and seen by a second Akun"
       .getByLabel("Unggah Rincian Penawaran", { exact: true })
       .setInputFiles(file("Penawaran-Tanjung-Arus-Pipindo.xlsx"));
     await expect(page).toHaveURL(/\/review\/[0-9a-f-]{36}$/);
-    await expect(page.getByRole("treegrid")).toBeVisible();
+    await expect(page.getByRole("tree", { name: "Daftar item" })).toBeVisible();
     // Konfirmasi keeps the table and returns to the Pengadaan; the server calculates Harga Timpang in that request.
     const confirmed = page.waitForResponse(
       (r) => r.url().endsWith("/spreadsheet/confirmation") && r.ok(),

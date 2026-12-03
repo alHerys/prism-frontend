@@ -23,6 +23,19 @@ export interface UploadPanelModel {
   busy: boolean;
   processing: string;
   failure: string;
+  /**
+   * Reads the same file again, when the reader could not read it this time, or opens a read file
+   * again whose table could not be uploaded.
+   */
+  retry?: () => void;
+  /** Forgets a read file whose table could not be uploaded ("Batalkan"). */
+  giveUp?: () => void;
   upload: (file: File) => Promise<void>;
   oeWorkspace: import("../input-models").OeWorkspaceLink | undefined;
+  /** An OE reading that goes on above the pages, while it reads or waits to be reviewed. */
+  oeReading?: import("./useSpreadsheetImport").SlotReading;
+  /** The Vendor's Rincian Penawaran reading, likewise. */
+  offerReading?: import("./useSpreadsheetImport").SlotReading;
+  /** The largest Rincian Penawaran workbook taken, in MiB. */
+  offerMaxMiB: number;
 }

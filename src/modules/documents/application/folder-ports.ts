@@ -4,8 +4,9 @@ import type { DriveBatchData } from "../domain/drive-batch";
 import type {
   FolderCheck,
   FolderCheckData,
-  FolderCheckProgress,
+  FolderReadProgress,
   FolderFile,
+  FolderListAnswer,
 } from "../domain/folder";
 
 export interface FolderCheckRequest {
@@ -15,6 +16,13 @@ export interface FolderCheckRequest {
   sinceTakeId: string | null;
 }
 
+export interface FolderReadRequest {
+  procurementId: string;
+  checkId: string;
+  /** The chosen files; on a finished check, the files read again (Coba lagi). */
+  fileIds: string[];
+}
+
 export interface FolderTakeRequest {
   checkId: string;
   /** The OE chosen when the folder holds more than one. */
@@ -22,16 +30,21 @@ export interface FolderTakeRequest {
 }
 
 /**
- * Reads a Folder Pengadaan through the PRISM backend, never Drive itself. A check answers READY or
- * FAILED; it rejects only when cancelled or when the answer cannot be read.
+ * Reads a Folder Pengadaan through the PRISM backend, never Drive itself. A check first lists the
+ * folder (LISTED or FAILED), with no file read; then only the chosen files are read (READY or
+ * FAILED). Both reject only when cancelled or when the answer cannot be read.
  */
 export interface DriveFolderPort {
-  check(
-    request: FolderCheckRequest,
+  list(request: FolderCheckRequest, requestId: string): Promise<FolderListAnswer>;
+  read(
+    request: FolderReadRequest,
     requestId: string,
-    onProgress?: (progress: FolderCheckProgress) => void,
+    onProgress?: (progress: FolderReadProgress) => void,
   ): Promise<FolderCheck>;
+  /** Stops a running list or read. */
   cancel(requestId: string): void;
+  /** Batal on the choice: the listed check is dropped. */
+  drop(procurementId: string, checkId: string): void;
   /**
    * Keeps the files the preview takes and opens one review batch. All or nothing: it rejects when
    * nothing was kept.

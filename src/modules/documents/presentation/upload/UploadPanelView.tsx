@@ -3,6 +3,7 @@ import "./upload-panel.css";
 import { ErrorState } from "../../../../shared/ui/error-state";
 import { LoadingState } from "../../../../shared/ui/loading-state";
 import { UploadZone } from "../../../../shared/ui/upload-zone";
+import { WORKBOOK_EXTENSIONS } from "../../../../shared/kernel/binary-source";
 import type { UploadPanelModel } from "./models";
 import { OwnerEstimateDocument } from "../OwnerEstimateDocument";
 import { PencilSimple } from "@phosphor-icons/react/dist/csr/PencilSimple";
@@ -13,6 +14,7 @@ import { OwnerEstimateRemoval } from "../OwnerEstimateRemoval";
 import { OESheetChoice } from "../OESheetChoice";
 import { Link } from "react-router";
 import { Table } from "@phosphor-icons/react/dist/csr/Table";
+import { ReadingStatus } from "../reading/ReadingStatus";
 
 export function UploadPanelView({
   scope,
@@ -22,6 +24,8 @@ export function UploadPanelView({
   busy,
   processing,
   failure,
+  retry,
+  giveUp,
   upload,
   currentDocument,
   replacing,
@@ -39,14 +43,24 @@ export function UploadPanelView({
   chooseOESheet,
   cancelOEImport,
   oeWorkspace,
+  oeReading,
+  offerReading,
 }: UploadPanelModel) {
   const drafting = Boolean(oeWorkspace?.drafting);
+  const reading = scope === "procurement" ? oeReading : kind === "OFFER" ? offerReading : undefined;
   const title =
     scope === "vendor"
       ? "Unggah dokumen"
       : currentDocument || drafting
         ? "Owner Estimate (OE)"
         : "Unggah Owner Estimate (OE)";
+  const failureState =
+    failure &&
+    (retry ? (
+      <ErrorState message={failure} onRetry={retry} onCancel={giveUp} />
+    ) : (
+      <ErrorState message={`${failure} Pilih berkas kembali untuk mencoba ulang.`} />
+    ));
   const uploadContent = (
     <div className="upload-panel-content">
       {offerChoice ? (
@@ -66,10 +80,12 @@ export function UploadPanelView({
           onChoose={chooseOESheet}
           onCancel={cancelOEImport}
         />
+      ) : reading ? (
+        <ReadingStatus reading={reading} />
       ) : (
         <UploadZone
           ariaLabel={currentDocument ? "Pilih berkas OE terbaru" : "Pilih berkas dokumen"}
-          accept={kind === "FORM_A5" ? ".pdf" : ".xlsx"}
+          accept={kind === "FORM_A5" ? ".pdf" : WORKBOOK_EXTENSIONS.join(",")}
           disabled={busy}
           onFiles={(files) => {
             if (files[0]) void upload(files[0]);
@@ -82,7 +98,7 @@ export function UploadPanelView({
           {busy && <LoadingState label={processing} />}
         </UploadZone>
       )}
-      {failure && <ErrorState message={`${failure} Pilih berkas kembali untuk mencoba ulang.`} />}
+      {failureState}
     </div>
   );
 
@@ -104,6 +120,13 @@ export function UploadPanelView({
           busy={busy}
           onReplace={beginReplacement}
         />
+      )}
+      {/* While Ganti OE is open, the new file's reading shows there. */}
+      {currentDocument && !replacing && (
+        <>
+          {reading && <ReadingStatus reading={reading} />}
+          {failureState}
+        </>
       )}
       {scope === "vendor" && (
         <div className="upload-document-options">
@@ -150,7 +173,7 @@ export function UploadPanelView({
         ) : (
           <>
             {uploadContent}
-            {oeWorkspace && !oeChoice && (
+            {oeWorkspace && !oeChoice && !reading && (
               <p className="upload-workspace-link">
                 <Link className="inline-link" to={oeWorkspace.to}>
                   <Table size={16} aria-hidden="true" /> Susun di OE Workspace

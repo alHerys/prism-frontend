@@ -32,6 +32,11 @@ export function Modal({
         <Dialog.Content
           className={`modal${className ? ` ${className}` : ""}`}
           aria-describedby={description ? descriptionId : undefined}
+          // A toast above the dialog takes its own clicks, such as its Lihat, without closing it.
+          onInteractOutside={(event) => {
+            if (event.target instanceof Element && event.target.closest(".toast"))
+              event.preventDefault();
+          }}
           onOpenAutoFocus={() => {
             opener.current =
               document.activeElement instanceof HTMLElement ? document.activeElement : null;

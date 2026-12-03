@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Link, Route, Routes, useLocation } from "react-router";
+import { Link, Navigate, Route, Routes, useLocation, useParams } from "react-router";
 import { Dashboard } from "../../pages/dashboard/Dashboard";
 import { LoadingState } from "../../shared/ui/loading-state";
 import { EmptyState as Empty } from "../../shared/ui/empty-state";
@@ -45,6 +45,12 @@ const HelpPage = lazy(() => import("../../pages/help/HelpPage"));
 const WhatIfListPage = lazy(() => import("../../pages/what-if/WhatIfListPage"));
 const WhatIfPage = lazy(() => import("../../pages/what-if/WhatIfPage"));
 
+/** The reading page is gone: a file is read on its upload card, so its old address leads there. */
+function RetiredReadingPage() {
+  const { id = "" } = useParams();
+  return <Navigate replace to={`/pengadaan/${encodeURIComponent(id)}`} />;
+}
+
 export function AppRoutes() {
   const location = useLocation();
   return (
@@ -70,6 +76,7 @@ export function AppRoutes() {
           path={secondLevelRoutes.documentReview}
           element={<Review key={location.pathname} />}
         />
+        <Route path={secondLevelRoutes.spreadsheetReading} element={<RetiredReadingPage />} />
         <Route
           path={secondLevelRoutes.a5IntakeReview}
           element={<A5IntakeReview key={location.pathname} />}

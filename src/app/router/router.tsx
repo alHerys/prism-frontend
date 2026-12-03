@@ -2,6 +2,7 @@ import { createBrowserRouter, Outlet } from "react-router";
 import type { RouteObject } from "react-router";
 import { ApplicationProviders } from "../providers/ApplicationProviders";
 import { ToastProvider } from "../../shared/ui/toast-provider";
+import { SpreadsheetReadingsProvider } from "../../modules/documents/presentation/binding";
 import { SessionProvider } from "../../shared/ui/session";
 import type { SessionPort } from "../../shared/kernel/session";
 import type { WorkspacePreferencesStorage } from "../../shared/kernel/workspace-preferences";
@@ -48,7 +49,10 @@ export function appRoutes(
           path: "*",
           element: (
             <RequireSession>
-              <AppShell />
+              {/* Readings of the signed-in pages go on whatever page is open, and stop on signing out. */}
+              <SpreadsheetReadingsProvider>
+                <AppShell />
+              </SpreadsheetReadingsProvider>
             </RequireSession>
           ),
         },

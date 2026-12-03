@@ -1,4 +1,4 @@
-import type { FolderCheckError, FolderFileProblem } from "../../kernel/drive-folder";
+import type { DriveFile, FolderCheckError, FolderFileProblem } from "../../kernel/drive-folder";
 
 /** Why a file is "Tidak dipakai" in the preview. */
 export const unusedReasons: Record<FolderFileProblem, string> = {
@@ -11,7 +11,15 @@ export const unusedReasons: Record<FolderFileProblem, string> = {
   DUPLICATE: "Berkas kembar",
   NOT_INPUT: "Bukan OE, Form A5, atau Rincian Penawaran",
   CHANGED_WHILE_READING: "Berkas berubah saat diambil",
+  NOT_READ: "Berkas belum bisa dibaca",
 };
+
+/** The reason a file is "Tidak dipakai": a workbook may be larger than a PDF. */
+export function unusedReason(file: DriveFile, problem: FolderFileProblem) {
+  return problem === "TOO_LARGE" && (file.format === "XLSX" || file.format === "GOOGLE_SHEET")
+    ? "Lebih dari 50 MiB"
+    : unusedReasons[problem];
+}
 
 export interface FolderCheckMessage {
   text: string;

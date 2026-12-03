@@ -2,17 +2,38 @@ import { describe, expect, it, vi } from "vitest";
 import { createFolderIntakeUseCases } from "./folder-use-cases";
 import { createFolderCheckStore } from "../../../infrastructure/local/documents/folder-check-store";
 import { createDriveBatchStore } from "../../../infrastructure/local/documents/drive-batch-store";
-import type { DriveFolderPort, FolderCheckRequest, FolderTakeRequest } from "./folder-ports";
+import type {
+  DriveFolderPort,
+  FolderCheckRequest,
+  FolderReadRequest,
+  FolderTakeRequest,
+} from "./folder-ports";
 import type { IntakeAssets } from "./intake-ports";
 import type {
   FolderCheck,
-  FolderCheckProgress,
+  FolderReadProgress,
   FolderFile,
+  FolderListAnswer,
+  FolderListing,
   ReadyFolderCheck,
 } from "../domain/folder";
 import type { IntakeSource } from "../domain/intake";
 
 const LINK = "https://drive.google.com/drive/folders/contoh";
+/** The folder of a check as listed before reading: every file chosen. */
+const listingOf = (check: ReadyFolderCheck): FolderListing => ({
+  status: "LISTED",
+  checkId: check.checkId,
+  folder: check.folder,
+  usedBy: check.usedBy,
+  items: check.files.map((file) => ({
+    id: file.id,
+    name: file.name,
+    format: file.format,
+    readable: true,
+    chosen: true,
+  })),
+});
 const ready = (patch: Partial<ReadyFolderCheck> = {}): ReadyFolderCheck => ({
   status: "READY",
   checkId: "check-1",
@@ -59,21 +80,36 @@ function setup() {
     }),
     release: vi.fn(),
   };
+  /** Each listing of a folder. */
   const calls: {
     request: FolderCheckRequest;
     requestId: string;
-    progress?: (progress: FolderCheckProgress) => void;
+    resolve: (answer: FolderListAnswer) => void;
+    reject: (error: Error) => void;
+  }[] = [];
+  /** Each reading of chosen files. */
+  const reads: {
+    request: FolderReadRequest;
+    requestId: string;
+    progress?: (progress: FolderReadProgress) => void;
     resolve: (check: FolderCheck) => void;
     reject: (error: Error) => void;
   }[] = [];
   const drive: DriveFolderPort = {
-    check: vi.fn(
+    list: vi.fn(
+      (request, requestId) =>
+        new Promise<FolderListAnswer>((resolve, reject) => {
+          calls.push({ request, requestId, resolve, reject });
+        }),
+    ),
+    read: vi.fn(
       (request, requestId, progress) =>
         new Promise<FolderCheck>((resolve, reject) => {
-          calls.push({ request, requestId, progress, resolve, reject });
+          reads.push({ request, requestId, progress, resolve, reject });
         }),
     ),
     cancel: vi.fn(),
+    drop: vi.fn(),
     take: vi.fn(
       (request) =>
         new Promise<{ batchId: string }>((resolve, reject) => {
@@ -98,7 +134,34 @@ function setup() {
     store.getSnapshot().checks.find((check) => check.procurementId === procurementId);
   const linked = (procurementId = "proc") =>
     store.getSnapshot().links.find((link) => link.procurementId === procurementId);
+  /**
+   * Answers listing `index` with the files of `check` (all chosen) and, once chosen, reads them all
+   * and answers with `check`. A failure answers the listing. `listed` is the check or recheck.
+   */
+  async function answer(
+    index: number,
+    check: FolderCheck,
+    listed: Promise<void>,
+    procurementId = "proc",
+  ) {
+    if (check.status === "FAILED") {
+      calls[index].resolve(check);
+      await listed;
+      return;
+    }
+    calls[index].resolve(listingOf(check));
+    await listed;
+    if (state(procurementId)?.phase !== "choosing" || !check.files.length) return;
+    const reading = commands.read(
+      procurementId,
+      check.files.map((file) => file.id),
+    );
+    reads[reads.length - 1].resolve(check);
+    await reading;
+  }
   return {
+    reads,
+    answer,
     store,
     batches,
     drive,
@@ -114,29 +177,125 @@ function setup() {
 }
 
 describe("checking a Folder Pengadaan", () => {
-  it("opens the preview of a folder that was read, keeping the link", async () => {
+  it("lists the folder first, reads only the chosen files, then shows the summary", async () => {
     const s = setup();
     s.commands.edit("proc", `  ${LINK}  `);
     const checking = s.commands.check("proc");
     expect(s.state()).toMatchObject({ phase: "checking", link: `  ${LINK}  ` });
     expect(s.calls[0].request).toEqual({ procurementId: "proc", link: LINK, sinceTakeId: null });
-    s.calls[0].resolve(ready());
+    const listing: FolderListing = {
+      ...listingOf(ready()),
+      items: [
+        { id: "file-1", name: "OE.xlsx", format: "XLSX", readable: true, chosen: true },
+        { id: "file-2", name: "Catatan.xlsx", format: "XLSX", readable: true, chosen: true },
+        { id: "sub", name: "Arsip", format: "FOLDER", readable: false, chosen: false },
+      ],
+    };
+    s.calls[0].resolve(listing);
     await checking;
+    expect(s.state()).toEqual({
+      procurementId: "proc",
+      link: `  ${LINK}  `,
+      phase: "choosing",
+      listing,
+    });
+    expect(s.drive.read).not.toHaveBeenCalled();
+    // A subfolder is never read, whatever is asked.
+    const reading = s.commands.read("proc", ["sub", "file-1"]);
+    expect(s.reads[0].request).toEqual({
+      procurementId: "proc",
+      checkId: "check-1",
+      fileIds: ["file-1"],
+    });
+    expect(s.state()).toMatchObject({ phase: "reading", fileIds: ["file-1"] });
+    s.reads[0].resolve(ready());
+    await reading;
     expect(s.state()).toEqual({
       procurementId: "proc",
       link: `  ${LINK}  `,
       phase: "ready",
       check: ready(),
+      listing,
+      summary: true,
     });
+    // "Lihat hasil" closes the summary on the preview.
+    s.commands.showResult("proc");
+    expect(s.state()).toMatchObject({ phase: "ready", summary: false });
   });
 
-  it("shows how many files were read once the count is known", () => {
+  it("reads nothing when nothing is chosen, and Batal on the choice drops the check", async () => {
     const s = setup();
     s.commands.edit("proc", LINK);
-    void s.commands.check("proc");
-    expect(s.state()).toEqual({ procurementId: "proc", link: LINK, phase: "checking" });
-    s.calls[0].progress?.({ read: 3, total: 12 });
-    expect(s.state()).toMatchObject({ phase: "checking", progress: { read: 3, total: 12 } });
+    const checking = s.commands.check("proc");
+    s.calls[0].resolve(listingOf(ready()));
+    await checking;
+    await s.commands.read("proc", []);
+    expect(s.drive.read).not.toHaveBeenCalled();
+    s.commands.cancel("proc");
+    expect(s.drive.drop).toHaveBeenCalledWith("proc", "check-1");
+    expect(s.state()).toEqual({ procurementId: "proc", link: LINK, phase: "idle" });
+  });
+
+  it("reads only a failed file again on Coba lagi, and keeps the summary when that fails", async () => {
+    const s = setup();
+    const failing = ready({
+      files: [
+        { ...ready().files[0] },
+        { ...ready().files[0], id: "file-2", name: "Gagal.xlsx", notRead: true },
+      ],
+    });
+    s.commands.edit("proc", LINK);
+    const checking = s.commands.check("proc");
+    await s.answer(0, failing, checking);
+    // A file that was read is not read again.
+    await s.commands.retry("proc", ["file-1"]);
+    expect(s.reads).toHaveLength(1);
+    const retrying = s.commands.retry("proc", ["file-1", "file-2"]);
+    expect(s.reads[1].request).toEqual({
+      procurementId: "proc",
+      checkId: "check-1",
+      fileIds: ["file-2"],
+    });
+    expect(s.state()).toMatchObject({ phase: "reading", fileIds: ["file-2"] });
+    s.reads[1].reject(new Error("Failed to fetch"));
+    await retrying;
+    expect(s.state()).toMatchObject({ phase: "ready", summary: true, check: failing });
+    // Batal on Coba lagi stops that reading only.
+    void s.commands.retry("proc", ["file-2"]);
+    s.commands.cancel("proc");
+    expect(s.drive.cancel).toHaveBeenCalledWith(s.reads[2].requestId);
+    expect(s.state()).toMatchObject({ phase: "ready", summary: true, check: failing });
+    const again = s.commands.retry("proc", ["file-2"]);
+    s.reads[3].resolve(ready());
+    await again;
+    expect(s.state()).toMatchObject({ phase: "ready", summary: true, check: ready() });
+  });
+
+  it("shows the progress of each chosen file once it is known", async () => {
+    const s = setup();
+    s.commands.edit("proc", LINK);
+    const checking = s.commands.check("proc");
+    s.calls[0].resolve(listingOf(ready()));
+    await checking;
+    void s.commands.read("proc", ["file-1"]);
+    expect(s.state()).toMatchObject({ phase: "reading", startedAt: s.clock.now.getTime() });
+    const progress: FolderReadProgress = {
+      read: 0,
+      total: 1,
+      files: [
+        {
+          id: "file-1",
+          name: "OE.xlsx",
+          state: "READING",
+          step: "OPEN",
+          done: 0,
+          parts: 2,
+          seconds: 9,
+        },
+      ],
+    };
+    s.reads[0].progress?.(progress);
+    expect(s.state()).toMatchObject({ phase: "reading", progress });
   });
 
   it.each([
@@ -154,8 +313,7 @@ describe("checking a Folder Pengadaan", () => {
     const s = setup();
     s.commands.edit("proc", LINK);
     const checking = s.commands.check("proc");
-    s.calls[0].resolve({ status: "FAILED", errorCode });
-    await checking;
+    await s.answer(0, { status: "FAILED", errorCode }, checking);
     expect(s.state()).toEqual({
       procurementId: "proc",
       link: LINK,
@@ -168,13 +326,22 @@ describe("checking a Folder Pengadaan", () => {
     const s = setup();
     s.commands.edit("proc", LINK);
     const checking = s.commands.check("proc");
-    s.calls[0].progress?.({ read: 2, total: 5 });
     s.commands.cancel("proc");
     expect(s.drive.cancel).toHaveBeenCalledWith(s.calls[0].requestId);
     expect(s.state()).toEqual({ procurementId: "proc", link: LINK, phase: "idle" });
-    s.calls[0].progress?.({ read: 3, total: 5 });
-    s.calls[0].resolve(ready());
-    await checking;
+    await s.answer(0, ready(), checking);
+    expect(s.state()).toEqual({ procurementId: "proc", link: LINK, phase: "idle" });
+    // The same while the chosen files are read.
+    const again = s.commands.check("proc");
+    s.calls[1].resolve(listingOf(ready()));
+    await again;
+    const reading = s.commands.read("proc", ["file-1"]);
+    s.reads[0].progress?.({ read: 0, total: 1 });
+    s.commands.cancel("proc");
+    expect(s.drive.cancel).toHaveBeenCalledWith(s.reads[0].requestId);
+    s.reads[0].progress?.({ read: 1, total: 1 });
+    s.reads[0].resolve(ready());
+    await reading;
     expect(s.state()).toEqual({ procurementId: "proc", link: LINK, phase: "idle" });
   });
 
@@ -188,8 +355,7 @@ describe("checking a Folder Pengadaan", () => {
     s.calls[0].reject(new Error("Dibatalkan"));
     await first;
     expect(s.state()).toMatchObject({ phase: "checking" });
-    s.calls[1].resolve({ status: "FAILED", errorCode: "FOLDER_TRASHED" });
-    await second;
+    await s.answer(1, { status: "FAILED", errorCode: "FOLDER_TRASHED" }, second);
     expect(s.state()).toMatchObject({ phase: "failed", error: "FOLDER_TRASHED" });
   });
 
@@ -198,28 +364,44 @@ describe("checking a Folder Pengadaan", () => {
     await s.commands.check("proc");
     s.commands.edit("proc", "   ");
     await s.commands.check("proc");
-    expect(s.drive.check).not.toHaveBeenCalled();
+    expect(s.drive.list).not.toHaveBeenCalled();
     expect(s.state()).toEqual({ procurementId: "proc", link: "   ", phase: "idle" });
   });
 
-  it("warns before using a folder another Pengadaan uses", async () => {
+  it("warns before choosing files of a folder another Pengadaan uses", async () => {
     const s = setup();
-    const used = ready({ usedBy: [{ procurementId: "proc-lain", name: "Perbaikan Dermaga" }] });
+    const used = listingOf(
+      ready({ usedBy: [{ procurementId: "proc-lain", name: "Perbaikan Dermaga" }] }),
+    );
     s.commands.edit("proc", LINK);
     const checking = s.commands.check("proc");
     s.calls[0].resolve(used);
     await checking;
-    expect(s.state()).toEqual({ procurementId: "proc", link: LINK, phase: "in-use", check: used });
+    expect(s.state()).toEqual({
+      procurementId: "proc",
+      link: LINK,
+      phase: "in-use",
+      listing: used,
+    });
+    expect(s.drive.read).not.toHaveBeenCalled();
     s.commands.keep("proc");
-    expect(s.state()).toEqual({ procurementId: "proc", link: LINK, phase: "ready", check: used });
+    expect(s.state()).toEqual({
+      procurementId: "proc",
+      link: LINK,
+      phase: "choosing",
+      listing: used,
+    });
   });
 
   it("drops a folder another Pengadaan uses on Batal, keeping the link", async () => {
     const s = setup();
     s.commands.edit("proc", LINK);
     const checking = s.commands.check("proc");
-    s.calls[0].resolve(ready({ usedBy: [{ procurementId: "proc-lain", name: "Dermaga" }] }));
-    await checking;
+    await s.answer(
+      0,
+      ready({ usedBy: [{ procurementId: "proc-lain", name: "Dermaga" }] }),
+      checking,
+    );
     s.commands.discard("proc");
     expect(s.state()).toEqual({ procurementId: "proc", link: LINK, phase: "idle" });
   });
@@ -228,8 +410,11 @@ describe("checking a Folder Pengadaan", () => {
     const s = setup();
     s.commands.edit("proc", LINK);
     const checking = s.commands.check("proc");
-    s.calls[0].resolve(ready({ usedBy: [{ procurementId: "proc", name: "Pengadaan ini" }] }));
-    await checking;
+    await s.answer(
+      0,
+      ready({ usedBy: [{ procurementId: "proc", name: "Pengadaan ini" }] }),
+      checking,
+    );
     expect(s.state()).toMatchObject({ phase: "ready", check: { usedBy: [] } });
   });
 
@@ -237,8 +422,7 @@ describe("checking a Folder Pengadaan", () => {
     const s = setup();
     s.commands.edit("proc", LINK);
     const checking = s.commands.check("proc");
-    s.calls[0].resolve(ready());
-    await checking;
+    await s.answer(0, ready(), checking);
     s.commands.discard("proc");
     expect(s.state()).toEqual({ procurementId: "proc", link: LINK, phase: "idle" });
   });
@@ -262,12 +446,10 @@ describe("checking a Folder Pengadaan", () => {
     s.commands.edit("proc", LINK);
     s.commands.edit("proc-lain", "folder lain");
     const first = s.commands.check("proc");
-    s.calls[0].resolve({ status: "FAILED", errorCode: "DRIVE_BUSY" });
-    await first;
+    await s.answer(0, { status: "FAILED", errorCode: "DRIVE_BUSY" }, first);
     const retry = s.commands.check("proc");
     expect(s.calls[1].request.link).toBe(LINK);
-    s.calls[1].resolve(ready());
-    await retry;
+    await s.answer(1, ready(), retry);
     expect(s.state()).toMatchObject({ phase: "ready" });
     expect(s.state("proc-lain")).toEqual({
       procurementId: "proc-lain",
@@ -280,8 +462,7 @@ describe("checking a Folder Pengadaan", () => {
     const s = setup();
     s.commands.edit("proc", "folder pengadaan");
     const checking = s.commands.check("proc");
-    s.calls[0].resolve({ status: "FAILED", errorCode: "NOT_A_DRIVE_LINK" });
-    await checking;
+    await s.answer(0, { status: "FAILED", errorCode: "NOT_A_DRIVE_LINK" }, checking);
     s.commands.edit("proc", LINK);
     expect(s.state()).toEqual({ procurementId: "proc", link: LINK, phase: "idle" });
   });
@@ -292,8 +473,7 @@ describe("checking a Folder Pengadaan", () => {
     const checking = s.commands.check("proc");
     s.commands.edit("proc", "lain");
     expect(s.state()).toMatchObject({ phase: "checking", link: LINK });
-    s.calls[0].resolve(ready());
-    await checking;
+    await s.answer(0, ready(), checking);
     expect(s.state()).toMatchObject({ phase: "ready", link: LINK });
   });
 });
@@ -336,8 +516,7 @@ const offer = (id: string, vendorName: string) =>
 async function previewOf(s: ReturnType<typeof setup>, files: FolderFile[]) {
   s.commands.edit("proc", LINK);
   const checking = s.commands.check("proc");
-  s.calls[0].resolve(ready({ files }));
-  await checking;
+  await s.answer(0, ready({ files }), checking);
 }
 
 describe("taking the files of a Folder Pengadaan", () => {
@@ -529,7 +708,8 @@ describe("the linked Folder Pengadaan", () => {
     const s = setup();
     s.commands.edit("proc", `  ${LINK}  `);
     const checking = s.commands.check("proc");
-    s.calls[0].resolve(
+    await s.answer(
+      0,
       ready({
         files: [
           oe("oe-1"),
@@ -537,8 +717,8 @@ describe("the linked Folder Pengadaan", () => {
           formA5("a5-lama", "PT Lama", { alreadyPresent: true }),
         ],
       }),
+      checking,
     );
-    await checking;
     expect(s.linked()).toBeUndefined();
     expect(await takeAs(s, "batch-1")).toBe("batch-1");
     expect(s.linked()).toEqual({
@@ -568,32 +748,30 @@ describe("the linked Folder Pengadaan", () => {
       link: LINK,
       sinceTakeId: "batch-1",
     });
-    s.calls[1].progress?.({ read: 1, total: 2 });
-    expect(s.state()).toMatchObject({ phase: "checking", progress: { read: 1, total: 2 } });
     const changes = ready({
       checkId: "check-2",
       usedBy: [{ procurementId: "proc-lain", name: "Perbaikan Dermaga" }],
       files: [formA5("a5-baru", "PT Baru", { change: "NEW" })],
     });
-    s.calls[1].resolve(changes);
-    await checking;
-    expect(s.state()).toEqual({
+    await s.answer(1, changes, checking);
+    expect(s.state()).toMatchObject({
       procurementId: "proc",
       link: LINK,
       sinceTakeId: "batch-1",
       phase: "ready",
       check: changes,
+      summary: true,
     });
   });
 
   it("checks again only for a linked folder, once at a time", async () => {
     const s = setup();
     await s.commands.recheck("proc");
-    expect(s.drive.check).not.toHaveBeenCalled();
+    expect(s.drive.list).not.toHaveBeenCalled();
     await linkedTo(s, [oe("oe-1")]);
     void s.commands.recheck("proc");
     void s.commands.recheck("proc");
-    expect(s.drive.check).toHaveBeenCalledTimes(2);
+    expect(s.drive.list).toHaveBeenCalledTimes(2);
   });
 
   it("returns to the linked folder when Periksa lagi is cancelled or its preview closes", async () => {
@@ -604,12 +782,17 @@ describe("the linked Folder Pengadaan", () => {
     s.commands.cancel("proc");
     expect(s.drive.cancel).toHaveBeenCalledWith(s.calls[1].requestId);
     expect(s.state()).toBeUndefined();
-    s.calls[1].resolve(ready({ checkId: "check-2", files: [] }));
+    s.calls[1].resolve(listingOf(ready({ checkId: "check-2", files: [] })));
     await cancelled;
     expect(s.state()).toBeUndefined();
+    // Nothing new to choose: Batal on the choice.
+    const listed = s.commands.recheck("proc");
+    s.calls[2].resolve(listingOf(ready({ checkId: "check-3", files: [] })));
+    await listed;
+    s.commands.cancel("proc");
+    expect(s.state()).toBeUndefined();
     const closed = s.commands.recheck("proc");
-    s.calls[2].resolve(ready({ checkId: "check-3", files: [] }));
-    await closed;
+    await s.answer(3, ready({ checkId: "check-4" }), closed);
     s.commands.discard("proc");
     expect(s.state()).toBeUndefined();
     expect(s.linked()).toEqual(linked);
@@ -619,8 +802,7 @@ describe("the linked Folder Pengadaan", () => {
     const s = setup();
     await linkedTo(s, [oe("oe-1")]);
     const failing = s.commands.recheck("proc");
-    s.calls[1].resolve({ status: "FAILED", errorCode: "FOLDER_NOT_ACCESSIBLE" });
-    await failing;
+    await s.answer(1, { status: "FAILED", errorCode: "FOLDER_NOT_ACCESSIBLE" }, failing);
     expect(s.state()).toEqual({
       procurementId: "proc",
       link: LINK,
@@ -649,7 +831,8 @@ describe("the linked Folder Pengadaan", () => {
     ]);
     s.clock.now = new Date("2026-11-20T01:30:00.000Z");
     const checking = s.commands.recheck("proc");
-    s.calls[1].resolve(
+    await s.answer(
+      1,
       ready({
         checkId: "check-2",
         files: [
@@ -663,8 +846,8 @@ describe("the linked Folder Pengadaan", () => {
           { ...offer("rp-bayu", "CV Bayu Contoh"), change: "NEW" },
         ],
       }),
+      checking,
     );
-    await checking;
     expect(await takeAs(s, "batch-2")).toBe("batch-2");
     expect(s.drive.take).toHaveBeenLastCalledWith({ checkId: "check-2", oeFileId: null });
     const batch = s.batches.getSnapshot().batches.find((entry) => entry.id === "batch-2");
@@ -694,10 +877,11 @@ describe("the linked Folder Pengadaan", () => {
     const checking = s.commands.check("proc");
     expect(s.calls[1].request).toEqual({ procurementId: "proc", link: other, sinceTakeId: null });
     const folder = { id: "lain", name: "Folder Lain", url: other };
-    s.calls[1].resolve(
+    await s.answer(
+      1,
       ready({ checkId: "check-2", folder, files: [formA5("a5-baru", "PT Baru")] }),
+      checking,
     );
-    await checking;
     await takeAs(s, "batch-2");
     expect(s.linked()).toEqual({
       procurementId: "proc",
@@ -725,10 +909,11 @@ describe("the linked Folder Pengadaan", () => {
     const s = setup();
     await linkedTo(s, [oe("oe-1")]);
     const checking = s.commands.recheck("proc");
-    s.calls[1].resolve(
+    await s.answer(
+      1,
       ready({ checkId: "check-2", files: [formA5("a5-baru", "PT Baru", { change: "NEW" })] }),
+      checking,
     );
-    await checking;
     const taking = s.commands.take("proc", null);
     expect(s.state()).toMatchObject({ phase: "ready", taking: true, sinceTakeId: "batch-1" });
     await vi.waitFor(() => expect(s.takes).toHaveLength(1));
@@ -742,10 +927,11 @@ describe("the linked Folder Pengadaan", () => {
     const s = setup();
     await linkedTo(s, [oe("oe-1")]);
     const checking = s.commands.recheck("proc");
-    s.calls[1].resolve(
+    await s.answer(
+      1,
       ready({ checkId: "check-2", files: [formA5("a5-baru", "PT Baru", { change: "NEW" })] }),
+      checking,
     );
-    await checking;
     const taking = s.commands.take("proc", null);
     s.commands.changeLink("proc");
     expect(s.state()).toMatchObject({ phase: "ready", taking: true });
@@ -765,10 +951,11 @@ describe("the linked Folder Pengadaan", () => {
     });
     const checking = s.commands.check("proc");
     expect(s.calls[1].request.sinceTakeId).toBeNull();
-    s.calls[1].resolve(
+    await s.answer(
+      1,
       ready({ checkId: "check-2", files: [oe("oe-1"), formA5("a5-arus", "PT Arus Contoh")] }),
+      checking,
     );
-    await checking;
     await takeAs(s, "batch-2");
     expect(s.linked()).toMatchObject({
       lastTake: { id: "batch-2" },
@@ -781,15 +968,15 @@ describe("the linked Folder Pengadaan", () => {
     await previewOf(s, [oe("oe-1"), formA5("a5-arus", "PT Arus Contoh")]);
     await takeAs(s, "batch-1");
     void s.commands.recheck("proc");
-    expect(s.drive.check).toHaveBeenCalledTimes(1);
+    expect(s.drive.list).toHaveBeenCalledTimes(1);
     expect(s.state()).toBeUndefined();
     // Another Pengadaan has its own batch.
     s.commands.edit("proc-lain", LINK);
     void s.commands.check("proc-lain");
-    expect(s.drive.check).toHaveBeenCalledTimes(2);
+    expect(s.drive.list).toHaveBeenCalledTimes(2);
     reviewAll(s);
     void s.commands.recheck("proc");
-    expect(s.drive.check).toHaveBeenCalledTimes(3);
+    expect(s.drive.list).toHaveBeenCalledTimes(3);
     expect(s.calls[2].request).toMatchObject({ procurementId: "proc", sinceTakeId: "batch-1" });
   });
 
@@ -801,7 +988,7 @@ describe("the linked Folder Pengadaan", () => {
     s.commands.changeLink("proc");
     s.commands.edit("proc", "https://drive.google.com/drive/folders/lain");
     await s.commands.check("proc");
-    expect(s.drive.check).toHaveBeenCalledTimes(1);
+    expect(s.drive.list).toHaveBeenCalledTimes(1);
     expect(s.state()).toMatchObject({ phase: "idle" });
     // A first check waits too, even without a linked folder.
     s.batches.replace({
@@ -812,10 +999,10 @@ describe("the linked Folder Pengadaan", () => {
     });
     s.commands.edit("proc-baru", LINK);
     await s.commands.check("proc-baru");
-    expect(s.drive.check).toHaveBeenCalledTimes(1);
+    expect(s.drive.list).toHaveBeenCalledTimes(1);
     reviewAll(s);
     void s.commands.check("proc");
-    expect(s.drive.check).toHaveBeenCalledTimes(2);
+    expect(s.drive.list).toHaveBeenCalledTimes(2);
     expect(s.calls[1].request).toMatchObject({ procurementId: "proc", sinceTakeId: null });
   });
 });

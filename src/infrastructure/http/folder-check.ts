@@ -3,6 +3,7 @@ import {
   FOLDER_FILE_FORMATS,
   FOLDER_FILE_PROBLEMS,
   FOLDER_FILE_ROLES,
+  FOLDER_ITEM_BEFORE,
 } from "../../modules/documents/domain/folder";
 import type {
   FolderCheck,
@@ -11,6 +12,8 @@ import type {
   FolderFileFormat,
   FolderFileProblem,
   FolderFileRole,
+  FolderItem,
+  FolderListAnswer,
 } from "../../modules/documents/domain/folder";
 import type { HistoricalFolderCheck } from "../../modules/historical-prices/domain/historical-folder";
 import { readA5Candidate } from "./a5-intelligence";
@@ -94,6 +97,7 @@ export function readFolderFile(data: unknown): FolderFile {
   };
   if (raw.change !== undefined) file.change = oneOf(["NEW", "CHANGED"] as const, raw.change);
   if (raw.sheets !== undefined) file.sheets = list(raw.sheets).map((sheet) => text(sheet, 200));
+  if (raw.not_read === true) file.notRead = true;
   if (role === "FORM_A5") file.formA5 = formA5(raw.form_a5);
   return file;
 }
@@ -117,6 +121,44 @@ export function readFolderCheck(data: unknown): FolderCheck {
       return { procurementId: text(user.procurement_id, 200), name: text(user.name) };
     }),
     files: list(root.files).map(readFolderFile),
+  };
+}
+
+function readFolderItem(data: unknown): FolderItem {
+  const raw = object(data);
+  if (typeof raw.readable !== "boolean" || typeof raw.chosen !== "boolean")
+    throw new Error("Invalid item");
+  const item: FolderItem = {
+    id: text(raw.id),
+    name: text(raw.name),
+    format: oneOf<FolderFileFormat>(FOLDER_FILE_FORMATS, raw.format),
+    readable: raw.readable,
+    // A file that cannot be read is never chosen.
+    chosen: raw.readable && raw.chosen,
+  };
+  if (raw.before !== undefined) item.before = oneOf(FOLDER_ITEM_BEFORE, raw.before);
+  return item;
+}
+
+/** Reads a listed folder, before any file is read, or why it could not be listed. */
+export function readFolderListing(data: unknown): FolderListAnswer {
+  const root = object(data);
+  if (root.status === "FAILED")
+    return {
+      status: "FAILED",
+      errorCode: oneOf<FolderCheckError>(FOLDER_CHECK_ERRORS, root.error_code),
+    };
+  if (root.status !== "LISTED") throw new Error("Invalid status");
+  const folder = object(root.folder);
+  return {
+    status: "LISTED",
+    checkId: text(root.check_id, 200),
+    folder: { id: text(folder.id), name: text(folder.name), url: httpsUrl(folder.url) },
+    usedBy: list(root.used_by).map((entry) => {
+      const user = object(entry);
+      return { procurementId: text(user.procurement_id, 200), name: text(user.name) };
+    }),
+    items: list(root.items).map(readFolderItem),
   };
 }
 

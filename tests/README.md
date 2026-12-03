@@ -341,3 +341,26 @@ ada di `tests/` backend, yang tidak pernah masuk image. Alurnya: Periksa folder 
 3 berkas → OE dibaca dari berkas yang disimpan server → Form A5 diisi dan disimpan → Rincian
 Penawaran ikut tersimpan → muat ulang: folder tertaut, dokumen tetap, Periksa lagi tanpa berkas
 baru → Akun kedua melihat folder dan dokumen yang sama.
+
+## Spreadsheet dibaca server
+
+`npm run test:spreadsheet-reading` memakai Chrome pada 1366×768 dan 390×844. Suite ini memulai
+Vite sendiri di port 5298 dengan `VITE_PRISM_RUNTIME=server` (`PRISM_PREVIEW_URL` memakai alamat
+lain). Backend dan penyedia AI tidak dijalankan: `spreadsheet-reading.spec.ts` menjawab setiap
+request `/api/` dengan API PRISM tiruan di memori tes, berisi satu Pengadaan dan satu Vendor.
+Request ke alamat lain diblokir. Request ke alamat lain dan request `/api/` yang tidak dikenal
+API tiruan membuat tes gagal.
+
+Alurnya: unggah OE sintetis → kartu menampilkan nama berkas dan empat langkah selama pembaca
+ditahan → Batal, tidak ada yang diunggah → pembaca gagal (`SPREADSHEET_NOT_READ`) → "Berkas belum
+bisa dibaca." di kartu dan toast galat → Coba lagi mengirim berkas yang sama tanpa memilih ulang,
+aliran yang putus dikirim ulang → kartu "Siap direview" dan toast dengan Lihat → Lihat di kartu →
+review dengan peringatan sheet, label "Perlu dicek" di satu baris, dan filter "Semua / Perlu dicek"
+→ Konfirmasi dengan peringatan diakui → tabel terkonfirmasi dibuka lagi dan labelnya tetap ada.
+Rincian Penawaran sintetis lewat dialog Vendor: langkah di slotnya, pindah ke daftar Pengadaan dan
+kembali (langkah masih berjalan), lalu Lihat di toast membuka review. Tes kedua memeriksa
+peringatan tutup tab, Coba lagi setelah server gagal (500), serta Coba lagi dan Batalkan di kartu
+setelah unggah ditolak. Tes juga memeriksa peran yang dikirim ke pembaca (`OE`, `VENDOR_BID`) dan
+isi berkas yang dikirim. Tabel jawaban pembaca ditulis tangan di tes; alasan dan peringatannya
+memakai teks pembaca server. Screenshot observasi berada di `test-results/spreadsheet-reading/`;
+tidak ada golden.

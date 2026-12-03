@@ -155,6 +155,49 @@ describe("shared HTTP client", () => {
   });
 });
 
+describe("an answer read as it comes", () => {
+  it("hands over an accepted answer unread, with the caller's headers", async () => {
+    const answer = new Response("event: progress\n\n", {
+      headers: { "Content-Type": "text/event-stream" },
+    });
+    const request = vi.fn(async () => answer);
+    const client = createHttpClient({ request });
+
+    const opened = await client.open("/spreadsheet-readings/stream", {
+      method: "POST",
+      headers: { Accept: "text/event-stream" },
+      body: { filename: "OE.xlsx" },
+    });
+
+    expect(opened).toBe(answer);
+    expect(request).toHaveBeenCalledWith("/api/spreadsheet-readings/stream", {
+      method: "POST",
+      headers: { Accept: "text/event-stream", "Content-Type": "application/json" },
+      body: JSON.stringify({ filename: "OE.xlsx" }),
+      credentials: "include",
+      signal: undefined,
+    });
+  });
+
+  it("refuses as a request does, and tells a session that ended", async () => {
+    const onSessionEnd = vi.fn();
+    const answers = [
+      json(413, { error: { code: "DOCUMENT_TOO_LARGE", message: "Too large.", issues: [] } }),
+      json(401, { error_code: "SESSION_EXPIRED" }),
+    ];
+    const client = createHttpClient({ request: async () => answers.shift()!, onSessionEnd });
+
+    await expect(client.open("/stream", { method: "POST" })).rejects.toMatchObject({
+      code: "DOCUMENT_TOO_LARGE",
+      status: 413,
+    });
+    await expect(client.open("/stream", { method: "POST" })).rejects.toMatchObject({
+      code: "SESSION_EXPIRED",
+    });
+    expect(onSessionEnd).toHaveBeenCalledWith("SESSION_EXPIRED");
+  });
+});
+
 describe("loadFailureMessage", () => {
   it("tells the Evaluator the server could not be reached when the team's data did not load", async () => {
     const down = createHttpClient({ request: async () => Promise.reject(new TypeError("fetch")) });

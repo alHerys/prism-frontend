@@ -22,6 +22,10 @@ export interface BankPageModel {
   error: string;
   draft: DocumentRecord | undefined;
   upload: (file?: File | undefined) => Promise<void>;
+  /** The files "Tambah OE Historis" takes and how large, under its drop area. */
+  uploadLimit: string;
+  /** Coba lagi: reads again the file the server could not read; absent otherwise. */
+  retry: (() => void) | undefined;
   /** "Link Google Drive" in the dialog; absent where Drive is not offered for OE Historis. */
   folder: HistoricalFolderUseCases | undefined;
   /** "Ambil N berkas" is running; the upload waits. */

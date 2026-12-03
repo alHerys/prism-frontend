@@ -1,5 +1,6 @@
 import { useSearchParams } from "react-router";
 import { VendorDocumentDialog } from "../../modules/documents/presentation/VendorDocumentDialog";
+import { useOwnerEstimateReading } from "../../modules/documents/presentation/binding";
 import type { Procurement, Vendor } from "../../modules/procurement/domain/models";
 import type { DocumentRecord } from "../../modules/documents/domain/models";
 import { UploadPanel } from "../../modules/documents/presentation/UploadPanel";
@@ -45,11 +46,13 @@ export function ProcurementWorkspace({
   };
   // Every Pengadaan opens on Drive; a tab chosen on the page is kept in the address while it stays open.
   const source: DocumentSource = params.get("sumber") === "manual" ? "manual" : "drive";
-  // An empty Pengadaan on Drive shows only the link; once it has an OE, an OE Workspace Draft or a
-  // Vendor, its documents stay below the tabs whatever their source.
+  const readingOE = useOwnerEstimateReading(procurement.id);
+  // An empty Pengadaan on Drive shows only the link; once it has an OE, an OE being read, an OE
+  // Workspace Draft or a Vendor, its documents stay below the tabs whatever their source.
   const empty =
     vendors.length === 0 &&
     !oeWorkspace?.drafting &&
+    !readingOE &&
     !documents.some((document) => document.kind === "OE");
   const showsDocuments = source === "manual" || !empty;
   const chooseSource = (next: DocumentSource) => {

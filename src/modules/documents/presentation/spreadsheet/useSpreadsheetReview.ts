@@ -6,7 +6,6 @@ import type { SpreadsheetField, SpreadsheetSheet } from "../../domain/spreadshee
 import {
   spreadsheetCellKey,
   reviewSpreadsheetDraft,
-  visibleSpreadsheetRows,
 } from "../../application/spreadsheet/spreadsheet-draft";
 import type { SpreadsheetDraft } from "../../application/spreadsheet/spreadsheet-draft";
 import { useToast } from "../../../../shared/ui/toast-provider";
@@ -43,7 +42,6 @@ export function useSpreadsheetReview({
   const archived = !!(document.removedAt || document.supersededBy);
   const [edit, setEdit] = useState(false);
   const [draft, setDraft] = useState<SpreadsheetDraft>({});
-  const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState("");
   const [exit, setExit] = useState<"back" | "mode" | (() => void)>();
@@ -51,7 +49,6 @@ export function useSpreadsheetReview({
     rowId: string;
     field: SpreadsheetField;
     token: number;
-    before?: string;
   }>();
   const lock = useRef(false);
   const mounted = useRef(true);
@@ -89,10 +86,6 @@ export function useSpreadsheetReview({
       action();
     }
   }, [dirty, busy]);
-  const rows = useMemo(
-    () => (baseline ? visibleSpreadsheetRows(baseline.rows, query, draft) : []),
-    [baseline, query, draft],
-  );
   const back = onBack;
   function requestExit(target: "back" | "mode" | (() => void)) {
     if (busy) return;
@@ -147,13 +140,12 @@ export function useSpreadsheetReview({
       if (!editingSource) setEditingSource({ sheet: baseline, revision: document.revision });
       setFailure(first.message);
       setEdit(true);
-      setQuery("");
       continueEditing();
+      // The tree shows the cell whatever hides it, and focuses it.
       setAttention((previous) => ({
         rowId: first.rowId,
         field: first.field,
         token: (previous?.token ?? 0) + 1,
-        before: draft[spreadsheetCellKey(first.rowId, first.field)],
       }));
       return;
     }
@@ -221,9 +213,6 @@ export function useSpreadsheetReview({
     edit,
     enterEdit,
     draft,
-    query,
-    setQuery,
-    rows,
     busy,
     failure,
     dirty,

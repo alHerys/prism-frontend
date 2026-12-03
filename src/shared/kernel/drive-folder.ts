@@ -35,6 +35,7 @@ export const FOLDER_FILE_PROBLEMS = [
   "DUPLICATE",
   "NOT_INPUT",
   "CHANGED_WHILE_READING",
+  "NOT_READ",
 ] as const;
 export type FolderFileProblem = (typeof FOLDER_FILE_PROBLEMS)[number];
 
@@ -58,6 +59,8 @@ export interface DriveFile {
   sourceUrl: string | null;
   /** Sheet names in workbook order, for XLSX and Google Sheets. */
   sheets?: string[];
+  /** A workbook the server's reader failed on while checking; the review reads it on Coba lagi. */
+  notRead?: true;
 }
 
 export interface DriveFolder {

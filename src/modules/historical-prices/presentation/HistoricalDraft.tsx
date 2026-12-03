@@ -1,7 +1,7 @@
 import { DataTable } from "../../../shared/ui/data-table";
 import { CheckCircle } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import { FileXls } from "@phosphor-icons/react/dist/csr/FileXls";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { bankMoney as money } from "../../../shared/formatting/display";
 import "./bank.css";
 import type { BankPageModel } from "./view-models";
@@ -34,10 +34,15 @@ export function HistoricalDraft({
 >) {
   const heading = useRef<HTMLHeadingElement>(null);
   const draftId = draft?.id;
+  // "Perlu dicek": only the Items the server's reader labelled.
+  const [onlyLabelled, setOnlyLabelled] = useState(false);
   // Opening a draft (after upload or from "Lanjutkan") moves focus to it, so it is seen and read.
   useEffect(() => {
+    setOnlyLabelled(false);
     if (draftId) heading.current?.focus();
   }, [draftId]);
+  const items = draft?.historicalItems ?? [];
+  const labelled = items.filter((item) => item.checks?.length);
   return (
     <>
       {draft && (
@@ -69,9 +74,35 @@ export function HistoricalDraft({
                 {[...new Set(draft.sources.map((source) => source.location))].join(" · ") ||
                   "Periksa berkas sumber"}
               </p>
+              {draft.warnings.length > 0 && (
+                <div className="bank-source-warning">
+                  {draft.warnings.map((warning) => (
+                    <p key={warning}>{warning}</p>
+                  ))}
+                </div>
+              )}
+              {labelled.length > 0 && (
+                <div className="bank-segmented" role="group" aria-label="Tampilkan">
+                  {(
+                    [
+                      [false, `Semua ${items.length}`],
+                      [true, `Perlu dicek ${labelled.length}`],
+                    ] as const
+                  ).map(([only, text]) => (
+                    <button
+                      key={text}
+                      type="button"
+                      aria-pressed={onlyLabelled === only}
+                      onClick={() => setOnlyLabelled(only)}
+                    >
+                      {text}
+                    </button>
+                  ))}
+                </div>
+              )}
               <div className="table-scroll">
                 <DataTable
-                  rows={draft.historicalItems ?? []}
+                  rows={onlyLabelled ? labelled : items}
                   label="Harga dokumen historis"
                   columns={[
                     { label: "Pekerjaan", value: (item) => item.description },
@@ -92,7 +123,18 @@ export function HistoricalDraft({
                 >
                   {(item) => (
                     <tr key={item.id}>
-                      <td>{item.description}</td>
+                      <td>
+                        {item.description}
+                        {item.checks?.length ? (
+                          <span className="bank-checks">
+                            {item.checks.map((reason) => (
+                              <span key={reason} className="bank-check-status">
+                                {reason}
+                              </span>
+                            ))}
+                          </span>
+                        ) : null}
+                      </td>
                       <td>{item.unit}</td>
                       <td className="numeric">{item.material ? money(item.material) : "–"}</td>
                       <td className="numeric">{item.service ? money(item.service) : "–"}</td>

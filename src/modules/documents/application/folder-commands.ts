@@ -2,24 +2,31 @@ export interface FolderIntakeUseCases {
   /** Changes the link; an error or warning about the previous link disappears. */
   edit(procurementId: string, link: string): void;
   /**
-   * Checks the current link. Does nothing without a link, while a check runs, or while a Drive
-   * review batch of the Pengadaan is unfinished.
+   * Lists the folder of the current link, so the Evaluator can choose the files to read. Does
+   * nothing without a link, while a check runs, or while a Drive review batch of the Pengadaan is
+   * unfinished.
    */
   check(procurementId: string): Promise<void>;
   /**
-   * "Periksa lagi": checks the linked folder for the files new or changed since the last
+   * "Periksa lagi": lists the linked folder, marking what is new or changed since the last
    * pengambilan. Does nothing without a linked folder, while a check runs, or while a Drive review
    * batch of the Pengadaan is unfinished.
    */
   recheck(procurementId: string): Promise<void>;
-  /** Stops a running check; the link stays and no error shows. */
+  /** "Baca N berkas": reads only the chosen files of the listed folder, then shows the summary. */
+  read(procurementId: string, fileIds: string[]): Promise<void>;
+  /** Coba lagi on the summary: reads these files of the finished check again. */
+  retry(procurementId: string, fileIds: string[]): Promise<void>;
+  /** "Lihat hasil": the summary closes on the preview. */
+  showResult(procurementId: string): void;
+  /** Stops a running check or the choice; the link stays and no error shows. */
   cancel(procurementId: string): void;
   /**
    * "Ganti link": forgets the linked folder and empties the link field. The documents and review
    * batches taken from it stay. Does nothing while a check runs or files are taken.
    */
   changeLink(procurementId: string): void;
-  /** "Tetap pakai": opens the preview of a folder another Pengadaan already uses. */
+  /** "Tetap pakai": opens the choice of a folder another Pengadaan already uses. */
   keep(procurementId: string): void;
   /** Drops the check result: "Batal" on the warning, or closing the preview. */
   discard(procurementId: string): void;

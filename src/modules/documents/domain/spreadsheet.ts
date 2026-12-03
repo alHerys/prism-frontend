@@ -18,6 +18,13 @@ export interface SpreadsheetAmount {
   formula?: string;
   format?: SpreadsheetNumberFormat;
   appearance?: SpreadsheetAppearance;
+  /** A Harga Satuan the server's reader worked out as Jumlah ÷ Volume; `cell` is the Jumlah. */
+  derived?: boolean;
+}
+/** A check of the server's reader the row fails: a "Perlu dicek" label and its short reason. */
+export interface SpreadsheetCheck {
+  code: string;
+  reason: string;
 }
 /** A printed text cell, such as a Satuan. */
 export interface SpreadsheetText {
@@ -51,6 +58,8 @@ export interface SpreadsheetRow {
   unit?: SpreadsheetText;
   volume?: SpreadsheetAmount;
   unitPrice?: { material: SpreadsheetAmount; services: SpreadsheetAmount };
+  /** Checks of the server's reader this row fails; they never hold up a confirmation. */
+  checks?: SpreadsheetCheck[];
 }
 export interface SpreadsheetSheet {
   id: string;

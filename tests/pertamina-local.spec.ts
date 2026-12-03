@@ -160,7 +160,7 @@ test("raw uploads save without confirmation and make HEA/price available", async
     page.getByRole("table", { name: "Leaderboard HEA" }).locator("tbody tr"),
   ).toHaveCount(2);
   await page.getByLabel("Pilih berkas dokumen", { exact: true }).setInputFiles(sourcePath("OE"));
-  await expect(page.getByRole("treegrid")).toBeVisible();
+  await expect(page.getByRole("tree", { name: "Daftar item" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Simpan Data", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Kembali ke pengadaan", exact: true }).click();
   const card = page.locator(".procurement-vendor-card").filter({
@@ -170,7 +170,7 @@ test("raw uploads save without confirmation and make HEA/price available", async
   await page
     .getByLabel("Unggah Rincian Penawaran", { exact: true })
     .setInputFiles(sourcePath("OFFER"));
-  await expect(page.getByRole("treegrid")).toBeVisible();
+  await expect(page.getByRole("tree", { name: "Daftar item" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Simpan Data", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Kembali ke pengadaan", exact: true }).click();
   const vendorDialog = page.getByRole("dialog", { name: "Pilih Dokumen", exact: true });
@@ -197,10 +197,11 @@ test("spreadsheet edits leave evaluation unchanged", async ({ page }, info) => {
     .getByRole("link", { name: "Lihat", exact: true })
     .click();
   await page.getByRole("button", { name: "Edit OE", exact: true }).click();
-  const cell = page.locator("tr.oe-row-item td.oe-material").first();
-  await cell.dblclick();
-  await cell.getByRole("textbox").fill("123,45");
-  await cell.getByRole("textbox").press("Tab");
+  const box = page
+    .locator('.work-tree-row[data-kind="ITEM"] [data-field="material"] input')
+    .first();
+  await box.fill("123,45");
+  await box.press("Tab");
   await page.getByRole("button", { name: "Simpan Perubahan", exact: true }).click();
   await expect(page.getByText("Mode Edit", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Kembali ke pengadaan", exact: true }).click();

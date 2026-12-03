@@ -667,6 +667,8 @@ input[type="radio"] {
   font-size: var(--prism-text-body-size);
   line-height: var(--prism-text-body-line);
   box-shadow: var(--prism-shadow-floating);
+  /* Its buttons stay usable while a dialog holds the rest of the page. */
+  pointer-events: auto;
 }
 
 .toast.error {
@@ -680,6 +682,14 @@ input[type="radio"] {
   border-radius: var(--prism-radius-control);
   background: none;
   color: inherit;
+}
+
+.toast .toast-action {
+  flex: none;
+  margin-left: auto;
+  padding: 4px 8px;
+  font-weight: var(--prism-text-panel-weight);
+  text-decoration: underline;
 }
 
 .toast button:focus-visible {
@@ -942,6 +952,10 @@ input[type="radio"] {
 
 .error-state .btn {
   margin: 12px 0 0 28px;
+}
+
+.error-state .btn + .btn {
+  margin-left: 8px;
 }
 
 .inline-link {

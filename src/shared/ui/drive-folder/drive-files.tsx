@@ -5,11 +5,11 @@ import { FileXls } from "@phosphor-icons/react/dist/csr/FileXls";
 import { FolderSimple } from "@phosphor-icons/react/dist/csr/FolderSimple";
 import { useId, useState } from "react";
 import type { DriveFile, FolderFileFormat, FolderFileProblem } from "../../kernel/drive-folder";
-import { unusedReasons } from "./messages";
+import { unusedReason } from "./messages";
 import "./drive-folder.css";
 
 // A Google Sheet is read as a spreadsheet, so it looks like an XLSX.
-const fileIcons: Record<FolderFileFormat, typeof File> = {
+export const fileIcons: Record<FolderFileFormat, typeof File> = {
   PDF: FilePdf,
   XLSX: FileXls,
   GOOGLE_SHEET: FileXls,
@@ -81,7 +81,7 @@ export function UnusedFiles({
           <li key={file.id}>
             <FileName file={file} />
             <span className="folder-preview-reason">
-              {reasons?.[reason] ?? unusedReasons[reason]}
+              {reasons?.[reason] ?? unusedReason(file, reason)}
             </span>
           </li>
         ))}

@@ -1,0 +1,103 @@
+/* A file read on the server, on its upload card: its steps, the time left, and Batal. */
+.reading-card {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  margin: 16px 0;
+  padding: 24px;
+  border: 1px dashed var(--prism-color-line);
+  border-radius: var(--prism-radius-card);
+  background: var(--prism-color-canvas);
+}
+
+.reading-file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--prism-color-ink);
+  font-size: var(--prism-text-body-size);
+  line-height: var(--prism-text-body-line);
+}
+
+.reading-file svg {
+  flex-shrink: 0;
+  color: var(--prism-color-muted);
+}
+
+.reading-file strong {
+  font-weight: var(--prism-text-panel-weight);
+  overflow-wrap: anywhere;
+}
+
+.reading-steps {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reading-steps li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--prism-color-muted);
+  font-size: var(--prism-text-body-size);
+  line-height: var(--prism-text-body-line);
+}
+
+.reading-steps li svg {
+  flex-shrink: 0;
+}
+
+.reading-steps li[data-state="DONE"] {
+  color: var(--prism-color-confirmed);
+}
+
+.reading-steps li[data-state="NOW"] {
+  color: var(--prism-color-ink);
+  font-weight: var(--prism-text-panel-weight);
+}
+
+.reading-time {
+  margin: 0;
+  color: var(--prism-color-muted);
+  font-size: var(--prism-text-body-size);
+  line-height: var(--prism-text-body-line);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 639px) {
+  .reading-card {
+    padding: 16px;
+  }
+}
+
+/* A file that was read and waits to be reviewed. */
+.reading-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.reading-status-icon {
+  flex-shrink: 0;
+  color: var(--prism-color-muted);
+}
+
+.reading-status-text {
+  display: grid;
+  flex: 1;
+  justify-items: start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.reading-status-text strong {
+  color: var(--prism-color-ink);
+  font-size: var(--prism-text-body-size);
+  line-height: var(--prism-text-body-line);
+  font-weight: var(--prism-text-panel-weight);
+  overflow-wrap: anywhere;
+}

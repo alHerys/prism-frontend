@@ -15,6 +15,7 @@ import { createDriveBatchStore } from "../local/documents/drive-batch-store";
 import { createIntakeAssets } from "../local/intake/intake-assets";
 import { createLocalServices } from "../local/services";
 import { LocalStore } from "../local/state/store";
+import { driveItemStatus } from "../../modules/documents/domain/drive-batch";
 import type { DriveA5Item } from "../../modules/documents/domain/drive-batch";
 
 const FILE_A = "11111111-1111-4111-8111-111111111111";
@@ -81,10 +82,51 @@ const READY = {
   files: [OE, A5, BID],
 };
 
-/** A pretend PRISM backend: a check that runs for `steps` reads, then answers. */
+const LISTED = {
+  status: "LISTED",
+  check_id: "check-1",
+  folder: FOLDER,
+  used_by: [],
+  items: [
+    { id: "f-oe", name: "OE-Perbaikan-Dermaga.xlsx", format: "XLSX", readable: true, chosen: true },
+    { id: "f-a5", name: "Form-A5-Karang.pdf", format: "PDF", readable: true, chosen: true },
+    {
+      id: "f-bid",
+      name: "Penawaran-Karang.xlsx",
+      format: "XLSX",
+      readable: true,
+      chosen: false,
+      before: "READ",
+    },
+    { id: "sub", name: "Arsip", format: "FOLDER", readable: false, chosen: false },
+  ],
+};
+const reading = (read: number, total: number) => ({
+  status: "RUNNING",
+  check_id: "check-1",
+  progress: {
+    read,
+    total,
+    files: [
+      { id: "f-oe", name: "OE-Perbaikan-Dermaga.xlsx", state: "DONE", role: "OE", problem: null },
+      {
+        id: "f-a5",
+        name: "Form-A5-Karang.pdf",
+        state: "READING",
+        step: "READ",
+        done: 1,
+        parts: 2,
+        seconds: 12,
+      },
+    ],
+  },
+});
+
+/** A pretend PRISM backend: a check listed after one poll, then read for `steps` polls. */
 function backend(steps = 2) {
   const calls: { method: string; path: string; body?: unknown }[] = [];
   let polls = 0;
+  let reads = false;
   const overview = { links: [] as unknown[], batches: [] as unknown[] };
   const request = vi.fn(async (url: string, init: RequestInit): Promise<Response> => {
     const method = init.method ?? "GET";
@@ -92,17 +134,18 @@ function backend(steps = 2) {
     calls.push({ method, path, body: init.body ? JSON.parse(String(init.body)) : undefined });
     if (path === "/procurements/proc-1/drive/checks" && method === "POST")
       return Response.json(
-        { status: "RUNNING", check_id: "check-1", progress: { read: 0, total: steps } },
+        { status: "RUNNING", check_id: "check-1", progress: { read: 0, total: 0 } },
         { status: 202 },
       );
+    if (path === "/procurements/proc-1/drive/checks/check-1/read" && method === "POST") {
+      reads = true;
+      polls = 0;
+      return Response.json(reading(0, steps), { status: 202 });
+    }
     if (path === "/procurements/proc-1/drive/checks/check-1" && method === "GET") {
+      if (!reads) return Response.json(LISTED);
       polls += 1;
-      if (polls < steps)
-        return Response.json({
-          status: "RUNNING",
-          check_id: "check-1",
-          progress: { read: polls, total: steps },
-        });
+      if (polls < steps) return Response.json(reading(polls, steps));
       return Response.json(READY);
     }
     if (method === "DELETE" || path.endsWith("/skip")) return new Response(null, { status: 204 });
@@ -125,28 +168,70 @@ function backend(steps = 2) {
 }
 
 describe("server Drive folder port", () => {
-  it("starts a check on the server, reports its progress, then reads the FolderCheck", async () => {
+  it("lists the folder on the server, then reads the chosen files with their progress", async () => {
     const { client, calls, files } = backend(3);
     const drive = createServerDriveFolders({ client, fetchFile: files, pollInterval: 1 });
-    const progress = vi.fn();
-    const check = await drive.check(
+    const listing = await drive.list(
       {
         procurementId: "proc-1",
         link: "https://drive.google.com/drive/folders/folder-a",
         sinceTakeId: "take-0",
       },
       "request-1",
-      progress,
     );
     expect(calls[0]).toEqual({
       method: "POST",
       path: "/procurements/proc-1/drive/checks",
       body: { link: "https://drive.google.com/drive/folders/folder-a", since_take_id: "take-0" },
     });
-    expect(progress.mock.calls.map(([p]) => p)).toEqual([
-      { read: 0, total: 3 },
-      { read: 1, total: 3 },
-      { read: 2, total: 3 },
+    expect(listing).toEqual({
+      status: "LISTED",
+      checkId: "check-1",
+      folder: FOLDER,
+      usedBy: [],
+      items: [
+        {
+          id: "f-oe",
+          name: "OE-Perbaikan-Dermaga.xlsx",
+          format: "XLSX",
+          readable: true,
+          chosen: true,
+        },
+        { id: "f-a5", name: "Form-A5-Karang.pdf", format: "PDF", readable: true, chosen: true },
+        {
+          id: "f-bid",
+          name: "Penawaran-Karang.xlsx",
+          format: "XLSX",
+          readable: true,
+          chosen: false,
+          before: "READ",
+        },
+        { id: "sub", name: "Arsip", format: "FOLDER", readable: false, chosen: false },
+      ],
+    });
+    const progress = vi.fn();
+    const check = await drive.read(
+      { procurementId: "proc-1", checkId: "check-1", fileIds: ["f-oe", "f-a5"] },
+      "request-2",
+      progress,
+    );
+    expect(calls.at(-4)).toEqual({
+      method: "POST",
+      path: "/procurements/proc-1/drive/checks/check-1/read",
+      body: { file_ids: ["f-oe", "f-a5"] },
+    });
+    expect(progress.mock.calls.map(([p]) => p.read)).toEqual([0, 1, 2]);
+    expect(progress.mock.calls[0][0].files).toEqual([
+      { id: "f-oe", name: "OE-Perbaikan-Dermaga.xlsx", state: "DONE", role: "OE", problem: null },
+      {
+        id: "f-a5",
+        name: "Form-A5-Karang.pdf",
+        state: "READING",
+        step: "READ",
+        done: 1,
+        parts: 2,
+        seconds: 12,
+      },
     ]);
     expect(check.status).toBe("READY");
     if (check.status !== "READY") return;
@@ -157,12 +242,12 @@ describe("server Drive folder port", () => {
     ]);
   });
 
-  it("Batal stops the check on the server", async () => {
+  it("Batal stops the reading on the server, and drop drops a listed check", async () => {
     const { client, calls, files } = backend(50);
     const drive = createServerDriveFolders({ client, fetchFile: files, pollInterval: 20 });
     const progress = vi.fn();
-    const pending = drive.check(
-      { procurementId: "proc-1", link: "x", sinceTakeId: null },
+    const pending = drive.read(
+      { procurementId: "proc-1", checkId: "check-1", fileIds: ["f-oe"] },
       "request-1",
       progress,
     );
@@ -175,6 +260,13 @@ describe("server Drive folder port", () => {
         path: "/procurements/proc-1/drive/checks/check-1",
         body: undefined,
       }),
+    );
+    const before = calls.length;
+    drive.drop("proc-1", "check-2");
+    await vi.waitFor(() =>
+      expect(calls.slice(before)).toEqual([
+        { method: "DELETE", path: "/procurements/proc-1/drive/checks/check-2", body: undefined },
+      ]),
     );
   });
 
@@ -201,8 +293,8 @@ describe("server Drive folder port", () => {
     expect(check).toEqual({ links: [], batches: [] });
     const source = await drive.source({
       ...(await (async () => {
-        const answer = await drive.check(
-          { procurementId: "proc-1", link: "x", sinceTakeId: null },
+        const answer = await drive.read(
+          { procurementId: "proc-1", checkId: "check-1", fileIds: ["f-oe"] },
           "request-2",
         );
         if (answer.status !== "READY") throw new Error("not ready");
@@ -272,6 +364,20 @@ describe("review batches kept on the server", () => {
     expect(new Uint8Array(bytes)).toEqual(PDF);
   });
 
+  it("start a file the server could not read as failed, so Coba lagi reads it", () => {
+    const assets = withStoredSources(createIntakeAssets());
+    const { files } = backend();
+    const unread = { ...BID, not_read: true };
+    const { batches } = readDriveOverview({
+      links: [LINK],
+      batches: [{ ...BATCH, items: [{ ...BATCH.items[2], file: unread }] }],
+    });
+    expect(batches[0].items[0].file.notRead).toBe(true);
+    const batch = toDriveBatch(batches[0], assets.keep, files);
+    expect(batch.items[0]).toMatchObject({ kind: "OFFER", error: "Berkas belum bisa dibaca." });
+    expect(driveItemStatus(batch, batch.items[0])).toBe("gagal");
+  });
+
   it("are loaded once per tab; batches the page already works on stay as they are", async () => {
     const { client, files, overview } = backend();
     overview.links.push(LINK);
@@ -310,7 +416,7 @@ describe("review batches kept on the server", () => {
 });
 
 describe("Folder Pengadaan use cases on the server port", () => {
-  it("check, take, skip and Ganti link reach the server", async () => {
+  it("check, read, take, skip and Ganti link reach the server", async () => {
     const { client, calls, files } = backend(1);
     const drive = createServerDriveFolders({ client, fetchFile: files, pollInterval: 1 });
     const store = createFolderCheckStore();
@@ -319,7 +425,10 @@ describe("Folder Pengadaan use cases on the server port", () => {
     const folders = createFolderIntakeUseCases({ store, drive, batches, assets });
     folders.edit("proc-1", "https://drive.google.com/drive/folders/folder-a");
     await folders.check("proc-1");
-    expect(store.getSnapshot().checks[0]).toMatchObject({ phase: "ready" });
+    expect(store.getSnapshot().checks[0]).toMatchObject({ phase: "choosing" });
+    await folders.read("proc-1", ["f-oe", "f-a5"]);
+    expect(store.getSnapshot().checks[0]).toMatchObject({ phase: "ready", summary: true });
+    folders.showResult("proc-1");
     const batchId = await folders.take("proc-1", null);
     expect(batchId).toBe("batch-1");
     expect(calls.find((c) => c.path === "/drive/takes")?.body).toEqual({

@@ -5,12 +5,13 @@ import {
   type HistoricalFolderCheck,
   type ReadyHistoricalFolderCheck,
 } from "../../modules/historical-prices/domain/historical-folder";
-import type { SpreadsheetSheet } from "../../modules/documents/domain/spreadsheet";
 import type { FolderCheckProgress } from "../../shared/kernel/drive-folder";
 import { OE_PREPARATION } from "../local/documents/owner-estimate";
+import { sha256Of } from "../local/documents/pending-spreadsheet-sources";
 import { ServerError, type HttpClient } from "./client";
+import { storedSource } from "./drive";
 import { readHistoricalFolderCheck } from "./folder-check";
-import { SHARED_UPLOAD_MESSAGES } from "./spreadsheets";
+import { INVALID_FILE, SHARED_UPLOAD_MESSAGES, chosenSheet, serverReader } from "./spreadsheets";
 
 function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value))
@@ -60,12 +61,6 @@ function pause(milliseconds: number, signal: AbortSignal) {
   });
 }
 
-async function sha256(bytes: ArrayBuffer) {
-  return [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))]
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-}
-
 /**
  * A refused Ambil berkas in the words of the mock runtime. An OE that entered Bank Data OE since
  * the check is a duplicate, so the folder is checked again; refusals only the server can give
@@ -78,7 +73,7 @@ function explained(error: unknown): unknown {
   const shared = SHARED_UPLOAD_MESSAGES[error.code];
   if (shared) return new ServerError(error.code, shared, error.status);
   if (error.code === "DOCUMENT_TOO_LARGE")
-    return new ServerError("INVALID_FILE", OE_PREPARATION.invalidFile, error.status);
+    return new ServerError("INVALID_FILE", INVALID_FILE.OE, error.status);
   return new Error(error.message);
 }
 
@@ -92,9 +87,10 @@ const checkPath = (checkId: string) => `${CHECKS}/${encodeURIComponent(checkId)}
 
 /**
  * Drive folder of OE Historis through the PRISM backend, without a Pengadaan and without keeping
- * the link. Periksa folder runs on the server and is read until it ends (its progress meanwhile,
- * Batal stops it). Ambil berkas reads each OE the preview takes from the bytes the server kept,
- * with the OE reader as an upload does, and sends them all at once: the server keeps all or none.
+ * the link. Periksa folder runs on the server, which reads every workbook, and is read until it
+ * ends (its progress meanwhile, Batal stops it). Ambil berkas opens the reading of each OE the
+ * preview takes by naming the bytes the server kept, as the Drive review of a Pengadaan does, and
+ * sends them all at once: the server keeps all or none.
  */
 export function createServerHistoricalDrive({
   client,
@@ -117,13 +113,15 @@ export function createServerHistoricalDrive({
     client
       .request(checkPath(checkId), { method: "DELETE", read: () => undefined })
       .catch(() => undefined);
+  const read = serverReader(client, "OE", OE_PREPARATION);
   async function reading(file: ReadyHistoricalFolderCheck["files"][number]) {
-    if (!file.sourceUrl) throw new Error("Berkas tidak tersimpan.");
-    const response = await fetchFile(file.sourceUrl);
-    if (!response.ok) throw new Error("Berkas tidak dapat dibuka.");
-    const bytes = await response.arrayBuffer();
-    const sheets: SpreadsheetSheet[] = await OE_PREPARATION.parse(bytes);
-    return { id: file.id, sha256: await sha256(bytes), sheet: sheets[0] };
+    const source = storedSource(file, fetchFile);
+    const bytes = await source.load();
+    return {
+      id: file.id,
+      sha256: await sha256Of(bytes),
+      sheet: chosenSheet(await read(bytes, source)),
+    };
   }
   return {
     async check(link, requestId, onProgress) {

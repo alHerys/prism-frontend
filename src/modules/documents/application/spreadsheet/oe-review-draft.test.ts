@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import { syntheticReading } from "../../../../infrastructure/local/fixtures/synthetic/price-sheets";
 import { applyOEEdits, parseOEMoney } from "../../domain/owner-estimate";
 import type { OESheet } from "../../domain/owner-estimate";
-import { oeCellKey, reviewOEDraft, visibleOERows } from "./oe-review-draft";
+import { oeCellKey, reviewOEDraft } from "./oe-review-draft";
 const sheet = syntheticReading("oe-dermaga") as OESheet;
 
 it("preserves null versus zero and validates Indonesian price input without rounding", () => {
@@ -27,15 +27,6 @@ it("keeps the candidate immutable and treats returning to the baseline as clean"
   expect(JSON.stringify(sheet)).toBe(before);
   expect(() => applyOEEdits(sheet, [{ rowId: "unowned", field: "material", value: "1" }])).toThrow(
     "struktur",
-  );
-});
-it("shows all hierarchy rows by default and retains ancestor/subtotal context during search", () => {
-  const visible = visibleOERows(sheet.rows, "");
-  expect(visible).toEqual(sheet.rows);
-  expect(visible.some((row) => row.sourceRow === 23)).toBe(true);
-  const search = visibleOERows(sheet.rows, "perancah");
-  expect(search.map((row) => row.sourceRow)).toEqual(
-    expect.arrayContaining([24, 29, 32, 33, 49, 77]),
   );
 });
 it("requires explicit resolution of unavailable prices without making an untouched sheet dirty", () => {

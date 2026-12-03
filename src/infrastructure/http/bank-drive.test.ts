@@ -6,6 +6,7 @@ import { historicalFolderPreview } from "../../modules/historical-prices/domain/
 import { createHttpClient } from "./client";
 import { createServerRuntime } from "./runtime";
 import { bankServerModule } from "./bank";
+import { OE_PREPARATION } from "../local/documents/owner-estimate";
 
 const ACTOR = { account_id: "acc-dewi", name: "Dewi Evaluator" };
 const LINK = "https://drive.google.com/drive/folders/folder-oe";
@@ -18,6 +19,21 @@ const STORED = {
 
 const bytesOf = (name: string) => new Uint8Array(readFileSync(`public/files/${name}`));
 const hashOf = (name: string) => createHash("sha256").update(bytesOf(name)).digest("hex");
+const KEPT: Record<string, string> = {
+  [STORED[2023]]: "OE-Historis-2023.xlsx",
+  [STORED[2024]]: "OE-Historis-2024.xlsx",
+};
+
+/** The reading the folder check kept for a file: its table, chosen over a summary listed first. */
+async function keptReading(storedId: string) {
+  const bytes = bytesOf(KEPT[storedId]);
+  const [sheet] = await OE_PREPARATION.parse(bytes.buffer.slice(0));
+  return {
+    document_kind: "OE",
+    sheet_id: sheet.id,
+    sheets: [{ ...sheet, id: "REKAP", name: "REKAP" }, sheet],
+  };
+}
 
 const wireFile = (overrides: { id: string; name: string } & Record<string, unknown>) => ({
   format: "XLSX",
@@ -89,15 +105,30 @@ const draftOf = (id: string, filename: string, functionName: string | null) => (
 function backend({
   steps = 2,
   refuseTake,
-}: { steps?: number; refuseTake?: () => Response | undefined } = {}) {
+  refuseReading,
+}: {
+  steps?: number;
+  refuseTake?: () => Response | undefined;
+  refuseReading?: () => Response | undefined;
+} = {}) {
   const documents: ReturnType<typeof draftOf>[] = [];
   const takes: { check_id: string; files: { id: string; sha256: string; sheet: unknown }[] }[] = [];
+  const readings: Record<string, unknown>[] = [];
   let checks = 0;
   let polls = 0;
   const request = vi.fn(async (url: string, init: RequestInit): Promise<Response> => {
     const method = init.method ?? "GET";
     const body = init.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
     if (url === "/api/bank/historical-documents") return Response.json({ items: documents });
+    if (url === "/api/spreadsheet-readings" && method === "POST") {
+      readings.push(body);
+      const refused = refuseReading?.();
+      if (refused) return refused;
+      const kept = body.drive_file as { id: string; sha256: string } | undefined;
+      if (!kept || !KEPT[kept.id] || kept.sha256 !== hashOf(KEPT[kept.id]))
+        return error(409, "DRIVE_FILE_MISMATCH");
+      return Response.json(await keptReading(kept.id));
+    }
     if (url === "/api/bank/summary")
       return Response.json({
         reference_count: 0,
@@ -166,7 +197,7 @@ function backend({
   });
   vi.stubGlobal("fetch", files);
   const calls = () => request.mock.calls.map(([url, init]) => `${init.method ?? "GET"} ${url}`);
-  return { client, request, files, takes, documents, calls };
+  return { client, request, files, takes, readings, documents, calls };
 }
 
 function connect(server: ReturnType<typeof backend>) {
@@ -245,7 +276,7 @@ describe("Drive folder of OE Historis on the server", () => {
     );
   });
 
-  it("reads each OE taken from the kept bytes and sends them all in one pengambilan", async () => {
+  it("opens the kept reading of each OE taken and sends them all in one pengambilan", async () => {
     const server = backend();
     const { folder, runtime, reload } = connect(server);
     await reload();
@@ -256,6 +287,21 @@ describe("Drive folder of OE Historis on the server", () => {
       `/api/drive/files/${STORED[2023]}/content`,
       `/api/drive/files/${STORED[2024]}/content`,
     ]);
+    // Each file is named, not sent: the server opens the reading its check kept.
+    // Read at the same time, so in any order.
+    const named = (reading: Record<string, unknown>) => String(reading.filename);
+    expect(server.readings.sort((a, b) => named(a).localeCompare(named(b)))).toEqual([
+      {
+        filename: "OE-Historis-2023.xlsx",
+        drive_file: { id: STORED[2023], sha256: hashOf("OE-Historis-2023.xlsx") },
+        role: "OE",
+      },
+      {
+        filename: "OE-Historis-2024.xlsx",
+        drive_file: { id: STORED[2024], sha256: hashOf("OE-Historis-2024.xlsx") },
+        role: "OE",
+      },
+    ]);
     expect(server.takes).toHaveLength(1);
     const [sent] = server.takes;
     expect(sent.check_id).toBe("check-1");
@@ -263,9 +309,7 @@ describe("Drive folder of OE Historis on the server", () => {
       ["d-2023", hashOf("OE-Historis-2023.xlsx")],
       ["d-2024", hashOf("OE-Historis-2024.xlsx")],
     ]);
-    const sheet = sent.files[0].sheet as { heading: string[]; rows: unknown[] };
-    expect(sheet.heading).toContain("Supply & Distribution Kalimantan");
-    expect(sheet.rows.length).toBeGreaterThan(0);
+    expect(sent.files[0].sheet).toEqual((await keptReading(STORED[2023])).sheets[1]);
     expect(records?.map((r) => [r.name, r.status, r.functionName])).toEqual([
       ["OE-Historis-2023.xlsx", "REVIEW_REQUIRED", "Supply & Distribution Kalimantan"],
       ["OE-Historis-2024.xlsx", "REVIEW_REQUIRED", undefined],
@@ -303,6 +347,27 @@ describe("Drive folder of OE Historis on the server", () => {
       takeFailed: "Berkas belum tersimpan.",
     });
     expect(runtime.historicalPrices.queries.getSnapshot().documents).toEqual([]);
+  });
+
+  it("takes nothing when the server cannot read an OE now, and reads it again on Coba lagi", async () => {
+    let refuse = true;
+    const server = backend({
+      refuseReading: () =>
+        refuse ? ((refuse = false), error(503, "SPREADSHEET_NOT_READ")) : undefined,
+    });
+    const { folder, runtime } = connect(server);
+    folder.edit(LINK);
+    await folder.check();
+    await folder.take();
+    expect(folder.getSnapshot()).toMatchObject({
+      phase: "ready",
+      takeFailed: "Berkas belum bisa dibaca.",
+    });
+    expect(server.takes).toEqual([]);
+    expect(runtime.historicalPrices.queries.getSnapshot().documents).toEqual([]);
+    const records = await folder.take();
+    expect(records).toHaveLength(2);
+    expect(server.takes).toHaveLength(1);
   });
 
   it("tells a table the server cannot keep in the words of an upload", async () => {

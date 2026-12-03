@@ -6,9 +6,8 @@ import {
   type AidRequest,
   type UnitPriceAid,
 } from "../../modules/historical-prices/domain/oe-workspace-prices";
-import type { SpreadsheetSheet } from "../../modules/documents/domain/spreadsheet";
 import type { DocumentSource } from "../../modules/documents/application/ports";
-import type { BinarySource } from "../../shared/kernel/binary-source";
+import { WORKBOOK_EXTENSIONS, type BinarySource } from "../../shared/kernel/binary-source";
 import { requireFungsi } from "../../shared/kernel/fungsi";
 import { DomainError, copy, requireText } from "../../shared/kernel/validation";
 import { toDocument } from "../local/documents/document-mapping";
@@ -18,9 +17,15 @@ import type { LocalStore } from "../local/state/store";
 import { ServerError, type HttpClient } from "./client";
 import { createServerHistoricalDrive } from "./bank-drive";
 import type { ServerModule } from "./server-module";
-import { SHARED_UPLOAD_MESSAGES, base64 } from "./spreadsheets";
-
-const MAX_SIZE = 10 * 1024 * 1024;
+import {
+  INVALID_FILE,
+  READING_PROGRESS,
+  SHARED_UPLOAD_MESSAGES,
+  SPREADSHEET_MAX_BYTES,
+  base64,
+  chosenSheet,
+  serverReader,
+} from "./spreadsheets";
 
 function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value))
@@ -83,6 +88,8 @@ export interface ServerHistoricalItem {
   material?: string;
   services?: string;
   location: string;
+  /** The "Perlu dicek" reasons of the server's reader on its row. */
+  checks?: string[];
 }
 export type ServerHistoricalDetail = ServerHistoricalDocument & { items: ServerHistoricalItem[] };
 
@@ -113,12 +120,15 @@ function readItem(value: unknown): ServerHistoricalItem {
   const raw = object(value);
   const material = money(raw.material);
   const services = money(raw.services);
+  const checks = raw.checks === undefined ? [] : list(raw.checks);
+  const reasons = [...new Set(checks.map((check) => text(object(check).reason, 200)))];
   return {
     description: printed(raw.description, 5000),
     unit: text(raw.unit),
     ...(material === undefined ? {} : { material }),
     ...(services === undefined ? {} : { services }),
     location: typeof raw.location === "string" ? raw.location : "",
+    ...(reasons.length ? { checks: reasons } : {}),
   };
 }
 
@@ -198,6 +208,7 @@ export function toHistoricalRecord(document: ServerHistoricalDetail): LocalDocum
     ...(item.services === undefined ? {} : { service: item.services }),
     source: item.location,
     comparable: false,
+    ...(item.checks ? { checks: [...item.checks] } : {}),
   }));
   return {
     id: document.id,
@@ -305,9 +316,9 @@ export function createUnitPriceAids(client: HttpClient, store: LocalStore) {
 /** The page's own words, as in the mock runtime, for what the server refused. */
 const MESSAGES: Record<string, [code: string, message: string]> = {
   ALREADY_IN_BANK: ["DUPLICATE", "Sudah ada di Bank Data OE."],
-  DOCUMENT_TOO_LARGE: ["INVALID_FILE", OE_PREPARATION.invalidFile],
-  EMPTY_DOCUMENT: ["INVALID_FILE", OE_PREPARATION.invalidFile],
-  UNSUPPORTED_DOCUMENT: ["INVALID_FILE", OE_PREPARATION.invalidFile],
+  DOCUMENT_TOO_LARGE: ["INVALID_FILE", INVALID_FILE.OE],
+  EMPTY_DOCUMENT: ["INVALID_FILE", INVALID_FILE.OE],
+  UNSUPPORTED_DOCUMENT: ["INVALID_FILE", INVALID_FILE.OE],
   FUNGSI_UNKNOWN: ["REQUIRED", "Pilih Fungsi."],
   INVALID_PERIOD: ["INVALID_PERIOD", "Periode harus berupa tahun empat digit."],
   METADATA_REQUIRED: ["CONFIRMATION_REQUIRED", "Lengkapi fungsi/periode dan konfirmasi dokumen."],
@@ -379,9 +390,9 @@ export function mergeServerBank(
 }
 
 /**
- * OE Historis and Bantuan Estimasi on the server. The XLSX is read in the browser with the OE
- * reader; the original file and the table read go to the server, which owns every status. The
- * page's own checks run first, so a refusal reads as in the mock runtime.
+ * OE Historis and Bantuan Estimasi on the server. The server's reader reads the XLSX, as for an
+ * OE Pengadaan; the original file and the table it chose go to the server, which owns every
+ * status. The page's own checks run first, so a refusal reads as in the mock runtime.
  */
 export function createServerHistoricalPrices(
   client: HttpClient,
@@ -391,6 +402,7 @@ export function createServerHistoricalPrices(
   local: HistoricalPricesGateway,
 ): HistoricalPricesGateway {
   const unitPriceAids = createUnitPriceAids(client, store);
+  const read = serverReader(client, "OE", OE_PREPARATION);
   /** Writes the document the server answered with, when a reload has not brought it in yet. */
   function keep(detail: ServerHistoricalDetail) {
     cache.remember(detail);
@@ -426,19 +438,26 @@ export function createServerHistoricalPrices(
   return {
     ...local,
     unitPriceAids,
+    historicalMaxBytes: SPREADSHEET_MAX_BYTES,
     async uploadHistorical(file: BinarySource, progress: (label: string) => void) {
-      if (!file.name.toLowerCase().endsWith(".xlsx") || file.size <= 0 || file.size > MAX_SIZE)
-        throw new DomainError("INVALID_FILE", OE_PREPARATION.invalidFile);
+      const name = file.name.toLowerCase();
+      if (
+        !WORKBOOK_EXTENSIONS.some((extension) => name.endsWith(extension)) ||
+        file.size <= 0 ||
+        file.size > SPREADSHEET_MAX_BYTES
+      )
+        throw new DomainError("INVALID_FILE", INVALID_FILE.OE);
       progress("Memeriksa berkas");
       const bytes = await file.arrayBuffer();
       if (bytes.byteLength !== file.size)
         throw new DomainError("INVALID_FILE", OE_PREPARATION.sizeMismatch);
-      progress(OE_PREPARATION.progress);
-      const sheets: SpreadsheetSheet[] = await OE_PREPARATION.parse(bytes);
+      progress(READING_PROGRESS);
+      // A file not read this time is refused SPREADSHEET_NOT_READ: the page offers Coba lagi.
+      const sheet = chosenSheet(await read(bytes, file));
       return command("/bank/historical-documents", "POST", {
         filename: file.name,
         content: base64(bytes),
-        sheet: sheets[0],
+        sheet,
       });
     },
     async setHistoricalMetadata(id, input, expectedRevision) {

@@ -42,11 +42,13 @@ export function FolderLinkCardView({
   const messageId = useId();
   // "Ganti link" removes its own button, so focus moves to the link field that replaces it.
   const focusField = useRef(false);
-  const checking = state.phase === "checking";
+  // Listing, choosing and reading all keep Batal on the card, behind the pop-up.
+  const checking =
+    state.phase === "checking" || state.phase === "choosing" || state.phase === "reading";
   const failure = state.phase === "failed" ? folderCheckMessages[state.error] : undefined;
   const inUse =
     state.phase === "in-use"
-      ? `Folder ini sudah dipakai di Pengadaan ${state.check.usedBy.map((user) => user.name).join(", ")}.`
+      ? `Folder ini sudah dipakai di Pengadaan ${state.listing.usedBy.map((user) => user.name).join(", ")}.`
       : undefined;
   const underField = failure?.place === "field" || Boolean(inUse);
   return (
@@ -120,7 +122,11 @@ export function FolderLinkCardView({
           onCancel={onCancel}
         />
       )}
-      {state.phase === "checking" && <DriveCheckProgress progress={state.progress} />}
+      {state.phase === "checking" && <DriveCheckProgress />}
+      {state.phase === "choosing" && <DriveCheckProgress choosing />}
+      {state.phase === "reading" && (
+        <DriveCheckProgress progress={state.progress ?? { read: 0, total: state.fileIds.length }} />
+      )}
       {failure && (
         <Notice
           id={messageId}

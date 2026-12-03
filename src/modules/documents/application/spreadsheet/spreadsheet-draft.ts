@@ -71,37 +71,3 @@ export function reviewSpreadsheetDraft(sheet: SpreadsheetSheet, draft: Spreadshe
     ),
   };
 }
-
-export function visibleSpreadsheetRows(
-  rows: SpreadsheetRow[],
-  query: string,
-  draft: SpreadsheetDraft = {},
-): SpreadsheetRow[] {
-  const byId = new Map(rows.map((row) => [row.id, row]));
-  const ancestors = (row: SpreadsheetRow) => {
-    const ids: string[] = [];
-    let parent = row.parentId;
-    while (parent && !ids.includes(parent)) {
-      ids.push(parent);
-      parent = byId.get(parent)?.parentId;
-    }
-    return ids;
-  };
-  const text = query.trim().toLocaleLowerCase("id-ID");
-  if (text) {
-    const found = rows.filter((row) =>
-      `${row.number} ${draft[spreadsheetCellKey(row.id, "description")] ?? row.description}`
-        .toLocaleLowerCase("id-ID")
-        .includes(text),
-    );
-    if (!found.length) return [];
-    const retained = new Set(found.flatMap((row) => [row.id, ...ancestors(row)]));
-    return rows.filter(
-      (row) =>
-        retained.has(row.id) ||
-        row.kind === "TOTAL" ||
-        (row.kind === "SUBTOTAL" && row.parentId && retained.has(row.parentId)),
-    );
-  }
-  return rows;
-}

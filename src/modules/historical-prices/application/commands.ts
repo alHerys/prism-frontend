@@ -29,6 +29,7 @@ export interface HistoricalFolderUseCases extends ReadStore<HistoricalFolderStat
 export interface HistoricalPricesUseCases {
   exportReferences(ids: string[]): Promise<Snapshot>;
   uploadHistorical: HistoricalPricesGateway["uploadHistorical"];
+  historicalMaxBytes: HistoricalPricesGateway["historicalMaxBytes"];
   /** Only where Drive can be read for OE Historis (the mock runtime). */
   folder?: HistoricalFolderUseCases;
   confirmDocument: HistoricalPricesGateway["confirmHistorical"];

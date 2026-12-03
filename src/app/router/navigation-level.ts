@@ -4,6 +4,8 @@ export const secondLevelRoutes = {
   procurementDetail: "/pengadaan/:id",
   vendorDocuments: "/pengadaan/:id/vendor/:vendorId",
   documentReview: "/pengadaan/:id/review/:documentId",
+  // Retired: leads to the Pengadaan.
+  spreadsheetReading: "/pengadaan/:id/membaca/:readingId",
   a5IntakeReview: "/pengadaan/:id/impor-a5/:batchId",
   driveBatchReview: "/pengadaan/:id/impor-drive/:batchId",
   whatIf: "/what-if/:procurementId",

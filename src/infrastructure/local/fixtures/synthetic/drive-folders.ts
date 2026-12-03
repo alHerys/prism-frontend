@@ -23,6 +23,7 @@ export interface SampleFile {
   source_url: string | null;
   sheets?: string[];
   form_a5?: unknown;
+  not_read?: true;
 }
 /** A folder the backend read. */
 export interface SampleFolder {
@@ -258,7 +259,9 @@ export const DRIVE_SAMPLE_FOLDERS: Record<string, SampleFolder | SampleFailure> 
             : "CV Lumut Samudra Catindo",
         }),
       ),
-      leftOut("Pintasan Form A5 Sungai Lebar", "OTHER", "BROKEN_SHORTCUT", null),
+      // Drive lists a shortcut with its target's kind; that it is broken shows once it is read.
+      leftOut("Pintasan Form A5 Sungai Lebar", "PDF", "BROKEN_SHORTCUT", null),
+      leftOut("Lampiran-2.xlsx", "XLSX", "NOT_READ", 14133, { not_read: true }),
     ],
   },
   "contoh-tanpa-berkas": {

@@ -314,7 +314,7 @@ export function createDriveBatchUseCases({
             id: prepared.id,
             sheets: prepared.sheets.map((sheet) => copy(sheet.table)),
           },
-          sheetId: prepared.sheets[0]?.id,
+          sheetId: prepared.sheetId ?? prepared.sheets[0]?.id,
         });
       } catch (error) {
         changeSheet(batchId, itemId, {

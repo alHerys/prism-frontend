@@ -22,6 +22,7 @@ import { useHelpSearch } from "../../shared/ui/help-search";
 import { useSession } from "../../shared/ui/session";
 import { initials } from "../../shared/formatting/initials";
 import { useWorkspaceShortcuts } from "./useWorkspaceShortcuts";
+import { useUnfinishedReadings } from "../../modules/documents/presentation/binding";
 
 const descriptions: Record<string, string> = {
   "/pengaturan": "Atur profil dan pemberitahuan Anda.",
@@ -41,6 +42,7 @@ export function AppShell() {
   const [leaving, setLeaving] = useState(false);
   const helpSearch = useHelpSearch();
   const session = useSession();
+  const readings = useUnfinishedReadings();
   const searchInput = useRef<HTMLInputElement>(null);
   const mobileMenu = useRef<HTMLButtonElement>(null);
   const logoutOpener = useRef<HTMLElement | null>(null);
@@ -178,6 +180,7 @@ export function AppShell() {
           void session.signOut();
         }}
         leaving={leaving}
+        readings={readings}
       />
     </div>
   );

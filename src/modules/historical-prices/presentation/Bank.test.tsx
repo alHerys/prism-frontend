@@ -9,6 +9,11 @@ import { createTestApplication as createApplication } from "../../../testing/app
 import { ApplicationProviders } from "../../../app/providers/ApplicationProviders";
 import BankPage from "./BankPage";
 import CalculatorPage from "./CalculatorPage";
+import { HistoricalDraft } from "./HistoricalDraft";
+import { DomainError } from "../../../shared/kernel/validation";
+import { SPREADSHEET_NOT_READ } from "../../documents/application/ports";
+import type { DocumentRecord } from "../../documents/domain/models";
+import type { HistoricalItem } from "../domain/models";
 
 afterEach(cleanup);
 beforeAll(() => {
@@ -406,5 +411,109 @@ describe("Kalkulator OE", () => {
     expect(screen.getByRole("button", { name: "Hitung estimasi" })).toBeDisabled();
     await userEvent.click(screen.getByRole("link", { name: "Bank Data OE" }));
     expect(location()).toBe("/bank");
+  });
+});
+
+describe("OE Historis read by the server", () => {
+  it.each([
+    ["the browser", undefined, "XLSX · maksimal 10 MiB"],
+    ["the server", 50 * 1024 * 1024, "XLSX, XLSM, XLS · maks. 50 MiB"],
+  ])("says which workbooks %s takes and how large", async (_, historicalMaxBytes, words) => {
+    const runtime = createLocalRuntime();
+    Object.assign(runtime.historicalPrices.gateway, { historicalMaxBytes });
+    renderBank(runtime);
+    await userEvent.click(screen.getByRole("button", { name: "Tambah OE Historis" }));
+    const dialog = screen.getByRole("dialog", { name: "Tambah OE Historis" });
+    expect(within(dialog).getByText(words)).toBeVisible();
+  });
+
+  it("reads the same file again on Coba lagi after the server could not read it", async () => {
+    const runtime = createLocalRuntime();
+    const gateway = runtime.historicalPrices.gateway;
+    const read = vi
+      .spyOn(gateway, "uploadHistorical")
+      .mockRejectedValueOnce(new DomainError(SPREADSHEET_NOT_READ, "Berkas belum bisa dibaca."));
+    renderBank(runtime);
+    await userEvent.click(screen.getByRole("button", { name: "Tambah OE Historis" }));
+    const dialog = screen.getByRole("dialog", { name: "Tambah OE Historis" });
+    const file = xlsx("OE-Historis-2024.xlsx");
+    await userEvent.upload(within(dialog).getByLabelText("Pilih OE historis"), file);
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Berkas belum bisa dibaca.");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Coba lagi" }));
+    await screen.findByRole("heading", { name: "Review dokumen historis" });
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(read.mock.calls[1][0]).toBe(file);
+  });
+
+  it("offers no Coba lagi when the file itself is refused", async () => {
+    const runtime = createLocalRuntime(true, true);
+    renderBank(runtime);
+    await userEvent.click(screen.getByRole("button", { name: "Tambah OE Historis" }));
+    const dialog = screen.getByRole("dialog", { name: "Tambah OE Historis" });
+    await userEvent.upload(
+      within(dialog).getByLabelText("Pilih OE historis"),
+      xlsx("OE-Historis-2025.xlsx"),
+    );
+    await within(dialog).findByRole("alert");
+    expect(within(dialog).queryByRole("button", { name: "Coba lagi" })).toBeNull();
+  });
+
+  it("shows the reader's sheet warnings and each Item's labels in the Draft review", async () => {
+    const item = (description: string, checks?: string[]): HistoricalItem => ({
+      id: description,
+      documentId: "hist-1",
+      documentName: "Arsip 2019.xlsx",
+      description,
+      functionName: "",
+      period: "",
+      unit: "ls",
+      material: "1500000",
+      source: "RAB · B5",
+      comparable: false,
+      ...(checks ? { checks } : {}),
+    });
+    const draft = {
+      id: "hist-1",
+      name: "Arsip 2019.xlsx",
+      revision: 1,
+      status: "REVIEW_REQUIRED",
+      warnings: ["Berkas ini tampak seperti Rincian Penawaran, bukan OE."],
+      sources: [],
+      historicalItems: [
+        item("Mobilisasi alat", ["Volume × harga Material ≠ jumlah"]),
+        item("Galian tanah"),
+      ],
+    } as unknown as DocumentRecord;
+    render(
+      <HistoricalDraft
+        functionName=""
+        setFunctionName={() => undefined}
+        period=""
+        setPeriod={() => undefined}
+        busy=""
+        draft={draft}
+        saveDraft={async () => undefined}
+        confirmDraft={async () => undefined}
+        publishDraft={async () => undefined}
+      />,
+    );
+    expect(
+      screen.getByText("Berkas ini tampak seperti Rincian Penawaran, bukan OE."),
+    ).toBeInTheDocument();
+    const table = screen.getByRole("table", { name: "Harga dokumen historis" });
+    const labelled = within(table).getByText("Mobilisasi alat").closest("tr")!;
+    expect(labelled).toHaveTextContent("Volume × harga Material ≠ jumlah");
+    expect(within(table).getByText("Galian tanah").closest("tr")).not.toHaveTextContent("≠");
+    // Perlu dicek keeps only the labelled Items.
+    const show = screen.getByRole("group", { name: "Tampilkan" });
+    expect(within(show).getByRole("button", { name: "Semua 2" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await userEvent.click(within(show).getByRole("button", { name: "Perlu dicek 1" }));
+    expect(within(table).queryByText("Galian tanah")).toBeNull();
+    expect(within(table).getByText("Mobilisasi alat")).toBeInTheDocument();
+    await userEvent.click(within(show).getByRole("button", { name: "Semua 2" }));
+    expect(within(table).getByText("Galian tanah")).toBeInTheDocument();
   });
 });

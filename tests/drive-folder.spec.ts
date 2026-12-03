@@ -105,19 +105,32 @@ test("a Folder Pengadaan fills a new Pengadaan, then Periksa lagi takes only wha
   const card = linkCard(page);
   const status = card.getByRole("status");
 
-  await test.step("paste the link and watch the check", async () => {
+  const popup = page.getByRole("dialog", { name: JETTY.name, exact: true });
+  await test.step("paste the link, choose the files, and watch them read", async () => {
     await openDriveTab(page);
     await expect(card.getByRole("button", { name: "Periksa folder", exact: true })).toBeDisabled();
     const progress = await watchProgress(card);
     await checkFolder(card, folder("contoh-periksa-lagi"));
     await expect(status).toHaveText("Memeriksa folder…");
-    await expect(status).toHaveCount(0);
+    // The folder is listed first; every spreadsheet and PDF starts chosen.
+    await expect(popup.getByText("Pilih berkas yang dibaca", { exact: true })).toBeVisible();
+    await expect(popup.getByRole("checkbox", { name: "Semua", exact: true })).toBeChecked();
+    await noHorizontalScroll(page);
+    await page.screenshot({ path: info.outputPath("choice.png") });
+    await popup.getByRole("button", { name: "Baca 3 berkas", exact: true }).click();
+    await expect(popup.getByText("3 berkas selesai diperiksa", { exact: true })).toBeVisible();
+    await page.screenshot({ path: info.outputPath("summary.png") });
     expect(await progress()).toEqual([
       "Memeriksa folder…",
+      "Pilih berkas yang dibaca",
+      "Membaca berkas 0 dari 3",
       "Membaca berkas 1 dari 3",
       "Membaca berkas 2 dari 3",
       "Membaca berkas 3 dari 3",
     ]);
+    await popup.getByRole("button", { name: "Lihat hasil", exact: true }).click();
+    await expect(popup).toHaveCount(0);
+    await expect(status).toHaveCount(0);
   });
 
   const preview = page.getByRole("region", { name: JETTY.name, exact: true });
@@ -207,15 +220,22 @@ test("a Folder Pengadaan fills a new Pengadaan, then Periksa lagi takes only wha
     await openDriveTab(page);
   });
 
-  await test.step("Periksa lagi shows only the new and changed files", async () => {
+  await test.step("Periksa lagi chooses only the new and changed files", async () => {
     await card.getByRole("button", { name: "Periksa lagi", exact: true }).click();
+    await expect(popup.getByText("Baru", { exact: true })).toHaveCount(2);
+    await expect(popup.getByText("Berubah", { exact: true })).toHaveCount(1);
+    await expect(popup.getByText("Sudah dibaca", { exact: true })).toHaveCount(2);
+    await expect(popup.getByText("Jenis berkas tidak dibaca", { exact: true })).toHaveCount(1);
+    await page.screenshot({ path: info.outputPath("recheck-choice.png") });
+    await popup.getByRole("button", { name: "Baca 3 berkas", exact: true }).click();
+    await popup.getByRole("button", { name: "Lihat hasil", exact: true }).click();
     await expect(preview).toBeVisible();
     await expect(
       preview.getByText(
-        /^4 berkas baru atau berubah · \d Vendor · 3 berkas sudah diambil sebelumnya$/,
+        /^3 berkas baru atau berubah · \d Vendor · 3 berkas sudah diambil sebelumnya$/,
       ),
     ).toBeVisible();
-    await expect(preview.getByText("Baru", { exact: true })).toHaveCount(3);
+    await expect(preview.getByText("Baru", { exact: true })).toHaveCount(2);
     await expect(preview.getByText("Berubah", { exact: true })).toHaveCount(1);
     await page.screenshot({ path: info.outputPath("recheck-preview.png") });
     await preview.getByRole("button", { name: "Ambil 2 berkas", exact: true }).click();
@@ -247,13 +267,9 @@ test("a Folder Pengadaan fills a new Pengadaan, then Periksa lagi takes only wha
 
   await test.step("nothing new or changed", async () => {
     await card.getByRole("button", { name: "Periksa lagi", exact: true }).click();
-    await expect(
-      preview.getByText("Tidak ada berkas baru atau berubah.", { exact: true }),
-    ).toBeVisible();
-    await expect(
-      preview.getByRole("button", { name: "Ambil 0 berkas", exact: true }),
-    ).toBeDisabled();
-    await preview.getByRole("button", { name: "Batal", exact: true }).click();
+    await expect(popup.getByRole("button", { name: "Baca 0 berkas", exact: true })).toBeDisabled();
+    await popup.getByRole("button", { name: "Batal", exact: true }).click();
+    await expect(popup).toHaveCount(0);
     await expect(preview).toHaveCount(0);
     await expect(
       card.getByText("Diambil 2 Okt 2026, 09.00 · 5 berkas", { exact: true }),

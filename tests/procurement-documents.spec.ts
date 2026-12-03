@@ -130,7 +130,7 @@ test("OE deletion requires confirmation, supports cancel and permits a freshly r
     .getByLabel("Pilih berkas dokumen", { exact: true })
     .setInputFiles(path.resolve(`public/files/${PIPELINE.oe}`));
   await expect(page).toHaveURL(/\/review\/doc-/);
-  await expect(page.getByRole("treegrid")).toBeVisible();
+  await expect(page.getByRole("tree", { name: "Daftar item" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Konfirmasi Data", exact: true })).toHaveCount(0);
 });
 
@@ -185,7 +185,7 @@ test("OE replacement survives failure, requires review, preserves old evidence a
   });
   await expect(page).toHaveURL(/\/review\/doc-/);
   await expect(page.locator(".oe-review-header")).toContainText("OE-Terbaru.xlsx");
-  await expect(page.getByRole("treegrid")).toBeVisible();
+  await expect(page.getByRole("tree", { name: "Daftar item" })).toBeVisible();
   await page.getByRole("button", { name: "Kembali ke pengadaan", exact: true }).click();
   await expect(card).toContainText("OE-Terbaru.xlsx");
   await expect(card.locator(".badge")).toHaveCount(0);
@@ -198,7 +198,7 @@ test("OE replacement survives failure, requires review, preserves old evidence a
   await expect(page).toHaveURL(new RegExp(`${oldReview}$`));
   await expect(page.getByText("Data ditampilkan sebagai arsip", { exact: false })).toBeVisible();
   await expect(page.getByRole("button", { name: "Edit OE", exact: true })).toBeDisabled();
-  await expect(page.getByRole("treegrid")).toBeVisible();
+  await expect(page.getByRole("tree", { name: "Daftar item" })).toBeVisible();
   await page.goto(`/pengadaan/${TANK.id}?tab=dokumen`);
   await expect(
     page.getByRole("heading", { name: "Unggah Owner Estimate (OE)", exact: true }),

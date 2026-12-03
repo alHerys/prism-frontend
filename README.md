@@ -60,8 +60,13 @@ dibaca kode halaman.
 Pengadaan, Vendor, dan Aktivitas tersimpan di server
 (`src/infrastructure/http/procurement.ts`): membuat Pengadaan dan menambah Vendor dikirim ke
 `/api/procurements`, lalu Pengadaan dan `/api/activities` dimuat ulang. OE Historis, Referensi
-Historis, dan Kalkulator OE memakai `/api/bank` (`src/infrastructure/http/bank.ts`); XLSX OE
-Historis dibaca di browser lalu berkas dan tabelnya dikirim ke server. OE Workspace dan modul lain
+Historis, dan Kalkulator OE memakai `/api/bank` (`src/infrastructure/http/bank.ts`); OE
+Historis (.xlsx, .xlsm, atau .xls) dibaca pembaca server (`POST /api/spreadsheet-readings`, peran `OE`) seperti OE Pengadaan,
+lalu berkas dan tabel pilihan pembaca dikirim ke server. Draft menampilkan peringatan sheet,
+alasan "Perlu dicek" per Item Pekerjaan, dan "Semua / Perlu dicek" bila ada label; berkas yang
+belum bisa dibaca mendapat Coba lagi. Ambil
+berkas dari folder Drive OE Historis membuka hasil baca pemeriksaan folder lewat `drive_file`
+(`src/infrastructure/http/bank-drive.ts`). OE Workspace dan modul lain
 (dokumen, review Form A5, preferensi, HEA, Harga Timpang) masih berjalan di browser di atas
 Pengadaan dari server. Data browser itu, termasuk Vendor yang ditambahkan bersama Form A5-nya,
 bertahan saat dimuat ulang dari server, tetapi hilang saat tab dimuat ulang dan tidak terlihat
@@ -261,6 +266,30 @@ opsional (tanpa menyalin isinya ke Git):
 PRISM_OE_REFERENCE=/absolute/path/OE.xlsx npm test -- src/infrastructure/owner-estimate/parser.test.ts
 ```
 
+### Membaca OE dan Rincian Penawaran di server
+
+Di runtime server, kartu unggah tidak memegang pembacaannya. `SpreadsheetReadingsProvider`
+(documents, dipasang sekali di atas rute halaman yang memerlukan login) memiliki satu pembacaan
+per OE Pengadaan atau Rincian Penawaran Vendor. `prepare` menerima `watch` opsional (kabar
+langkah dan `AbortSignal`); adapter HTTP lalu memakai aliran kabar `/spreadsheet-readings/stream`
+dan mengirim ulang sekali bila aliran putus. Kartu OE dan slot Rincian Penawaran membaca store itu:
+nama berkas, empat langkah (Berkas diterima, Membaca isi sheet, Mengenali susunan tabel,
+Memeriksa hitungan) yang mengikuti kabar server, perkiraan waktu dari server, dan Batal. Selesai
+dibaca, kartu menampilkan "Siap direview" dengan Lihat dan toast "<berkas> siap direview." muncul
+di halaman mana pun. Lihat di kartu mengunggah tabelnya (atau membuka "Pilih tabel rincian" bila
+ada beberapa) lalu membuka review; Lihat di toast lebih dulu membuka halaman tempat berkas dipilih,
+sehingga halaman dengan perubahan belum disimpan tetap bertanya. Pembacaan berakhir saat tabelnya
+diunggah, dibatalkan, atau saat provider dilepas (keluar); bacaan yang siap tetapi belum dipakai
+dilepas lewat `release`. Tidak ada yang disimpan saat tab dimuat ulang. Alamat lama
+`/pengadaan/:id/membaca/:readingId` diarahkan ke Pengadaannya. Runtime lokal dan Pertamina tetap
+membaca di kartu tanpa langkah.
+Selama ada pembacaan yang berjalan atau siap tetapi belum diunggah, menutup atau memuat ulang tab
+memunculkan peringatan bawaan browser, dan dialog Keluar menyebut berkasnya. Pembacaan yang selesai
+atau gagal digabung dalam satu toast sampai toast itu dipakai atau ditutup.
+Adapter HTTP menandai kegagalan setelah berkas terkirim (koneksi, sesi berakhir, 5xx, pembaca
+nonaktif) sebagai `SPREADSHEET_NOT_READ`, sehingga kartu menawarkan Coba lagi; penolakan berkas
+itu sendiri tidak. Unggah tabel yang gagal menawarkan Coba lagi dan Batalkan di kartu.
+
 ## Impor vendor melalui Form A5
 
 Panel Identitas & vendor menerima beberapa PDF melalui drag-and-drop atau
@@ -328,15 +357,27 @@ tampil sebagai pohon uraian pekerjaan dengan pilihan sheet, lalu terkonfirmasi s
 ditinggalkan. Rincian Penawaran menunggu Form A5 Vendor-nya dan ikut dilewati bila Form A5 itu
 dilewati. `npm run test:drive` menguji alur ini di browser.
 
+Pemeriksaan folder mula-mula hanya membaca daftar isi folder. Pop-up "Pilih berkas yang dibaca"
+menampilkan daftar itu; spreadsheet dan PDF tercentang, subfolder dan jenis berkas lain tampil
+abu-abu. Pada **Periksa lagi**, hanya berkas baru, berubah, atau yang dulu belum terbaca yang
+tercentang. Setelah **Baca N berkas**, pop-up yang sama menampilkan langkah setiap berkas, lalu
+ringkasan dengan **Coba lagi** untuk berkas yang gagal dan **Lihat hasil** ke pratinjau.
+
 Di runtime server (`VITE_PRISM_RUNTIME=server`) backend membaca Drive dengan service account:
 pemeriksaan berjalan di server, kemajuannya dibaca berkala, **Batal** menghentikannya di server,
 berkas dibaca dari alamat PRISM (`source_url`), dan link folder serta batch review disimpan di
 server sehingga bertahan saat tab dimuat ulang dan terlihat oleh Akun lain. OE dan Rincian
 Penawaran dari folder disimpan dengan menyebut berkas yang sudah disimpan server (`drive_file`),
-tanpa mengirim ulang isinya. Adapter tiruan dan link contoh tidak aktif di runtime server.
+tanpa mengirim ulang isinya. Pemeriksaan server juga membaca setiap workbook dengan pembaca
+spreadsheet; jenis OE atau Rincian Penawaran berasal dari pembacaan itu, bukan dari nama berkas.
+Panel sheet review memanggil `POST /api/spreadsheet-readings` dengan `drive_file`, sehingga hasil
+pemeriksaan dipakai lagi tanpa membaca ulang. Workbook yang gagal dibaca saat pemeriksaan
+(`not_read`) terbuka dengan "Berkas belum bisa dibaca." dan **Coba lagi**; bila namanya tidak
+menunjukkan jenisnya, berkas itu tidak dipakai ("Berkas belum bisa dibaca") dan dibaca lagi pada
+Periksa lagi berikutnya. Adapter tiruan dan link contoh tidak aktif di runtime server.
 
 Runtime lokal memakai adapter tiruan yang menjawab link contoh di bawah. Adapter menunggu
-sebelum menjawab, membaca berkas satu per satu agar kemajuan terlihat, dan berhenti saat
+sebelum menjawab, membaca berkas terpilih satu per satu dengan langkahnya agar kemajuan terlihat, dan berhenti saat
 **Batal** ditekan. Link folder lain dijawab "Folder tidak bisa dibuka". Folder contoh memakai
 berkas sintetis di `public/files/`; berkas yang bukan input (foto, notulen, subfolder) dikarang.
 
@@ -346,7 +387,7 @@ berkas sintetis di `public/files/`; berkas yang bukan input (foto, notulen, subf
 | `https://drive.google.com/drive/folders/contoh-lengkap`           | OE dan empat Vendor lengkap                                                                                                  |
 | `https://drive.google.com/drive/folders/contoh-dua-oe`            | Dua OE                                                                                                                       |
 | `https://drive.google.com/drive/folders/contoh-sudah-ada`         | OE dan satu Form A5 sudah ada di Pengadaan                                                                                   |
-| `https://drive.google.com/drive/folders/contoh-berkas-bermasalah` | Berkas rusak, tidak bisa diunduh, berubah, shortcut rusak                                                                    |
+| `https://drive.google.com/drive/folders/contoh-berkas-bermasalah` | Berkas rusak, tidak bisa diunduh, berubah, shortcut rusak, belum bisa dibaca                                                 |
 | `https://drive.google.com/drive/folders/contoh-tanpa-berkas`      | Tidak ada OE, Form A5, atau Rincian Penawaran                                                                                |
 | `https://drive.google.com/drive/folders/contoh-dipakai`           | Folder sudah dipakai Pengadaan lain                                                                                          |
 | `https://drive.google.com/drive/folders/contoh-gagal-simpan`      | Ambil gagal sekali, lalu berhasil dengan Coba lagi                                                                           |

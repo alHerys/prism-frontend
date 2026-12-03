@@ -1,6 +1,11 @@
 import type { OwnerEstimatePort } from "../../modules/documents/application/owner-estimate-ports";
 import type { OfferSpreadsheetPort } from "../../modules/documents/application/offer-spreadsheet-ports";
 import type { DocumentSource } from "../../modules/documents/application/ports";
+import { SPREADSHEET_NOT_READ } from "../../modules/documents/application/spreadsheet-ports";
+import type {
+  ReadingProgress,
+  ReadingWatch,
+} from "../../modules/documents/application/spreadsheet-ports";
 import {
   ensureCurrentDocument,
   validateOwnerEstimateReplacement,
@@ -15,10 +20,20 @@ import { DomainError, copy } from "../../shared/kernel/validation";
 import { toDocument } from "../local/documents/document-mapping";
 import { OFFER_PREPARATION } from "../local/documents/offer-spreadsheet";
 import { OE_PREPARATION } from "../local/documents/owner-estimate";
-import { createPendingSpreadsheetSources } from "../local/documents/pending-spreadsheet-sources";
+import {
+  createPendingSpreadsheetSources,
+  sha256Of,
+} from "../local/documents/pending-spreadsheet-sources";
+import type {
+  PreparationProfile,
+  SpreadsheetReading,
+} from "../local/documents/pending-spreadsheet-sources";
+import { WORKBOOK_EXTENSIONS } from "../../shared/kernel/binary-source";
+import type { BinarySource } from "../../shared/kernel/binary-source";
 import type { LocalDocumentRecord } from "../local/state/state";
 import type { LocalStore } from "../local/state/store";
 import { ServerError, type HttpClient } from "./client";
+import { streamMessages } from "./event-stream";
 
 type Kind = "OE" | "OFFER";
 
@@ -124,9 +139,29 @@ function readSheet(value: unknown): SpreadsheetSheet {
     if (typeof row.description !== "string") throw new Error("Invalid row");
     object(row.material);
     object(row.services);
+    // The labels of the server's reader are shown as they are.
+    if (row.checks !== undefined) {
+      if (!Array.isArray(row.checks)) throw new Error("Invalid checks");
+      for (const check of row.checks) {
+        const label = object(check);
+        text(label.code, 64);
+        text(label.reason, 200);
+      }
+    }
   }
   strings(sheet.warnings);
   return sheet as unknown as SpreadsheetSheet;
+}
+
+/** The answer of the server's reader: its detail tables, and the one it chose. */
+export function readReading(value: unknown): SpreadsheetReading {
+  const raw = object(value);
+  if (!Array.isArray(raw.sheets)) throw new Error("Invalid sheets");
+  const sheets = raw.sheets.map(readSheet);
+  const sheetId = optional(raw.sheet_id, (v) => text(v, 300));
+  if (sheetId !== undefined && !sheets.some((sheet) => sheet.id === sheetId))
+    throw new Error("Invalid choice");
+  return { sheets, ...(sheetId ? { sheetId } : {}) };
 }
 
 export function readTable(value: unknown): ServerTable {
@@ -242,32 +277,40 @@ export const spreadsheetSources = (store: LocalStore, baseUrl: string): Document
       kind: d.kind,
     }));
 
+/** The largest workbook the server takes; a PDF stays at 10 MiB. */
+export const SPREADSHEET_MAX_BYTES = 50 * 1024 * 1024;
+
+/** A file the server's reader does not take, in the page's words. */
+export const INVALID_FILE: Record<Kind, string> = {
+  OE: "Pilih XLSX, XLSM, atau XLS OE dengan ukuran maksimal 50 MiB.",
+  OFFER: "Pilih XLSX, XLSM, atau XLS penawaran dengan ukuran maksimal 50 MiB.",
+};
+
 /** The page's own words for refused commands; other refusals keep the shared client's text. */
 const UPLOAD_MESSAGES: Record<Kind, Record<string, string>> = {
   OE: {
-    DOCUMENT_TOO_LARGE: OE_PREPARATION.invalidFile,
-    EMPTY_DOCUMENT: OE_PREPARATION.invalidFile,
-    UNSUPPORTED_DOCUMENT: OE_PREPARATION.invalidFile,
+    DOCUMENT_TOO_LARGE: INVALID_FILE.OE,
+    EMPTY_DOCUMENT: INVALID_FILE.OE,
+    UNSUPPORTED_DOCUMENT: INVALID_FILE.OE,
     OWNER_ESTIMATE_EXISTS:
       "Pengadaan ini sudah memiliki OE. Gunakan Ganti OE untuk memperbaruinya.",
     STALE_REVISION: "OE telah berubah. Buka kembali dokumen terbaru sebelum menggantinya.",
     OE_WORKSPACE_DRAFT: "OE sedang disusun di OE Workspace.",
   },
   OFFER: {
-    DOCUMENT_TOO_LARGE: OFFER_PREPARATION.invalidFile,
-    EMPTY_DOCUMENT: OFFER_PREPARATION.invalidFile,
-    UNSUPPORTED_DOCUMENT: OFFER_PREPARATION.invalidFile,
+    DOCUMENT_TOO_LARGE: INVALID_FILE.OFFER,
+    EMPTY_DOCUMENT: INVALID_FILE.OFFER,
+    UNSUPPORTED_DOCUMENT: INVALID_FILE.OFFER,
     VENDOR_NOT_FOUND: "Pilih vendor pemilik penawaran.",
   },
 };
-const UNREADABLE = "Berkas XLSX tidak dapat dibaca. Periksa berkas dan unggah kembali.";
+const UNREADABLE = "Berkas tidak dapat dibaca. Periksa berkas dan unggah kembali.";
 export const SHARED_UPLOAD_MESSAGES: Record<string, string> = {
   DOCUMENT_TYPE_MISMATCH: UNREADABLE,
   DOCUMENT_UNREADABLE: UNREADABLE,
   DOCUMENT_LIMIT_EXCEEDED: UNREADABLE,
   ENCRYPTED_DOCUMENT: UNREADABLE,
   ENCRYPTED_OR_UNSUPPORTED_DOCUMENT: UNREADABLE,
-  MACRO_DOCUMENT: UNREADABLE,
   INVALID_SHEET: UNREADABLE,
   INVALID_DOCUMENT_FILENAME: "Nama berkas tidak dapat dipakai. Ganti nama berkas.",
   DOCUMENT_STORAGE_FAILED: "Berkas belum dapat disimpan. Coba lagi.",
@@ -294,13 +337,33 @@ const SHARED_COMMAND_MESSAGES: Record<string, string> = {
   INVALID_VALUE: "Nilai harus berupa angka desimal non-negatif.",
   RESOURCE_NOT_FOUND: "Dokumen tidak ditemukan.",
 };
+/** The reader's own refusals; the file's are worded as for its upload. */
+const READING_MESSAGES: Record<string, string> = {
+  SPREADSHEET_NOT_READ: "Berkas belum bisa dibaca.",
+  SPREADSHEET_READING_DISABLED: "Pembacaan berkas sedang tidak tersedia.",
+  // The server's own words for a failure it did not expect are not the Evaluator's.
+  INTERNAL_ERROR: "Berkas belum bisa dibaca.",
+  NOT_INPUT: "Tabel rincian tidak ditemukan di berkas ini.",
+};
+/**
+ * Failures after the file was sent that say nothing about the file itself: reading the same file
+ * again may work. A refusal of the file (its type, size, or content) is final.
+ */
+const RETRYABLE = [
+  "SPREADSHEET_NOT_READ",
+  "SPREADSHEET_READING_DISABLED",
+  "UNREACHABLE",
+  "SESSION_EXPIRED",
+  "INVALID_RESPONSE",
+];
+const mayReadAgain = (error: ServerError) => RETRYABLE.includes(error.code) || error.status >= 500;
 function worded(error: unknown, ...tables: Record<string, string>[]): unknown {
   if (!(error instanceof ServerError)) return error;
   const message = tables.map((table) => table[error.code]).find(Boolean);
   return message ? new ServerError(error.code, message, error.status, error.issues) : error;
 }
 
-/** Base64 of the original file, in slices so a 10 MiB workbook does not overflow the stack. */
+/** Base64 of the original file, in slices so a 50 MiB workbook does not overflow the stack. */
 export function base64(bytes: ArrayBuffer) {
   const view = new Uint8Array(bytes);
   let binary = "";
@@ -309,10 +372,158 @@ export function base64(bytes: ArrayBuffer) {
   return btoa(binary);
 }
 
+const STEPS: readonly ReadingProgress["step"][] = ["OPEN", "STORED", "READ", "CHECK"];
+const count = (value: unknown) => {
+  if (!Number.isInteger(value) || Number(value) < 0) throw new Error("Invalid count");
+  return Number(value);
+};
+function readProgress(value: unknown): ReadingProgress {
+  const raw = object(value);
+  if (!STEPS.includes(raw.step as ReadingProgress["step"])) throw new Error("Invalid step");
+  const seconds = Number(raw.seconds);
+  if (typeof raw.seconds !== "number" || !Number.isFinite(seconds) || seconds < 0)
+    throw new Error("Invalid estimate");
+  return {
+    step: raw.step as ReadingProgress["step"],
+    done: count(raw.done),
+    parts: count(raw.parts),
+    seconds,
+  };
+}
+
+const INVALID_ANSWER = "Jawaban server tidak dapat dibaca. Coba lagi.";
+/** The connection was lost before the reading's last message. */
+const broken = () =>
+  new ServerError(
+    "UNREACHABLE",
+    "Server PRISM tidak dapat dihubungi. Periksa koneksi lalu coba lagi.",
+    0,
+  );
+
 /**
- * OE and Rincian Penawaran in the server runtime. The XLSX is still read in the browser
- * (`prepare`); publishing sends the original file and the chosen table, and saving, confirming
- * and removing are server commands. Each command is followed by a reload, which brings the
+ * One request to the reader's event stream (data-contracts §22.9): its steps go to `watch`, its
+ * `result` is the reading, its `error` the refusal. A stream that ends or breaks before either is
+ * a lost connection (`UNREACHABLE`).
+ */
+async function readStream(client: HttpClient, body: unknown, watch: ReadingWatch) {
+  const response = await client.open("/spreadsheet-readings/stream", {
+    method: "POST",
+    headers: { Accept: "text/event-stream" },
+    body,
+    signal: watch.signal,
+  });
+  if (!response.body) throw broken();
+  const parse = (data: string) => {
+    try {
+      return JSON.parse(data) as unknown;
+    } catch {
+      throw new ServerError("INVALID_RESPONSE", INVALID_ANSWER, response.status);
+    }
+  };
+  try {
+    for await (const { event, data } of streamMessages(response.body)) {
+      if (event === "progress") {
+        // News the page cannot read is left out; the reading goes on.
+        let news: ReadingProgress | undefined;
+        try {
+          news = readProgress(parse(data));
+        } catch {
+          news = undefined;
+        }
+        if (news) watch.onProgress?.(news);
+      } else if (event === "result") {
+        try {
+          return readReading(parse(data));
+        } catch {
+          throw new ServerError("INVALID_RESPONSE", INVALID_ANSWER, response.status);
+        }
+      } else if (event === "error") {
+        const refused = object(parse(data));
+        const code = typeof refused.code === "string" && refused.code ? refused.code : undefined;
+        if (!code) throw new ServerError("INVALID_RESPONSE", INVALID_ANSWER, response.status);
+        // The message carries no words of its own: an unknown code reads as an unread file.
+        throw new ServerError(
+          code,
+          READING_MESSAGES.SPREADSHEET_NOT_READ,
+          Number(refused.status) || 0,
+        );
+      }
+    }
+  } catch (error) {
+    if (watch.signal?.aborted || error instanceof ServerError) throw error;
+    throw broken();
+  }
+  throw broken();
+}
+
+/**
+ * The reading over the event stream. A connection lost on the way is asked once more with the
+ * same file, without asking the Evaluator: the server joins the reading under way or uses its
+ * kept answer, so the AI is not asked twice.
+ */
+async function streamedReading(client: HttpClient, body: unknown, watch: ReadingWatch) {
+  try {
+    return await readStream(client, body, watch);
+  } catch (error) {
+    if (watch.signal?.aborted || !(error instanceof ServerError) || error.code !== "UNREACHABLE")
+      throw error;
+    return readStream(client, body, watch);
+  }
+}
+
+/**
+ * Reads an OE or Rincian Penawaran with the server's reader (`POST /spreadsheet-readings`, or its
+ * event stream when a `watch` follows the steps). A Folder Pengadaan file the server keeps is
+ * named, not sent: its reading from the folder check is kept there. A workbook PRISM wrote in its
+ * own layout is read in the browser, as before.
+ */
+export function serverReader(client: HttpClient, kind: Kind, profile: PreparationProfile) {
+  return async (
+    bytes: ArrayBuffer,
+    file: BinarySource,
+    watch?: ReadingWatch,
+  ): Promise<SpreadsheetReading> => {
+    if (file.ownLayout) return { sheets: await profile.parse(bytes) };
+    const body = {
+      filename: file.name,
+      ...(file.stored
+        ? { drive_file: { id: file.stored.driveFileId, sha256: await sha256Of(bytes) } }
+        : { content: base64(bytes) }),
+      role: kind === "OE" ? "OE" : "VENDOR_BID",
+    };
+    let reading: SpreadsheetReading;
+    try {
+      reading = watch
+        ? await streamedReading(client, body, watch)
+        : await client.request("/spreadsheet-readings", {
+            method: "POST",
+            body,
+            read: readReading,
+          });
+    } catch (error) {
+      if (watch?.signal?.aborted) throw error;
+      const shown = worded(error, READING_MESSAGES, UPLOAD_MESSAGES[kind], SHARED_UPLOAD_MESSAGES);
+      // Reading the same file again may work: the page offers to try again.
+      if (shown instanceof ServerError && mayReadAgain(shown))
+        throw new ServerError(SPREADSHEET_NOT_READ, shown.message, shown.status);
+      throw shown;
+    }
+    if (!reading.sheets.length) throw new DomainError("NOT_INPUT", READING_MESSAGES.NOT_INPUT);
+    return reading;
+  };
+}
+
+/** What an upload shows while the server's reader reads its file. */
+export const READING_PROGRESS = "Membaca berkas";
+
+/** The table a reading chose (`sheet_id`), else its first. */
+export const chosenSheet = (reading: SpreadsheetReading) =>
+  reading.sheets.find((sheet) => sheet.id === reading.sheetId) ?? reading.sheets[0];
+
+/**
+ * OE and Rincian Penawaran in the server runtime. The server's reader reads the workbook,
+ * .xlsx, .xlsm or .xls (`prepare`); publishing sends the original file as it is and the chosen
+ * table, and saving, confirming and removing are server commands. Each command is followed by a reload, which brings the
  * table of the new revision.
  */
 export function createServerSpreadsheets(
@@ -321,9 +532,20 @@ export function createServerSpreadsheets(
   reload: () => Promise<void>,
   cache: TableCache,
 ) {
+  const sourcesFor = (kind: Kind, profile: PreparationProfile) =>
+    createPendingSpreadsheetSources(
+      {
+        ...profile,
+        progress: READING_PROGRESS,
+        extensions: WORKBOOK_EXTENSIONS,
+        maxBytes: SPREADSHEET_MAX_BYTES,
+        invalidFile: INVALID_FILE[kind],
+      },
+      serverReader(client, kind, profile),
+    );
   const sources = {
-    OE: createPendingSpreadsheetSources(OE_PREPARATION),
-    OFFER: createPendingSpreadsheetSources(OFFER_PREPARATION),
+    OE: sourcesFor("OE", OE_PREPARATION),
+    OFFER: sourcesFor("OFFER", OFFER_PREPARATION),
   };
 
   /** Runs a command; a refusal because the document or its Pengadaan changed reloads too. */
@@ -513,6 +735,7 @@ export function createServerSpreadsheets(
   const ownerEstimate: OwnerEstimatePort & { sources(): DocumentSource[] } = {
     sources: () => [],
     prepare: sources.OE.prepare,
+    reportsSteps: true,
     release: sources.OE.release,
     publish: async (input) => {
       store.proc(input.procurementId);
@@ -534,6 +757,8 @@ export function createServerSpreadsheets(
   const offerSpreadsheet: OfferSpreadsheetPort & { sources(): DocumentSource[] } = {
     sources: () => [],
     prepare: sources.OFFER.prepare,
+    reportsSteps: true,
+    maxBytes: SPREADSHEET_MAX_BYTES,
     release: sources.OFFER.release,
     publish: async (input) => {
       store.proc(input.procurementId);

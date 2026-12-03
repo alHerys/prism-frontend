@@ -12,8 +12,10 @@ test("confirmed OE opens the read-only spreadsheet across the page", async ({
   await expect(page.getByRole("heading", { name: "Owner Estimate", exact: true })).toBeVisible();
   await expect(page.locator(".review-editor, #review-source")).toHaveCount(0);
   await expect(page.getByLabel("Kelompok harga yang digunakan")).toHaveCount(0);
-  await expect(page.getByRole("treegrid").locator("input,textarea")).toHaveCount(0);
-  const evidence = page.getByRole("region", { name: "Spreadsheet Owner Estimate" });
+  await expect(
+    page.getByRole("tree", { name: "Daftar item" }).locator("input,textarea"),
+  ).toHaveCount(0);
+  const evidence = page.getByRole("region", { name: "Rincian item" });
   await expect(evidence).toContainText("Survei topografi jalur pipa");
   expect((await evidence.boundingBox())!.width).toBeGreaterThan(page.viewportSize()!.width * 0.85);
   await expect

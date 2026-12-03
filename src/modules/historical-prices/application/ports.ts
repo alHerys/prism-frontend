@@ -20,6 +20,11 @@ export interface HistoricalPricesGateway {
    * contents are already in Bank Data OE is refused.
    */
   uploadHistorical(file: BinarySource, progress: (label: string) => void): Promise<DocumentRecord>;
+  /**
+   * Set where the server reads OE Historis: it takes .xlsx, .xlsm and .xls up to this many bytes.
+   * Absent: .xlsx up to 10 MiB.
+   */
+  readonly historicalMaxBytes?: number | undefined;
   setHistoricalMetadata(
     id: string,
     input: {

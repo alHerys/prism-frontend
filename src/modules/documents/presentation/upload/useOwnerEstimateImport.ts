@@ -4,6 +4,8 @@ import { useSpreadsheetImport } from "./useSpreadsheetImport";
 export function useOwnerEstimateImport(procurementId: string, current?: DocumentRecord) {
   const commands = useDocumentsCommands();
   return useSpreadsheetImport({
+    slot: { kind: "OE", procurementId },
+    steps: commands.readsSpreadsheetsWithSteps,
     prepare: commands.prepareOwnerEstimate,
     release: commands.releaseOwnerEstimate,
     publish: (pendingId, sheetId) =>

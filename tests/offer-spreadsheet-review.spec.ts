@@ -6,45 +6,42 @@ import { PIPELINE, TANK, reviewPath } from "./helpers/synthetic";
 
 const { tanjung } = PIPELINE.vendors;
 // Rows of the BOQ sheet: 10 is Bab I, 12 Item Pekerjaan 1.1.1, 14 a Keterangan Pekerjaan, 17 and
-// 18 Item 1.2 and 1.2.1, 22 Item 1.3.1 (Material and Jasa), 38 SUBTOTAL BAB I, 260 Item 4.3.5 whose
-// Jasa is a valid Rp0, 263 TOTAL, then the signature block.
-const cell = (page: Page, row = 22, field = "material") =>
-  page.locator(`.oe-spreadsheet [data-source-row="${row}"] [data-field="${field}"]`);
+// 18 Item 1.2 and 1.2.1, 22 Item 1.3.1 (Material and Jasa), 23 Item 1.3.2, 38 SUBTOTAL BAB I, 260
+// Item 4.3.5 whose Jasa is a valid Rp0, 263 TOTAL, then the signature block.
+const row = (page: Page, sourceRow: number) =>
+  page.getByRole("tree", { name: "Daftar item" }).locator(`[data-source-row="${sourceRow}"]`);
+const cell = (page: Page, sourceRow = 22, field = "material") =>
+  row(page, sourceRow).locator(`[data-field="${field}"]`).first();
 const editorLabel = "Jumlah Harga Material 1.3.1";
+const search = (page: Page) => page.getByRole("textbox", { name: "Cari item", exact: true });
 const open = async (page: Page) => {
   await page.goto(await reviewPath(page.context(), PIPELINE.id, tanjung.offer, tanjung.id));
-  await expect(page.getByRole("treegrid")).toBeVisible();
+  await expect(page.getByRole("tree", { name: "Daftar item" })).toBeVisible();
 };
 async function change(page: Page, value: string) {
-  await cell(page).dblclick();
   await page.getByLabel(editorLabel, { exact: true }).fill(value);
   await page.keyboard.press("Tab");
 }
 
-test("readonly offer uses source styling, merged headers, child markers and header-only sticky scrolling", async ({
+test("readonly offer shows the uraian tree with Jumlah and subtotals, without signature lines", async ({
   page,
 }, info) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await open(page);
-  await expect(page.getByRole("treegrid").locator("input,textarea,.oe-expand")).toHaveCount(0);
   await expect(
-    page.getByRole("columnheader", { name: "Uraian Pekerjaan", exact: true }),
-  ).toHaveAttribute("colspan", "2");
-  await expect(page.getByRole("treegrid")).not.toContainText("Harga Satuan");
-  await expect(page.getByRole("treegrid")).not.toContainText("Volume");
-  await expect(cell(page)).toHaveText("38.488.000");
-  await expect(cell(page, 12)).toHaveText("");
+    page.getByRole("tree", { name: "Daftar item" }).locator("input,textarea"),
+  ).toHaveCount(0);
+  await expect(page.locator(".work-tree-head")).not.toContainText("Harga Satuan");
+  await expect(page.locator(".work-tree-head")).toContainText("Volume");
+  await expect(cell(page)).toHaveText("Rp38.488.000");
+  await expect(cell(page, 12)).toHaveText("—");
   await expect(cell(page, 260, "services")).toHaveText("-");
-  await expect(cell(page, 22, "services")).toHaveCSS("background-color", "rgb(255, 255, 255)");
-  await expect(cell(page, 38, "description")).toHaveCSS("text-align", "center");
-  await expect(cell(page, 38, "description")).toHaveCSS("background-color", "rgb(255, 255, 0)");
-  await expect(cell(page, 263, "material")).toHaveCSS("background-color", "rgb(255, 255, 0)");
-  await expect(cell(page, 10, "description")).toHaveCSS("background-color", "rgb(217, 217, 217)");
-  await expect(page.locator('[data-source-row="14"] .oe-marker')).toHaveText("-");
-  await expect(page.locator('[data-source-row="12"] .oe-no')).toHaveText("1.1.1");
-  await expect(page.locator('[data-source-row="264"]')).toHaveClass(/oe-row-empty/);
-  await expect(page.locator(".oe-spreadsheet tbody tr")).toHaveCount(264);
+  await expect(cell(page, 38)).toHaveText("Rp203.024.000");
+  await expect(row(page, 38)).toContainText("SUBTOTAL BAB I");
+  await expect(page.getByRole("treeitem").last()).toHaveAccessibleName("TOTAL");
+  await expect(row(page, 264)).toHaveCount(0);
+  await expect(page.getByRole("treeitem", { name: /^1\.1\.1 / })).toBeVisible();
   if (info.project.name.startsWith("phone")) {
     expect(
       (await page.getByRole("heading", { name: "Rincian Penawaran", exact: true }).boundingBox())!
@@ -54,55 +51,48 @@ test("readonly offer uses source styling, merged headers, child markers and head
   }
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: info.outputPath("offer-view.png"), fullPage: false });
-  const scroll = page.locator(".oe-table-scroll");
-  if (info.project.name.startsWith("desktop"))
-    await scroll.evaluate((el) => {
-      el.style.maxWidth = "860px";
-    });
-  const header = page.getByRole("columnheader", { name: "Uraian Pekerjaan", exact: true });
+  const scroll = page.locator(".work-tree-scroll");
+  const header = page.locator(".work-tree-head");
   const before = await header.boundingBox();
   await scroll.evaluate((el) => {
-    el.scrollTop = 200;
-    el.scrollLeft = 120;
+    el.scrollTop = 400;
   });
-  const offset = await scroll.evaluate((el) => el.scrollLeft);
-  const after = await header.boundingBox();
-  expect(offset).toBeGreaterThan(0);
-  expect(before!.x - after!.x).toBeCloseTo(offset, 0);
-  expect(before!.y).toBeCloseTo(after!.y, 0);
-  await expect(cell(page, 22, "description")).not.toHaveCSS("position", "sticky");
-  await page.getByLabel("Cari nomor atau uraian pekerjaan").fill("1.2.1");
-  await expect(cell(page, 17, "description")).toContainText("Mobilisasi dan Demobilisasi");
-  await expect(page.locator('[data-source-row="18"] .oe-no')).toHaveText("1.2.1");
+  await expect.poll(() => scroll.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  expect(before!.y).toBeCloseTo((await header.boundingBox())!.y, 0);
+  await search(page).fill("1.2.1");
+  await expect(row(page, 17)).toContainText("Mobilisasi dan Demobilisasi");
+  await expect(page.getByRole("treeitem", { name: /^1\.2\.1 / })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(errors).toEqual([]);
 });
 
-test("keyboard edits retain exact precision and highlight after save", async ({ page }) => {
+test("keyboard edits retain exact precision and highlight until saved", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Edit Penawaran", exact: true }).click();
-  await cell(page, 23, "description").focus();
+  await page.getByLabel("Uraian Pekerjaan 1.3.2", { exact: true }).focus();
   await page.keyboard.press("Tab");
-  await expect(cell(page, 23)).toBeFocused();
-  await cell(page).focus();
-  await page.keyboard.press("Enter");
-  await page.getByLabel(editorLabel, { exact: true }).fill("999");
+  await expect(cell(page, 23).locator("input")).toBeFocused();
+  const editor = page.getByLabel(editorLabel, { exact: true });
+  await editor.focus();
+  await expect(editor).toHaveValue("38488000");
+  await editor.fill("999");
   await page.keyboard.press("Escape");
-  await expect(cell(page)).toHaveText("38.488.000");
+  await expect(editor).toHaveValue("38488000");
   await change(page, "300.000,123456789");
-  await expect(cell(page, 22, "services")).toBeFocused();
+  await expect(page.getByLabel("Jumlah Harga Jasa 1.3.1", { exact: true })).toBeFocused();
   await expect(cell(page)).toHaveAttribute("data-changed", "true");
-  await page.getByLabel("Cari nomor atau uraian pekerjaan").fill("tidak ada");
-  await page.getByRole("button", { name: "Hapus pencarian Penawaran", exact: true }).click();
+  await search(page).fill("tidak ada");
+  await search(page).fill("");
   await expect(cell(page)).toHaveAttribute("data-changed", "true");
   await page.getByRole("button", { name: "Simpan Perubahan", exact: true }).click();
   await expect(page.getByRole("button", { name: "Edit Penawaran", exact: true })).toBeVisible();
-  await expect(cell(page, 38)).toHaveText("203.024.000");
+  await expect(cell(page)).toHaveText("Rp300.000");
   await page.getByRole("button", { name: "Edit Penawaran", exact: true }).click();
-  await cell(page).dblclick();
-  await expect(page.getByLabel(editorLabel, { exact: true })).toHaveValue("300000,123456789");
+  await editor.focus();
+  await expect(editor).toHaveValue("300000,123456789");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Keluar Mode Edit", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
 test("invalid edits and all dirty leave choices retain or discard the correct spreadsheet", async ({
@@ -111,7 +101,7 @@ test("invalid edits and all dirty leave choices retain or discard the correct sp
   await open(page);
   await page.getByRole("button", { name: "Edit Penawaran", exact: true }).click();
   await change(page, "-1");
-  await page.getByLabel("Cari nomor atau uraian pekerjaan").fill("tidak cocok");
+  await search(page).fill("tidak cocok");
   await page.getByRole("button", { name: "Simpan Perubahan", exact: true }).click();
   await expect(page.getByLabel(editorLabel, { exact: true })).toBeFocused();
   await expect(page.getByLabel(editorLabel, { exact: true })).toHaveAttribute(
@@ -126,12 +116,12 @@ test("invalid edits and all dirty leave choices retain or discard the correct sp
   await expect(cell(page)).toHaveAttribute("data-changed", "true");
   await page.getByRole("button", { name: "Keluar Mode Edit", exact: true }).click();
   await dialog.getByRole("button", { name: "Buang Perubahan", exact: true }).click();
-  await expect(cell(page)).toHaveText("38.488.000");
+  await expect(cell(page)).toHaveText("Rp38.488.000");
   await page.getByRole("button", { name: "Edit Penawaran", exact: true }).click();
   await change(page, "300.000");
   await page.getByRole("button", { name: "Keluar Mode Edit", exact: true }).click();
   await dialog.getByRole("button", { name: "Simpan Perubahan", exact: true }).click();
-  await expect(cell(page)).toHaveText("300.000");
+  await expect(cell(page)).toHaveText("Rp300.000");
 });
 
 test("actual upload requires detail choice, confirms only the sheet and preserves source bytes", async ({
@@ -171,15 +161,14 @@ test("actual upload requires detail choice, confirms only the sheet and preserve
     mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     buffer: await zip.generateAsync({ type: "nodebuffer" }),
   });
-  await expect(page.getByLabel("Pilih tabel detail dari Pilihan Penawaran.xlsx")).toBeVisible();
+  const choice = page.getByRole("dialog", { name: "Pilih tabel rincian" });
+  await expect(choice).toBeVisible();
   await expect(page.getByRole("link", { name: "Buka Rincian Penawaran", exact: true })).toHaveCount(
     0,
   );
-  await page
-    .getByLabel("Pilih tabel detail dari Pilihan Penawaran.xlsx")
-    .selectOption("Pilihan kedua");
-  await page.getByRole("button", { name: "Gunakan Tabel", exact: true }).click();
-  await expect(cell(page)).toHaveText("400.000");
+  await choice.getByRole("radio", { name: /^Pilihan kedua/ }).click();
+  await choice.getByRole("button", { name: "Gunakan tabel Pilihan kedua", exact: true }).click();
+  await expect(cell(page)).toHaveText("Rp400.000");
   const url = await page
     .getByRole("link", { name: "Buka berkas asli", exact: true })
     .getAttribute("href");
