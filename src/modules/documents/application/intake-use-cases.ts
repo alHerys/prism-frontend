@@ -6,6 +6,7 @@ import {
   emptyA5,
   intakeConflicts,
   intakeHashConflicts,
+  intakeWarnings,
   unfinished,
   validateIntakeDraft,
 } from "../domain/intake";
@@ -57,7 +58,7 @@ export function createA5IntakeUseCases({
     );
   }
   const queue = createIntakeQueue({ store, assets, extraction, find, change });
-  return {
+  const use: A5IntakeUseCases = {
     reviewWorkflow,
     start: async (procurementId: string, files: readonly BinarySource[]) => {
       const batch: IntakeBatch = {
@@ -215,6 +216,16 @@ export function createA5IntakeUseCases({
         throw error;
       }
     },
+    confirmRest: async (id: string) => {
+      // As "Simpan semua" on the Drive review: a Form A5 that needs a look of its own is left,
+      // that is one with a warning or figures missing; confirm refuses the rest that must wait.
+      for (const entry of find(id)?.items ?? []) {
+        if (entry.phase !== "ready" || entry.publishing) continue;
+        if (intakeWarnings(entry).length && !entry.acknowledged) continue;
+        await use.confirm(id, entry.id).catch(() => undefined);
+      }
+      return find(id)?.items.filter(unfinished).length ?? 0;
+    },
     discard: (id: string) => {
       const batch = find(id);
       if (!batch || batch.items.some((i) => i.publishing)) return;
@@ -225,4 +236,5 @@ export function createA5IntakeUseCases({
       }
     },
   };
+  return use;
 }

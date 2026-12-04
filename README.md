@@ -319,8 +319,13 @@ lagi, yang melanjutkan dari potongan yang belum masuk; penolakan berkas itu send
 
 Panel Identitas & vendor menerima beberapa PDF melalui drag-and-drop atau
 **Unggah Form A5**. Review batch memiliki satu tab per PDF, viewer native browser,
-koreksi identitas/nilai, pilihan konflik, dan konfirmasi per dokumen. Vendor baru
-hanya muncul setelah konfirmasi. Batas awal: 10 PDF per batch, 10 MiB per PDF,
+koreksi identitas/nilai, pilihan konflik, dan konfirmasi per dokumen. Selama PDF dibaca, panel
+kanan menampilkan kartu langkah seperti pembacaan spreadsheet ("Berkas diterima", "Membaca isi
+PDF" atau "Menunggu giliran", "Mengenali vendor & nilai") tanpa tombol Lewati. **Selesai** atau
+kembali dengan Form A5 yang belum dikonfirmasi membuka dialog seperti review Drive: **Buang
+semua**, **Simpan sebagai draf**, atau **Simpan semua**, yang mengonfirmasi Form A5 tanpa
+peringatan, konflik, atau angka kosong dan menyisakan sisanya ("N Form A5 perlu diperiksa
+sendiri."). Vendor baru hanya muncul setelah konfirmasi. Batas awal: 10 PDF per batch, 10 MiB per PDF,
 dan dua request ekstraksi bersamaan. Seluruh data impor bersifat sementara;
 reload penuh menghapusnya. Tombol utama **Tambah vendor** membuka popup unggah
 beberapa PDF yang mendukung drag-and-drop. Pengisian manual tetap tersedia

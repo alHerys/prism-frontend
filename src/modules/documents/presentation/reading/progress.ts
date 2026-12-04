@@ -38,6 +38,29 @@ export function readingSteps(progress: ReadingProgress | undefined): ReadingStep
 }
 
 /**
+ * The steps of a Form A5 PDF on its review panel: received, then waiting its turn or read, then
+ * the vendor and figures recognised, which the panel replaces with the form.
+ */
+export function pdfReadingSteps(queued: boolean): ReadingStepView[] {
+  return [
+    { label: RECEIVED, state: "DONE" },
+    { label: queued ? "Menunggu giliran" : "Membaca isi PDF", state: "NOW" },
+    { label: "Mengenali vendor & nilai", state: "TODO" },
+  ];
+}
+
+/**
+ * The steps of "Konfirmasi vendor & data" while it saves: the figures are checked before the save
+ * starts; the Form A5 and its Vendor are saved by one request, so the last step never ticks
+ * before the dialog closes.
+ */
+export const CONFIRMING_STEPS: ReadingStepView[] = [
+  { label: "Memeriksa nilai", state: "DONE" },
+  { label: "Menyimpan Form A5", state: "NOW" },
+  { label: "Menambahkan vendor", state: "TODO" },
+];
+
+/**
  * The rough time left, from the reader's estimate of the whole reading and the seconds gone. It
  * never counts below one second while the reading goes on: past the estimate it says "sebentar
  * lagi". Nothing before the reader's first estimate.

@@ -169,7 +169,7 @@ test("five PDFs stay candidates until confirmation, preserve drafts/tabs and ret
   await page.waitForTimeout(1000);
   await page.screenshot({ path: info.outputPath("batch-review.png"), fullPage: false });
   await page.getByRole("button", { name: "Kembali ke pengadaan", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "Simpan sebagai draf atau buang?" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "5 Form A5 belum dikonfirmasi" })).toBeVisible();
   await page.getByRole("button", { name: "Kembali memeriksa", exact: true }).click();
   for (let n = 0; n < 5; n++) await confirm(page);
   await expect(page.getByRole("tab").filter({ hasText: "Terkonfirmasi" })).toHaveCount(5);

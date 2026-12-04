@@ -14,6 +14,7 @@ export function useUnconfirmedLeave({
   release,
   draft,
   discard,
+  saveAll,
 }: {
   /** Whether the open document or batch is an upload not yet confirmed. */
   active: boolean;
@@ -22,26 +23,43 @@ export function useUnconfirmedLeave({
   /** May answer the toast to show instead of the usual one. */
   draft?: () => Promise<string | void>;
   discard: () => Promise<unknown>;
+  /**
+   * "Simpan semua" of a batch: confirms what it can. Answers the toast to stay with when some is
+   * left to review by hand; nothing means all is confirmed and the Evaluator goes on.
+   */
+  saveAll?: () => Promise<string | void>;
 }) {
   const navigate = useNavigate();
   const toast = useToast();
-  const [busy, setBusy] = useState<"draft" | "discard">();
+  const [busy, setBusy] = useState<"draft" | "discard" | "save">();
   const [failure, setFailure] = useState("");
   const open = active && blocker.state === "blocked";
-  async function leave(kind: "draft" | "discard") {
+  async function leave(kind: "draft" | "discard" | "save") {
     if (busy || blocker.state !== "blocked") return;
     const target = blocker.location;
     setBusy(kind);
     setFailure("");
     let message: string | void;
     try {
-      message = kind === "draft" ? await draft?.() : void (await discard());
+      message =
+        kind === "draft"
+          ? await draft?.()
+          : kind === "save"
+            ? await saveAll?.()
+            : void (await discard());
     } catch (error) {
       setFailure(errorMessage(error));
       setBusy(undefined);
       return;
     }
-    toast(message || (kind === "draft" ? "Disimpan sebagai draf." : "Unggahan dibuang."));
+    if (kind === "save") {
+      setBusy(undefined);
+      if (message) {
+        toast(message);
+        if (blocker.state === "blocked") blocker.reset();
+        return;
+      }
+    } else toast(message || (kind === "draft" ? "Disimpan sebagai draf." : "Unggahan dibuang."));
     release();
     setBusy(undefined);
     void navigate(
@@ -55,6 +73,7 @@ export function useUnconfirmedLeave({
     failure,
     draft: () => void leave("draft"),
     discard: () => void leave("discard"),
+    saveAll: saveAll ? () => void leave("save") : undefined,
     stay: () => {
       if (busy) return;
       setFailure("");

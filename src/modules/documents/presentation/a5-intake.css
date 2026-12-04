@@ -317,3 +317,7 @@
         font-size: var(--prism-text-panel-size);
     }
 }
+/* "Konfirmasi vendor & data" while it saves: the reading step card, flush in the dialog. */
+.a5-confirming {
+  margin: 0;
+}

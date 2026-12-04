@@ -4,6 +4,9 @@ import { A5ConflictDialog } from "./A5ConflictDialog";
 import { UnconfirmedUploadDialog } from "../common/UnconfirmedUploadDialog";
 import type { A5IntakeReviewModel } from "./useA5IntakeReview";
 import type { IntakeBatch } from "../../domain/intake";
+import { FilePdf } from "@phosphor-icons/react/dist/csr/FilePdf";
+import { CONFIRMING_STEPS } from "../reading/progress";
+import { ReadingStepList } from "../reading/ReadingStatus";
 type Props = Pick<
   A5IntakeReviewModel,
   | "active"
@@ -89,25 +92,34 @@ export function A5IntakeDialogs({
         }}
         title="Konfirmasi vendor & data"
         description={
-          active?.target?.document
-            ? `A5 ${active.vendorName} akan mengganti dokumen lama.`
-            : active?.target
-              ? `Form A5 untuk ${active.target.name} akan ditambahkan.`
-              : `Vendor ${active?.vendorName ?? ""} dan nilai Form A5 akan ditambahkan.`
+          publishing
+            ? undefined
+            : active?.target?.document
+              ? `A5 ${active.vendorName} akan mengganti dokumen lama.`
+              : active?.target
+                ? `Form A5 untuk ${active.target.name} akan ditambahkan.`
+                : `Vendor ${active?.vendorName ?? ""} dan nilai Form A5 akan ditambahkan.`
         }
       >
-        <div className="modal-actions">
-          <button className="btn" disabled={publishing} onClick={() => setConfirm(false)}>
-            Kembali memeriksa
-          </button>
-          <button
-            className="btn primary"
-            disabled={publishing}
-            onClick={() => void confirmActive()}
-          >
-            {publishing ? "Mengonfirmasi…" : "Konfirmasi"}
-          </button>
-        </div>
+        {publishing ? (
+          // The same step card as a Form A5 being read, until the save ends.
+          <div className="reading-card a5-confirming">
+            <p className="reading-file">
+              <FilePdf size={20} aria-hidden="true" />
+              <strong>{active?.source.name}</strong>
+            </p>
+            <ReadingStepList steps={CONFIRMING_STEPS} label="Langkah konfirmasi" />
+          </div>
+        ) : (
+          <div className="modal-actions">
+            <button className="btn" onClick={() => setConfirm(false)}>
+              Kembali memeriksa
+            </button>
+            <button className="btn primary" onClick={() => void confirmActive()}>
+              Konfirmasi
+            </button>
+          </div>
+        )}
       </Modal>
       <UnconfirmedUploadDialog
         open={upload.open}
@@ -116,6 +128,7 @@ export function A5IntakeDialogs({
         failure={upload.failure}
         onDraft={upload.draft}
         onDiscard={upload.discard}
+        onSaveAll={upload.saveAll}
         onStay={upload.stay}
       />
     </>

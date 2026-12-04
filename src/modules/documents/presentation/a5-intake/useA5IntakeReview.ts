@@ -31,20 +31,25 @@ export function useA5IntakeReview() {
   const { blocker, release } = useUnsavedReview(unresolved && !leaving);
   // Nothing of an unconfirmed item is on the server yet: a draft keeps the batch in this tab,
   // to be continued from the Pengadaan; discarding drops it.
+  /** Lets the batch go once the review is left; what is confirmed stays with the Pengadaan. */
+  function dropBatch() {
+    setLeaving(true);
+    commands.discard(batchId);
+  }
   const upload = useUnconfirmedLeave({
     active: unresolved,
     blocker,
     release,
     draft: async () => {},
-    discard: async () => {
-      setLeaving(true);
-      commands.discard(batchId);
+    discard: async () => dropBatch(),
+    // As on the Drive review: confirms each Form A5 that needs no look of its own.
+    saveAll: async () => {
+      const left = await commands.confirmRest(batchId);
+      if (left) return `${left} Form A5 perlu diperiksa sendiri.`;
+      dropBatch();
     },
   });
-  const unconfirmedSubject =
-    unfinishedItems.length === 1
-      ? unfinishedItems[0]!.source.name
-      : `${unfinishedItems.length} Form A5`;
+  const unconfirmedSubject = `${unfinishedItems.length} Form A5`;
   const active = batch?.items.find((i) => i.id === activeId) ?? batch?.items[0];
   const tabs = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -65,8 +70,7 @@ export function useA5IntakeReview() {
   }, [active?.id]);
   function exit() {
     if (publishing) return;
-    setLeaving(true);
-    commands.discard(batchId);
+    dropBatch();
     if (blocker.state === "blocked") blocker.proceed();
     else setTimeout(() => navigate(`/pengadaan/${id}?tab=ringkasan&sumber=manual`), 0);
   }

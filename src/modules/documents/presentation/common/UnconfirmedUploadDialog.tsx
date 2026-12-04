@@ -24,7 +24,7 @@ export function UnconfirmedUploadDialog({
   failure: string;
   onDraft: () => void;
   onDiscard: () => void;
-  /** Review of the files taken from Drive: "Simpan semua" confirms the rest at once. */
+  /** A batch review (Drive, Form A5 upload): "Simpan semua" confirms the rest at once. */
   onSaveAll?: () => void;
   onStay: () => void;
 }) {

@@ -5,6 +5,7 @@ import { FileXls } from "@phosphor-icons/react/dist/csr/FileXls";
 import { useEffect, useState } from "react";
 import type { SlotReading } from "../upload/useSpreadsheetImport";
 import { readingSteps, timeLeft } from "./progress";
+import type { ReadingStepView } from "./progress";
 import "./reading.css";
 
 /** Seconds since `from`, counted every second. */
@@ -23,17 +24,17 @@ const ICONS = {
   TODO: <Circle size={16} aria-hidden="true" />,
 };
 
-/** The card while its file is read: the reader's steps, the time left, and Batal. */
-function ReadingSteps({ reading }: { reading: SlotReading }) {
-  const left = timeLeft(reading.progress, useElapsed(reading.startedAt));
-  const steps = readingSteps(reading.progress);
+/** The steps of a reading, the one under way spinning; assistive tools hear that one. */
+export function ReadingStepList({
+  steps,
+  label = "Langkah membaca",
+}: {
+  steps: ReadingStepView[];
+  label?: string;
+}) {
   return (
-    <div className="reading-card">
-      <p className="reading-file">
-        <FileXls size={20} aria-hidden="true" />
-        <strong>{reading.name}</strong>
-      </p>
-      <ol className="reading-steps" aria-label="Langkah membaca">
+    <>
+      <ol className="reading-steps" aria-label={label}>
         {steps.map((step, index) => (
           <li
             key={index}
@@ -45,10 +46,24 @@ function ReadingSteps({ reading }: { reading: SlotReading }) {
           </li>
         ))}
       </ol>
-      {/* Assistive tools hear the step under way; the list shows it. */}
       <p className="sr-only" role="status">
         {steps.find((step) => step.state === "NOW")?.label}
       </p>
+    </>
+  );
+}
+
+/** The card while its file is read: the reader's steps, the time left, and Batal. */
+function ReadingSteps({ reading }: { reading: SlotReading }) {
+  const left = timeLeft(reading.progress, useElapsed(reading.startedAt));
+  const steps = readingSteps(reading.progress);
+  return (
+    <div className="reading-card">
+      <p className="reading-file">
+        <FileXls size={20} aria-hidden="true" />
+        <strong>{reading.name}</strong>
+      </p>
+      <ReadingStepList steps={steps} />
       {left && <p className="reading-time">{left}</p>}
       <button type="button" className="btn small" onClick={reading.cancel}>
         Batal

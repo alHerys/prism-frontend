@@ -2,6 +2,9 @@ import type { IntakeItem } from "../../domain/intake";
 import { intakeWarnings } from "../../domain/intake";
 import type { A5IntakeUseCases } from "../../application/intake-commands";
 import { CheckCircle } from "@phosphor-icons/react/dist/csr/CheckCircle";
+import { FilePdf } from "@phosphor-icons/react/dist/csr/FilePdf";
+import { pdfReadingSteps } from "../reading/progress";
+import { ReadingStepList } from "../reading/ReadingStatus";
 import { A5ValueFields } from "../common/A5ValueFields";
 import { CostComponentsTable } from "../common/CostComponentsTable";
 import { editedWarnings } from "../common/cost-totals";
@@ -42,16 +45,24 @@ export function A5IntakeEditor({
           <p>Sesuaikan identitas dan nilai dengan Form A5.</p>
         </div>
       </div>
-      {!item.candidate ? (
+      {item.phase === "queued" || item.phase === "reading" ? (
+        // The same card as a spreadsheet being read; no Lewati, the reading runs to its end.
+        <div className="reading-card">
+          <p className="reading-file">
+            <FilePdf size={20} aria-hidden="true" />
+            <strong>{item.source.name}</strong>
+          </p>
+          <ReadingStepList steps={pdfReadingSteps(item.phase === "queued")} />
+          {conflict && (
+            <button className="btn small" onClick={onConflict}>
+              Pilih PDF yang digunakan
+            </button>
+          )}
+        </div>
+      ) : !item.candidate ? (
         <div className="a5-extraction-state" role="status">
-          <strong>
-            {item.phase === "failed"
-              ? "PDF belum dapat dibaca"
-              : item.phase === "skipped"
-                ? "Dokumen dilewati"
-                : "Membaca Form A5…"}
-          </strong>
-          <p>{item.error || "PDF dapat diperiksa sambil menunggu hasil ekstraksi."}</p>
+          <strong>{item.phase === "failed" ? "PDF belum dapat dibaca" : "Dokumen dilewati"}</strong>
+          {item.error && <p>{item.error}</p>}
           {conflict && (
             <button className="btn" onClick={onConflict}>
               Pilih PDF yang digunakan

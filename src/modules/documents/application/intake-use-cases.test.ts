@@ -207,3 +207,50 @@ describe("Form A5 with a Komponen Biaya table", () => {
     expect(s.publish).not.toHaveBeenCalled();
   });
 });
+
+describe("Simpan semua when leaving the Form A5 review", () => {
+  it("confirms each Form A5 that needs no look of its own and answers how many are left", async () => {
+    const s = setup();
+    const id = await s.commands.start("proc", [file("a.pdf"), file("b.pdf"), file("c.pdf")]);
+    s.finish(0, "PT A");
+    s.waiting[1].resolve({
+      sha256: "b.pdf",
+      vendorName: "PT B",
+      values: { ...values },
+      sources: [],
+      warnings: ["Periksa sumber"],
+    });
+    await flush();
+    s.waiting[2].resolve({
+      sha256: "c.pdf",
+      vendorName: "PT C",
+      values: { ...values, hpb: "" },
+      sources: [],
+      warnings: [],
+    });
+    await flush();
+    expect(await s.commands.confirmRest(id)).toBe(2);
+    expect(s.store.getSnapshot().batches[0].items.map((i) => i.phase)).toEqual([
+      "confirmed",
+      "ready",
+      "ready",
+    ]);
+    expect(s.publish).toHaveBeenCalledTimes(1);
+  });
+  it("leaves Form A5 in conflict, and every one while the batch is still read", async () => {
+    const s = setup();
+    const id = await s.commands.start("proc", [file("a.pdf"), file("b.pdf"), file("c.pdf")]);
+    s.finish(0, "PT Sama");
+    s.finish(1, "pt sama");
+    await flush();
+    expect(await s.commands.confirmRest(id)).toBe(3);
+    s.finish(2, "PT C");
+    await flush();
+    expect(await s.commands.confirmRest(id)).toBe(2);
+    expect(s.store.getSnapshot().batches[0].items.map((i) => i.phase)).toEqual([
+      "ready",
+      "ready",
+      "confirmed",
+    ]);
+  });
+});

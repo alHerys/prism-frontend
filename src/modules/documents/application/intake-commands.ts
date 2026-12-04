@@ -21,5 +21,7 @@ export interface A5IntakeUseCases {
   skip(id: string, itemId: string): void;
   resolve(id: string, key: string, selected: string): void;
   confirm(id: string, itemId: string): Promise<void>;
+  /** "Simpan semua": confirms what needs no look of its own; answers how many are left. */
+  confirmRest(id: string): Promise<number>;
   discard(id: string): void;
 }
