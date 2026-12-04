@@ -73,6 +73,8 @@ function fakeBackend() {
   const state = {
     refuseConfirmation: undefined as Response | undefined,
     failList: false,
+    /** While set, the list of documents is answered only once it settles. */
+    holdList: undefined as Promise<void> | undefined,
     /** Pengadaan whose OE Workspace has a Draft. */
     workspaceDrafts: new Set<string>(),
     /** The reader's answer; by default the tables the browser's reader finds in the file. */
@@ -298,6 +300,12 @@ function fakeBackend() {
     }
     if (path === "/api/procurements") return Response.json({ items: procurements });
     if (path === "/api/activities") return Response.json({ items: [] });
+    if (path === "/api/documents" && state.holdList) {
+      // The list as it stood when it was asked for.
+      const items = [...documents];
+      await state.holdList;
+      return Response.json({ items });
+    }
     if (path === "/api/documents")
       return state.failList ? refuse(503, "UNAVAILABLE") : Response.json({ items: documents });
     return refuse(404, "RESOURCE_NOT_FOUND");
@@ -413,6 +421,67 @@ describe("OE kept on the server", () => {
     await other.reload();
     // A table of one revision is not fetched again.
     expect(backend.tableReads()).toBe(reads);
+  });
+
+  it("opens a saved OE without waiting for the reload after it; confirming waits for that reload", async () => {
+    const backend = fakeBackend();
+    const app = connect(backend);
+    const { procurement } = await procurementWithVendor(app);
+    let release!: () => void;
+    backend.state.holdList = new Promise((resolve) => (release = resolve));
+
+    let published: Awaited<ReturnType<typeof publishOE>> | undefined;
+    void publishOE(app, procurement.id).then((answer) => (published = answer));
+    // Its reload cannot end while the list is held.
+    await vi.waitFor(() => expect(published).toBeDefined());
+    const { document } = published!;
+    // The page has the document the server answered with: its review can open.
+    expect(documentsOf(app).find((d) => d.id === document.id)).toMatchObject({
+      status: "REVIEW_REQUIRED",
+      revision: 1,
+    });
+
+    const row = itemRow(document.ownerEstimate!.candidate);
+    const confirming = app.documents.saveAndConfirmOwnerEstimate({
+      documentId: document.id,
+      expectedRevision: 1,
+      edits: [{ rowId: row.id, field: "material", value: "1234.5" }],
+      acknowledged: true,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    // The row ids as read come with the reload: nothing is confirmed before it.
+    expect(backend.sent.some((s) => s.path.endsWith("/confirmation"))).toBe(false);
+
+    release();
+    expect(await confirming).toMatchObject({ status: "CONFIRMED", revision: 2 });
+  });
+
+  it("keeps a saved OE, and the OE it replaced as replaced, when a reload asked for before lands after", async () => {
+    const backend = fakeBackend();
+    const app = connect(backend);
+    const { procurement } = await procurementWithVendor(app);
+    const { document: first } = await publishOE(app, procurement.id);
+    let release!: () => void;
+    backend.state.holdList = new Promise((resolve) => (release = resolve));
+    const earlier = app.reload();
+
+    const prepared = await app.documents.prepareOwnerEstimate(file(OE_FILE), () => undefined);
+    const replacement = await app.documents.publishOwnerEstimate({
+      pendingId: prepared.id,
+      sheetId: prepared.sheets[0].id,
+      procurementId: procurement.id,
+      replacement: { id: first.id, revision: 1 },
+    });
+    release();
+    await earlier;
+
+    // The earlier reload's list had neither the new OE nor the replacement.
+    expect(documentsOf(app).find((d) => d.id === replacement.id)).toMatchObject({
+      status: "REVIEW_REQUIRED",
+    });
+    expect(documentsOf(app).find((d) => d.id === first.id)!.supersededBy).toBe(replacement.id);
+    await app.reload();
+    expect(documentsOf(app).filter((d) => d.id === replacement.id)).toHaveLength(1);
   });
 
   it("names a Folder Pengadaan file the server keeps instead of sending it again", async () => {

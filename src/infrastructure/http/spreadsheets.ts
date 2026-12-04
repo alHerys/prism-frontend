@@ -220,6 +220,40 @@ export function createTableCache() {
 }
 export type TableCache = ReturnType<typeof createTableCache>;
 
+/**
+ * OE and Rincian Penawaran a publish answered with, until the reload after it lists them. A
+ * reload asked for before the publish lands without them; `around` puts them back, with the
+ * document each replaced marked as the server marked it.
+ */
+export function createUnlistedDocuments() {
+  const kept = new Map<string, { record: LocalDocumentRecord; replaced?: string }>();
+  return {
+    keep(record: LocalDocumentRecord, replaced?: string) {
+      kept.set(record.id, { record, replaced });
+    },
+    forget(id: string) {
+      kept.delete(id);
+    },
+    /** The documents a reload brings, oldest first, with those it does not list yet. */
+    around<T extends { id: string }>(listed: readonly T[]): (T | LocalDocumentRecord)[] {
+      const ids = new Set(listed.map((document) => document.id));
+      const missing = [...kept.values()].filter(({ record }) => !ids.has(record.id));
+      const replaced = new Map(
+        missing.flatMap(({ record, replaced }) => (replaced ? [[replaced, record.id]] : [])),
+      );
+      return [
+        ...listed.map((document) =>
+          replaced.has(document.id) && "kind" in document
+            ? { ...document, supersededBy: replaced.get(document.id) }
+            : document,
+        ),
+        ...missing.map(({ record }) => copy(record)),
+      ];
+    },
+  };
+}
+export type UnlistedDocuments = ReturnType<typeof createUnlistedDocuments>;
+
 /** The server's OE or Rincian Penawaran as the pages' record, its table included. */
 export function toSpreadsheetRecord(
   document: ServerSpreadsheet,
@@ -559,7 +593,8 @@ export const chosenSheet = (reading: SpreadsheetReading) =>
  * .xlsx, .xlsm or .xls (`prepare`), sent in parts as a stored upload; publishing names that
  * upload and the chosen table's `sheet_id`, and saving, confirming and removing are server
  * commands. Each command is followed by a reload, which brings the
- * table of the new revision.
+ * table of the new revision; a publish answers before its reload ends, so its review opens at
+ * once, and confirming waits for that reload.
  */
 export function createServerSpreadsheets(
   client: HttpClient,
@@ -567,6 +602,7 @@ export function createServerSpreadsheets(
   reload: () => Promise<void>,
   cache: TableCache,
   sender: StoredFileSender = createStoredFileSender(client),
+  unlisted: UnlistedDocuments = createUnlistedDocuments(),
 ) {
   const sourcesFor = (kind: Kind, profile: PreparationProfile) =>
     createPendingSpreadsheetSources(
@@ -584,11 +620,23 @@ export function createServerSpreadsheets(
     OFFER: sourcesFor("OFFER", OFFER_PREPARATION),
   };
 
-  /** Runs a command; a refusal because the document or its Pengadaan changed reloads too. */
-  async function settle<T>(command: () => Promise<T>, words: (error: unknown) => unknown) {
+  /** The reload after the last publish, which goes on after its review opened. */
+  let reloadAfterPublish: Promise<void> = Promise.resolve();
+
+  /**
+   * Runs a command; a refusal because the document or its Pengadaan changed reloads too. A
+   * publish answers before its reload ends, so its review opens at once (`reloadAfterPublish`).
+   */
+  async function settle<T>(
+    command: () => Promise<T>,
+    words: (error: unknown) => unknown,
+    { waitForReload = true } = {},
+  ) {
     try {
       const result = await command();
-      await reload().catch(() => undefined);
+      const reloaded = reload().catch(() => undefined);
+      if (waitForReload) await reloaded;
+      else reloadAfterPublish = reloaded;
       return result;
     } catch (error) {
       if (
@@ -603,12 +651,19 @@ export function createServerSpreadsheets(
     }
   }
 
-  /** Writes a document the server answered with, when a reload has not brought it in yet. */
-  function keep(document: ServerSpreadsheet, table: ServerTable) {
+  /**
+   * Writes a document the server answered with, when a reload has not brought it in yet, and
+   * marks the one it replaced as the server did.
+   */
+  function keep(document: ServerSpreadsheet, table: ServerTable, replaced?: string) {
     store.transaction(() => {
       const index = store.state.documents.findIndex((d) => d.id === document.id);
       if (index >= 0) return;
-      store.state.documents.unshift(toSpreadsheetRecord(document, table));
+      const record = toSpreadsheetRecord(document, table);
+      store.state.documents.unshift(record);
+      const old = store.state.documents.find((d) => d.id === replaced);
+      if (old && !old.supersededBy) old.supersededBy = document.id;
+      unlisted.keep(copy(record), replaced);
       store.emit();
     });
     return store.state.documents.find((d) => d.id === document.id)!;
@@ -680,12 +735,15 @@ export function createServerSpreadsheets(
               ),
       (error) =>
         worded(error, SAVE_READING_MESSAGES, UPLOAD_MESSAGES[kind], SHARED_UPLOAD_MESSAGES),
+      { waitForReload: false },
     );
     pending.release(input.pendingId);
+    // The reload after this publish lists it: nothing is put back after that.
+    void reloadAfterPublish.then(() => unlisted.forget(document.id));
     const table = { revision: document.revision, candidate: copy(sheet) };
     // A table the server took from its reading is read back by the reload.
     if (!upload) cache.remember(document.id, table);
-    return toDocument(copy(keep(document, table)));
+    return toDocument(copy(keep(document, table, input.replacement?.id)));
   }
 
   async function saveAndConfirm(
@@ -697,6 +755,8 @@ export function createServerSpreadsheets(
       acknowledged: boolean;
     },
   ) {
+    // The row ids as read, and the table the server took, come with the reload after publishing.
+    await reloadAfterPublish;
     const record = serverSpreadsheet(store, input.documentId);
     const table = kind === "OE" ? record?.ownerEstimate : record?.offerSpreadsheet;
     if (!record || record.kind !== kind || !table)

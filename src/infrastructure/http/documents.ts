@@ -27,6 +27,7 @@ import type { ServerModule } from "./server-module";
 import {
   createServerSpreadsheets,
   createTableCache,
+  createUnlistedDocuments,
   readServerSpreadsheet,
   serverSpreadsheet,
   spreadsheetSources,
@@ -734,6 +735,7 @@ export function createServerA5Extraction(
 export function documentsServerModule(baseUrl = "/api"): ServerModule {
   // Tables of OE and Rincian Penawaran, kept per revision across reloads.
   const tables = createTableCache();
+  const unlisted = createUnlistedDocuments();
   return {
     async load(client) {
       const documents = await client.request("/documents", { read: readDocuments });
@@ -743,11 +745,12 @@ export function documentsServerModule(baseUrl = "/api"): ServerModule {
           ? toSpreadsheetRecord(document, loaded.get(document.id)!)
           : document,
       );
-      return (state) => mergeServerDocuments(state, records);
+      // Read when the reload lands: a publish answered meanwhile is kept.
+      return (state) => mergeServerDocuments(state, unlisted.around(records));
     },
     connect(services, { client, store, reload }) {
       const sender = createStoredFileSender(client);
-      const sheets = createServerSpreadsheets(client, store, reload, tables, sender);
+      const sheets = createServerSpreadsheets(client, store, reload, tables, sender, unlisted);
       const uploads = createServerUploads(
         client,
         store,
