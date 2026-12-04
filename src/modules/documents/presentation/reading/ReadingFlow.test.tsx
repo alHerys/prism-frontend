@@ -735,3 +735,55 @@ it("opens nothing when the Evaluator stays on the page with unsaved work", async
   expect(page.path).toBe(card);
   expect(publish).not.toHaveBeenCalled();
 });
+
+/** Lihat's upload, held until the test lets it finish with `saved`. */
+function heldUpload(spy: {
+  mockImplementationOnce(answer: () => Promise<DocumentRecord>): unknown;
+}) {
+  let saved!: (document: DocumentRecord) => void;
+  spy.mockImplementationOnce(() => new Promise<DocumentRecord>((resolve) => (saved = resolve)));
+  return (document: DocumentRecord) => act(() => saved(document));
+}
+
+it("covers the OE card while Lihat opens the review", async () => {
+  const { calls, choose, publish, procurement } = await setup();
+  const save = heldUpload(publish);
+  choose();
+  await screen.findByRole("list", { name: "Langkah membaca" });
+  act(() => calls[0].resolve(prepared("RAB")));
+  fireEvent.click(await screen.findByRole("button", { name: "Lihat OE-Gudang.xlsx" }));
+
+  expect(await screen.findByRole("status", { name: "Membuka OE-Gudang.xlsx" })).toHaveTextContent(
+    "Membuka OE-Gudang.xlsx",
+  );
+  expect(screen.getByRole("button", { name: "Lihat OE-Gudang.xlsx" })).toBeDisabled();
+
+  save({ id: "doc-9", procurementId: procurement.id } as DocumentRecord);
+  expect(await screen.findByText("Halaman review")).toBeVisible();
+  expect(screen.queryByRole("status", { name: /^Membuka/ })).not.toBeInTheDocument();
+});
+
+it("covers the Vendor's documents while Lihat opens the review; the dialog stays open", async () => {
+  const flow = await setup();
+  const { calls, publishOffer, go, page, procurement } = flow;
+  const save = heldUpload(publishOffer);
+  go(`${flow.card}/vendor`);
+  fireEvent.change(screen.getByLabelText("Unggah Rincian Penawaran", { selector: "input" }), {
+    target: { files: [new File(["penawaran"], "Penawaran-Bahari.xlsx")] },
+  });
+  await screen.findByRole("list", { name: "Langkah membaca" });
+  act(() => calls[0].resolve(prepared("Penawaran")));
+  fireEvent.click(await screen.findByRole("button", { name: "Lihat Penawaran-Bahari.xlsx" }));
+
+  expect(
+    await screen.findByRole("status", { name: "Membuka Penawaran-Bahari.xlsx" }),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Tutup dokumen vendor" })).toBeDisabled();
+  expect(screen.getByLabelText("Unggah Form A5", { selector: "input" })).toBeDisabled();
+  fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+  expect(screen.getByRole("dialog", { name: "Pilih Dokumen" })).toBeInTheDocument();
+
+  save({ id: "doc-10", procurementId: procurement.id } as DocumentRecord);
+  expect(await screen.findByText("Halaman review")).toBeVisible();
+  expect(page.path).toBe(`/pengadaan/${procurement.id}/review/doc-10`);
+});

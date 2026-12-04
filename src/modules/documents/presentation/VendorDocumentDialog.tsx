@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { FilePdf } from "@phosphor-icons/react/dist/csr/FilePdf";
 import { FileXls } from "@phosphor-icons/react/dist/csr/FileXls";
@@ -37,6 +37,13 @@ function DocumentSlot({
     vendorId: vendor.id,
     initialKind: kind,
   });
+  // While Lihat opens the review, the dialog cannot be closed and nothing else can be pressed.
+  const opening = Boolean(model.offerReading?.publishing);
+  useEffect(() => {
+    if (!opening) return;
+    onBusyChange(true);
+    return () => onBusyChange(false);
+  }, [opening, onBusyChange]);
   const dateTime = useWorkspaceTime();
   const title = kind === "FORM_A5" ? "Form A5" : "Rincian Penawaran";
   const Icon = kind === "FORM_A5" ? FilePdf : FileXls;
