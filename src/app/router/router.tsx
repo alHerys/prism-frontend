@@ -11,6 +11,7 @@ import SignInPage from "../../pages/sign-in/SignInPage";
 import { AppShell } from "../layout/AppShell";
 import { LoadProblemToast } from "../layout/LoadProblemToast";
 import { RequireSession } from "./RequireSession";
+import { AppError } from "./AppError";
 import { loadProblems, preferencesStorage, sessionPort } from "../bootstrap/runtime";
 import type { LoadProblems } from "../bootstrap/load-problems";
 import type { Application } from "../bootstrap/contracts";
@@ -30,6 +31,7 @@ export function appRoutes(
 ): RouteObject[] {
   return [
     {
+      errorElement: <AppError />,
       element: (
         <SessionProvider port={session}>
           <ApplicationProviders application={application} preferencesStorage={preferencesStorage}>

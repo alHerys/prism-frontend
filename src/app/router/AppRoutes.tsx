@@ -4,6 +4,8 @@ import { Dashboard } from "../../pages/dashboard/Dashboard";
 import { LoadingState } from "../../shared/ui/loading-state";
 import { EmptyState as Empty } from "../../shared/ui/empty-state";
 import { secondLevelRoutes } from "./navigation-level";
+import { PageErrorBoundary } from "./PageErrorBoundary";
+import { VersionUpdateToast } from "./VersionUpdateToast";
 
 const ProcurementList = lazy(() =>
   import("../../modules/procurement/presentation/ProcurementList").then((m) => ({
@@ -54,60 +56,64 @@ function RetiredReadingPage() {
 export function AppRoutes() {
   const location = useLocation();
   return (
-    <Suspense
-      fallback={
-        <div className="page">
-          <LoadingState label="Menyiapkan ruang kerja" />
-        </div>
-      }
-    >
-      <Routes>
-        <Route path="/" element={<Dashboard />} />
-        <Route path="/pengadaan" element={<ProcurementList />} />
-        <Route
-          path={secondLevelRoutes.procurementDetail}
-          element={<ProcurementDetail key={location.pathname} />}
-        />
-        <Route
-          path={secondLevelRoutes.vendorDocuments}
-          element={<VendorDocuments key={location.pathname} />}
-        />
-        <Route
-          path={secondLevelRoutes.documentReview}
-          element={<Review key={location.pathname} />}
-        />
-        <Route path={secondLevelRoutes.spreadsheetReading} element={<RetiredReadingPage />} />
-        <Route
-          path={secondLevelRoutes.a5IntakeReview}
-          element={<A5IntakeReview key={location.pathname} />}
-        />
-        <Route
-          path={secondLevelRoutes.driveBatchReview}
-          element={<DriveBatchReview key={location.pathname} />}
-        />
-        <Route path="/what-if" element={<WhatIfListPage />} />
-        <Route path={secondLevelRoutes.whatIf} element={<WhatIfPage key={location.pathname} />} />
-        <Route path="/bank" element={<Bank />} />
-        <Route path="/bank/kalkulator" element={<BankCalculator />} />
-        <Route path="/bank/workspace" element={<WorkspacePickerPage />} />
-        <Route
-          path={secondLevelRoutes.oeWorkspace}
-          element={<OeWorkspacePage key={location.pathname} />}
-        />
-        <Route path="/pengaturan" element={<SettingsPage />} />
-        <Route path="/bantuan" element={<HelpPage />} />
-        <Route path="/riwayat" element={<HistoryPage />} />
-        <Route
-          path="*"
-          element={
-            <div className="page">
-              <Empty title="Halaman tidak ditemukan">
-                Kembali ke <Link to="/">Dashboard</Link> untuk melanjutkan.
-              </Empty>
-            </div>
-          }
-        />
-      </Routes>
-    </Suspense>
+    <PageErrorBoundary pathname={location.pathname}>
+      <Suspense
+        fallback={
+          <div className="page">
+            <LoadingState label="Menyiapkan ruang kerja" />
+          </div>
+        }
+      >
+        <Routes>
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/pengadaan" element={<ProcurementList />} />
+          <Route
+            path={secondLevelRoutes.procurementDetail}
+            element={<ProcurementDetail key={location.pathname} />}
+          />
+          <Route
+            path={secondLevelRoutes.vendorDocuments}
+            element={<VendorDocuments key={location.pathname} />}
+          />
+          <Route
+            path={secondLevelRoutes.documentReview}
+            element={<Review key={location.pathname} />}
+          />
+          <Route path={secondLevelRoutes.spreadsheetReading} element={<RetiredReadingPage />} />
+          <Route
+            path={secondLevelRoutes.a5IntakeReview}
+            element={<A5IntakeReview key={location.pathname} />}
+          />
+          <Route
+            path={secondLevelRoutes.driveBatchReview}
+            element={<DriveBatchReview key={location.pathname} />}
+          />
+          <Route path="/what-if" element={<WhatIfListPage />} />
+          <Route path={secondLevelRoutes.whatIf} element={<WhatIfPage key={location.pathname} />} />
+          <Route path="/bank" element={<Bank />} />
+          <Route path="/bank/kalkulator" element={<BankCalculator />} />
+          <Route path="/bank/workspace" element={<WorkspacePickerPage />} />
+          <Route
+            path={secondLevelRoutes.oeWorkspace}
+            element={<OeWorkspacePage key={location.pathname} />}
+          />
+          <Route path="/pengaturan" element={<SettingsPage />} />
+          <Route path="/bantuan" element={<HelpPage />} />
+          <Route path="/riwayat" element={<HistoryPage />} />
+          <Route
+            path="*"
+            element={
+              <div className="page">
+                <Empty title="Halaman tidak ditemukan">
+                  Kembali ke <Link to="/">Dashboard</Link> untuk melanjutkan.
+                </Empty>
+              </div>
+            }
+          />
+        </Routes>
+        {/* Drawn with the page, so it never speaks over a page that failed. */}
+        <VersionUpdateToast />
+      </Suspense>
+    </PageErrorBoundary>
   );
 }
