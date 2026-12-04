@@ -55,8 +55,9 @@ export function useUnconfirmedLeave({
     if (kind === "save") {
       setBusy(undefined);
       if (message) {
-        toast(message);
+        // The dialog closes before the toast says what is left.
         if (blocker.state === "blocked") blocker.reset();
+        toast(message);
         return;
       }
     } else toast(message || (kind === "draft" ? "Disimpan sebagai draf." : "Unggahan dibuang."));

@@ -115,7 +115,7 @@ it("Selesai offers Simpan semua, which confirms what needs no look and stays for
   expect(within(dialog).getByRole("button", { name: "Simpan sebagai draf" })).toBeInTheDocument();
   fireEvent.click(within(dialog).getByRole("button", { name: "Simpan semua" }));
   expect(await screen.findByText("1 Form A5 perlu diperiksa sendiri.")).toBeInTheDocument();
-  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   expect(screen.queryByText("Halaman pengadaan")).not.toBeInTheDocument();
 });
 
