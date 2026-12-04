@@ -129,6 +129,8 @@ function fakeBackend() {
     if (part) return part;
     const body = init.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
     if (method !== "GET") sent.push({ method, path: url, body });
+    // The server takes no file content in a body: a file is named, never sent whole.
+    if ("content" in body) return refuse(422, "STORED_FILE_REQUIRED");
     if (path === "/api/procurements" && method === "POST") {
       const created = {
         id: `proc-${++sequence}`,
@@ -208,9 +210,7 @@ function fakeBackend() {
       )
         return refuse(409, "STALE_REVISION");
       // A Folder Pengadaan file is named, not sent: its bytes are already on the server.
-      const bytes = named(body, () =>
-        body.drive_file ? Buffer.alloc(1000) : Buffer.from(body.content as string, "base64"),
-      );
+      const bytes = named(body, () => (body.drive_file ? Buffer.alloc(1000) : Buffer.alloc(0)));
       if (bytes instanceof Response) return bytes;
       if (Boolean(body.sheet) === Boolean(body.sheet_id)) return refuse(422, "INVALID_SHEET");
       let sheet = body.sheet as SpreadsheetSheet;
@@ -997,7 +997,7 @@ describe("OE and Rincian Penawaran read on the server", () => {
     ).rejects.toMatchObject({ code, message });
   });
 
-  it("reads a workbook PRISM wrote in its own OE layout in the browser, without the reader", async () => {
+  it("reads a workbook PRISM wrote in its own OE layout in the browser, and saves it in parts with its table", async () => {
     const backend = fakeBackend();
     const app = connect(backend);
     const { procurement } = await procurementWithVendor(app);
@@ -1011,17 +1011,22 @@ describe("OE and Rincian Penawaran read on the server", () => {
     expect(prepared.sheets[0].table).toEqual(
       (await OE_PREPARATION.parse(await file(OE_FILE).arrayBuffer()))[0],
     );
-    // Nothing on the server read it, so its table goes with the file.
+    expect(partsSent(backend)).toEqual([]);
+    // Nothing on the server read it: the file goes in parts, and its table goes with the save.
     await app.documents.publishOwnerEstimate({
       pendingId: prepared.id,
       sheetId: prepared.sheets[0].id,
       procurementId: procurement.id,
     });
     const [upload] = backend.sent.filter((s) => s.path.endsWith("/spreadsheets"));
-    expect(Buffer.from(upload.body.content as string, "base64")).toEqual(readFileSync(OE_FILE));
+    expect(upload.body.stored_file).toEqual({
+      id: expect.any(String),
+      sha256: expect.stringMatching(/^[0-9a-f]{64}$/),
+    });
     expect(upload.body.sheet).toEqual(prepared.sheets[0].table);
-    expect(upload.body).not.toHaveProperty("stored_file");
-    expect(partsSent(backend)).toEqual([]);
+    expect(upload.body).not.toHaveProperty("content");
+    expect(upload.body).not.toHaveProperty("sheet_id");
+    expect(partsSent(backend).length).toBeGreaterThan(0);
   });
 
   it("goes on from the parts the server holds when Coba lagi reads the same file again", async () => {

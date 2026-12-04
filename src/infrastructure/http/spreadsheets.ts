@@ -383,15 +383,6 @@ function worded(error: unknown, ...tables: Record<string, string>[]): unknown {
   return message ? new ServerError(error.code, message, error.status, error.issues) : error;
 }
 
-/** Base64 of the original file, in slices so a 50 MiB workbook does not overflow the stack. */
-export function base64(bytes: ArrayBuffer) {
-  const view = new Uint8Array(bytes);
-  let binary = "";
-  for (let start = 0; start < view.length; start += 0x8000)
-    binary += String.fromCharCode(...view.subarray(start, start + 0x8000));
-  return btoa(binary);
-}
-
 const STEPS: readonly ReadingProgress["step"][] = ["OPEN", "STORED", "READ", "CHECK"];
 const count = (value: unknown) => {
   if (!Number.isInteger(value) || Number(value) < 0) throw new Error("Invalid count");
@@ -683,7 +674,10 @@ export function createServerSpreadsheets(
                 { known: upload },
               )
             : // A workbook in PRISM's own layout, read in the browser: its table goes with it.
-              save({ content: base64(original.bytes), sheet }),
+              sender.withStoredFile(
+                { bytes: original.bytes, filename: original.name, kind: "SPREADSHEET" },
+                (stored) => save({ stored_file: stored, sheet }),
+              ),
       (error) =>
         worded(error, SAVE_READING_MESSAGES, UPLOAD_MESSAGES[kind], SHARED_UPLOAD_MESSAGES),
     );

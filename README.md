@@ -68,8 +68,10 @@ tanpa tabel); unggah PDF Form A5 dan pembacaan Form A5 di area tarik-lepas (bada
 `{ stored_file }`); dan Selesaikan OE dari OE Workspace (tabelnya tetap dikirim). Unggahan
 tersimpan yang ditolak `STORED_FILE_NOT_FOUND` (tersapu setelah 24 jam) dikirim ulang otomatis
 sekali. Berkas dari Folder Pengadaan tetap disebut dengan `drive_file`, dan berkas buatan PRISM
-sendiri (`ownLayout`) tetap dibaca di browser dan dikirim bersama tabelnya. Runtime lokal dan
-Pertamina tidak mengirim apa pun.
+sendiri (`ownLayout`) tetap dibaca di browser; saat disimpan, berkasnya juga dikirim per potongan
+dan disebut dengan `stored_file` bersama tabelnya (`sheet`). Tidak ada permintaan runtime server
+yang membawa isi berkas utuh (`content` base64 atau badan PDF mentah); backend menolaknya. Runtime
+lokal dan Pertamina tidak mengirim apa pun.
 
 Masuk, sesi saat ini, dan Keluar memakai backend
 (`POST /api/sign-in`, `GET /api/session`, `POST /api/sign-out`) lewat
@@ -324,8 +326,11 @@ reload penuh menghapusnya. Tombol utama **Tambah vendor** membuka popup unggah
 beberapa PDF yang mendukung drag-and-drop. Pengisian manual tetap tersedia
 melalui opsi sekunder di popup tersebut.
 
-Frontend mengirim bytes PDF ke `POST {baseUrl}/form-a5/extractions` dengan header
-`Content-Type: application/pdf` dan `X-Document-Filename` yang di-encode.
+Di runtime tiruan, frontend mengirim bytes PDF ke `POST {baseUrl}/form-a5/extractions` dengan
+header `Content-Type: application/pdf` dan `X-Document-Filename` yang di-encode; backend saat ini
+tidak lagi menerima badan PDF mentah (perlu sesi dan unggahan tersimpan), jadi jalur ini hanya
+untuk layanan lain yang masih menerimanya. Runtime server mengirim PDF per potongan dan
+menyebutnya dengan `{ stored_file }`.
 `VITE_DOCUMENT_API_URL` mengatur alamat layanan publik, default `/api`.
 Vite development meneruskan `/api` ke `http://127.0.0.1:8000` dengan prefix `/api`
 tetap utuh; deployment/preview memerlukan reverse proxy atau alamat layanan yang
