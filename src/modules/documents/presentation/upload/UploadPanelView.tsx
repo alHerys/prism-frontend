@@ -21,7 +21,7 @@ export function UploadPanelView({
   embedded,
   kind,
   setKind,
-  busy,
+  busy: working,
   processing,
   failure,
   retry,
@@ -48,6 +48,8 @@ export function UploadPanelView({
 }: UploadPanelModel) {
   const drafting = Boolean(oeWorkspace?.drafting);
   const reading = scope === "procurement" ? oeReading : kind === "OFFER" ? offerReading : undefined;
+  // While Lihat opens a reading's review, nothing else on the card can be pressed.
+  const busy = working || Boolean(reading?.publishing);
   const title =
     scope === "vendor"
       ? "Unggah dokumen"
@@ -186,7 +188,7 @@ export function UploadPanelView({
         className="owner-estimate-edit"
         open={replacing}
         onOpenChange={(open) => {
-          if (!open) cancelReplacement();
+          if (!open && !busy) cancelReplacement();
         }}
         title={
           <span className="owner-estimate-edit-title">

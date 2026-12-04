@@ -101,3 +101,45 @@
   font-weight: var(--prism-text-panel-weight);
   overflow-wrap: anywhere;
 }
+
+/* Lihat opens the review: the card, or the dialog of the Vendor's documents, is covered. */
+.upload-card {
+  position: relative;
+}
+
+.reading-opening {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  padding: 24px;
+  border-radius: var(--prism-radius-card);
+  color: var(--prism-color-ink);
+  font-size: var(--prism-text-body-size);
+  line-height: var(--prism-text-body-line);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* A dialog does not scroll while it is covered. */
+.modal:has(.reading-opening) {
+  overflow: hidden;
+}
+
+/* The surface, a little see-through, so what lies under it shows faintly. */
+.reading-opening::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: var(--prism-radius-card);
+  background: var(--prism-color-surface);
+  opacity: 0.88;
+}
+
+.reading-opening strong {
+  font-weight: var(--prism-text-panel-weight);
+}

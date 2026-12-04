@@ -2,7 +2,7 @@ import { Check } from "@phosphor-icons/react/dist/csr/Check";
 import { Circle } from "@phosphor-icons/react/dist/csr/Circle";
 import { CircleNotch } from "@phosphor-icons/react/dist/csr/CircleNotch";
 import { FileXls } from "@phosphor-icons/react/dist/csr/FileXls";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { SlotReading } from "../upload/useSpreadsheetImport";
 import { readingSteps, timeLeft } from "./progress";
 import "./reading.css";
@@ -57,11 +57,29 @@ function ReadingSteps({ reading }: { reading: SlotReading }) {
   );
 }
 
-/** A card's file that is read, or waits to be reviewed, while the Evaluator works anywhere. */
+/**
+ * A card's file that is read, or waits to be reviewed, while the Evaluator works anywhere; while
+ * its review opens, the card or dialog around it is covered.
+ */
 export function ReadingStatus({ reading }: { reading: SlotReading }) {
+  const cover = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    // A dialog scrolled down keeps its cover where the Evaluator looks; it stops scrolling (CSS).
+    const box = cover.current?.offsetParent;
+    if (!cover.current || !(box instanceof HTMLElement)) return;
+    cover.current.style.top = `${box.scrollTop}px`;
+    cover.current.style.bottom = `${-box.scrollTop}px`;
+  }, [reading.publishing]);
   if (reading.status === "READING") return <ReadingSteps reading={reading} />;
+  const opening = `Membuka ${reading.name}`;
   return (
     <div className="reading-status">
+      {reading.publishing && (
+        <div ref={cover} className="reading-opening" role="status" aria-label={opening}>
+          <CircleNotch className="loading-indicator" size={32} aria-hidden="true" />
+          <strong>{opening}</strong>
+        </div>
+      )}
       <FileXls className="reading-status-icon" size={28} aria-hidden="true" />
       <div className="reading-status-text">
         <strong>{reading.name}</strong>
