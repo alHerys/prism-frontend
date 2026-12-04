@@ -1,4 +1,4 @@
-import { act, cleanup, screen } from "@testing-library/react";
+import { cleanup, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { openPrismTab, stubBrowserForPrism } from "../../testing/prism-tab";
 import { browserTab } from "./page-reload";
