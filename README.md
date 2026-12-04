@@ -117,7 +117,8 @@ Masuk dengan pesan nonaktif.
 Login ini memakai adapter tiruan dan tidak melindungi apa pun: Akun contoh dan password-nya
 terbuka di sini. Selama login masih tiruan, PRISM versi online hanya berisi data sintetis. Tab
 hanya menyimpan ID Akun di `sessionStorage`: memuat ulang tab tetap masuk, tab baru harus masuk
-lagi. Password tidak pernah disimpan di browser. Mode standar dan mode Pertamina memakai Akun yang
+lagi. Tab yang meminta berkas halaman lama sesudah deploy baru dimuat ulang sekali; waktu muat
+ulang itu juga dicatat di `sessionStorage` agar tidak berulang. Password tidak pernah disimpan di browser. Mode standar dan mode Pertamina memakai Akun yang
 sama. Semua data tetap milik tim, jadi Akun lain melihat Pengadaan yang sama.
 
 | Email atau username         | Password            | Yang terjadi                                           |

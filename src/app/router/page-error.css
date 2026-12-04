@@ -1,0 +1,47 @@
+.page-error {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 8px;
+  min-height: 60vh;
+  padding: 32px 16px;
+  text-align: center;
+}
+
+.page-error.standalone {
+  min-height: 100vh;
+}
+
+.page-error h1,
+.page-error h2,
+.page-error p {
+  margin: 0;
+}
+
+.page-error p {
+  margin-bottom: 16px;
+  color: var(--prism-color-muted);
+}
+
+.page-error-art {
+  display: grid;
+  place-items: center;
+  width: 160px;
+  height: 120px;
+  margin-bottom: 16px;
+  border-radius: var(--prism-radius-card);
+  background: var(--prism-color-selected);
+  color: var(--prism-color-brand);
+}
+
+.page-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.page-error-app {
+  background: var(--prism-color-canvas);
+  color: var(--prism-color-ink);
+}
