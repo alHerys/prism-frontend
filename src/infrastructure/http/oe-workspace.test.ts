@@ -5,6 +5,7 @@ import { procurementServerModule } from "./procurement";
 import { oeWorkspaceServerModule } from "./oe-workspace";
 import { createTestApplication } from "../../testing/application";
 import type { OeNode } from "../../modules/historical-prices/domain/oe-workspace";
+import { fakeStoredFiles } from "./testing/fake-stored-files";
 
 const ACTOR = { account_id: "acc-dewi", name: "Dewi Evaluator" };
 const AT = "2026-11-28T01:00:00+00:00";
@@ -81,7 +82,10 @@ function fakeBackend() {
   const setStatus = (id: string, status: string) => {
     procurements.find((p) => p.id === id)!.oe_status = status;
   };
+  const stored = fakeStoredFiles();
   const request = vi.fn(async (url: string, init: RequestInit): Promise<Response> => {
+    const part = stored.handle(url, init);
+    if (part) return part;
     if (state.refuse && init.method !== undefined && init.method !== "GET") return state.refuse;
     const body = init.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
     if (url === "/api/procurements") return Response.json({ items: procurements });
@@ -102,6 +106,8 @@ function fakeBackend() {
     }
     if (body.expected_revision !== known) return error(409, "STALE_REVISION");
     if (path[2]) {
+      const file = stored.take(body.stored_file);
+      if (file instanceof Response) return file;
       drafts.set(id, {
         status: "DONE",
         revision: (draft?.revision ?? 0) + 1,
@@ -124,7 +130,7 @@ function fakeBackend() {
     setStatus(id, "draft");
     return Response.json(answer(id));
   });
-  return { procurements, drafts, request, state, setStatus };
+  return { procurements, drafts, request, state, setStatus, stored };
 }
 
 function connect(backend: ReturnType<typeof fakeBackend>) {
@@ -253,7 +259,7 @@ describe("Draft OE Workspace on the server", () => {
     await expect(commands.finishOe({ procurement, tree, prices })).resolves.toBe("done");
     // Nothing goes through the OE upload: the server keeps the tree, the OE and the Selesai at once.
     expect(calls(backend).filter((c) => c.includes("/spreadsheets"))).toEqual([]);
-    const [completion] = sent(backend, "POST");
+    const [completion] = sent(backend, "POST").filter((s) => s.url.endsWith("/completion"));
     expect(completion.url).toBe("/api/bank/workspaces/proc-3/completion");
     expect(completion.body).toMatchObject({
       expected_revision: 1,
@@ -263,7 +269,10 @@ describe("Draft OE Workspace on the server", () => {
     });
     expect(completion.body.sheet.rows.length).toBeGreaterThan(0);
     expect(completion.body.sheet.warnings).toEqual([]);
-    expect(atob(completion.body.content).slice(0, 2)).toBe("PK");
+    // The written XLSX went in parts as a stored upload; the command names it.
+    expect(completion.body).not.toHaveProperty("content");
+    const written = backend.stored.fileOf(completion.body.stored_file.id)!;
+    expect(written.subarray(0, 2).toString()).toBe("PK");
     const again = connect(backend);
     await again.reload();
     expect(again.drafts()).toEqual([
@@ -274,6 +283,20 @@ describe("Draft OE Workspace on the server", () => {
         prices,
       }),
     ]);
+  });
+
+  it("tells a written XLSX the server did not get whole in the page's words", async () => {
+    const backend = fakeBackend();
+    const { app, reload, runtime } = connect(backend);
+    await reload();
+    const commands = app.historicalPrices.commands;
+    const tree = [group([painting])];
+    await commands.saveWorkspaceDraft("proc-1", tree);
+    const procurement = runtime.historicalPrices.queries.getSnapshot().procurements[0];
+    backend.state.refuse = error(409, "STORED_FILE_MISMATCH");
+    await expect(
+      commands.finishOe({ procurement, tree, prices: { i1: { material: "1", service: "1" } } }),
+    ).rejects.toThrow("Berkas belum terkirim utuh. Coba lagi.");
   });
 
   it("refuses Selesaikan OE as a whole and keeps the Draft as it was", async () => {

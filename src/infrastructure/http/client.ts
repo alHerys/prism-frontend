@@ -47,11 +47,20 @@ export interface HttpClient {
 
 const UNREACHABLE_MESSAGE = "Server PRISM tidak dapat dihubungi. Periksa koneksi lalu coba lagi.";
 const INVALID_MESSAGE = "Jawaban server tidak dapat dibaca. Coba lagi.";
+const LOST_MESSAGE = "Koneksi ke server terputus. Coba lagi.";
+// Statuses the proxy in front of PRISM (Vercel, Railway's edge) answers with its own body when it
+// loses the backend on the way, mid-upload included.
+const PROXY_STATUSES = [502, 503, 504];
+// PRISM's own error codes; a proxy's are numbers, or a number written as text.
+const PRISM_CODE = /^[A-Z][A-Z0-9_]*$/;
 // Shown where the refused command reports its failure, next to the "Sesi berakhir" dialog.
 const SESSION_END_MESSAGES: Record<SessionEndReason, string> = {
   SESSION_EXPIRED: "Sesi berakhir. Masuk lagi, lalu ulangi.",
   ACCOUNT_INACTIVE: "Akun ini sudah nonaktif. Hubungi Admin PRISM.",
 };
+
+/** The connection was lost between the page and the server; `status` is the proxy's, else 0. */
+export const lostConnection = (status = 0) => new ServerError("UNREACHABLE", LOST_MESSAGE, status);
 
 function record(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value)
@@ -72,10 +81,13 @@ function readIssues(value: unknown): ServerIssue[] {
  * Reads the server's error answer, `{ error: { code, message, issues } }`. A session that ended
  * may also answer `{ error_code }` (data-contracts §20.4).
  */
-function readError(status: number, value: unknown): ServerError {
+function readError(status: number, value: unknown, fromProxy = false): ServerError {
   const body = record(value);
   const error = record(body?.error);
   const code = typeof error?.code === "string" ? error.code : body?.error_code;
+  const own = !fromProxy && typeof code === "string" && PRISM_CODE.test(code);
+  // Not PRISM's answer: the connection was lost between the page and the server.
+  if (!own && PROXY_STATUSES.includes(status)) return lostConnection(status);
   if (typeof code !== "string" || !code)
     return new ServerError("INVALID_RESPONSE", INVALID_MESSAGE, status);
   const message = typeof error?.message === "string" ? error.message : code;
@@ -132,7 +144,9 @@ export function createHttpClient({
   }
   /** The refusal a response that is not ok carries; a session that ended is told first. */
   function refusal(response: Response, readable: boolean, value: unknown) {
-    const error = readError(response.status, readable ? value : null);
+    // Vercel names its own failures in a header, whatever its body says.
+    const fromProxy = response.headers.has("x-vercel-error");
+    const error = readError(response.status, readable ? value : null, fromProxy);
     if ((SESSION_END_REASONS as readonly string[]).includes(error.code)) {
       const reason = error.code as SessionEndReason;
       onSessionEnd(reason);
@@ -154,9 +168,23 @@ export function createHttpClient({
   }
   return {
     async request(path, { read, ...options }) {
-      const response = await send(path, options);
-      const { value, readable } = await answer(response);
-      if (!response.ok) throw refusal(response, readable, value);
+      const once = async () => {
+        const response = await send(path, options);
+        const { value, readable } = await answer(response);
+        if (!response.ok) throw refusal(response, readable, value);
+        return { response, value, readable };
+      };
+      let answered: Awaited<ReturnType<typeof once>>;
+      try {
+        answered = await once();
+      } catch (error) {
+        // Reading is safe to ask again once: a lost connection often comes back at once. A change
+        // is not sent twice by itself.
+        const safe = (options.method ?? "GET") === "GET" && !options.signal?.aborted;
+        if (!safe || !(error instanceof ServerError) || error.code !== "UNREACHABLE") throw error;
+        answered = await once();
+      }
+      const { response, value, readable } = answered;
       if (!readable) throw new ServerError("INVALID_RESPONSE", INVALID_MESSAGE, response.status);
       try {
         return read(value);
@@ -180,7 +208,7 @@ export function createHttpClient({
 export function loadFailureMessage(error: unknown): string | undefined {
   if (error instanceof ServerError) {
     if ((SESSION_END_REASONS as readonly string[]).includes(error.code)) return undefined;
-    // A proxy in front of a stopped backend answers 5xx with a page of its own.
+    // A 5xx answer that is not PRISM's own, as from a proxy, is not the Evaluator's to read.
     if (error.code === "INVALID_RESPONSE" && error.status < 500) return INVALID_MESSAGE;
   }
   return UNREACHABLE_MESSAGE;

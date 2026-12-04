@@ -3,11 +3,13 @@ import { describe, expect, it, vi } from "vitest";
 import { createHttpClient } from "./client";
 import { createServerRuntime } from "./runtime";
 import { procurementServerModule } from "./procurement";
-import { documentsServerModule, readServerDocument } from "./documents";
+import { createServerA5Extraction, documentsServerModule, readServerDocument } from "./documents";
 import { createDocumentsUseCases } from "../../modules/documents/application/use-cases";
 import { emptyA5 } from "../../modules/documents/domain/intake";
 import type { IntakeItem } from "../../modules/documents/domain/intake";
 import type { SessionEndReason } from "../../shared/kernel/session";
+import { fakeStoredFiles } from "./testing/fake-stored-files";
+import { createStoredFileSender } from "./stored-files";
 
 const HASH_A = "a".repeat(64);
 const PDF = new TextEncoder().encode("%PDF-1.7 synthetic");
@@ -95,6 +97,7 @@ function fakeBackend() {
   const documents: WireDocument[] = [];
   const uploads: { url: string; headers: Record<string, string>; bytes: Uint8Array }[] = [];
   const commands: { method: string; path: string; body: Record<string, unknown> }[] = [];
+  const extractions: { headers: Record<string, string>; bytes: Uint8Array }[] = [];
   const state = {
     failExtraction: false,
     refuseUpload: undefined as Response | undefined,
@@ -102,12 +105,24 @@ function fakeBackend() {
     warnings: [] as string[],
     sessionEnded: false,
   };
+  const stored = fakeStoredFiles();
+  /** The PDF a route names as a stored upload (§23.5), or the server's refusal of the name. */
+  const namedPdf = (init: RequestInit) => {
+    const headers = init.headers as Record<string, string>;
+    if (headers["Content-Type"] !== "application/json") return refuse(415, "UNSUPPORTED_DOCUMENT");
+    const taken = stored.take(
+      (JSON.parse(String(init.body)) as { stored_file: unknown }).stored_file,
+    );
+    return taken instanceof Response ? taken : new Uint8Array(taken);
+  };
   let sequence = 0;
   const at = () => `2020-01-01T00:00:${String(++sequence).padStart(2, "0")}+00:00`;
   const actor = { account_id: "acc-1", name: "Dewi Evaluator" };
   const request = vi.fn(async (url: string, init: RequestInit): Promise<Response> => {
     if (state.sessionEnded)
       return Response.json({ error_code: "SESSION_EXPIRED" }, { status: 401 });
+    const part = stored.handle(url, init);
+    if (part) return part;
     const [path, search = ""] = url.split("?");
     const query = new URLSearchParams(search);
     if (path === "/api/procurements" && init.method === "POST") {
@@ -144,8 +159,9 @@ function fakeBackend() {
     }
     const documentsPath = /^\/api\/procurements\/([^/]+)\/documents$/.exec(path);
     if (documentsPath && init.method === "POST") {
-      if (state.refuseUpload) return state.refuseUpload;
-      const bytes = new Uint8Array(init.body as ArrayBuffer);
+      if (state.refuseUpload) return state.refuseUpload.clone();
+      const bytes = namedPdf(init);
+      if (bytes instanceof Response) return bytes;
       uploads.push({ url, headers: init.headers as Record<string, string>, bytes });
       const replaces = query.get("replaces");
       const document: WireDocument = {
@@ -244,14 +260,18 @@ function fakeBackend() {
         return Response.json(document);
       }
     }
-    if (path === "/api/form-a5/extractions" && init.method === "POST")
+    if (path === "/api/form-a5/extractions" && init.method === "POST") {
+      const bytes = namedPdf(init);
+      if (bytes instanceof Response) return bytes;
+      extractions.push({ headers: init.headers as Record<string, string>, bytes });
       return Response.json({ sha256: HASH_A, candidate: CANDIDATE, warnings: [] });
+    }
     if (path === "/api/procurements") return Response.json({ items: procurements });
     if (path === "/api/activities") return Response.json({ items: [] });
     if (path === "/api/documents") return Response.json({ items: documents });
     return refuse(404, "RESOURCE_NOT_FOUND");
   });
-  return { procurements, documents, uploads, commands, request, state };
+  return { procurements, documents, uploads, extractions, commands, request, state, stored };
 }
 
 function connect(
@@ -286,6 +306,17 @@ async function procurementWithVendor(app: ReturnType<typeof connect>) {
 const documentsOf = (app: ReturnType<typeof connect>) =>
   app.runtime.documents.queries.getSnapshot().documents;
 
+/** Refusals of a stored upload not sent or not held whole. */
+const NOT_WHOLE = [
+  "UPLOAD_MISMATCH",
+  "STORED_FILE_MISMATCH",
+  "INVALID_UPLOAD_PART",
+  "INVALID_UPLOAD_REQUEST",
+  "INVALID_STORED_FILE",
+  "STORED_FILE_INCOMPLETE",
+];
+const NOT_WHOLE_WORDS = "Berkas belum terkirim utuh. Coba lagi.";
+
 describe("Form A5 uploaded per Vendor", () => {
   it("sends the PDF to the server and opens the server's candidate for review", async () => {
     const backend = fakeBackend();
@@ -303,9 +334,16 @@ describe("Form A5 uploaded per Vendor", () => {
     expect(sent.url).toBe(
       `/api/procurements/${procurement.id}/documents?role=FORM_A5&vendor_id=${vendor.id}`,
     );
-    expect(sent.headers["Content-Type"]).toBe("application/pdf");
+    // The PDF went in parts as a stored upload; the upload names it, with the document's name.
+    expect(sent.headers["Content-Type"]).toBe("application/json");
     expect(sent.headers["X-Document-Filename"]).toBe("Form%20A5%20PT%20Contoh.pdf");
     expect([...sent.bytes]).toEqual([...PDF]);
+    const named = backend.request.mock.calls.find(([url]) => url === sent.url)![1];
+    expect(JSON.parse(String(named.body))).toEqual({
+      stored_file: { id: expect.any(String), sha256: expect.stringMatching(/^[a-f0-9]{64}$/) },
+    });
+    const start = backend.request.mock.calls.find(([url]) => url === "/api/stored-files")![1];
+    expect(JSON.parse(String(start.body))).toMatchObject({ kind: "PDF", byte_size: PDF.length });
     expect(document).toMatchObject({
       id: backend.documents[0].id,
       procurementId: procurement.id,
@@ -587,11 +625,12 @@ describe("Form A5 uploaded per Vendor", () => {
     expect(backend.uploads).toEqual([]);
   });
 
-  it.each([
+  it.each<[string, number, string]>([
     ["ENCRYPTED_DOCUMENT", 422, "PDF terkunci. Unggah PDF tanpa kata sandi."],
     ["DOCUMENT_UNREADABLE", 422, "PDF rusak atau tidak dapat dibuka."],
     ["DOCUMENT_TOO_LARGE", 413, "Ukuran dokumen harus lebih dari 0 dan maksimal 10 MiB."],
     ["FORM_A5_EXISTS", 409, "Form A5 sudah tersedia. Gunakan penggantian dokumen vendor."],
+    ...NOT_WHOLE.map((code): [string, number, string] => [code, 409, NOT_WHOLE_WORDS]),
   ])("shows the page's words when the server refuses with %s", async (code, status, message) => {
     const backend = fakeBackend();
     const app = connect(backend);
@@ -637,7 +676,59 @@ describe("Form A5 from the drop area", () => {
     const [url, init] = backend.request.mock.calls.at(-1)!;
     expect(url).toBe("/api/form-a5/extractions");
     expect(init.credentials).toBe("include");
+    expect(JSON.parse(String(init.body))).toEqual({
+      stored_file: { id: expect.any(String), sha256: expect.any(String) },
+    });
+    expect(backend.extractions[0].headers["X-Document-Filename"]).toBe(
+      "Form%20A5%20PT%20Contoh.pdf",
+    );
+    expect([...backend.extractions[0].bytes]).toEqual([...PDF]);
     expect(backend.documents).toEqual([]);
+  });
+
+  it("does not send a PDF read in the drop area again when it is published", async () => {
+    const backend = fakeBackend();
+    const app = connect(backend);
+    await app.reload();
+    const procurement = await app.runtime.procurement.gateway.createProcurement(draft);
+    const item = await ready(app, "PT Baru");
+    const parts = () =>
+      backend.request.mock.calls.filter(([url]) => url.includes("/parts/")).length;
+    const sentBefore = parts();
+
+    await app.runtime.intake.publication.publish(procurement.id, item);
+
+    expect(parts()).toBe(sentBefore);
+    expect([...backend.uploads[0].bytes]).toEqual([...PDF]);
+  });
+
+  it("sends the PDF again once when the server swept it, then uploads it", async () => {
+    const backend = fakeBackend();
+    const app = connect(backend);
+    const { procurement, vendor } = await procurementWithVendor(app);
+    const pending = await app.runtime.processing.process(file(), "FORM_A5", () => undefined);
+    const start = backend.request.getMockImplementation()!;
+    let swept = false;
+    backend.request.mockImplementation(async (url, init) => {
+      // Swept between sending the PDF and naming it.
+      if (!swept && url.includes("/documents?")) {
+        swept = true;
+        for (const { id } of backend.stored.files()) backend.stored.sweep(id);
+      }
+      return start(url, init);
+    });
+
+    await app.runtime.documents.gateway.uploadDocument({
+      sourceId: pending.id,
+      name: pending.name,
+      kind: "FORM_A5",
+      procurementId: procurement.id,
+      vendorId: vendor.id,
+    });
+
+    const named = backend.request.mock.calls.filter(([url]) => url.includes("/documents?"));
+    expect(named).toHaveLength(2);
+    expect(backend.uploads).toHaveLength(1);
   });
 
   it("creates a new Vendor on the server, then uploads the PDF to it", async () => {
@@ -735,6 +826,94 @@ describe("Form A5 from the drop area", () => {
     expect(app.runtime.procurement.queries.getSnapshot().vendors.map((v) => v.name)).toEqual([
       "PT Baru",
     ]);
+  });
+
+  it.each(NOT_WHOLE)("tells %s in the page's words", async (code) => {
+    const backend = fakeBackend();
+    const app = connect(backend);
+    await app.reload();
+    const start = backend.request.getMockImplementation()!;
+    backend.request.mockImplementation(async (url, init) =>
+      url === "/api/form-a5/extractions" ? refuse(409, code) : start(url, init),
+    );
+    await expect(app.runtime.intake.extraction.extract(file(), "request-1")).rejects.toThrow(
+      NOT_WHOLE_WORDS,
+    );
+  });
+
+  it("refuses an empty PDF before sending it", async () => {
+    const backend = fakeBackend();
+    const app = connect(backend);
+    await app.reload();
+    const before = backend.request.mock.calls.length;
+    await expect(
+      app.runtime.intake.extraction.extract(file("Kosong.pdf", new Uint8Array()), "request-1"),
+    ).rejects.toThrow("Ukuran dokumen harus lebih dari 0 dan maksimal 10 MiB.");
+    expect(backend.request.mock.calls.length).toBe(before);
+  });
+
+  describe("time limit of the reading", () => {
+    /** Resolves after `milliseconds`, or rejects when `signal` aborts first. */
+    const later = (milliseconds: number, signal?: AbortSignal | null) =>
+      new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(resolve, milliseconds);
+        signal?.addEventListener("abort", () => {
+          clearTimeout(timer);
+          reject(new DOMException("The operation was aborted.", "AbortError"));
+        });
+      });
+    /**
+     * Moves the fake clock on a second at a time; between seconds the real event loop turns, so
+     * the PDF's SHA-256 is found as in a browser.
+     */
+    async function pass(seconds: number) {
+      for (let i = 0; i < seconds; i++) {
+        await new Promise((resolve) => setImmediate(resolve));
+        await vi.advanceTimersByTimeAsync(1000);
+      }
+    }
+    function slowServer(partSeconds: number, readingSeconds: number) {
+      const stored = fakeStoredFiles();
+      const request = vi.fn(async (url: string, init: RequestInit) => {
+        if (url.includes("/parts/")) await later(partSeconds * 1000, init.signal);
+        const handled = stored.handle(url, init);
+        if (handled) return handled;
+        await later(readingSeconds * 1000, init.signal);
+        return Response.json({ sha256: HASH_A, candidate: CANDIDATE, warnings: [] });
+      });
+      const client = createHttpClient({ request });
+      return createServerA5Extraction(client, {
+        sender: createStoredFileSender(client, { partBytes: 1024 }),
+      });
+    }
+
+    it("counts only the reading after the PDF is stored", async () => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        // Two parts of 40 s each, then a reading of 30 s: 110 s in all.
+        const extraction = slowServer(40, 30);
+        const read = extraction.extract(file("A5.pdf", new Uint8Array(1500)), "request-1");
+        await pass(110);
+        await expect(read).resolves.toMatchObject({ vendorName: "PT Contoh" });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("stops a reading longer than 60 s", async () => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        const extraction = slowServer(0, 90);
+        const read = extraction.extract(file("A5.pdf", new Uint8Array(1500)), "request-1");
+        const failed = expect(read).rejects.toThrow(
+          "Pembacaan PDF melewati batas waktu. Coba lagi.",
+        );
+        await pass(61);
+        await failed;
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 
   it("opens the 'Sesi berakhir' dialog when the session ended", async () => {

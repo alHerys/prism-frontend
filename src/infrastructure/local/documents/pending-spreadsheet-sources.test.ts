@@ -36,3 +36,50 @@ it("keeps prepared sources instance-local and allocates identities only after su
   expect(second.get(other.id)).toBeDefined();
   expect((await first.prepare(file, progress)).id).toBe("oe-source-2");
 });
+
+it("reads in the browser by default, sending nothing and naming no stored upload", async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  try {
+    const sources = createPendingSpreadsheetSources({
+      prefix: "oe-source-",
+      invalidFile: "invalid",
+      sizeMismatch: "size",
+      progress: "reading",
+      parse: async () => [],
+    });
+    const prepared = await sources.prepare(
+      { name: "input.xlsx", size: 3, arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer },
+      () => undefined,
+    );
+    expect(sources.get(prepared.id)).not.toHaveProperty("upload");
+    expect(fetch).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it("keeps the SHA-256 the sender found for a stored upload, without hashing the file again", async () => {
+  const digest = vi.spyOn(crypto.subtle, "digest");
+  try {
+    const upload = { id: "upload-1", sha256: "a".repeat(64) };
+    const sources = createPendingSpreadsheetSources(
+      {
+        prefix: "oe-source-",
+        invalidFile: "invalid",
+        sizeMismatch: "size",
+        progress: "reading",
+        parse: async () => [],
+      },
+      async () => ({ sheets: [], upload }),
+    );
+    const prepared = await sources.prepare(
+      { name: "input.xlsx", size: 3, arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer },
+      () => undefined,
+    );
+    expect(sources.get(prepared.id)).toMatchObject({ sha256: upload.sha256, upload });
+    expect(digest).not.toHaveBeenCalled();
+  } finally {
+    digest.mockRestore();
+  }
+});

@@ -12,7 +12,8 @@ import type { LocalState } from "../local/state/state";
 import type { LocalStore } from "../local/state/store";
 import { ServerError, type HttpClient } from "./client";
 import type { ServerModule } from "./server-module";
-import { SHARED_UPLOAD_MESSAGES, base64 } from "./spreadsheets";
+import { SHARED_UPLOAD_MESSAGES } from "./spreadsheets";
+import { createStoredFileSender, type StoredFileSender } from "./stored-files";
 
 function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value))
@@ -155,6 +156,7 @@ export function createServerOeWorkspace(
   client: HttpClient,
   store: LocalStore,
   reload: () => Promise<void>,
+  sender: StoredFileSender = createStoredFileSender(client),
 ): Pick<
   HistoricalPricesGateway,
   "saveWorkspaceDraft" | "discardWorkspaceDraft" | "finishWorkspaceDraft" | "completeWorkspaceDraft"
@@ -216,21 +218,29 @@ export function createServerOeWorkspace(
     },
     async completeWorkspaceDraft({ procurementId, oe, fileName, bytes, sheet }) {
       const status = openableWorkspace(store, procurementId);
+      // The XLSX PRISM wrote goes in parts as a stored upload; its table, read in the browser,
+      // goes with the command.
       return command(() =>
-        client.request(`${workspacePath(procurementId)}/completion`, {
-          method: "POST",
-          body: {
-            expected_revision: revision(procurementId, status),
-            tree: oe.tree,
-            prices: oe.prices,
+        sender.withStoredFile(
+          {
+            bytes: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
             filename: fileName,
-            content: base64(
-              bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
-            ),
-            sheet,
+            kind: "SPREADSHEET",
           },
-          read: readWorkspace,
-        }),
+          (stored) =>
+            client.request(`${workspacePath(procurementId)}/completion`, {
+              method: "POST",
+              body: {
+                expected_revision: revision(procurementId, status),
+                tree: oe.tree,
+                prices: oe.prices,
+                filename: fileName,
+                stored_file: stored,
+                sheet,
+              },
+              read: readWorkspace,
+            }),
+        ),
       );
     },
   };

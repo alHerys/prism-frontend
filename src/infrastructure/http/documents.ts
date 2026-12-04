@@ -14,7 +14,7 @@ import { a5Keys } from "../../modules/documents/domain/models";
 import { validateCostComponents } from "../../modules/documents/domain/cost-components";
 import { ensureCurrentDocument } from "../../modules/documents/domain/replacement";
 import { reviewedDocument } from "../../modules/documents/domain/review";
-import type { BinarySource } from "../../shared/kernel/binary-source";
+import type { BinarySource, StoredFile } from "../../shared/kernel/binary-source";
 import { DomainError, copy } from "../../shared/kernel/validation";
 import { toDocument } from "../local/documents/document-mapping";
 import { removeVendorDocument } from "../local/documents/documents";
@@ -33,6 +33,7 @@ import {
   toSpreadsheetRecord,
 } from "./spreadsheets";
 import type { ServerSpreadsheet } from "./spreadsheets";
+import { createStoredFileSender, type StoredFileSender } from "./stored-files";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 
@@ -251,6 +252,16 @@ const MESSAGES: Record<string, [code: string, message: string]> = {
   PROCUREMENT_NOT_FOUND: ["NOT_FOUND", "Pengadaan tidak ditemukan."],
   DUPLICATE_VENDOR: ["DUPLICATE", "Vendor sudah terdaftar. Pilih A5 yang digunakan."],
   DOCUMENT_STORAGE_FAILED: ["STORAGE", "Berkas belum dapat disimpan. Coba lagi."],
+  ...Object.fromEntries(
+    [
+      "UPLOAD_MISMATCH",
+      "STORED_FILE_MISMATCH",
+      "INVALID_UPLOAD_PART",
+      "INVALID_UPLOAD_REQUEST",
+      "INVALID_STORED_FILE",
+      "STORED_FILE_INCOMPLETE",
+    ].map((code) => [code, ["STORAGE", "Berkas belum terkirim utuh. Coba lagi."]]),
+  ),
 };
 /** The page's own words for refused review commands. */
 const REVIEW_MESSAGES: Record<string, string> = {
@@ -277,17 +288,31 @@ function explained(error: unknown): unknown {
   return known ? new ServerError(known[0], known[1], error.status, error.issues) : error;
 }
 
+const SIZE_WORDS = "Ukuran dokumen harus lebih dari 0 dan maksimal 10 MiB.";
+
 async function pdfBytes(file: BinarySource) {
   if (!file.name.toLowerCase().endsWith(".pdf"))
     throw new DomainError("UNSUPPORTED", "Pilih berkas PDF untuk jenis dokumen ini.");
-  if (file.size <= 0 || file.size > MAX_BYTES)
-    throw new DomainError("TOO_LARGE", "Ukuran dokumen harus lebih dari 0 dan maksimal 10 MiB.");
+  if (file.size <= 0 || file.size > MAX_BYTES) throw new DomainError("TOO_LARGE", SIZE_WORDS);
   return file.arrayBuffer();
 }
 
-/** Sends one PDF to a Vendor of a Pengadaan; the server reads it and keeps the original. */
+/** The body and headers of a PDF route that names a stored upload (data-contracts §23.5). */
+const namedPdf = (stored: StoredFile, name: string) => ({
+  body: { stored_file: stored },
+  headers: {
+    "Content-Type": "application/json",
+    "X-Document-Filename": encodeURIComponent(name),
+  },
+});
+
+/**
+ * Sends one PDF to a Vendor of a Pengadaan; the server reads it and keeps the original. The PDF
+ * goes in parts as a stored upload, which the upload then names.
+ */
 function uploadFormA5(
   client: HttpClient,
+  sender: StoredFileSender,
   input: {
     procurementId: string;
     vendorId: string;
@@ -298,20 +323,21 @@ function uploadFormA5(
 ) {
   const query = new URLSearchParams({ role: "FORM_A5", vendor_id: input.vendorId });
   if (input.replaces) query.set("replaces", input.replaces);
-  return client
-    .request(`/procurements/${encodeURIComponent(input.procurementId)}/documents?${query}`, {
-      method: "POST",
-      body: input.bytes,
-      headers: {
-        "Content-Type": "application/pdf",
-        "X-Document-Filename": encodeURIComponent(input.name),
-      },
-      read: (value) => {
-        const document = readServerDocument(value);
-        if (!document) throw new Error("Not a Form A5");
-        return document;
-      },
-    })
+  return sender
+    .withStoredFile({ bytes: input.bytes, filename: input.name, kind: "PDF" }, (stored) =>
+      client.request(
+        `/procurements/${encodeURIComponent(input.procurementId)}/documents?${query}`,
+        {
+          method: "POST",
+          ...namedPdf(stored, input.name),
+          read: (value) => {
+            const document = readServerDocument(value);
+            if (!document) throw new Error("Not a Form A5");
+            return document;
+          },
+        },
+      ),
+    )
     .catch((error: unknown) => {
       throw explained(error);
     });
@@ -426,6 +452,7 @@ export function createServerUploads(
   base: { processing: DocumentProcessing; gateway: DocumentsGateway },
   baseUrl = "/api",
   sheets?: Pick<ReturnType<typeof createServerSpreadsheets>, "removeOwnerEstimate" | "removeOffer">,
+  sender: StoredFileSender = createStoredFileSender(client),
 ) {
   const pending = new Map<string, { name: string; bytes: ArrayBuffer }>();
   let sequence = 0;
@@ -467,7 +494,7 @@ export function createServerUploads(
         )
       )
         throw new DomainError("VENDOR_REQUIRED", "Pilih vendor pemilik dokumen.");
-      const document = await uploadFormA5(client, {
+      const document = await uploadFormA5(client, sender, {
         procurementId: input.procurementId,
         vendorId: input.vendorId,
         name: input.name,
@@ -567,6 +594,7 @@ export function createServerA5Publication(
   store: LocalStore,
   reload: () => Promise<void>,
   assets: IntakeAssets,
+  sender: StoredFileSender = createStoredFileSender(client),
 ): A5PublicationPort {
   const local = createA5Publication(store);
   return {
@@ -587,7 +615,7 @@ export function createServerA5Publication(
           }));
       let document: ServerDocument;
       try {
-        document = await uploadFormA5(client, {
+        document = await uploadFormA5(client, sender, {
           procurementId,
           vendorId: vendor.id,
           name: entry.source.name,
@@ -632,32 +660,48 @@ const EXTRACTION_MESSAGES: Record<string, string> = {
   DOCUMENT_TOO_LARGE: "Ukuran PDF maksimal 10 MiB.",
 };
 
-/** Reads a Form A5 from the drop area through the shared client, so an ended session is noticed. */
-export function createServerA5Extraction(client: HttpClient, timeout = 60000): A5ExtractionPort {
+/**
+ * Reads a Form A5 from the drop area through the shared client, so an ended session is noticed.
+ * The time limit counts the reading alone, from when the PDF is stored.
+ */
+export function createServerA5Extraction(
+  client: HttpClient,
+  {
+    sender = createStoredFileSender(client),
+    timeout = 60000,
+  }: { sender?: StoredFileSender; timeout?: number } = {},
+): A5ExtractionPort {
   const controllers = new Map<string, AbortController>();
   return {
     cancel: (requestId) => controllers.get(requestId)?.abort(),
     async extract(file, requestId) {
+      // Sending nothing could not be stored: the server would refuse it as empty.
+      if (file.size <= 0) throw new DomainError("EXTRACTION_FAILED", SIZE_WORDS);
       const controller = new AbortController();
       controllers.set(requestId, controller);
       let timedOut = false;
-      const timer = setTimeout(() => {
-        timedOut = true;
-        controller.abort();
-      }, timeout);
+      let timer: ReturnType<typeof setTimeout> | undefined;
       try {
         const bytes = await file.arrayBuffer();
         if (controller.signal.aborted) throw new Error("Cancelled");
-        return await client.request("/form-a5/extractions", {
-          method: "POST",
-          body: bytes,
-          headers: {
-            "Content-Type": "application/pdf",
-            "X-Document-Filename": encodeURIComponent(file.name),
+        // The PDF goes in parts as a stored upload; publishing it later finds it kept.
+        return await sender.withStoredFile(
+          { bytes, filename: file.name, kind: "PDF" },
+          (stored) => {
+            clearTimeout(timer);
+            timer = setTimeout(() => {
+              timedOut = true;
+              controller.abort();
+            }, timeout);
+            return client.request("/form-a5/extractions", {
+              method: "POST",
+              ...namedPdf(stored, file.name),
+              signal: controller.signal,
+              read: readCandidate,
+            });
           },
-          signal: controller.signal,
-          read: readCandidate,
-        });
+          { signal: controller.signal },
+        );
       } catch (error) {
         if (error instanceof ServerError) {
           if (error.code === "INVALID_RESPONSE")
@@ -702,7 +746,8 @@ export function documentsServerModule(baseUrl = "/api"): ServerModule {
       return (state) => mergeServerDocuments(state, records);
     },
     connect(services, { client, store, reload }) {
-      const sheets = createServerSpreadsheets(client, store, reload, tables);
+      const sender = createStoredFileSender(client);
+      const sheets = createServerSpreadsheets(client, store, reload, tables, sender);
       const uploads = createServerUploads(
         client,
         store,
@@ -710,6 +755,7 @@ export function documentsServerModule(baseUrl = "/api"): ServerModule {
         { processing: services.processing, gateway: services.documentsGateway },
         baseUrl,
         sheets,
+        sender,
       );
       return {
         ...services,
@@ -719,8 +765,14 @@ export function documentsServerModule(baseUrl = "/api"): ServerModule {
         documentsGateway: uploads.gateway,
         intake: {
           ...services.intake,
-          extraction: createServerA5Extraction(client),
-          publication: createServerA5Publication(client, store, reload, services.intake.assets),
+          extraction: createServerA5Extraction(client, { sender }),
+          publication: createServerA5Publication(
+            client,
+            store,
+            reload,
+            services.intake.assets,
+            sender,
+          ),
         },
       };
     },

@@ -22,10 +22,10 @@ import {
   READING_PROGRESS,
   SHARED_UPLOAD_MESSAGES,
   SPREADSHEET_MAX_BYTES,
-  base64,
   chosenSheet,
   serverReader,
 } from "./spreadsheets";
+import { createStoredFileSender } from "./stored-files";
 
 function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value))
@@ -391,8 +391,8 @@ export function mergeServerBank(
 
 /**
  * OE Historis and Bantuan Estimasi on the server. The server's reader reads the XLSX, as for an
- * OE Pengadaan; the original file and the table it chose go to the server, which owns every
- * status. The page's own checks run first, so a refusal reads as in the mock runtime.
+ * OE Pengadaan, from a stored upload; saving names that upload and the table it chose, and the
+ * server owns every status. The page's own checks run first, so a refusal reads as in the mock runtime.
  */
 export function createServerHistoricalPrices(
   client: HttpClient,
@@ -402,7 +402,8 @@ export function createServerHistoricalPrices(
   local: HistoricalPricesGateway,
 ): HistoricalPricesGateway {
   const unitPriceAids = createUnitPriceAids(client, store);
-  const read = serverReader(client, "OE", OE_PREPARATION);
+  const sender = createStoredFileSender(client);
+  const read = serverReader(client, "OE", OE_PREPARATION, sender);
   /** Writes the document the server answered with, when a reload has not brought it in yet. */
   function keep(detail: ServerHistoricalDetail) {
     cache.remember(detail);
@@ -416,9 +417,11 @@ export function createServerHistoricalPrices(
     });
     return toDocument(copy(store.state.documents.find((d) => d.id === detail.id)!));
   }
-  async function command(path: string, method: "POST" | "PUT", body: unknown) {
+  const ask = (path: string, method: "POST" | "PUT", body: unknown) =>
+    client.request(path, { method, body, read: readHistoricalDetail });
+  async function command(send: () => Promise<ServerHistoricalDetail>) {
     try {
-      const detail = await client.request(path, { method, body, read: readHistoricalDetail });
+      const detail = await send();
       // Known before the reload, so the reload does not ask for the same document again.
       cache.remember(detail);
       await reload().catch(() => undefined);
@@ -453,36 +456,49 @@ export function createServerHistoricalPrices(
         throw new DomainError("INVALID_FILE", OE_PREPARATION.sizeMismatch);
       progress(READING_PROGRESS);
       // A file not read this time is refused SPREADSHEET_NOT_READ: the page offers Coba lagi.
-      const sheet = chosenSheet(await read(bytes, file));
-      return command("/bank/historical-documents", "POST", {
-        filename: file.name,
-        content: base64(bytes),
-        sheet,
-      });
+      const reading = await read(bytes, file);
+      const sheet = chosenSheet(reading);
+      // The stored upload the reader read is named again; the server takes the table it chose.
+      return command(() =>
+        sender.withStoredFile(
+          { bytes, filename: file.name, kind: "SPREADSHEET" },
+          (stored) =>
+            ask("/bank/historical-documents", "POST", {
+              filename: file.name,
+              stored_file: stored,
+              sheet_id: sheet.id,
+            }),
+          { known: reading.upload },
+        ),
+      );
     },
     async setHistoricalMetadata(id, input, expectedRevision) {
       historical(id);
       const functionName = requireFungsi(input.functionName);
       if (!/^\d{4}$/.test(input.period))
         throw new DomainError("INVALID_PERIOD", "Periode harus berupa tahun empat digit.");
-      return command(`${documentPath(id)}/metadata`, "PUT", {
-        expected_revision: expectedRevision,
-        function_name: functionName,
-        period: input.period,
-      });
+      return command(() =>
+        ask(`${documentPath(id)}/metadata`, "PUT", {
+          expected_revision: expectedRevision,
+          function_name: functionName,
+          period: input.period,
+        }),
+      );
     },
     async confirmHistorical(id, expectedRevision, acknowledged) {
       historical(id);
-      return command(`${documentPath(id)}/confirmation`, "POST", {
-        expected_revision: expectedRevision,
-        acknowledged,
-      });
+      return command(() =>
+        ask(`${documentPath(id)}/confirmation`, "POST", {
+          expected_revision: expectedRevision,
+          acknowledged,
+        }),
+      );
     },
     async publishHistory(id, expectedRevision) {
       assertPublishable(historical(id));
-      return command(`${documentPath(id)}/publication`, "POST", {
-        expected_revision: expectedRevision,
-      });
+      return command(() =>
+        ask(`${documentPath(id)}/publication`, "POST", { expected_revision: expectedRevision }),
+      );
     },
     async estimate(input) {
       requireText(input.description, "Uraian pekerjaan");

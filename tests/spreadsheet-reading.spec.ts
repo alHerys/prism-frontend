@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import type { BrowserContext, Locator, Page, Route } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { fakeStoredFiles } from "../src/infrastructure/http/testing/fake-stored-files";
 
 // The HTTP runtime reads an OE and a Rincian Penawaran with the server's reader over its event
 // stream: the upload card shows the reader's steps (Batal stops the reading), the reading goes on
@@ -157,7 +158,12 @@ const message = (event: string, data: unknown) =>
 async function fakeServer(context: BrowserContext, origin: string) {
   const documents: Record<string, unknown>[] = [];
   const tables = new Map<string, { candidate: unknown; reviewed?: unknown }>();
-  const readings: { role: string; filename: string; content: string }[] = [];
+  const readings: {
+    role: string;
+    filename: string;
+    stored_file: { id: string; sha256: string };
+  }[] = [];
+  const stored = fakeStoredFiles();
   const confirmations: { path: string; body: Record<string, unknown> }[] = [];
   const unknown: string[] = [];
   const blocked: string[] = [];
@@ -200,6 +206,18 @@ async function fakeServer(context: BrowserContext, origin: string) {
     const url = new URL(request.url());
     const endpoint = url.pathname.replace(/^\/api/, "");
     const method = request.method();
+    // Files come in parts as stored uploads (data-contracts §23); their bodies are raw bytes.
+    if (endpoint.startsWith("/stored-files")) {
+      const raw = request.postDataBuffer();
+      const answer = stored.handle(url.pathname, {
+        method,
+        body:
+          method === "PUT" && raw
+            ? raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength)
+            : request.postData(),
+      })!;
+      return route.fulfill({ status: answer.status, json: await answer.json() });
+    }
     const body = (request.postDataJSON() ?? {}) as Record<string, unknown>;
     const empty = { items: [] };
     if (method === "GET") {
@@ -263,7 +281,13 @@ async function fakeServer(context: BrowserContext, origin: string) {
       const refused = state.refuseUpload;
       state.refuseUpload = undefined;
       if (refused) return refuse(route, refused.status, refused.code);
-      const sheet = body.sheet as { id: string; name: string; rows: unknown[]; warnings: string[] };
+      // The server takes the table it chose from its reading of the stored upload.
+      const file = stored.take(body.stored_file);
+      if (file instanceof Response)
+        return route.fulfill({ status: file.status, json: await file.json() });
+      const sheet = body.role === "OE" ? OE_SHEET : OFFER_SHEET;
+      if (body.sheet || body.content || body.sheet_id !== sheet.id)
+        return refuse(route, 422, "INVALID_SHEET");
       const kept = {
         id: `doc-${++sequence}`,
         procurement_id: PROCUREMENT.id,
@@ -271,7 +295,7 @@ async function fakeServer(context: BrowserContext, origin: string) {
         role: body.role,
         original_filename: body.filename,
         content_type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        byte_size: Buffer.from(body.content as string, "base64").byteLength,
+        byte_size: file.byteLength,
         sha256: "b".repeat(64),
         uploaded_at: stamp(),
         uploaded_by: { account_id: ACCOUNT.id, name: ACCOUNT.name },
@@ -328,7 +352,7 @@ async function fakeServer(context: BrowserContext, origin: string) {
     unknown.push(`${method} ${endpoint}`);
     return refuse(route, 404, "RESOURCE_NOT_FOUND");
   });
-  return { readings, confirmations, uploads, unknown, blocked, state };
+  return { readings, confirmations, uploads, unknown, blocked, state, stored };
 }
 
 /** A promise the test resolves, to hold the reader's answer while the page waits. */
@@ -443,9 +467,11 @@ test("an OE and a Rincian Penawaran are read on the server, labelled and confirm
       ["OE", OE_FILE],
       ["OE", OE_FILE],
     ]);
-    const sent = Buffer.from(server.readings[3].content, "base64");
+    // Sent once as a stored upload, which every reading named.
+    const sent = server.stored.fileOf(server.readings[3].stored_file.id)!;
     expect(sent.equals(await readFile(file(OE_FILE)))).toBe(true);
-    expect(server.readings[2].content).toBe(server.readings[3].content);
+    expect(server.readings[2].stored_file).toEqual(server.readings[3].stored_file);
+    expect(server.stored.files()).toHaveLength(1);
     expect(server.uploads).toEqual([OE_FILE]);
   });
 

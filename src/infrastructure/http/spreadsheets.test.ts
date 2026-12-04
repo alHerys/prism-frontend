@@ -10,6 +10,7 @@ import { createDocumentsUseCases } from "../../modules/documents/application/use
 import type { SpreadsheetSheet } from "../../modules/documents/domain/spreadsheet";
 import { OE_PREPARATION } from "../local/documents/owner-estimate";
 import { OFFER_PREPARATION } from "../local/documents/offer-spreadsheet";
+import { fakeStoredFiles } from "./testing/fake-stored-files";
 
 vi.stubGlobal("crypto", webcrypto);
 
@@ -76,9 +77,27 @@ function fakeBackend() {
     workspaceDrafts: new Set<string>(),
     /** The reader's answer; by default the tables the browser's reader finds in the file. */
     reading: undefined as Response | undefined,
+    /** Answers of the reader taken first, one per request, in order. */
+    nextReadings: [] as Response[],
+    /** The answer to the next upload, in place of the server's. */
+    nextUpload: undefined as Response | undefined,
+    /** The answer to every upload while set, in place of the server's. */
+    refuseUploads: undefined as Response | undefined,
     /** Answers of the reader's event stream, one per request, in order. */
     streams: [] as ((signal: AbortSignal | undefined) => Response)[],
+    /** Parts of a stored upload whose sending the proxy cuts, as many times as listed. */
+    cutParts: [] as number[],
   };
+  const stored = fakeStoredFiles();
+  /** The tables the reader answered for each stored upload, as the server keeps its reading. */
+  const kept = new Map<string, SpreadsheetSheet[]>();
+  /** The bytes a step names, or the server's refusal of the name. */
+  const named = (body: Record<string, unknown>, other: () => Buffer) =>
+    body.stored_file ? stored.take(body.stored_file) : other();
+  const parse = (bytes: Buffer, role: unknown) =>
+    (role === "OE" ? OE_PREPARATION : OFFER_PREPARATION).parse(
+      bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
+    );
   let sequence = 0;
   const at = () => `2020-01-01T00:00:${String(++sequence).padStart(2, "0")}+00:00`;
   const reviewed = (id: string) => {
@@ -100,6 +119,14 @@ function fakeBackend() {
     const [path, search = ""] = url.split("?");
     const query = new URLSearchParams(search);
     const method = init.method ?? "GET";
+    const number = /\/parts\/(\d+)$/.exec(path)?.[1];
+    const cut = state.cutParts.indexOf(Number(number));
+    if (number && cut >= 0) {
+      state.cutParts.splice(cut, 1);
+      return new Response("<html>Bad gateway</html>", { status: 502 });
+    }
+    const part = stored.handle(url, init);
+    if (part) return part;
     const body = init.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
     if (method !== "GET") sent.push({ method, path: url, body });
     if (path === "/api/procurements" && method === "POST") {
@@ -127,14 +154,25 @@ function fakeBackend() {
       return Response.json({ ...vendor, procurement_revision: 2 }, { status: 201 });
     }
     if (path === "/api/spreadsheet-readings" && method === "POST") {
-      if (state.reading) return state.reading.clone();
       // A Folder Pengadaan file is one the server keeps; these tests keep the synthetic files.
-      const bytes = body.drive_file
-        ? readFileSync(body.role === "OE" ? OE_FILE : OFFER_FILE)
-        : Buffer.from(body.content as string, "base64");
-      const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-      const sheets = await (body.role === "OE" ? OE_PREPARATION : OFFER_PREPARATION).parse(buffer);
-      return Response.json({ document_kind: body.role, sheet_id: sheets[0].id, sheets });
+      const bytes = named(body, () => readFileSync(body.role === "OE" ? OE_FILE : OFFER_FILE));
+      if (bytes instanceof Response) return bytes;
+      const answer =
+        state.nextReadings.shift() ??
+        state.reading?.clone() ??
+        Response.json(
+          await parse(bytes, body.role).then((sheets) => ({
+            document_kind: body.role,
+            sheet_id: sheets[0].id,
+            sheets,
+          })),
+        );
+      if (answer.ok && body.stored_file)
+        kept.set(
+          (body.stored_file as { id: string }).id,
+          ((await answer.clone().json()) as { sheets: SpreadsheetSheet[] }).sheets,
+        );
+      return answer;
     }
     if (path === "/api/spreadsheet-readings/stream" && method === "POST") {
       const answer = state.streams.shift();
@@ -142,6 +180,12 @@ function fakeBackend() {
       return answer(init.signal ?? undefined);
     }
     const uploadPath = /^\/api\/procurements\/([^/]+)\/spreadsheets$/.exec(path);
+    if (uploadPath && method === "POST" && state.refuseUploads) return state.refuseUploads.clone();
+    if (uploadPath && method === "POST" && state.nextUpload) {
+      const answer = state.nextUpload;
+      state.nextUpload = undefined;
+      return answer;
+    }
     if (uploadPath && method === "POST") {
       const role = body.role as "OE" | "VENDOR_BID";
       const current = documents.find(
@@ -163,11 +207,22 @@ function fakeBackend() {
           current.spreadsheet.revision !== replaces.expected_revision)
       )
         return refuse(409, "STALE_REVISION");
-      const sheet = body.sheet as SpreadsheetSheet;
       // A Folder Pengadaan file is named, not sent: its bytes are already on the server.
-      const bytes = body.drive_file
-        ? Buffer.alloc(1000)
-        : Buffer.from(body.content as string, "base64");
+      const bytes = named(body, () =>
+        body.drive_file ? Buffer.alloc(1000) : Buffer.from(body.content as string, "base64"),
+      );
+      if (bytes instanceof Response) return bytes;
+      if (Boolean(body.sheet) === Boolean(body.sheet_id)) return refuse(422, "INVALID_SHEET");
+      let sheet = body.sheet as SpreadsheetSheet;
+      if (body.sheet_id) {
+        if (!body.stored_file) return refuse(422, "INVALID_SHEET");
+        // The table of the kept reading, or of a new one when none is kept.
+        const id = (body.stored_file as { id: string }).id;
+        const sheets = kept.get(id) ?? (await parse(bytes, role));
+        const found = sheets.find((s) => s.id === body.sheet_id);
+        if (!found) return refuse(422, "SHEET_NOT_IN_READING");
+        sheet = found;
+      }
       const document: WireSpreadsheet = {
         id: `doc-${++sequence}`,
         procurement_id: uploadPath[1],
@@ -249,7 +304,7 @@ function fakeBackend() {
   });
   const tableReads = () =>
     request.mock.calls.filter(([url, init]) => url.endsWith("/spreadsheet") && !init.method).length;
-  return { documents, tables, sent, state, request, tableReads };
+  return { documents, tables, sent, state, request, tableReads, stored, kept };
 }
 
 function connect(backend: ReturnType<typeof fakeBackend>) {
@@ -286,6 +341,11 @@ async function procurementWithVendor(app: ReturnType<typeof connect>) {
   return { procurement, vendor };
 }
 
+/** The bytes of the stored upload a request body names. */
+const storedBytes = (backend: ReturnType<typeof fakeBackend>, body: Record<string, unknown>) =>
+  backend.stored.fileOf((body.stored_file as { id: string }).id);
+const OE_SHA256 = () => createHash("sha256").update(readFileSync(OE_FILE)).digest("hex");
+
 const documentsOf = (app: ReturnType<typeof connect>) =>
   app.runtime.documents.queries.getSnapshot().documents;
 
@@ -317,9 +377,14 @@ describe("OE kept on the server", () => {
     expect(upload.path).toBe(`/api/procurements/${procurement.id}/spreadsheets`);
     expect(upload.body).toMatchObject({ role: "OE", filename: "OE-Perbaikan-Dermaga.xlsx" });
     expect(upload.body).not.toHaveProperty("vendor_id");
-    expect(Buffer.from(upload.body.content as string, "base64")).toEqual(readFileSync(OE_FILE));
-    // The table goes as read; the row ids the page uses are the server document's.
-    expect(upload.body.sheet).toEqual(prepared.sheets[0].table);
+    // The file the reader read is named, not sent again, and the server takes the table it chose
+    // from its reading; the row ids the page uses are the server document's.
+    expect(upload.body).not.toHaveProperty("content");
+    expect(upload.body).not.toHaveProperty("sheet");
+    expect(upload.body.sheet_id).toBe(prepared.sheets[0].id);
+    expect(upload.body.stored_file).toEqual({ id: expect.any(String), sha256: OE_SHA256() });
+    expect(storedBytes(backend, upload.body)).toEqual(readFileSync(OE_FILE));
+    expect(backend.tables.get(document.id)!.candidate).toEqual(prepared.sheets[0].table);
     expect(document).toMatchObject({
       id: backend.documents[0].id,
       kind: "OE",
@@ -682,6 +747,11 @@ const checkedSheet = (name: string): SpreadsheetSheet => ({
 
 const readings = (backend: ReturnType<typeof fakeBackend>) =>
   backend.sent.filter((s) => s.path === "/api/spreadsheet-readings");
+/** The numbers of the parts sent, in order. */
+const partsSent = (backend: ReturnType<typeof fakeBackend>) =>
+  backend.request.mock.calls
+    .filter(([, init]) => init.method === "PUT")
+    .map(([url]) => Number(url.split("/").pop()));
 
 describe("OE and Rincian Penawaran read on the server", () => {
   it("sends the file to the reader, offers only its detail tables with its choice first, and keeps the labels", async () => {
@@ -703,9 +773,10 @@ describe("OE and Rincian Penawaran read on the server", () => {
     const [reading] = readings(backend);
     expect(reading.body).toEqual({
       filename: "OE-Perbaikan-Dermaga.xlsx",
-      content: readFileSync(OE_FILE).toString("base64"),
+      stored_file: { id: expect.any(String), sha256: OE_SHA256() },
       role: "OE",
     });
+    expect(storedBytes(backend, reading.body)).toEqual(readFileSync(OE_FILE));
     expect(prepared.sheets.map((s) => [s.id, s.rows])).toEqual([
       ["Lampiran", 3],
       ["RAB", 3],
@@ -718,7 +789,8 @@ describe("OE and Rincian Penawaran read on the server", () => {
       procurementId: procurement.id,
     });
     const [upload] = backend.sent.filter((s) => s.path.endsWith("/spreadsheets"));
-    expect(upload.body.sheet).toEqual(checkedSheet("RAB"));
+    expect(upload.body).toMatchObject({ sheet_id: "RAB", stored_file: reading.body.stored_file });
+    expect(backend.tables.get(document.id)!.candidate).toEqual(checkedSheet("RAB"));
 
     const other = connect(backend);
     await other.reload();
@@ -752,8 +824,8 @@ describe("OE and Rincian Penawaran read on the server", () => {
 
       expect(readings(backend)[0].body).toMatchObject({ filename: name, role: "OE" });
       const [upload] = backend.sent.filter((s) => s.path.endsWith("/spreadsheets"));
-      expect(upload.body).toMatchObject({ filename: name });
-      expect(Buffer.from(upload.body.content as string, "base64")).toEqual(readFileSync(OE_FILE));
+      expect(upload.body).toMatchObject({ filename: name, sheet_id: "RAB" });
+      expect(storedBytes(backend, upload.body)).toEqual(readFileSync(OE_FILE));
     },
   );
 
@@ -798,7 +870,9 @@ describe("OE and Rincian Penawaran read on the server", () => {
       app.documents.prepareOfferSpreadsheet(sized(50 * 1024 * 1024), () => undefined),
     ).resolves.toMatchObject({ sheetId: sheets[0].id });
     expect(readings(backend)).toHaveLength(1);
-    // Turning 50 MiB into base64 is slow under load.
+    // In parts of 256 KiB, so no request carries a large body.
+    expect(partsSent(backend)).toHaveLength(200);
+    // Hashing and slicing 50 MiB is slow under load.
   }, 30_000);
 
   it("reads a Rincian Penawaran as one", async () => {
@@ -852,6 +926,63 @@ describe("OE and Rincian Penawaran read on the server", () => {
     expect(readings(backend)).toHaveLength(2);
   });
 
+  it("sends the same file once more when the proxy loses the server on the way", async () => {
+    const backend = fakeBackend();
+    const app = connect(backend);
+    await procurementWithVendor(app);
+    backend.state.nextReadings.push(new Response(null, { status: 502 }));
+
+    await expect(
+      app.documents.prepareOwnerEstimate(file(OE_FILE), () => undefined),
+    ).resolves.toMatchObject({ name: "OE-Perbaikan-Dermaga.xlsx" });
+    const [first, second] = readings(backend);
+    expect(second.body).toEqual(first.body);
+  });
+
+  it("tells a lost connection after the second try, and may read the same file again", async () => {
+    const backend = fakeBackend();
+    const app = connect(backend);
+    await procurementWithVendor(app);
+    backend.state.nextReadings.push(
+      new Response(null, { status: 502 }),
+      new Response("upstream timed out", { status: 504 }),
+    );
+
+    await expect(
+      app.documents.prepareOwnerEstimate(file(OE_FILE), () => undefined),
+    ).rejects.toMatchObject({
+      code: "SPREADSHEET_NOT_READ",
+      message: "Koneksi ke server terputus. Coba lagi.",
+    });
+    expect(readings(backend)).toHaveLength(2);
+  });
+
+  it("tells a lost connection on saving the table, without saving it twice by itself", async () => {
+    const backend = fakeBackend();
+    const app = connect(backend);
+    const { procurement } = await procurementWithVendor(app);
+    const prepared = await app.documents.prepareOwnerEstimate(file(OE_FILE), () => undefined);
+    backend.state.nextUpload = Response.json(
+      { error: { code: "502", message: "An error occurred with this application." } },
+      { status: 502 },
+    );
+    const upload = {
+      pendingId: prepared.id,
+      sheetId: prepared.sheets[0].id,
+      procurementId: procurement.id,
+    };
+
+    await expect(app.documents.publishOwnerEstimate(upload)).rejects.toMatchObject({
+      code: "UNREACHABLE",
+      message: "Koneksi ke server terputus. Coba lagi.",
+    });
+    expect(backend.sent.filter((s) => s.path.endsWith("/spreadsheets"))).toHaveLength(1);
+    // Coba lagi sends the same reading again.
+    await expect(app.documents.publishOwnerEstimate(upload)).resolves.toMatchObject({
+      name: "OE-Perbaikan-Dermaga.xlsx",
+    });
+  });
+
   it.each([
     [415, "UNSUPPORTED_DOCUMENT", "Pilih XLSX, XLSM, atau XLS OE dengan ukuran maksimal 50 MiB."],
     [422, "DOCUMENT_UNREADABLE", "Berkas tidak dapat dibaca. Periksa berkas dan unggah kembali."],
@@ -869,7 +1000,7 @@ describe("OE and Rincian Penawaran read on the server", () => {
   it("reads a workbook PRISM wrote in its own OE layout in the browser, without the reader", async () => {
     const backend = fakeBackend();
     const app = connect(backend);
-    await procurementWithVendor(app);
+    const { procurement } = await procurementWithVendor(app);
 
     const prepared = await app.documents.prepareOwnerEstimate(
       { ...file(OE_FILE), ownLayout: true },
@@ -880,6 +1011,162 @@ describe("OE and Rincian Penawaran read on the server", () => {
     expect(prepared.sheets[0].table).toEqual(
       (await OE_PREPARATION.parse(await file(OE_FILE).arrayBuffer()))[0],
     );
+    // Nothing on the server read it, so its table goes with the file.
+    await app.documents.publishOwnerEstimate({
+      pendingId: prepared.id,
+      sheetId: prepared.sheets[0].id,
+      procurementId: procurement.id,
+    });
+    const [upload] = backend.sent.filter((s) => s.path.endsWith("/spreadsheets"));
+    expect(Buffer.from(upload.body.content as string, "base64")).toEqual(readFileSync(OE_FILE));
+    expect(upload.body.sheet).toEqual(prepared.sheets[0].table);
+    expect(upload.body).not.toHaveProperty("stored_file");
+    expect(partsSent(backend)).toEqual([]);
+  });
+
+  it("goes on from the parts the server holds when Coba lagi reads the same file again", async () => {
+    const backend = fakeBackend();
+    const app = connect(backend);
+    await procurementWithVendor(app);
+    const offer = readFileSync(OFFER_FILE);
+    const sheets = await OFFER_PREPARATION.parse(
+      offer.buffer.slice(offer.byteOffset, offer.byteOffset + offer.byteLength),
+    );
+    backend.state.reading = Response.json({
+      document_kind: "VENDOR_BID",
+      sheet_id: sheets[0].id,
+      sheets,
+    });
+    const bytes = new Uint8Array(600 * 1024).map((_, i) => i % 251);
+    const chosen = {
+      name: "Penawaran.xlsx",
+      size: bytes.byteLength,
+      arrayBuffer: async () => bytes.slice().buffer,
+    };
+    // The proxy cuts the second part every time it is tried.
+    backend.state.cutParts.push(2, 2, 2, 2);
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    try {
+      let settled = false;
+      const failed = app.documents
+        .prepareOfferSpreadsheet(chosen, () => undefined)
+        .catch((error: unknown) => error)
+        .finally(() => (settled = true));
+      // The waits between tries pass at once; hashing runs outside the timers.
+      while (!settled) {
+        await new Promise((resolve) => setImmediate(resolve));
+        await vi.advanceTimersByTimeAsync(1000);
+      }
+      expect(await failed).toMatchObject({
+        code: "SPREADSHEET_NOT_READ",
+        message: "Koneksi ke server terputus. Coba lagi.",
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(partsSent(backend)).toEqual([1, 2, 2, 2, 2]);
+    expect(readings(backend)).toEqual([]);
+
+    await expect(
+      app.documents.prepareOfferSpreadsheet(chosen, () => undefined),
+    ).resolves.toMatchObject({ sheetId: sheets[0].id });
+    expect(partsSent(backend).slice(5)).toEqual([2, 3]);
+    expect(readings(backend)).toHaveLength(1);
+  });
+
+  it("sends the file again once when the server no longer holds it at saving", async () => {
+    const backend = fakeBackend();
+    const app = connect(backend);
+    const { procurement } = await procurementWithVendor(app);
+    const prepared = await app.documents.prepareOwnerEstimate(file(OE_FILE), () => undefined);
+    const [reading] = readings(backend);
+    const first = reading.body.stored_file as { id: string };
+    // Swept while the Evaluator looked at the tables.
+    backend.stored.sweep(first.id);
+
+    const document = await app.documents.publishOwnerEstimate({
+      pendingId: prepared.id,
+      sheetId: prepared.sheets[0].id,
+      procurementId: procurement.id,
+    });
+
+    const saves = backend.sent.filter((s) => s.path.endsWith("/spreadsheets"));
+    expect(saves).toHaveLength(2);
+    expect(saves[0].body.stored_file).toEqual(first);
+    const again = saves[1].body.stored_file as { id: string };
+    expect(again.id).not.toBe(first.id);
+    expect(backend.stored.fileOf(again.id)).toEqual(readFileSync(OE_FILE));
+    expect(document).toMatchObject({ kind: "OE", revision: 1 });
+  });
+});
+
+/** Refusals of a stored upload not sent or not held whole. */
+const NOT_WHOLE = [
+  "UPLOAD_MISMATCH",
+  "STORED_FILE_MISMATCH",
+  "INVALID_UPLOAD_PART",
+  "INVALID_UPLOAD_REQUEST",
+  "INVALID_STORED_FILE",
+  "STORED_FILE_INCOMPLETE",
+];
+const NOT_WHOLE_WORDS = "Berkas belum terkirim utuh. Coba lagi.";
+
+describe("A stored upload refused in the page's words", () => {
+  it.each(NOT_WHOLE)("offers to read again after %s", async (code) => {
+    const backend = fakeBackend();
+    const app = connect(backend);
+    await procurementWithVendor(app);
+    backend.state.reading = refuse(409, code);
+    await expect(
+      app.documents.prepareOwnerEstimate(file(OE_FILE), () => undefined),
+    ).rejects.toMatchObject({ code: "SPREADSHEET_NOT_READ", message: NOT_WHOLE_WORDS });
+  });
+
+  it("offers to read again when the parts do not make the file", async () => {
+    const backend = fakeBackend();
+    const app = connect(backend);
+    await procurementWithVendor(app);
+    backend.stored.refuseWhole = { status: 422, code: "UPLOAD_MISMATCH" };
+    await expect(
+      app.documents.prepareOwnerEstimate(file(OE_FILE), () => undefined),
+    ).rejects.toMatchObject({ code: "SPREADSHEET_NOT_READ", message: NOT_WHOLE_WORDS });
+    expect(readings(backend)).toHaveLength(0);
+  });
+
+  it.each([
+    ...NOT_WHOLE.map((code) => [code, NOT_WHOLE_WORDS]),
+    ["SHEET_NOT_IN_READING", "Tabel yang dipilih tidak ditemukan. Unggah kembali berkasnya."],
+    ["SPREADSHEET_NOT_READ", "Berkas belum bisa dibaca."],
+  ])("tells %s at saving", async (code, words) => {
+    const backend = fakeBackend();
+    const app = connect(backend);
+    const { procurement } = await procurementWithVendor(app);
+    const prepared = await app.documents.prepareOwnerEstimate(file(OE_FILE), () => undefined);
+    backend.state.refuseUploads = refuse(409, code);
+    await expect(
+      app.documents.publishOwnerEstimate({
+        pendingId: prepared.id,
+        sheetId: prepared.sheets[0].id,
+        procurementId: procurement.id,
+      }),
+    ).rejects.toMatchObject({ message: words });
+  });
+
+  it("does not blame the file for a failure of the server at saving", async () => {
+    const backend = fakeBackend();
+    const app = connect(backend);
+    const { procurement } = await procurementWithVendor(app);
+    const prepared = await app.documents.prepareOwnerEstimate(file(OE_FILE), () => undefined);
+    backend.state.refuseUploads = refuse(500, "INTERNAL_ERROR");
+    const error = await app.documents
+      .publishOwnerEstimate({
+        pendingId: prepared.id,
+        sheetId: prepared.sheets[0].id,
+        procurementId: procurement.id,
+      })
+      .catch((e: unknown) => e);
+    expect(error).toMatchObject({ code: "INTERNAL_ERROR" });
+    expect((error as Error).message).not.toBe("Berkas belum bisa dibaca.");
   });
 });
 
@@ -951,7 +1238,7 @@ describe("OE and Rincian Penawaran read with news of the reader's steps", () => 
     expect(init.headers).toMatchObject({ Accept: "text/event-stream" });
     expect(JSON.parse(String(init.body))).toEqual({
       filename: "OE-Perbaikan-Dermaga.xlsx",
-      content: readFileSync(OE_FILE).toString("base64"),
+      stored_file: { id: expect.any(String), sha256: OE_SHA256() },
       role: "OE",
     });
     // The plain reading is not asked as well.
@@ -1000,11 +1287,6 @@ describe("OE and Rincian Penawaran read with news of the reader's steps", () => 
     ],
     ["the server failed", () => refuse(500, "INTERNAL_ERROR"), "Berkas belum bisa dibaca."],
     [
-      "a proxy answered for a stopped server",
-      () => new Response("<html>Bad gateway</html>", { status: 502 }),
-      "Jawaban server tidak dapat dibaca. Coba lagi.",
-    ],
-    [
       "the reader is switched off",
       eventStream([message("error", { status: 503, code: "SPREADSHEET_READING_DISABLED" })]),
       "Pembacaan berkas sedang tidak tersedia.",
@@ -1019,6 +1301,23 @@ describe("OE and Rincian Penawaran read with news of the reader's steps", () => 
       app.documents.prepareOwnerEstimate(file(OE_FILE), () => undefined, {}),
     ).rejects.toMatchObject({ code: "SPREADSHEET_NOT_READ", message: words });
     expect(streamed(backend)).toHaveLength(1);
+  });
+
+  it("sends the same file once more when the proxy loses the server, then tells", async () => {
+    const backend = fakeBackend();
+    const app = connect(backend);
+    await procurementWithVendor(app);
+    const lost = () => new Response("<html>Bad gateway</html>", { status: 502 });
+    backend.state.streams.push(lost, lost);
+
+    await expect(
+      app.documents.prepareOwnerEstimate(file(OE_FILE), () => undefined, {}),
+    ).rejects.toMatchObject({
+      code: "SPREADSHEET_NOT_READ",
+      message: "Koneksi ke server terputus. Coba lagi.",
+    });
+    const [first, second] = streamed(backend);
+    expect(second[1].body).toBe(first[1].body);
   });
 
   it("finds no detail table in a file the reader judged no input", async () => {

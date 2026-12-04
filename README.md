@@ -51,7 +51,27 @@ setelah setiap perintah berhasil; modul lain tetap berjalan di browser tanpa ter
 Semua adapter memakai satu klien HTTP (`src/infrastructure/http/client.ts`) yang
 mengirim cookie sesi, membaca error `{ error: { code, message, issues } }`, meneruskan
 `SESSION_EXPIRED` dan `ACCOUNT_INACTIVE` ke penanganan sesi, dan mengubah koneksi putus
-menjadi `UNREACHABLE`. Masuk, sesi saat ini, dan Keluar memakai backend
+menjadi `UNREACHABLE`. Jawaban 502/503/504 yang bukan jawaban PRISM (tanpa kode galat PRISM,
+atau bertanda header `x-vercel-error`) juga menjadi `UNREACHABLE`, dengan pesan "Koneksi ke
+server terputus. Coba lagi."; permintaan `GET` dikirim ulang sekali sebelum pesan itu muncul.
+
+Berkas tidak pernah dikirim dalam satu permintaan besar, karena proxy `/api` Vercel bisa
+memutusnya. `src/infrastructure/http/stored-files.ts` menghitung SHA-256 berkas, memulai unggahan
+tersimpan (`POST /api/stored-files`), lalu mengirim potongan 256 KiB
+(`PUT /api/stored-files/{id}/parts/{n}`, bita mentah; ukurannya `STORED_FILE_PART_BYTES`).
+Potongan yang sudah dipegang server dilewati, dan berkas yang sudah utuh di server tidak dikirim
+lagi. Satu permintaan dicoba paling banyak empat kali (jeda 1, 2, lalu 4 detik), lalu "Koneksi ke
+server terputus. Coba lagi."; Coba lagi mengirim berkas yang sama dan melanjutkan dari potongan
+yang belum masuk. Langkah berikutnya menyebut berkasnya (`stored_file: { id, sha256 }`): membaca
+OE, Rincian Penawaran, dan OE Historis; menyimpannya (dengan `sheet_id`, tanpa isi berkas dan
+tanpa tabel); unggah PDF Form A5 dan pembacaan Form A5 di area tarik-lepas (badan JSON
+`{ stored_file }`); dan Selesaikan OE dari OE Workspace (tabelnya tetap dikirim). Unggahan
+tersimpan yang ditolak `STORED_FILE_NOT_FOUND` (tersapu setelah 24 jam) dikirim ulang otomatis
+sekali. Berkas dari Folder Pengadaan tetap disebut dengan `drive_file`, dan berkas buatan PRISM
+sendiri (`ownLayout`) tetap dibaca di browser dan dikirim bersama tabelnya. Runtime lokal dan
+Pertamina tidak mengirim apa pun.
+
+Masuk, sesi saat ini, dan Keluar memakai backend
 (`POST /api/sign-in`, `GET /api/session`, `POST /api/sign-out`) lewat
 `src/infrastructure/http/session-port.ts`; Akun dibuat dengan perintah server (lihat README
 backend). Halaman tidak pernah memegang password atau token: sesi ada di cookie yang tidak bisa
@@ -61,8 +81,9 @@ Pengadaan, Vendor, dan Aktivitas tersimpan di server
 (`src/infrastructure/http/procurement.ts`): membuat Pengadaan dan menambah Vendor dikirim ke
 `/api/procurements`, lalu Pengadaan dan `/api/activities` dimuat ulang. OE Historis, Referensi
 Historis, dan Kalkulator OE memakai `/api/bank` (`src/infrastructure/http/bank.ts`); OE
-Historis (.xlsx, .xlsm, atau .xls) dibaca pembaca server (`POST /api/spreadsheet-readings`, peran `OE`) seperti OE Pengadaan,
-lalu berkas dan tabel pilihan pembaca dikirim ke server. Draft menampilkan peringatan sheet,
+Historis (.xlsx, .xlsm, atau .xls) dikirim sebagai unggahan tersimpan dan dibaca pembaca server
+(`POST /api/spreadsheet-readings`, peran `OE`) seperti OE Pengadaan, lalu disimpan dengan menyebut
+unggahan itu dan `sheet_id` tabel pilihan pembaca. Draft menampilkan peringatan sheet,
 alasan "Perlu dicek" per Item Pekerjaan, dan "Semua / Perlu dicek" bila ada label; berkas yang
 belum bisa dibaca mendapat Coba lagi. Ambil
 berkas dari folder Drive OE Historis membuka hasil baca pemeriksaan folder lewat `drive_file`
@@ -272,7 +293,8 @@ Di runtime server, kartu unggah tidak memegang pembacaannya. `SpreadsheetReading
 (documents, dipasang sekali di atas rute halaman yang memerlukan login) memiliki satu pembacaan
 per OE Pengadaan atau Rincian Penawaran Vendor. `prepare` menerima `watch` opsional (kabar
 langkah dan `AbortSignal`); adapter HTTP lalu memakai aliran kabar `/spreadsheet-readings/stream`
-dan mengirim ulang sekali bila aliran putus. Kartu OE dan slot Rincian Penawaran membaca store itu:
+dan mengirim ulang sekali bila aliran putus; pembacaan tanpa aliran juga dikirim ulang sekali
+bila sambungan putus. Kartu OE dan slot Rincian Penawaran membaca store itu:
 nama berkas, empat langkah (Berkas diterima, Membaca isi sheet, Mengenali susunan tabel,
 Memeriksa hitungan) yang mengikuti kabar server, perkiraan waktu dari server, dan Batal. Selesai
 dibaca, kartu menampilkan "Siap direview" dengan Lihat dan toast "<berkas> siap direview." muncul
@@ -286,9 +308,10 @@ membaca di kartu tanpa langkah.
 Selama ada pembacaan yang berjalan atau siap tetapi belum diunggah, menutup atau memuat ulang tab
 memunculkan peringatan bawaan browser, dan dialog Keluar menyebut berkasnya. Pembacaan yang selesai
 atau gagal digabung dalam satu toast sampai toast itu dipakai atau ditutup.
-Adapter HTTP menandai kegagalan setelah berkas terkirim (koneksi, sesi berakhir, 5xx, pembaca
-nonaktif) sebagai `SPREADSHEET_NOT_READ`, sehingga kartu menawarkan Coba lagi; penolakan berkas
-itu sendiri tidak. Unggah tabel yang gagal menawarkan Coba lagi dan Batalkan di kartu.
+Berkas dikirim per potongan sebagai unggahan tersimpan sebelum dibaca; selama itu kartu tetap di
+langkah Berkas diterima. Adapter HTTP menandai kegagalan pengiriman dan pembacaan (koneksi, sesi
+berakhir, 5xx, pembaca nonaktif) sebagai `SPREADSHEET_NOT_READ`, sehingga kartu menawarkan Coba
+lagi, yang melanjutkan dari potongan yang belum masuk; penolakan berkas itu sendiri tidak. Unggah tabel yang gagal menawarkan Coba lagi dan Batalkan di kartu.
 
 ## Impor vendor melalui Form A5
 

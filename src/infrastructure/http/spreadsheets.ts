@@ -34,6 +34,7 @@ import type { LocalDocumentRecord } from "../local/state/state";
 import type { LocalStore } from "../local/state/store";
 import { ServerError, type HttpClient } from "./client";
 import { streamMessages } from "./event-stream";
+import { createStoredFileSender, type StoredFileSender } from "./stored-files";
 
 type Kind = "OE" | "OFFER";
 
@@ -305,7 +306,19 @@ const UPLOAD_MESSAGES: Record<Kind, Record<string, string>> = {
   },
 };
 const UNREADABLE = "Berkas tidak dapat dibaca. Periksa berkas dan unggah kembali.";
+const NOT_WHOLE = "Berkas belum terkirim utuh. Coba lagi.";
+/** Refusals of a stored upload the server did not get, or does not hold, whole. */
+const NOT_WHOLE_CODES = [
+  "UPLOAD_MISMATCH",
+  "STORED_FILE_MISMATCH",
+  "INVALID_UPLOAD_PART",
+  "INVALID_UPLOAD_REQUEST",
+  "INVALID_STORED_FILE",
+  "STORED_FILE_INCOMPLETE",
+];
 export const SHARED_UPLOAD_MESSAGES: Record<string, string> = {
+  ...Object.fromEntries(NOT_WHOLE_CODES.map((code) => [code, NOT_WHOLE])),
+  SHEET_NOT_IN_READING: "Tabel yang dipilih tidak ditemukan. Unggah kembali berkasnya.",
   DOCUMENT_TYPE_MISMATCH: UNREADABLE,
   DOCUMENT_UNREADABLE: UNREADABLE,
   DOCUMENT_LIMIT_EXCEEDED: UNREADABLE,
@@ -345,6 +358,11 @@ const READING_MESSAGES: Record<string, string> = {
   INTERNAL_ERROR: "Berkas belum bisa dibaca.",
   NOT_INPUT: "Tabel rincian tidak ditemukan di berkas ini.",
 };
+/** A save may read the file again (by `sheet_id`): only the reader's own refusals are worded so. */
+const SAVE_READING_MESSAGES: Record<string, string> = {
+  SPREADSHEET_NOT_READ: READING_MESSAGES.SPREADSHEET_NOT_READ,
+  SPREADSHEET_READING_DISABLED: READING_MESSAGES.SPREADSHEET_READING_DISABLED,
+};
 /**
  * Failures after the file was sent that say nothing about the file itself: reading the same file
  * again may work. A refusal of the file (its type, size, or content) is final.
@@ -355,6 +373,8 @@ const RETRYABLE = [
   "UNREACHABLE",
   "SESSION_EXPIRED",
   "INVALID_RESPONSE",
+  // Sending the file again may get it there whole.
+  ...NOT_WHOLE_CODES,
 ];
 const mayReadAgain = (error: ServerError) => RETRYABLE.includes(error.code) || error.status >= 500;
 function worded(error: unknown, ...tables: Record<string, string>[]): unknown {
@@ -472,38 +492,61 @@ async function streamedReading(client: HttpClient, body: unknown, watch: Reading
 }
 
 /**
- * Reads an OE or Rincian Penawaran with the server's reader (`POST /spreadsheet-readings`, or its
- * event stream when a `watch` follows the steps). A Folder Pengadaan file the server keeps is
- * named, not sent: its reading from the folder check is kept there. A workbook PRISM wrote in its
- * own layout is read in the browser, as before.
+ * The reading in one answer. A connection lost on the way is asked once more with the same file,
+ * as the event stream is: the server uses its kept answer, so the AI is not asked twice.
  */
-export function serverReader(client: HttpClient, kind: Kind, profile: PreparationProfile) {
+async function plainReading(client: HttpClient, body: unknown) {
+  const ask = () =>
+    client.request("/spreadsheet-readings", { method: "POST", body, read: readReading });
+  try {
+    return await ask();
+  } catch (error) {
+    if (!(error instanceof ServerError) || error.code !== "UNREACHABLE") throw error;
+    return ask();
+  }
+}
+
+/**
+ * Reads an OE or Rincian Penawaran with the server's reader (`POST /spreadsheet-readings`, or its
+ * event stream when a `watch` follows the steps). The workbook is sent in parts as a stored upload
+ * first (data-contracts §23), and the reading names it; the answer says which, so saving names it
+ * again. A Folder Pengadaan file the server keeps is named, not sent: its reading from the folder
+ * check is kept there. A workbook PRISM wrote in its own layout is read in the browser, as before.
+ */
+export function serverReader(
+  client: HttpClient,
+  kind: Kind,
+  profile: PreparationProfile,
+  sender: StoredFileSender = createStoredFileSender(client),
+) {
   return async (
     bytes: ArrayBuffer,
     file: BinarySource,
     watch?: ReadingWatch,
   ): Promise<SpreadsheetReading> => {
     if (file.ownLayout) return { sheets: await profile.parse(bytes) };
-    const body = {
-      filename: file.name,
-      ...(file.stored
-        ? { drive_file: { id: file.stored.driveFileId, sha256: await sha256Of(bytes) } }
-        : { content: base64(bytes) }),
-      role: kind === "OE" ? "OE" : "VENDOR_BID",
+    const role = kind === "OE" ? "OE" : "VENDOR_BID";
+    const ask = (named: Record<string, unknown>) => {
+      const body = { filename: file.name, ...named, role };
+      return watch ? streamedReading(client, body, watch) : plainReading(client, body);
     };
     let reading: SpreadsheetReading;
     try {
-      reading = watch
-        ? await streamedReading(client, body, watch)
-        : await client.request("/spreadsheet-readings", {
-            method: "POST",
-            body,
-            read: readReading,
-          });
+      if (file.stored)
+        reading = await ask({
+          drive_file: { id: file.stored.driveFileId, sha256: await sha256Of(bytes) },
+        });
+      else
+        reading = await sender.withStoredFile(
+          { bytes, filename: file.name, kind: "SPREADSHEET" },
+          async (upload) => ({ ...(await ask({ stored_file: upload })), upload }),
+          { signal: watch?.signal },
+        );
     } catch (error) {
       if (watch?.signal?.aborted) throw error;
       const shown = worded(error, READING_MESSAGES, UPLOAD_MESSAGES[kind], SHARED_UPLOAD_MESSAGES);
-      // Reading the same file again may work: the page offers to try again.
+      // Reading the same file again may work: the page offers to try again, and sending it again
+      // goes on from the parts the server holds.
       if (shown instanceof ServerError && mayReadAgain(shown))
         throw new ServerError(SPREADSHEET_NOT_READ, shown.message, shown.status);
       throw shown;
@@ -522,8 +565,9 @@ export const chosenSheet = (reading: SpreadsheetReading) =>
 
 /**
  * OE and Rincian Penawaran in the server runtime. The server's reader reads the workbook,
- * .xlsx, .xlsm or .xls (`prepare`); publishing sends the original file as it is and the chosen
- * table, and saving, confirming and removing are server commands. Each command is followed by a reload, which brings the
+ * .xlsx, .xlsm or .xls (`prepare`), sent in parts as a stored upload; publishing names that
+ * upload and the chosen table's `sheet_id`, and saving, confirming and removing are server
+ * commands. Each command is followed by a reload, which brings the
  * table of the new revision.
  */
 export function createServerSpreadsheets(
@@ -531,6 +575,7 @@ export function createServerSpreadsheets(
   store: LocalStore,
   reload: () => Promise<void>,
   cache: TableCache,
+  sender: StoredFileSender = createStoredFileSender(client),
 ) {
   const sourcesFor = (kind: Kind, profile: PreparationProfile) =>
     createPendingSpreadsheetSources(
@@ -541,7 +586,7 @@ export function createServerSpreadsheets(
         maxBytes: SPREADSHEET_MAX_BYTES,
         invalidFile: INVALID_FILE[kind],
       },
-      serverReader(client, kind, profile),
+      serverReader(client, kind, profile, sender),
     );
   const sources = {
     OE: sourcesFor("OE", OE_PREPARATION),
@@ -598,39 +643,54 @@ export function createServerSpreadsheets(
           ? "Pembacaan OE tidak ditemukan. Unggah kembali."
           : "Pembacaan penawaran tidak ditemukan. Unggah kembali.",
       );
+    const save = (named: Record<string, unknown>) =>
+      client.request(`/procurements/${encodeURIComponent(input.procurementId)}/spreadsheets`, {
+        method: "POST",
+        body: {
+          role: kind === "OE" ? "OE" : "VENDOR_BID",
+          ...(input.vendorId ? { vendor_id: input.vendorId } : {}),
+          ...(input.replacement
+            ? {
+                replaces: {
+                  document_id: input.replacement.id,
+                  expected_revision: input.replacement.revision,
+                },
+              }
+            : {}),
+          filename: original.name,
+          ...named,
+        },
+        read: (value) => {
+          const read = readServerSpreadsheet(value);
+          if (!read) throw new Error("Not a spreadsheet");
+          return read;
+        },
+      });
+    const { upload } = original;
     const document = await settle(
       () =>
-        client.request(`/procurements/${encodeURIComponent(input.procurementId)}/spreadsheets`, {
-          method: "POST",
-          body: {
-            role: kind === "OE" ? "OE" : "VENDOR_BID",
-            ...(input.vendorId ? { vendor_id: input.vendorId } : {}),
-            ...(input.replacement
-              ? {
-                  replaces: {
-                    document_id: input.replacement.id,
-                    expected_revision: input.replacement.revision,
-                  },
-                }
-              : {}),
-            filename: original.name,
-            // A Folder Pengadaan file is already on the server: only which one, and the bytes read.
-            ...(original.stored
-              ? { drive_file: { id: original.stored.driveFileId, sha256: original.sha256 } }
-              : { content: base64(original.bytes) }),
-            sheet,
-          },
-          read: (value) => {
-            const read = readServerSpreadsheet(value);
-            if (!read) throw new Error("Not a spreadsheet");
-            return read;
-          },
-        }),
-      (error) => worded(error, UPLOAD_MESSAGES[kind], SHARED_UPLOAD_MESSAGES),
+        // A Folder Pengadaan file is already on the server: only which one, and the bytes read.
+        original.stored
+          ? save({
+              drive_file: { id: original.stored.driveFileId, sha256: original.sha256 },
+              sheet,
+            })
+          : // A stored upload the reader read: the server takes the table from its reading.
+            upload
+            ? sender.withStoredFile(
+                { bytes: original.bytes, filename: original.name, kind: "SPREADSHEET" },
+                (stored) => save({ stored_file: stored, sheet_id: sheet.id }),
+                { known: upload },
+              )
+            : // A workbook in PRISM's own layout, read in the browser: its table goes with it.
+              save({ content: base64(original.bytes), sheet }),
+      (error) =>
+        worded(error, SAVE_READING_MESSAGES, UPLOAD_MESSAGES[kind], SHARED_UPLOAD_MESSAGES),
     );
     pending.release(input.pendingId);
     const table = { revision: document.revision, candidate: copy(sheet) };
-    cache.remember(document.id, table);
+    // A table the server took from its reading is read back by the reload.
+    if (!upload) cache.remember(document.id, table);
     return toDocument(copy(keep(document, table)));
   }
 

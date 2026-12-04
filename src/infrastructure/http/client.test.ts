@@ -131,11 +131,11 @@ describe("shared HTTP client", () => {
 
   it("refuses answers it cannot read", async () => {
     const broken = createHttpClient({
-      request: async () => new Response("<html>", { status: 502 }),
+      request: async () => new Response("<html>", { status: 500 }),
     });
     await expect(broken.request("/x", { read: () => 1 })).rejects.toMatchObject({
       code: "INVALID_RESPONSE",
-      status: 502,
+      status: 500,
     });
     const notJson = createHttpClient({ request: async () => new Response("<html>") });
     await expect(notJson.request("/x", { read: () => 1 })).rejects.toMatchObject({
@@ -152,6 +152,109 @@ describe("shared HTTP client", () => {
     await expect(client.request("/x", { method: "DELETE", read: (v) => v })).resolves.toBe(
       undefined,
     );
+  });
+});
+
+describe("a connection cut between the page and PRISM", () => {
+  const LOST = "Koneksi ke server terputus. Coba lagi.";
+  // What the proxy in front of PRISM answers when it loses the backend on the way.
+  const answers: [string, () => Response][] = [
+    [
+      "the proxy's own JSON",
+      () =>
+        json(502, { error: { code: "502", message: "An error occurred with this application." } }),
+    ],
+    ["an empty answer", () => new Response(null, { status: 502 })],
+    ["a page of its own", () => new Response("<html>Bad Gateway</html>", { status: 502 })],
+    ["a timeout", () => new Response("upstream timed out", { status: 504 })],
+    ["a stopped backend", () => json(503, { status: "error", code: 503, message: "down" })],
+  ];
+
+  it.each(answers)("reads %s as a lost connection", async (_, answer) => {
+    const client = createHttpClient({ request: async () => answer() });
+    const error = await client
+      .request("/x", { method: "POST", read: () => 1 })
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ServerError);
+    expect(error).toMatchObject({ code: "UNREACHABLE", message: LOST });
+  });
+
+  it("reads an answer Vercel names as its own as a lost connection, whatever its body", async () => {
+    const client = createHttpClient({
+      request: async () =>
+        new Response(JSON.stringify({ error: { code: "ROUTER_EXTERNAL_TARGET_ERROR" } }), {
+          status: 502,
+          headers: { "x-vercel-error": "ROUTER_EXTERNAL_TARGET_CONNECTION_ERROR_CD8" },
+        }),
+    });
+    await expect(client.request("/x", { method: "POST", read: () => 1 })).rejects.toMatchObject({
+      code: "UNREACHABLE",
+      message: LOST,
+    });
+  });
+
+  it("keeps PRISM's own refusals on the same statuses", async () => {
+    const notRead = createHttpClient({
+      request: async () =>
+        json(503, { error: { code: "SPREADSHEET_NOT_READ", message: "Not read" } }),
+    });
+    await expect(notRead.request("/x", { method: "POST", read: () => 1 })).rejects.toMatchObject({
+      code: "SPREADSHEET_NOT_READ",
+      status: 503,
+    });
+    const failed = createHttpClient({
+      request: async () => json(500, { error: { code: "INTERNAL_ERROR", message: "Failed" } }),
+    });
+    await expect(failed.request("/x", { method: "POST", read: () => 1 })).rejects.toMatchObject({
+      code: "INTERNAL_ERROR",
+      status: 500,
+    });
+  });
+
+  it("asks once more for a page's data before telling", async () => {
+    const request = vi
+      .fn<() => Promise<Response>>()
+      .mockResolvedValueOnce(new Response(null, { status: 502 }))
+      .mockResolvedValueOnce(json(200, { name: "Pengecatan" }));
+    const client = createHttpClient({ request });
+    const name = await client.request("/procurements", {
+      read: (value) => asText((value as { name: unknown }).name),
+    });
+    expect(name).toBe("Pengecatan");
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it("tells after the second lost answer for a page's data", async () => {
+    const request = vi.fn(async () => {
+      throw new TypeError("Failed to fetch");
+    });
+    const client = createHttpClient({ request });
+    await expect(client.request("/procurements", { read: () => 1 })).rejects.toMatchObject({
+      code: "UNREACHABLE",
+    });
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not send a change twice by itself", async () => {
+    const request = vi.fn(async () => new Response(null, { status: 502 }));
+    const client = createHttpClient({ request });
+    await expect(
+      client.request("/procurements", { method: "POST", body: {}, read: () => 1 }),
+    ).rejects.toMatchObject({ code: "UNREACHABLE" });
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not ask again for a cancelled request", async () => {
+    const controller = new AbortController();
+    const request = vi.fn(async () => {
+      controller.abort();
+      return new Response(null, { status: 502 });
+    });
+    const client = createHttpClient({ request });
+    await expect(
+      client.request("/procurements", { signal: controller.signal, read: () => 1 }),
+    ).rejects.toMatchObject({ code: "UNREACHABLE" });
+    expect(request).toHaveBeenCalledTimes(1);
   });
 });
 

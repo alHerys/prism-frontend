@@ -1,4 +1,4 @@
-import type { BinarySource } from "../../../shared/kernel/binary-source";
+import type { BinarySource, StoredFile } from "../../../shared/kernel/binary-source";
 import type { SpreadsheetSheet } from "../../../modules/documents/domain/spreadsheet";
 import type {
   PreparedSpreadsheet,
@@ -12,6 +12,8 @@ export interface PendingSource {
   sheets: SpreadsheetSheet[];
   /** The server already keeps these bytes. */
   stored?: { driveFileId: string };
+  /** The server keeps these bytes as a stored upload the reading named (server runtime). */
+  upload?: StoredFile;
 }
 
 export interface PreparationProfile {
@@ -37,6 +39,8 @@ export async function sha256Of(bytes: ArrayBuffer) {
 export interface SpreadsheetReading {
   sheets: SpreadsheetSheet[];
   sheetId?: string;
+  /** The stored upload the server's reader read, which saving names again. */
+  upload?: StoredFile;
 }
 
 /**
@@ -74,10 +78,11 @@ export function createPendingSpreadsheetSources(
       progress(profile.progress);
       const bytes = await file.arrayBuffer();
       if (bytes.byteLength !== file.size) throw new Error(profile.sizeMismatch);
-      const { sheets, sheetId } = await read(bytes, file, watch);
+      const { sheets, sheetId, upload } = await read(bytes, file, watch);
       // A reading stopped by its caller keeps nothing.
       watch?.signal?.throwIfAborted();
-      const sha256 = await sha256Of(bytes);
+      // The sender hashed the bytes of a stored upload already.
+      const sha256 = upload?.sha256 ?? (await sha256Of(bytes));
       const id = `${profile.prefix}${++sequence}`;
       pending.set(id, {
         name: file.name,
@@ -85,6 +90,7 @@ export function createPendingSpreadsheetSources(
         sha256,
         sheets,
         ...(file.stored ? { stored: { ...file.stored } } : {}),
+        ...(upload ? { upload: { ...upload } } : {}),
       });
       return {
         id,
