@@ -177,7 +177,7 @@ test("empty preferences show guidance, and one click saves, confirms and calcula
   await expect(
     page.getByRole("table", { name: "Leaderboard HEA", exact: true }).locator("tbody tr"),
   ).toHaveCount(4);
-  await expect(page.getByLabel("Preferensi jasa (%)")).toHaveValue("7.5");
+  await expect(page.getByLabel("Preferensi jasa (%)")).toHaveValue("7,5");
   await page.getByRole("link", { name: tanjung.a5, exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`${source}$`));
   await expect(page.locator("embed.review-pdf-preview")).toBeVisible();

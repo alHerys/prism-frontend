@@ -140,7 +140,7 @@ test("workflow lengkap: unggah PDF/Excel, koreksi, HEA, Harga Timpang, snapshot 
   await expect(page.getByRole("heading", { name: "Pilih Dokumen", exact: true })).toBeVisible();
   await upload(page, lumut.a5, "Unggah Form A5");
   // The reading gives TKDN Jasa 21,6%; the Form A5 prints 31,6%.
-  await expect(page.getByLabel("TKDN jasa (%)")).toHaveValue("21.6");
+  await expect(page.getByLabel("TKDN jasa (%)")).toHaveValue("21,6");
   await page.getByLabel("TKDN jasa (%)").fill("31.6");
   await leaveReview(page);
   await closeVendorDocuments(page);

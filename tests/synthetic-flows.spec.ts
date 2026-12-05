@@ -97,7 +97,7 @@ test("HEA ranks two Vendors Seri and shows the Vendor below the TKDN Barang thre
   // The source link opens the Form A5 with its reviewed TKDN Barang of 24,9%.
   await vendorRow(sungai.name).getByRole("link", { name: sungai.a5 }).click();
   await expect(page).toHaveURL(/\/review\/doc-/);
-  await expect(page.getByLabel("TKDN barang (%)")).toHaveValue("24.9");
+  await expect(page.getByLabel("TKDN barang (%)")).toHaveValue("24,9");
 });
 
 test("What-if starts at zero change, cannot pass a Seri, and gives Preferensi at the TKDN threshold", async ({

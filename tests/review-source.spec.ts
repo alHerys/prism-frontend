@@ -80,7 +80,7 @@ test("native PDF and compact header retain correction, confirmation and vendor r
   );
   await expect(page.getByLabel("Komponen Bukan Biaya", { exact: true })).toHaveValue("90.000.000");
   // The reading gives TKDN Jasa 21,6%; the Form A5 prints 31,6%.
-  await expect(page.getByLabel("TKDN jasa (%)", { exact: true })).toHaveValue("21.6");
+  await expect(page.getByLabel("TKDN jasa (%)", { exact: true })).toHaveValue("21,6");
   const sourceBounds = await pdf.boundingBox();
   const editorBounds = await page.locator(".review-editor").boundingBox();
   if (page.viewportSize()!.width >= 900) {
@@ -140,7 +140,7 @@ test("native PDF and compact header retain correction, confirmation and vendor r
     .getByRole("link", { name: "Buka Form A5", exact: true })
     .click();
   await openDrawer(page);
-  await expect(page.getByLabel("TKDN jasa (%)", { exact: true })).toHaveValue("31.6");
+  await expect(page.getByLabel("TKDN jasa (%)", { exact: true })).toHaveValue("31,6");
   await expect(page.getByRole("button", { name: "Simpan", exact: true })).toBeDisabled();
   expect(errors).toEqual([]);
 });

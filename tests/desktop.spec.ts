@@ -184,13 +184,13 @@ test("desktop shell, sidebar, keyboard dialog and unsaved correction protection"
   await dialog.getByRole("button", { name: "Buang perubahan" }).click();
   await returnToEvaluation(page, "Dokumen");
   await openA5Review(page);
-  await expect(page.getByLabel("TKDN jasa (%)")).toHaveValue("21.6");
+  await expect(page.getByLabel("TKDN jasa (%)")).toHaveValue("21,6");
   await page.getByLabel("TKDN jasa (%)").fill("31.6");
   await click(page, "Kembali ke pengadaan");
   await dialog.getByRole("button", { name: "Simpan" }).click();
   await returnToEvaluation(page, "Dokumen");
   await openA5Review(page);
-  await expect(page.getByLabel("TKDN jasa (%)")).toHaveValue("31.6");
+  await expect(page.getByLabel("TKDN jasa (%)")).toHaveValue("31,6");
   await expect(page.getByText("Dikoreksi", { exact: true })).toBeVisible();
   await page.getByLabel("TKDN jasa (%)").fill("32");
   await page.goBack();
@@ -201,7 +201,7 @@ test("desktop shell, sidebar, keyboard dialog and unsaved correction protection"
   await dialog.getByRole("button", { name: "Buang perubahan" }).click();
   await returnToEvaluation(page, "Dokumen");
   await openA5Review(page);
-  await expect(page.getByLabel("TKDN jasa (%)")).toHaveValue("31.6");
+  await expect(page.getByLabel("TKDN jasa (%)")).toHaveValue("31,6");
 });
 
 test("confirmed HEA, read-only price results and Bank Data preserve XLSX traceability", async ({

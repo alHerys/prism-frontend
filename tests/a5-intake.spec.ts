@@ -185,7 +185,7 @@ test("five PDFs stay candidates until confirmation, preserve drafts/tabs and ret
   await page.getByRole("link", { name: "PT Vendor 1 · Buka dokumen", exact: true }).click();
   await page.getByRole("link", { name: "Buka Form A5", exact: true }).click();
   await drawer(page);
-  await expect(page.getByLabel("TKDN jasa (%)", { exact: true })).toHaveValue("31.5");
+  await expect(page.getByLabel("TKDN jasa (%)", { exact: true })).toHaveValue("31,5");
   await expect(page.locator("embed.review-pdf-preview")).toHaveAttribute("src", /^blob:/);
   expect(errors).toEqual([]);
 });
