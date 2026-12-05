@@ -130,7 +130,10 @@ lokal `prism.storybookConfigDir`; konfigurasi tidak disertakan dalam repository.
 `npm run test:procurement` memeriksa card OE, penggantian dan konfirmasi ulang,
 penghapusan dengan konfirmasi/batal, sumber lama melalui navigasi browser,
 unggahan gagal, metadata header, serta chip dokumen pada Petak/Tabel vendor.
-Detail Pengadaan memakai kolom Tahap Kerja (Dokumen, HEA, Harga Timpang).
+Detail Pengadaan memakai kolom Tahap Kerja (Dokumen, HEA, Harga Timpang). Di bawah
+1024px kolom itu ada di drawer yang dibuka tombol "Tahap: <nama>"; tes membukanya lewat
+`workStages` dari `tests/helpers/work-stages.ts`, dan `npm run test:responsive` memeriksa
+drawer, fokus kembali ke tombol, dan tanpa geser horizontal.
 Identitas, vendor dan OE berada di tahap Dokumen; URL lama `tab=ringkasan`
 dialihkan ke `tab=dokumen`.
 Buka dokumen membuka modal vendor berisi Form A5 dan Rincian Penawaran: kartu

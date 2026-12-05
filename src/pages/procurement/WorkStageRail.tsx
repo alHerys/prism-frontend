@@ -44,9 +44,11 @@ const groups = [...new Set(detailStages.map((stage) => stage.group))];
 function WhatIfLink({
   procurementId,
   whatIf,
+  onChoose,
 }: {
   procurementId: string;
   whatIf: WorkStages["whatIf"];
+  onChoose?: () => void;
 }) {
   if (!whatIf.open)
     return (
@@ -65,6 +67,7 @@ function WhatIfLink({
     <Link
       className="work-stage-rail-item work-stage-rail-link"
       to={`/what-if/${procurementId}?dari=pengadaan`}
+      onClick={() => onChoose?.()}
     >
       <SlidersHorizontal className="work-stage-rail-icon" size={18} aria-hidden="true" />
       <span className="work-stage-rail-label">What-if</span>
@@ -83,6 +86,7 @@ export function WorkStageRail({
   tab,
   stageSearch,
   onDocumentCard,
+  onChoose,
 }: {
   procurementId: string;
   stages: WorkStages;
@@ -90,6 +94,8 @@ export function WorkStageRail({
   stageSearch: (tab: WorkStageTab) => string;
   /** An OE or Vendor row was chosen: Dokumen opens and brings that card into view. */
   onDocumentCard: (card: DocumentCard) => void;
+  /** A stage, What-if or Riwayat Aktivitas was chosen; an OE or Vendor row calls onDocumentCard. */
+  onChoose?: () => void;
 }) {
   return (
     <nav className="work-stage-rail" aria-label="Tahap Kerja">
@@ -108,6 +114,7 @@ export function WorkStageRail({
                       to={stageSearch(stage.tab)}
                       aria-current={stage.tab === tab ? "step" : undefined}
                       data-status={status}
+                      onClick={() => onChoose?.()}
                     >
                       <WorkStageMark status={status} number={index + 1} />
                       <span className="work-stage-rail-label">{label}</span>
@@ -144,7 +151,7 @@ export function WorkStageRail({
         <p className="work-stage-rail-heading">Hasil</p>
         <ul>
           <li>
-            <WhatIfLink procurementId={procurementId} whatIf={stages.whatIf} />
+            <WhatIfLink procurementId={procurementId} whatIf={stages.whatIf} onChoose={onChoose} />
           </li>
         </ul>
       </div>
@@ -152,6 +159,7 @@ export function WorkStageRail({
         className="work-stage-rail-item work-stage-rail-tool"
         to={stageSearch(activityStage.tab)}
         aria-current={tab === activityStage.tab ? "step" : undefined}
+        onClick={() => onChoose?.()}
       >
         <ClockCounterClockwise className="work-stage-rail-icon" size={18} aria-hidden="true" />
         <span className="work-stage-rail-label">{activityStage.label}</span>

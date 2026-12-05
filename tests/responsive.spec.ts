@@ -169,3 +169,39 @@ test("navigation, search and creation dialog preserve focus at breakpoint bounda
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Tambah pengadaan", exact: true })).toBeFocused();
 });
+
+test("the Tahap Kerja of Detail Pengadaan open from a drawer below 1024 px", async ({
+  page,
+}, info) => {
+  await page.goto(`/pengadaan/${JETTY.id}`);
+  await expect(page.getByRole("heading", { name: "Dokumen", level: 2 })).toBeVisible();
+  const column = page.getByRole("navigation", { name: "Tahap Kerja" });
+  if (info.project.use.viewport!.width >= 1024) {
+    await expect(column).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Tahap:/ })).toHaveCount(0);
+    return;
+  }
+  await expect(column).toHaveCount(0);
+  const trigger = page.getByRole("button", { name: "Tahap: Dokumen", exact: true });
+  await trigger.click();
+  const drawer = page.getByRole("dialog", { name: "Tahap Kerja" });
+  await expect(drawer.getByRole("link", { name: /^Dokumen/ })).toBeFocused();
+  const bounds = await drawer.boundingBox();
+  expect(bounds!.x).toBeGreaterThanOrEqual(0);
+  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(info.project.use.viewport!.width);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  for (let index = 0; index < 8; index++) {
+    await page.keyboard.press("Tab");
+    expect(await drawer.evaluate((element) => element.contains(document.activeElement))).toBe(true);
+  }
+  await page.keyboard.press("Escape");
+  await expect(drawer).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await drawer.getByRole("link", { name: /^HEA/ }).click();
+  await expect(page).toHaveURL(/\?tab=hea$/);
+  await expect(drawer).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "HEA", level: 2 })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Tahap: HEA", exact: true })).toBeFocused();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

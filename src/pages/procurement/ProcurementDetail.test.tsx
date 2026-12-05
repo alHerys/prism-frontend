@@ -460,3 +460,80 @@ it("locks What-if when the What-if page cannot start from the complete result", 
   expect(locked).toHaveAccessibleName("What-if Butuh Hasil Evaluasi HEA");
   expect(document.querySelector('a[href^="/what-if/"]')).toBeNull();
 });
+
+/** A viewport below 1024 px, as the media query of the drawer sees it. */
+const narrowViewport = () =>
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn((query: string) => ({
+      matches: query === "(max-width: 1023px)",
+      addEventListener() {},
+      removeEventListener() {},
+    })),
+  );
+
+it("puts the Tahap Kerja in a drawer below 1024 px and returns to its button", async () => {
+  narrowViewport();
+  const { router } = setup("/pengadaan/proc-genset");
+  await screen.findByRole("heading", { name: "Dokumen", level: 2 });
+  expect(screen.queryByRole("navigation", { name: "Tahap Kerja" })).not.toBeInTheDocument();
+  const trigger = screen.getByRole("button", { name: "Tahap: Dokumen" });
+  fireEvent.click(trigger);
+  const drawer = within(await screen.findByRole("dialog", { name: "Tahap Kerja" }));
+  const rail = within(drawer.getByRole("navigation", { name: "Tahap Kerja" }));
+  expect(rail.getByRole("link", { name: /^Dokumen/ })).toHaveAttribute("aria-current", "step");
+  expect(rail.getByRole("link", { name: "HEA Hasil lengkap" })).toBeInTheDocument();
+  expect(rail.getByRole("list", { name: "Dokumen" })).toBeInTheDocument();
+  expect(rail.getByRole("link", { name: /^What-if/ })).toHaveAttribute(
+    "href",
+    "/what-if/proc-genset?dari=pengadaan",
+  );
+  expect(rail.getByRole("link", { name: "Riwayat Aktivitas" })).toBeInTheDocument();
+  fireEvent.click(rail.getByRole("link", { name: "HEA Hasil lengkap" }));
+  await waitFor(() => expect(router.state.location.search).toBe("?tab=hea"));
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog", { name: "Tahap Kerja" })).not.toBeInTheDocument(),
+  );
+  const changed = screen.getByRole("button", { name: "Tahap: HEA" });
+  await waitFor(() => expect(changed).toHaveFocus());
+  fireEvent.click(changed);
+  const again = within(await screen.findByRole("dialog", { name: "Tahap Kerja" }));
+  fireEvent.click(again.getByRole("link", { name: "Riwayat Aktivitas" }));
+  await waitFor(() => expect(router.state.location.search).toBe("?tab=riwayat"));
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "Tahap: Riwayat Aktivitas" })).toHaveFocus(),
+  );
+});
+
+it("closes the drawer on Escape and on an OE row, which brings its card into view", async () => {
+  narrowViewport();
+  const scroll = vi.fn();
+  HTMLElement.prototype.scrollIntoView = scroll;
+  const { router } = setup("/pengadaan/proc-genset?tab=hea");
+  await screen.findByRole("heading", { name: "HEA", level: 2 });
+  const trigger = screen.getByRole("button", { name: "Tahap: HEA" });
+  fireEvent.click(trigger);
+  const dialog = await screen.findByRole("dialog", { name: "Tahap Kerja" });
+  fireEvent.keyDown(dialog, { key: "Escape" });
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog", { name: "Tahap Kerja" })).not.toBeInTheDocument(),
+  );
+  expect(trigger).toHaveFocus();
+  fireEvent.click(trigger);
+  const rows = within(
+    within(await screen.findByRole("dialog", { name: "Tahap Kerja" })).getByRole("list", {
+      name: "Dokumen",
+    }),
+  );
+  fireEvent.click(rows.getByRole("link", { name: "OE Belum ada" }));
+  await waitFor(() => expect(router.state.location.search).toBe("?tab=dokumen"));
+  await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1));
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog", { name: "Tahap Kerja" })).not.toBeInTheDocument(),
+  );
+  const oe = scroll.mock.contexts[0] as HTMLElement;
+  expect(
+    within(oe).getByRole("heading", { name: "Unggah Owner Estimate (OE)" }),
+  ).toBeInTheDocument();
+  expect(oe).toHaveFocus();
+});

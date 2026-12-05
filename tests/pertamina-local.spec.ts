@@ -1,4 +1,5 @@
 import { selectPriceVendor } from "./helpers/price-vendor";
+import { workStages } from "./helpers/work-stages";
 import { test, expect } from "./helpers/session";
 import type { Page, TestInfo } from "@playwright/test";
 import { readFileSync } from "node:fs";
@@ -176,10 +177,7 @@ test("raw uploads save without confirmation and make HEA/price available", async
   const vendorDialog = page.getByRole("dialog", { name: "Pilih Dokumen", exact: true });
   await expect(vendorDialog).toBeVisible();
   await vendorDialog.getByRole("button", { name: "Tutup dokumen vendor", exact: true }).click();
-  await page
-    .getByRole("navigation", { name: "Tahap Kerja" })
-    .getByRole("link", { name: /^Harga Timpang / })
-    .click();
+  await (await workStages(page)).getByRole("link", { name: /^Harga Timpang / }).click();
   await selectPriceVendor(page, catalog!.a5[0].candidate.vendorName);
   await expect(
     page.getByRole("region", { name: "Overview Harga Timpang", exact: true }).getByRole("figure"),
@@ -195,10 +193,7 @@ test("spreadsheet edits leave evaluation unchanged", async ({ page }, info) => {
   await page.goto(`${complete}?tab=harga`);
   await selectPriceVendor(page, catalog!.a5[0].candidate.vendorName);
   const original = await exportExcel(page, info, "price-before.xlsx");
-  await page
-    .getByRole("navigation", { name: "Tahap Kerja" })
-    .getByRole("link", { name: /^Dokumen / })
-    .click();
+  await (await workStages(page)).getByRole("link", { name: /^Dokumen / }).click();
   await page
     .locator(".owner-estimate-document")
     .getByRole("link", { name: "Lihat", exact: true })
@@ -212,10 +207,7 @@ test("spreadsheet edits leave evaluation unchanged", async ({ page }, info) => {
   await page.getByRole("button", { name: "Simpan Perubahan", exact: true }).click();
   await expect(page.getByText("Mode Edit", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Kembali ke pengadaan", exact: true }).click();
-  await page
-    .getByRole("navigation", { name: "Tahap Kerja" })
-    .getByRole("link", { name: /^Harga Timpang / })
-    .click();
+  await (await workStages(page)).getByRole("link", { name: /^Harga Timpang / }).click();
   await selectPriceVendor(page, catalog!.a5[0].candidate.vendorName);
   const after = await exportExcel(page, info, "price-after.xlsx");
   expect(after.worksheets[0].getSheetValues()).toEqual(original.worksheets[0].getSheetValues());

@@ -16,6 +16,8 @@ import { ProcurementWorkHeader } from "./ProcurementWorkHeader";
 import { findDocumentCard, ProcurementWorkspace } from "./ProcurementWorkspace";
 import { ProcurementActivity } from "./ProcurementActivity";
 import { activityStage, detailStages, stageAt, WorkStageRail } from "./WorkStageRail";
+import { WorkStageDrawer } from "./WorkStageDrawer";
+import { useNarrowViewport } from "../../shared/ui/viewport";
 import type { DocumentCard } from "./WorkStageRail";
 import "./procurement.css";
 
@@ -62,6 +64,7 @@ export function ProcurementDetailView({
     heading.current?.focus();
     setFocusHeading(false);
   }, [focusHeading, tab]);
+  const narrow = useNarrowViewport();
   const content = useRef<HTMLElement>(null);
   // An OE or Vendor row of the rail brings its card into view once Dokumen shows it.
   const [card, setCard] = useState<DocumentCard>();
@@ -92,19 +95,29 @@ export function ProcurementDetailView({
   const after = ordered && detailStages[ordered.index + 1];
   const previous = before && { tab: before.tab, ...stageAt(stages, before.tab) };
   const next = after && { tab: after.tab, ...stageAt(stages, after.tab) };
+  const rail = { procurementId: p.id, stages, tab, stageSearch };
   return (
     <div className="work-screen">
       <SkipToContent />
       <ProcurementWorkHeader procurement={p} vendorCount={vendors.length} dateTime={dateTime} />
       <main className="page procurement-detail-page" id="main-content" tabIndex={-1}>
         <div className="procurement-stage-layout">
-          <WorkStageRail
-            procurementId={p.id}
-            stages={stages}
-            tab={tab}
-            stageSearch={stageSearch}
-            onDocumentCard={setCard}
-          />
+          {narrow ? (
+            <WorkStageDrawer label={ordered?.label ?? activityStage.label}>
+              {(close) => (
+                <WorkStageRail
+                  {...rail}
+                  onDocumentCard={(chosen) => {
+                    setCard(chosen);
+                    close.toCard();
+                  }}
+                  onChoose={close.toButton}
+                />
+              )}
+            </WorkStageDrawer>
+          ) : (
+            <WorkStageRail {...rail} onDocumentCard={setCard} />
+          )}
           <section
             ref={content}
             className="procurement-stage-content"

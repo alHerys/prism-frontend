@@ -315,17 +315,71 @@
   }
 }
 
-/* Below 1024 px the stages stack above the content for now. */
+/* Below 1024 px the column waits in a drawer, opened by "Tahap: <nama>" above the content; the
+   scrim, width, motion and close button follow the navigation drawer of the shell. */
 @media (max-width: 1023px) {
   .procurement-stage-layout,
   .procurement-summary-layout {
     grid-template-columns: minmax(0, 1fr);
   }
-
-  .work-stage-rail {
-    position: static;
-  }
 }
+
+.work-stage-drawer-trigger.btn {
+  justify-self: start;
+  max-width: 100%;
+}
+
+.work-stage-drawer {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 61;
+  display: flex;
+  flex-direction: column;
+  width: min(290px, calc(100vw - 36px));
+  background: var(--prism-color-surface);
+  box-shadow: var(--prism-shadow-floating);
+  outline: none;
+}
+
+.work-stage-drawer[data-state="open"] {
+  animation: drawer-enter var(--motion-sidebar) var(--ease-out);
+}
+
+.work-stage-drawer[data-state="closed"] {
+  animation: drawer-exit var(--motion-sidebar) var(--ease-out);
+}
+
+.work-stage-drawer-content {
+  height: 100%;
+  overflow-y: auto;
+  padding: 16px 12px;
+}
+
+/* The drawer is the column's frame. */
+.work-stage-drawer .work-stage-rail {
+  position: static;
+  padding: 0;
+  border: 0;
+}
+
+.work-stage-drawer-close {
+  position: absolute;
+  top: 16px;
+  right: -18px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--prism-color-line);
+  border-radius: var(--prism-radius-control);
+  background: var(--prism-color-surface);
+  color: var(--prism-color-brand);
+}
+
+.work-stage-drawer-close:hover {
+  background: var(--prism-color-selected);
+}
+
 
 /* Link Google Drive / Unggah manual */
 .procurement-sources {

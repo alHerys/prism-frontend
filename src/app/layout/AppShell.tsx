@@ -13,9 +13,10 @@ import { CaretLeft } from "@phosphor-icons/react/dist/csr/CaretLeft";
 import { CaretRight } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { List } from "@phosphor-icons/react/dist/csr/List";
 import * as Dialog from "@radix-ui/react-dialog";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
 import { Hint } from "../../shared/ui/hint";
+import { useNarrowViewport } from "../../shared/ui/viewport";
 import { AppRoutes } from "../router/AppRoutes";
 import { isSecondLevelRoute } from "../router/navigation-level";
 import { useHelpSearch } from "../../shared/ui/help-search";
@@ -28,12 +29,6 @@ const descriptions: Record<string, string> = {
   "/pengaturan": "Atur profil dan pemberitahuan Anda.",
   "/bantuan": "Temukan panduan penggunaan PRISM dan pintasan untuk ruang kerja Anda.",
 };
-function subscribeViewport(listener: () => void) {
-  const media = window.matchMedia("(max-width: 1023px)");
-  media.addEventListener("change", listener);
-  return () => media.removeEventListener("change", listener);
-}
-const narrowViewport = () => window.matchMedia("(max-width: 1023px)").matches;
 export function AppShell() {
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
@@ -49,7 +44,7 @@ export function AppShell() {
   const logoutCancel = useRef<HTMLButtonElement>(null);
   useWorkspaceShortcuts(searchInput);
   const drawer = useRef<HTMLDivElement>(null);
-  const narrow = useSyncExternalStore(subscribeViewport, narrowViewport, () => false);
+  const narrow = useNarrowViewport();
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [location.pathname]);

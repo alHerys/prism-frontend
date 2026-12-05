@@ -3,6 +3,7 @@ import type { Page, TestInfo } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { PIPELINE, TANK } from "./helpers/synthetic";
+import { closeWorkStages, workStages } from "./helpers/work-stages";
 
 const { tanjung } = PIPELINE.vendors;
 const pipeline = `/pengadaan/${PIPELINE.id}`;
@@ -126,11 +127,12 @@ test("OE deletion requires confirmation, supports cancel and permits a freshly r
     page.getByRole("heading", { name: "Unggah Owner Estimate (OE)", exact: true }),
   ).toBeVisible();
   // Without an OE only Harga Timpang is locked; HEA keeps its result.
-  const stages = page.getByRole("navigation", { name: "Tahap Kerja" });
+  const stages = await workStages(page);
   await expect(stages.getByRole("link", { name: /^Harga Timpang / })).toContainText(
     "Butuh OE terkonfirmasi",
   );
   await expect(stages.getByRole("link", { name: /^HEA / })).not.toContainText("Butuh");
+  await closeWorkStages(page);
   await page
     .getByLabel("Pilih berkas dokumen", { exact: true })
     .setInputFiles(path.resolve(`public/files/${PIPELINE.oe}`));
