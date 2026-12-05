@@ -16,7 +16,10 @@ import { FolderLinkCard } from "../../modules/documents/presentation/FolderLinkC
 import { ProcurementSources } from "./ProcurementSources";
 import type { DocumentCard } from "./WorkStageRail";
 import type { DocumentSource } from "./ProcurementSources";
-import { useHistoricalPricesData } from "../../modules/historical-prices/presentation/binding";
+import {
+  useHistoricalPricesCommands,
+  useHistoricalPricesData,
+} from "../../modules/historical-prices/presentation/binding";
 import { oeStatusOf } from "../../modules/historical-prices/domain/oe-workspace";
 
 /** The OE card or the Identitas & vendor card of Dokumen, when it is shown. */
@@ -60,6 +63,7 @@ export function ProcurementWorkspace({
   const [params, setParams] = useSearchParams();
   const drafts = useVendorDrafts(procurement.id);
   const bank = useHistoricalPricesData();
+  const bankCommands = useHistoricalPricesCommands();
   const oeStatus = oeStatusOf(procurement.id, bank.workspaceDrafts, bank.documents);
   // OE Workspace opens only for a Pengadaan whose OE was not uploaded.
   const oeWorkspace =
@@ -67,6 +71,7 @@ export function ProcurementWorkspace({
       ? {
           to: `/bank/workspace/${encodeURIComponent(procurement.id)}`,
           drafting: oeStatus === "draft",
+          discard: () => bankCommands.discardWorkspaceDraft(procurement.id),
         }
       : undefined;
   // Only on Dokumen; on Harga Timpang the vendor parameter selects its result instead.

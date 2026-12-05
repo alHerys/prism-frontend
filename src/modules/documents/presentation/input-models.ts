@@ -10,4 +10,6 @@ export interface UploadPanelProps {
 export interface OeWorkspaceLink {
   to: string;
   drafting: boolean;
+  /** "Hapus draft" of the Draft, from the OE card. */
+  discard?: () => Promise<void>;
 }

@@ -6,6 +6,7 @@ import {
   driveItemStatus,
   finishedStatus,
   firstToReview,
+  unreadableLeft,
 } from "../../domain/drive-batch";
 import type { DriveBatch } from "../../domain/drive-batch";
 import { useDriveBatchCommands, useDriveBatchData } from "../binding";
@@ -41,6 +42,8 @@ export function useDriveBatchReview() {
     open: boolean;
     left: number;
     busy?: "save";
+    /** Simpan semua finished; what it left decides between the dialog and a toast. */
+    saved?: boolean;
   }>({ open: false, left: 0 });
   const [error, setError] = useState("");
   const active = batch?.items.find((item) => item.id === activeId) ?? batch?.items[0];
@@ -52,6 +55,16 @@ export function useDriveBatchReview() {
     if (next) setActiveId(next.id);
     setLeaving(undefined);
   }, [leaving, batch]);
+  // Selesai names the documents left when none of them could be read.
+  const unreadable = batch && leavingDialog.open ? unreadableLeft(batch) : [];
+  useEffect(() => {
+    if (!leavingDialog.saved || !batch) return;
+    if (unreadableLeft(batch).length) setLeavingDialog({ open: true, left: leavingDialog.left });
+    else {
+      setLeavingDialog({ open: false, left: 0 });
+      toast(`${leavingDialog.left} dokumen perlu diperiksa sendiri.`);
+    }
+  }, [leavingDialog, batch, toast]);
   const inConflict = (itemId: string) =>
     commands.conflicts(batchId).some((c) => c.items.some((item) => item.id === itemId));
   function open(itemId: string) {
@@ -74,12 +87,6 @@ export function useDriveBatchReview() {
       setError(failure instanceof Error ? failure.message : "Form A5 belum tersimpan.");
       if (inConflict(active.id)) setConflictOpen(true);
     }
-  }
-  function skip() {
-    if (active?.kind !== "FORM_A5") return;
-    commands.skip(batchId, active.id);
-    setError("");
-    setLeaving(active.id);
   }
   /** "Konfirmasi" of the OE or Rincian Penawaran on view; the next document opens after it. */
   async function confirmSheet() {
@@ -110,8 +117,14 @@ export function useDriveBatchReview() {
     setLeavingDialog((current) => ({ ...current, busy: "save" }));
     const left = await commands.confirmRest(batchId);
     if (left === 0) return back();
-    setLeavingDialog({ open: false, left: 0 });
-    toast(`${left} dokumen perlu diperiksa sendiri.`);
+    setLeavingDialog({ open: true, left, saved: true });
+  }
+  /** "Lewati dan selesai": the documents that could not be read are skipped. */
+  function skipUnreadable() {
+    const names = unreadable.map((item) => item.file.name);
+    commands.discardRest(batchId);
+    toast(names.length === 1 ? `${names[0]} dilewati.` : `${names.length} berkas dilewati.`);
+    back();
   }
   return {
     procurementId: id,
@@ -126,12 +139,13 @@ export function useDriveBatchReview() {
     busy,
     open,
     save,
-    skip,
     finish,
     confirmSheet,
     leaving: leavingDialog,
     setLeaving: setLeavingDialog,
     leaveAs,
+    unreadable,
+    skipUnreadable,
   };
 }
 export type DriveBatchReviewModel = ReturnType<typeof useDriveBatchReview>;

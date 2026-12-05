@@ -24,9 +24,8 @@
   color: var(--prism-color-brand);
 }
 
-.drive-review-icon {
+.drive-review-head .google-drive-mark {
   flex-shrink: 0;
-  color: var(--prism-color-brand);
 }
 
 .drive-review-head h1 {
@@ -157,6 +156,10 @@
   color: var(--prism-color-error);
 }
 
+.drive-review-documents svg[data-status="periksa"] {
+  color: var(--prism-color-pending);
+}
+
 .drive-status-dot {
   width: 12px;
   height: 12px;
@@ -202,6 +205,11 @@
 
 .drive-review-status[data-status="gagal"] {
   color: var(--prism-color-error);
+}
+
+.drive-review-status[data-status="periksa"] {
+  color: var(--prism-color-pending);
+  font-weight: 600;
 }
 
 .drive-review-main {
@@ -289,8 +297,12 @@
   align-items: center;
   justify-content: flex-end;
   gap: 12px;
-  margin-top: auto;
-  padding-top: 16px;
+  min-height: 40px;
+}
+
+.drive-a5-actions .drive-a5-target {
+  flex: 1;
+  min-width: 0;
 }
 
 .drive-a5-done,

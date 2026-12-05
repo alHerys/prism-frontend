@@ -20,7 +20,7 @@ export function HEAPreferences({
             <input
               id="pref-barang"
               inputMode="decimal"
-              placeholder="Masukkan persentase"
+              placeholder="Contoh: 12,5"
               value={prefs.barang}
               disabled={busy}
               onChange={(event) => setPrefs({ ...prefs, barang: event.target.value })}
@@ -31,7 +31,7 @@ export function HEAPreferences({
             <input
               id="pref-jasa"
               inputMode="decimal"
-              placeholder="Masukkan persentase"
+              placeholder="Contoh: 12,5"
               value={prefs.jasa}
               disabled={busy}
               onChange={(event) => setPrefs({ ...prefs, jasa: event.target.value })}

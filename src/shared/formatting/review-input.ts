@@ -1,6 +1,6 @@
 import { pct } from "./display";
 export function toPercent(s: string) {
-  return pct(s).replace("%", "").replace(",", ".");
+  return pct(s).replace("%", "");
 }
 export function toRatio(s: string) {
   const text = s.replace(",", ".");

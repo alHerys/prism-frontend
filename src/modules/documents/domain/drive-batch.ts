@@ -174,6 +174,15 @@ export function driveItemStatus(batch: DriveBatch, item: DriveBatchItem): DriveI
 export const finishedStatus = (status: DriveItemStatus) =>
   status === "terkonfirmasi" || status === "dilewati";
 
+/**
+ * The documents left when none of them could be read, else none: Selesai then names them and
+ * offers "Lewati dan selesai" (Hery, 5 December 2026).
+ */
+export function unreadableLeft(batch: DriveBatch): DriveBatchItem[] {
+  const left = batch.items.filter((item) => !finishedStatus(driveItemStatus(batch, item)));
+  return left.every((item) => driveItemStatus(batch, item) === "gagal") ? left : [];
+}
+
 /** One tab of the review page: the OE, or the documents of one Vendor. */
 export interface DriveBatchTab {
   key: string;
