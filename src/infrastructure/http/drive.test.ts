@@ -427,8 +427,7 @@ describe("Folder Pengadaan use cases on the server port", () => {
     await folders.check("proc-1");
     expect(store.getSnapshot().checks[0]).toMatchObject({ phase: "choosing" });
     await folders.read("proc-1", ["f-oe", "f-a5"]);
-    expect(store.getSnapshot().checks[0]).toMatchObject({ phase: "ready", summary: true });
-    folders.showResult("proc-1");
+    expect(store.getSnapshot().checks[0]).toMatchObject({ phase: "ready" });
     const batchId = await folders.take("proc-1", null);
     expect(batchId).toBe("batch-1");
     expect(calls.find((c) => c.path === "/drive/takes")?.body).toEqual({

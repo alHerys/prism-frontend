@@ -118,8 +118,7 @@ test("a Folder Pengadaan fills a new Pengadaan, then Periksa lagi takes only wha
     await noHorizontalScroll(page);
     await page.screenshot({ path: info.outputPath("choice.png") });
     await popup.getByRole("button", { name: "Baca 3 berkas", exact: true }).click();
-    await expect(popup.getByText("3 berkas selesai diperiksa", { exact: true })).toBeVisible();
-    await page.screenshot({ path: info.outputPath("summary.png") });
+    await expect(popup.getByRole("heading", { name: "Ambil berkas", exact: true })).toBeVisible();
     expect(await progress()).toEqual([
       "Memeriksa folder…",
       "Pilih berkas yang dibaca",
@@ -128,22 +127,25 @@ test("a Folder Pengadaan fills a new Pengadaan, then Periksa lagi takes only wha
       "Membaca berkas 2 dari 3",
       "Membaca berkas 3 dari 3",
     ]);
-    await popup.getByRole("button", { name: "Lihat hasil", exact: true }).click();
-    await expect(popup).toHaveCount(0);
-    await expect(status).toHaveCount(0);
   });
 
-  const preview = page.getByRole("region", { name: JETTY.name, exact: true });
-  await test.step("preview the folder", async () => {
-    await expect(preview).toBeVisible();
-    await expect(preview.getByText("3 berkas · 1 Vendor", { exact: true })).toBeVisible();
-    await expect(preview.getByText(JETTY.oe, { exact: true })).toBeVisible();
-    await expect(preview.getByText(karang.a5, { exact: true })).toBeVisible();
-    await expect(preview.getByText(karang.offer, { exact: true })).toBeVisible();
-    await expect(preview.getByText(/dokumen kurang$/)).toHaveCount(0);
+  await test.step("the same pop-up shows what the folder holds and takes it", async () => {
+    // The panel on the page is gone: the folder is taken from the pop-up.
+    await expect(page.getByRole("region", { name: JETTY.name, exact: true })).toHaveCount(0);
+    const current = popup.locator("[aria-current=step]");
+    await expect(current).toHaveText("Ambil berkas");
+    const oe = popup.getByRole("group", { name: "Owner Estimate (OE)", exact: true });
+    await expect(oe.getByRole("listitem", { name: "OE: ada" })).toContainText(JETTY.oe);
+    const vendor = popup.getByRole("group", { name: karang.name, exact: true });
+    await expect(vendor.getByRole("listitem", { name: "Form A5: ada" })).toContainText(karang.a5);
+    await expect(vendor.getByRole("listitem", { name: "Rincian Penawaran: ada" })).toContainText(
+      karang.offer,
+    );
+    await expect(popup.getByText(/dokumen kurang$/)).toHaveCount(0);
     await noHorizontalScroll(page);
-    await page.screenshot({ path: info.outputPath("preview.png") });
-    await preview.getByRole("button", { name: "Ambil 3 berkas", exact: true }).click();
+    await page.screenshot({ path: info.outputPath("take.png") });
+    await popup.getByRole("button", { name: "Ambil 3 berkas", exact: true }).click();
+    await expect(popup).toHaveCount(0);
   });
 
   const heading = page.getByRole("heading", { level: 1, name: JETTY.name, exact: true });
@@ -228,17 +230,14 @@ test("a Folder Pengadaan fills a new Pengadaan, then Periksa lagi takes only wha
     await expect(popup.getByText("Jenis berkas tidak dibaca", { exact: true })).toHaveCount(1);
     await page.screenshot({ path: info.outputPath("recheck-choice.png") });
     await popup.getByRole("button", { name: "Baca 3 berkas", exact: true }).click();
-    await popup.getByRole("button", { name: "Lihat hasil", exact: true }).click();
-    await expect(preview).toBeVisible();
     await expect(
-      preview.getByText(
-        /^3 berkas baru atau berubah · \d Vendor · 3 berkas sudah diambil sebelumnya$/,
-      ),
+      popup.getByText("3 berkas sudah diambil sebelumnya", { exact: true }),
     ).toBeVisible();
-    await expect(preview.getByText("Baru", { exact: true })).toHaveCount(2);
-    await expect(preview.getByText("Berubah", { exact: true })).toHaveCount(1);
-    await page.screenshot({ path: info.outputPath("recheck-preview.png") });
-    await preview.getByRole("button", { name: "Ambil 2 berkas", exact: true }).click();
+    await expect(popup.getByText("Baru", { exact: true })).toHaveCount(2);
+    await expect(popup.getByText("Berubah", { exact: true })).toHaveCount(1);
+    await noHorizontalScroll(page);
+    await page.screenshot({ path: info.outputPath("recheck-take.png") });
+    await popup.getByRole("button", { name: "Ambil 2 berkas", exact: true }).click();
     await expect(heading).toBeVisible();
     await expect(page.getByRole("tab")).toHaveCount(1);
     await expect(page.getByRole("tab", { name: new RegExp(lumut.name) })).toBeVisible();
@@ -270,7 +269,7 @@ test("a Folder Pengadaan fills a new Pengadaan, then Periksa lagi takes only wha
     await expect(popup.getByRole("button", { name: "Baca 0 berkas", exact: true })).toBeDisabled();
     await popup.getByRole("button", { name: "Batal", exact: true }).click();
     await expect(popup).toHaveCount(0);
-    await expect(preview).toHaveCount(0);
+    await expect(page.getByRole("region", { name: JETTY.name, exact: true })).toHaveCount(0);
     await expect(
       card.getByText("Diambil 2 Okt 2026, 09.00 · 5 berkas", { exact: true }),
     ).toBeVisible();

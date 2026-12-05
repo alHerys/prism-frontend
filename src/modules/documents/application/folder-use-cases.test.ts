@@ -177,7 +177,7 @@ function setup() {
 }
 
 describe("checking a Folder Pengadaan", () => {
-  it("lists the folder first, reads only the chosen files, then shows the summary", async () => {
+  it("lists the folder first, reads only the chosen files, then shows what to take", async () => {
     const s = setup();
     s.commands.edit("proc", `  ${LINK}  `);
     const checking = s.commands.check("proc");
@@ -216,11 +216,7 @@ describe("checking a Folder Pengadaan", () => {
       phase: "ready",
       check: ready(),
       listing,
-      summary: true,
     });
-    // "Lihat hasil" closes the summary on the preview.
-    s.commands.showResult("proc");
-    expect(s.state()).toMatchObject({ phase: "ready", summary: false });
   });
 
   it("reads nothing when nothing is chosen, and Batal on the choice drops the check", async () => {
@@ -236,13 +232,20 @@ describe("checking a Folder Pengadaan", () => {
     expect(s.state()).toEqual({ procurementId: "proc", link: LINK, phase: "idle" });
   });
 
-  it("reads only a failed file again on Coba lagi, and keeps the summary when that fails", async () => {
+  it("reads only a failed file again on Coba lagi, and keeps the result when that fails", async () => {
     const s = setup();
     const failing = ready({
       files: [
         { ...ready().files[0] },
         { ...ready().files[0], id: "file-2", name: "Gagal.xlsx", notRead: true },
       ],
+    });
+    const readyState = (check: ReadyFolderCheck) => ({
+      procurementId: "proc",
+      link: LINK,
+      phase: "ready",
+      check,
+      listing: listingOf(failing),
     });
     s.commands.edit("proc", LINK);
     const checking = s.commands.check("proc");
@@ -259,16 +262,16 @@ describe("checking a Folder Pengadaan", () => {
     expect(s.state()).toMatchObject({ phase: "reading", fileIds: ["file-2"] });
     s.reads[1].reject(new Error("Failed to fetch"));
     await retrying;
-    expect(s.state()).toMatchObject({ phase: "ready", summary: true, check: failing });
+    expect(s.state()).toEqual(readyState(failing));
     // Batal on Coba lagi stops that reading only.
     void s.commands.retry("proc", ["file-2"]);
     s.commands.cancel("proc");
     expect(s.drive.cancel).toHaveBeenCalledWith(s.reads[2].requestId);
-    expect(s.state()).toMatchObject({ phase: "ready", summary: true, check: failing });
+    expect(s.state()).toEqual(readyState(failing));
     const again = s.commands.retry("proc", ["file-2"]);
     s.reads[3].resolve(ready());
     await again;
-    expect(s.state()).toMatchObject({ phase: "ready", summary: true, check: ready() });
+    expect(s.state()).toEqual(readyState(ready()));
   });
 
   it("shows the progress of each chosen file once it is known", async () => {
@@ -549,6 +552,23 @@ describe("taking the files of a Folder Pengadaan", () => {
     expect(s.state()).toBeUndefined();
   });
 
+  it("leaves a file that could not be read out, so it can be read again later", async () => {
+    const s = setup();
+    await previewOf(s, [
+      { ...oe("oe-gagal"), notRead: true },
+      formA5("a5-arus", "PT Arus Contoh"),
+      { ...offer("rp-arus", "PT Arus Contoh"), notRead: true },
+    ]);
+    const taking = s.commands.take("proc", null);
+    await vi.waitFor(() => expect(s.takes).toHaveLength(1));
+    expect(s.takes[0].request).toEqual({ checkId: "check-1", oeFileId: null });
+    s.takes[0].resolve({ batchId: "batch-1" });
+    expect(await taking).toBe("batch-1");
+    const [batch] = s.batches.getSnapshot().batches;
+    expect(batch.items.map((item) => [item.kind, item.id])).toEqual([["FORM_A5", "a5-arus"]]);
+    expect(s.linked()?.taken).toEqual(["a5-arus"]);
+  });
+
   it("leaves the folder's OE out when the Pengadaan already has one", async () => {
     const s = setup();
     await previewOf(s, [oe("oe-1"), formA5("a5-arus", "PT Arus Contoh")]);
@@ -773,7 +793,6 @@ describe("the linked Folder Pengadaan", () => {
       sinceTakeId: "batch-1",
       phase: "ready",
       check: changes,
-      summary: true,
     });
   });
 

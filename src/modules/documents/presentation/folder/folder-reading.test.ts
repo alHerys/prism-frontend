@@ -1,20 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fileOutcome, fileSteps, readingSummary, timeLeftOfFolder } from "./folder-reading";
-import type { FolderFile } from "../../domain/folder";
-
-const file = (patch: Partial<FolderFile>): FolderFile => ({
-  id: "f",
-  name: "Berkas.xlsx",
-  format: "XLSX",
-  byteSize: 10,
-  version: "1",
-  role: "OE",
-  vendorName: null,
-  problem: null,
-  alreadyPresent: false,
-  sourceUrl: null,
-  ...patch,
-});
+import { fileOutcome, fileSteps, timeLeftOfFolder } from "./folder-reading";
 
 describe("the steps of a chosen file", () => {
   it("shows a workbook's four steps, the table part by part", () => {
@@ -64,22 +49,6 @@ describe("what a read file turned out to be", () => {
       failed: true,
     });
     expect(fileOutcome({ role: "FORM_A5", problem: "NOT_DOWNLOADABLE" }).failed).toBe(true);
-  });
-});
-
-describe("the end summary", () => {
-  it("counts each kind, and keeps the files that could not be read apart", () => {
-    const summary = readingSummary([
-      file({ id: "oe", role: "OE" }),
-      file({ id: "a5", role: "FORM_A5", format: "PDF" }),
-      file({ id: "bid", role: "VENDOR_BID" }),
-      file({ id: "bid-2", role: "VENDOR_BID" }),
-      file({ id: "hadir", role: "OTHER", problem: "NOT_INPUT" }),
-      file({ id: "gagal", role: "VENDOR_BID", notRead: true }),
-    ]);
-    expect(summary.counts).toEqual({ OE: 1, VENDOR_BID: 2, FORM_A5: 1, UNUSED: 1 });
-    expect(summary.failed.map((f) => f.id)).toEqual(["gagal"]);
-    expect(summary.total).toBe(6);
   });
 });
 

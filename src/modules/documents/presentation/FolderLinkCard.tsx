@@ -11,7 +11,6 @@ import {
 import { FolderLinkCardView } from "./folder/FolderLinkCardView";
 import { FolderReadDialog } from "./folder/FolderReadDialog";
 import type { FolderReadView } from "./folder/FolderReadDialog";
-import { FolderSummary } from "./folder/FolderSummary";
 import type { FolderCheckState } from "../domain/folder";
 import "./folder/folder-link.css";
 
@@ -51,8 +50,13 @@ export function FolderLinkCard({ procurementId }: { procurementId: string }) {
       ? { phase: "choosing", listing: state.listing }
       : state.phase === "reading"
         ? state
-        : state.phase === "ready" && state.summary
-          ? { phase: "summary", check: state.check }
+        : state.phase === "ready"
+          ? {
+              phase: "ready",
+              check: state.check,
+              taking: Boolean(state.taking),
+              takeFailed: Boolean(state.takeFailed),
+            }
           : undefined;
   const folderName =
     state.phase === "choosing" || state.phase === "reading"
@@ -94,32 +98,18 @@ export function FolderLinkCard({ procurementId }: { procurementId: string }) {
       {view && (
         <FolderReadDialog
           // One pop-up per check; the choice starts over with each listing.
-          key={view.phase === "summary" ? view.check.checkId : view.listing.checkId}
+          key={view.phase === "ready" ? view.check.checkId : view.listing.checkId}
           folder={folderName}
           view={view}
-          onRead={(fileIds) => void commands.read(procurementId, fileIds)}
-          onRetry={(fileIds) => void commands.retry(procurementId, fileIds)}
-          onShow={() => commands.showResult(procurementId)}
-          onCancel={() => commands.cancel(procurementId)}
-        />
-      )}
-      {state.phase === "ready" && !state.summary && (
-        <FolderSummary
-          key={state.check.checkId}
-          check={state.check}
           recheck={
             state.sinceTakeId && saved ? { alreadyTaken: saved.taken.length, documents } : undefined
           }
           procurementHasOE={documents.oe}
-          taking={Boolean(state.taking)}
-          takeFailed={Boolean(state.takeFailed)}
+          onRead={(fileIds) => void commands.read(procurementId, fileIds)}
+          onRetry={(fileIds) => void commands.retry(procurementId, fileIds)}
           onTake={(oeFileId) => void take(oeFileId)}
+          onCancel={() => commands.cancel(procurementId)}
           onClose={() => commands.discard(procurementId)}
-          onRetry={() =>
-            void (state.sinceTakeId
-              ? commands.recheck(procurementId)
-              : commands.check(procurementId))
-          }
         />
       )}
     </div>

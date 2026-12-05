@@ -100,7 +100,7 @@ export function createFolderIntakeUseCases({
     const warn = usedBy.length > 0 && !sinceTakeId;
     put({ ...base, phase: warn ? "in-use" : "choosing", listing });
   }
-  /** Reads the chosen files of a listed check, then opens the summary. */
+  /** Reads the chosen files of a listed check, then shows what can be taken. */
   async function readFiles(
     current: FolderCheckState,
     listing: FolderListing,
@@ -133,15 +133,9 @@ export function createFolderIntakeUseCases({
       put({ ...base, phase: "failed", error: check.errorCode });
       return;
     }
-    // A Coba lagi that fails leaves the summary as it was.
+    // A Coba lagi that fails leaves the result as it was.
     const answered = check.status === "READY" ? check : retrying!;
-    put({
-      ...base,
-      phase: "ready",
-      check: { ...answered, usedBy: listing.usedBy },
-      listing,
-      summary: true,
-    });
+    put({ ...base, phase: "ready", check: { ...answered, usedBy: listing.usedBy }, listing });
   }
   return {
     edit: (procurementId, link) => {
@@ -173,17 +167,13 @@ export function createFolderIntakeUseCases({
     },
     retry: async (procurementId, fileIds) => {
       const current = find(procurementId);
-      if (current?.phase !== "ready" || !current.summary || !current.listing) return;
+      if (current?.phase !== "ready" || !current.listing) return;
       // Only files that could not be read are read again.
       const failed = current.check.files
         .filter((file) => folderFileFailed(file) && fileIds.includes(file.id))
         .map((file) => file.id);
       if (!failed.length) return;
       await readFiles(current, current.listing, failed, current.check);
-    },
-    showResult: (procurementId) => {
-      const current = find(procurementId);
-      if (current?.phase === "ready" && current.summary) put({ ...current, summary: false });
     },
     cancel: (procurementId) => {
       const current = find(procurementId);
@@ -198,15 +188,9 @@ export function createFolderIntakeUseCases({
       running.delete(procurementId);
       drive.cancel(requestId);
       if (current.phase === "reading" && current.retrying) {
-        // Batal on Coba lagi stops that reading only: the summary stays.
+        // Batal on Coba lagi stops that reading only: the result stays.
         const { procurementId: id, link, sinceTakeId, listing, retrying } = current;
-        put({
-          ...baseOf(id, link, sinceTakeId),
-          phase: "ready",
-          check: retrying,
-          listing,
-          summary: true,
-        });
+        put({ ...baseOf(id, link, sinceTakeId), phase: "ready", check: retrying, listing });
         return;
       }
       settle(current);

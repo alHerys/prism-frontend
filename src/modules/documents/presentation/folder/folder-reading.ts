@@ -1,7 +1,6 @@
 import { folderFileFailed } from "../../domain/folder";
 import type {
   FolderReadProgress,
-  FolderFile,
   FolderFileFormat,
   FolderFileProblem,
   FolderFileProgress,
@@ -42,7 +41,7 @@ export function fileSteps(
 /** What a read file turned out to be: a kind it is used as, not used, or not read. */
 type Outcome = Exclude<FolderFileRole, "OTHER"> | "UNUSED" | "FAILED";
 
-/** The label of each outcome, in the order of the summary's tiles. */
+/** The label of each outcome a read file shows. */
 export const OUTCOME_LABELS: Record<Outcome, string> = {
   OE: "OE",
   VENDOR_BID: "Rincian Penawaran",
@@ -65,18 +64,6 @@ function outcomeOf(file: {
 export function fileOutcome(file: Parameters<typeof outcomeOf>[0]) {
   const outcome = outcomeOf(file);
   return { label: OUTCOME_LABELS[outcome], failed: outcome === "FAILED" };
-}
-
-/** The end summary: how many files of each kind, and those that could not be read. */
-export function readingSummary(files: FolderFile[]) {
-  const counts = { OE: 0, VENDOR_BID: 0, FORM_A5: 0, UNUSED: 0 };
-  const failed: FolderFile[] = [];
-  for (const file of files) {
-    const outcome = outcomeOf(file);
-    if (outcome === "FAILED") failed.push(file);
-    else counts[outcome] += 1;
-  }
-  return { total: files.length, counts, failed };
 }
 
 /**

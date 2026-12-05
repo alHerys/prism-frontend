@@ -1,4 +1,5 @@
 import { vendorNameKey } from "../../../shared/kernel/vendor-name";
+import { folderFileFailed } from "./folder";
 import type { FolderFile, FolderFileProblem } from "./folder";
 
 /** One Vendor card: the Form A5 and Rincian Penawaran found for that Vendor name. */
@@ -36,6 +37,8 @@ export interface FolderPreview {
   /** Form A5 and Rincian Penawaran without a Vendor name; shown, never taken. */
   unknownVendor: FolderFile[];
   unused: UnusedFolderFile[];
+  /** Files that could not be read: shown with Coba lagi, never taken, read again by Periksa lagi. */
+  failed: FolderFile[];
   /** What "Ambil N berkas" takes. */
   taken: FolderFile[];
   /** Documents the shown Pengadaan would still lack. */
@@ -62,8 +65,10 @@ export function folderPreview(
   const vendors = new Map<string, FolderPreviewVendor>();
   const unknownVendor: FolderFile[] = [];
   const unused: UnusedFolderFile[] = [];
+  const failed: FolderFile[] = [];
   for (const entry of files) {
-    if (entry.problem) unused.push({ file: entry, reason: entry.problem });
+    if (folderFileFailed(entry)) failed.push(entry);
+    else if (entry.problem) unused.push({ file: entry, reason: entry.problem });
     else if (entry.role === "OTHER") unused.push({ file: entry, reason: "NOT_INPUT" });
     else if (entry.role === "OE") oeOptions.push(entry);
     else {
@@ -106,6 +111,16 @@ export function folderPreview(
         (vendor.offer || vendor.inProcurement?.offer ? 0 : 1),
       0,
     );
-  const preview = { oeOptions, oe, vendors: cards, unknownVendor, unused, taken, missing, oeKept };
+  const preview = {
+    oeOptions,
+    oe,
+    vendors: cards,
+    unknownVendor,
+    unused,
+    failed,
+    taken,
+    missing,
+    oeKept,
+  };
   return inProcurement ? { ...preview, oeInProcurement: inProcurement.oe } : preview;
 }

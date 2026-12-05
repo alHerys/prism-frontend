@@ -101,6 +101,7 @@ function setup({
   ],
   reviewWorkflow = "SAVE_CONFIRMS" as ReviewWorkflow,
   drafting = false,
+  preview = folderPreview(files),
 } = {}) {
   const sources: Record<string, IntakeSource> = Object.fromEntries(
     files
@@ -117,7 +118,7 @@ function setup({
         id: "batch",
         procurementId: "proc",
         folder: { id: "folder", name: "Pengadaan Contoh", url: "https://drive.google.com/x" },
-        preview: folderPreview(files),
+        preview,
         sources,
       }),
     ],
@@ -454,7 +455,11 @@ describe("reviewing the OE and Rincian Penawaran of a Folder Pengadaan", () => {
 
   it("starts a table the folder check could not read as failed, and reads it on Coba lagi", async () => {
     const unread = { ...oe, notRead: true as const };
-    const s = setup({ files: [unread] });
+    // Taken before files that could not be read were left out of a pengambilan.
+    const s = setup({
+      files: [unread],
+      preview: { ...folderPreview([]), oeOptions: [unread], oe: unread, taken: [unread] },
+    });
     expect(s.sheet("oe").error).toBe("Berkas belum bisa dibaca.");
     expect(s.status("oe")).toBe("gagal");
     // Simpan semua leaves it for its own look.
