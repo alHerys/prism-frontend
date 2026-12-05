@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createHttpClient } from "./client";
 import { createServerRuntime } from "./runtime";
 import { withReload } from "./server-module";
@@ -79,33 +79,29 @@ describe("server runtime", () => {
     ).not.toEqual([]);
   });
 
-  it("adds no wait of its own before Bantuan Estimasi, HEA or Harga Timpang", async () => {
-    vi.useFakeTimers();
-    try {
-      const { runtime } = createServerRuntime({ client: createHttpClient({ request: vi.fn() }) });
-      const waited = runtime.delay(800);
-      expect(vi.getTimerCount()).toBe(0);
-      await waited;
-    } finally {
-      vi.useRealTimers();
-    }
-  });
+  // Bantuan Estimasi, HEA and Harga Timpang wait through `delay` before they run.
+  describe("wait before a calculation", () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
 
-  it("leaves the mock runtime's wait, so its loading states still show", async () => {
-    vi.useFakeTimers();
-    try {
+    it("ends at once in the server runtime", async () => {
+      const { runtime } = createServerRuntime({ client: createHttpClient({ request: vi.fn() }) });
       let done = false;
-      const waited = createLocalRuntime(true, true)
+      void runtime.delay(800).then(() => (done = true));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(done).toBe(true);
+    });
+
+    it("lasts 800 ms in the mock runtime, so its loading states still show", async () => {
+      let done = false;
+      void createLocalRuntime(true, true)
         .delay(800)
         .then(() => (done = true));
       await vi.advanceTimersByTimeAsync(799);
       expect(done).toBe(false);
       await vi.advanceTimersByTimeAsync(1);
-      await waited;
       expect(done).toBe(true);
-    } finally {
-      vi.useRealTimers();
-    }
+    });
   });
 
   it("keeps modules without an HTTP adapter running in the browser", async () => {
