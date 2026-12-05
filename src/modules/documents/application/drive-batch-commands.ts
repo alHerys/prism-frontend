@@ -38,6 +38,11 @@ export interface DriveBatchUseCases {
   nameVendor(batchId: string, itemId: string, name: string): void;
   /** Reads the tables of an OE or Rincian Penawaran when its panel opens, or again after a failure. */
   open(batchId: string, itemId: string): Promise<void>;
+  /**
+   * Reads the tables of every OE and Rincian Penawaran still to review, one at a time, so a panel
+   * opened later shows them at once. One that could not be read waits for Coba lagi.
+   */
+  readAll(batchId: string): Promise<void>;
   /** Picks the table of an OE or Rincian Penawaran that is shown and saved. */
   chooseSheet(batchId: string, itemId: string, sheetId: string): void;
   /** "Konfirmasi" of an OE or Rincian Penawaran, in any order; a new Vendor is made if needed. */
