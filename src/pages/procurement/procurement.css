@@ -1,10 +1,348 @@
-.procurement-detail-page .procurement-stage-content {
-  grid-template-columns: minmax(0, 1fr);
+/* Tahap Kerja on the left, the content of one stage on the right. From 1024 px the column runs the
+   full height of the page against its left edge, as a side panel. */
+.procurement-stage-layout {
+  display: grid;
+  grid-template-columns: 290px minmax(0, 1fr);
   gap: 16px;
+  align-items: stretch;
 }
 
-.procurement-detail-page .procurement-stage-content > * {
+@media (min-width: 1024px) {
+  .work-screen:has(.procurement-stage-layout) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .work-screen > .procurement-detail-page:has(.procurement-stage-layout) {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+  }
+
+  .procurement-detail-page > .procurement-stage-layout {
+    flex: 1;
+    gap: 0;
+  }
+
+  .procurement-stage-side {
+    border-right: 1px solid var(--prism-color-line);
+    background: var(--prism-color-surface);
+  }
+
+  .procurement-stage-side > .work-stage-rail {
+    position: sticky;
+    top: 0;
+    max-height: 100dvh;
+    overflow-y: auto;
+    padding: 18px 12px;
+  }
+
+  .procurement-stage-layout > .procurement-stage-content {
+    padding: 24px 32px 48px;
+  }
+}
+
+.work-stage-rail-heading {
+  margin: 0;
+  padding: 12px 12px 6px;
+  color: var(--prism-color-muted);
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
+  font-weight: var(--prism-text-panel-weight);
+}
+
+.work-stage-rail ol,
+.work-stage-rail ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.work-stage-rail li {
+  position: relative;
+}
+
+/* The line joining the circles of one group, and the short line under Dokumen to its rows. */
+.work-stage-rail-group > ol > li:not(:last-child)::after,
+.work-stage-rail-item:has(+ .work-stage-rail-rows)::after {
+  content: "";
+  position: absolute;
+  top: 34px;
+  left: 23px;
+  width: 2px;
+  background: var(--prism-color-line);
+}
+
+.work-stage-rail-group > ol > li:not(:last-child)::after {
+  bottom: -8px;
+}
+
+.work-stage-rail-item:has(+ .work-stage-rail-rows)::after {
+  height: calc(100% - 26px);
+}
+
+.work-stage-rail-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  column-gap: 12px;
+  padding: 8px 12px;
+  border-radius: var(--prism-radius-control);
+  color: var(--prism-color-ink);
+  text-decoration: none;
+}
+
+.work-stage-rail-item .work-stage-status {
+  grid-row: span 2;
+  position: relative;
+  z-index: 1;
+}
+
+.work-stage-rail-item:hover,
+.work-stage-rail-item[aria-current="step"] {
+  background: var(--prism-color-selected);
+}
+
+/* Hover shows the row's background, never the underline of a link. */
+.work-stage-rail a:hover,
+.procurement-activity-all:hover {
+  text-decoration: none;
+}
+
+/* The OE and Vendor rows below Dokumen, aligned with its name. */
+.work-stage-rail .work-stage-rail-rows {
+  margin: -2px 0 6px 48px;
+}
+
+.work-stage-rail-row {
+  display: grid;
+  grid-template-columns: 10px auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 8px;
+  padding: 4px 8px;
+  border-radius: var(--prism-radius-control);
+  color: var(--prism-color-ink);
+  text-decoration: none;
+}
+
+.work-stage-rail-row:hover {
+  background: var(--prism-color-selected);
+}
+
+.work-stage-rail-row > .work-stage-rail-note {
+  justify-self: end;
+  text-align: right;
+}
+
+.work-stage-rail-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--prism-radius-pill);
+  background: var(--prism-color-line-strong);
+}
+
+[data-status="done"] > .work-stage-rail-status-dot {
+  background: var(--prism-color-confirmed);
+}
+
+[data-status="pending"] > .work-stage-rail-status-dot {
+  background: var(--prism-color-pending);
+}
+
+[data-status="error"] > .work-stage-rail-status-dot {
+  background: var(--prism-color-error);
+}
+
+.work-stage-rail-item[aria-current="step"] .work-stage-rail-label {
+  color: var(--prism-color-brand);
+  font-weight: var(--prism-text-panel-weight);
+}
+
+/* What-if: a link to its own page, not a stage; its circle holds the What-if icon. */
+.work-stage-rail-link {
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+}
+
+.work-stage-rail-link .work-stage-status[data-status="todo"] {
+  border-color: var(--prism-color-brand);
+  color: var(--prism-color-brand);
+}
+
+.work-stage-rail-go {
+  grid-row: span 2;
+  align-self: center;
+  color: var(--prism-color-muted);
+}
+
+.work-stage-rail-link:hover .work-stage-rail-go {
+  color: var(--prism-color-brand);
+}
+
+.work-stage-rail-link .work-stage-rail-note {
+  grid-column: 2;
+}
+
+.work-stage-rail-link[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+.work-stage-rail-link[aria-disabled="true"]:hover {
+  background: none;
+}
+
+/* Riwayat Aktivitas, below the line. */
+.work-stage-rail-tool {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 19px;
+}
+
+.work-stage-rail-tool::before {
+  content: "";
+  position: absolute;
+  top: -7px;
+  right: 0;
+  left: 0;
+  border-top: 1px solid var(--prism-color-line);
+}
+
+.work-stage-rail-icon {
+  flex: none;
+  margin: 0 4px;
+  color: var(--prism-color-ink);
+}
+
+.work-stage-rail-label {
+  font-size: var(--prism-text-body-size);
+  line-height: var(--prism-text-body-line);
+}
+
+.work-stage-rail-note {
+  color: var(--prism-color-muted);
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
+}
+
+[data-status="pending"] > .work-stage-rail-note {
+  color: var(--prism-color-pending);
+}
+
+[data-status="error"] > .work-stage-rail-note {
+  color: var(--prism-color-error);
+}
+
+.procurement-stage-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 16px;
   min-width: 0;
+}
+
+.procurement-stage-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.procurement-stage-heading h2 {
+  margin: 0;
+  font-size: var(--prism-text-title-size);
+  line-height: var(--prism-text-title-line);
+  font-weight: var(--prism-text-title-weight);
+}
+
+.procurement-stage-heading h2:focus {
+  outline: none;
+}
+
+.procurement-stage-heading .btn {
+  margin-left: auto;
+  align-self: center;
+}
+
+.procurement-stage-steps {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+/* The card of Dokumen chosen from its OE or Vendor row, lit for a moment; the 1600 ms pairs with
+   `highlightMs` in ProcurementDetailView. */
+.procurement-stage-content [data-highlight] {
+  outline: 2px solid var(--prism-color-brand);
+  outline-offset: 2px;
+  animation: stage-highlight 1600ms var(--ease-out) forwards;
+}
+
+@keyframes stage-highlight {
+  0%,
+  60% {
+    outline-color: var(--prism-color-brand);
+  }
+
+  100% {
+    outline-color: transparent;
+  }
+}
+
+.procurement-stage-next {
+  margin-left: auto;
+}
+
+.procurement-activity-all {
+  margin-left: auto;
+  font-size: var(--prism-text-body-size);
+  line-height: var(--prism-text-body-line);
+}
+
+.procurement-activity-log {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--prism-color-line);
+  border-radius: var(--prism-radius-card);
+  background: var(--prism-color-surface);
+  list-style: none;
+}
+
+.procurement-activity-log li {
+  display: flex;
+  gap: 10px;
+}
+
+.procurement-activity-log-icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--prism-radius-control);
+  background: var(--prism-color-canvas);
+  color: var(--prism-color-brand);
+}
+
+.procurement-activity-log li > div {
+  display: grid;
+  min-width: 0;
+  font-size: var(--prism-text-body-size);
+  line-height: var(--prism-text-body-line);
+}
+
+.procurement-activity-log li > div > span {
+  overflow-wrap: anywhere;
+}
+
+.procurement-activity-log small {
+  color: var(--prism-color-muted);
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
 }
 
 .procurement-summary-layout {
@@ -32,88 +370,70 @@
   line-height: var(--prism-text-body-line);
 }
 
-/* A rule and some air set the evaluation apart from the vendors above, locked or open. */
-.procurement-evaluation {
-  display: grid;
-  gap: 16px;
-  min-width: 0;
-  margin-top: 8px;
-  padding-top: 24px;
-  border-top: 1px solid var(--prism-color-line);
-  scroll-margin-top: 16px;
-}
-
-.procurement-detail-page .procurement-evaluation-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 0;
-}
-
-.procurement-evaluation-heading h2 {
-  margin: 0;
-  font-size: var(--prism-text-panel-size);
-  line-height: var(--prism-text-panel-line);
-  font-weight: var(--prism-text-panel-weight);
-}
-
-/* HEA / Harga Timpang switch: a quiet segmented control, the selected side in the brand colour. */
-.procurement-detail-page .evaluation-switch {
-  display: flex;
-  flex-shrink: 0;
-  margin: 0;
-  padding: 2px;
-  border: 1px solid var(--prism-color-line);
-  border-radius: var(--prism-radius-control);
-  background: var(--prism-color-surface);
-}
-
-.procurement-detail-page .evaluation-switch button {
-  min-height: 32px;
-  padding: 4px 16px;
-  border: 0;
-  border-radius: var(--prism-radius-control);
-  background: transparent;
-  color: var(--prism-color-muted);
-  font-size: var(--prism-text-body-size);
-  line-height: var(--prism-text-body-line);
-  font-weight: var(--prism-text-panel-weight);
-}
-
-.procurement-detail-page .evaluation-switch button:hover:not(.selected) {
-  background: var(--prism-color-selected);
-  color: var(--prism-color-brand);
-}
-
-.procurement-detail-page .evaluation-switch button.selected {
-  background: var(--prism-color-brand);
-  color: var(--prism-color-on-brand);
-}
-
 @media (max-width: 1199px) {
   .procurement-summary-layout {
     grid-template-columns: minmax(230px, 0.7fr) minmax(0, 1.5fr);
   }
 }
 
+/* Below 1024 px the column waits in a drawer, opened by "Tahap: <nama>" above the content; the
+   scrim, width, motion and close button follow the navigation drawer of the shell. */
 @media (max-width: 1023px) {
+  .procurement-stage-layout,
   .procurement-summary-layout {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
-@media (max-width: 639px) {
-  .procurement-detail-page .procurement-evaluation-heading {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 12px;
-  }
-
-  .procurement-detail-page .evaluation-switch {
-    align-self: flex-start;
-  }
+.work-stage-drawer-trigger.btn {
+  justify-self: start;
+  max-width: 100%;
 }
+
+.work-stage-drawer {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 61;
+  display: flex;
+  flex-direction: column;
+  width: min(290px, calc(100vw - 36px));
+  background: var(--prism-color-surface);
+  box-shadow: var(--prism-shadow-floating);
+  outline: none;
+}
+
+.work-stage-drawer[data-state="open"] {
+  animation: drawer-enter var(--motion-sidebar) var(--ease-out);
+}
+
+.work-stage-drawer[data-state="closed"] {
+  animation: drawer-exit var(--motion-sidebar) var(--ease-out);
+}
+
+.work-stage-drawer-content {
+  height: 100%;
+  overflow-y: auto;
+  padding: 16px 12px;
+}
+
+.work-stage-drawer-close {
+  position: absolute;
+  top: 16px;
+  right: -18px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--prism-color-line);
+  border-radius: var(--prism-radius-control);
+  background: var(--prism-color-surface);
+  color: var(--prism-color-brand);
+}
+
+.work-stage-drawer-close:hover {
+  background: var(--prism-color-selected);
+}
+
 
 /* Link Google Drive / Unggah manual */
 .procurement-sources {

@@ -47,7 +47,7 @@ test("all production table surfaces expose working sorting and bounded filter me
   await expect
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     .toBe(true);
-  await page.goto(`/pengadaan/${JETTY.id}?tab=ringkasan`);
+  await page.goto(`/pengadaan/${JETTY.id}?tab=dokumen`);
   await page.getByRole("button", { name: "Tabel", exact: true }).click();
   const vendors = page.getByRole("table", { name: "vendor", exact: true });
   await expect(vendors).toBeVisible();

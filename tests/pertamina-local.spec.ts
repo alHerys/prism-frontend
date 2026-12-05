@@ -1,4 +1,5 @@
 import { selectPriceVendor } from "./helpers/price-vendor";
+import { leaderboardWhatIf, workStages } from "./helpers/work-stages";
 import { test, expect } from "./helpers/session";
 import type { Page, TestInfo } from "@playwright/test";
 import { readFileSync } from "node:fs";
@@ -139,7 +140,7 @@ test("raw uploads save without confirmation and make HEA/price available", async
   page,
 }, info) => {
   const base = "/pengadaan/proc-pertamina-new";
-  await page.goto(`${base}?tab=ringkasan`);
+  await page.goto(`${base}?tab=dokumen`);
   await page.getByRole("button", { name: "Tambah vendor", exact: true }).click();
   await page
     .getByRole("dialog", { name: "Tambah vendor", exact: true })
@@ -176,7 +177,7 @@ test("raw uploads save without confirmation and make HEA/price available", async
   const vendorDialog = page.getByRole("dialog", { name: "Pilih Dokumen", exact: true });
   await expect(vendorDialog).toBeVisible();
   await vendorDialog.getByRole("button", { name: "Tutup dokumen vendor", exact: true }).click();
-  await page.getByRole("button", { name: "Harga Timpang", exact: true }).click();
+  await (await workStages(page)).getByRole("link", { name: /^Harga Timpang / }).click();
   await selectPriceVendor(page, catalog!.a5[0].candidate.vendorName);
   await expect(
     page.getByRole("region", { name: "Overview Harga Timpang", exact: true }).getByRole("figure"),
@@ -192,6 +193,7 @@ test("spreadsheet edits leave evaluation unchanged", async ({ page }, info) => {
   await page.goto(`${complete}?tab=harga`);
   await selectPriceVendor(page, catalog!.a5[0].candidate.vendorName);
   const original = await exportExcel(page, info, "price-before.xlsx");
+  await (await workStages(page)).getByRole("link", { name: /^Dokumen / }).click();
   await page
     .locator(".owner-estimate-document")
     .getByRole("link", { name: "Lihat", exact: true })
@@ -205,7 +207,7 @@ test("spreadsheet edits leave evaluation unchanged", async ({ page }, info) => {
   await page.getByRole("button", { name: "Simpan Perubahan", exact: true }).click();
   await expect(page.getByText("Mode Edit", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Kembali ke pengadaan", exact: true }).click();
-  await page.getByRole("button", { name: "Harga Timpang", exact: true }).click();
+  await (await workStages(page)).getByRole("link", { name: /^Harga Timpang / }).click();
   await selectPriceVendor(page, catalog!.a5[0].candidate.vendorName);
   const after = await exportExcel(page, info, "price-after.xlsx");
   expect(after.worksheets[0].getSheetValues()).toEqual(original.worksheets[0].getSheetValues());
@@ -337,7 +339,7 @@ for (const viewport of whatIfSizes)
       await expect(rows.nth(0)).toContainText(leader);
 
       // What-if from the Pengadaan page starts from that Hasil Evaluasi HEA.
-      await page.getByRole("link", { name: "What-if", exact: true }).click();
+      await leaderboardWhatIf(page).click();
       await expect(page).toHaveURL(/\/what-if\/proc-pertamina-complete\?dari=pengadaan$/);
       const pickVendor = async (vendor: string) => {
         await page.getByRole("button", { name: "Pilih Vendor", exact: true }).click();

@@ -87,8 +87,8 @@ export function useReview(): ReviewModel {
     return navigate(
       returnTo ??
         (d?.vendorId
-          ? `/pengadaan/${id}?tab=ringkasan&vendor=${encodeURIComponent(d.vendorId)}`
-          : `/pengadaan/${id}?tab=ringkasan`),
+          ? `/pengadaan/${id}?tab=dokumen&vendor=${encodeURIComponent(d.vendorId)}`
+          : `/pengadaan/${id}?tab=dokumen`),
     );
   };
   function changeValue(key: A5Field, value: string) {

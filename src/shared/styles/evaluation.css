@@ -39,6 +39,11 @@
   line-height: var(--prism-text-caption-line);
 }
 
+/* A narrow byline breaks after the name, never inside the date. */
+.evaluation-result-byline time {
+  white-space: nowrap;
+}
+
 .preference-form {
   min-width: 0;
 }
@@ -63,12 +68,25 @@
   max-width: 100%;
 }
 
+/* Title and byline on the left, the actions in one row on the right; when the panel is too narrow
+   the whole row moves under the title instead of breaking apart. */
+.evaluation-result > .panel-header {
+  flex-wrap: wrap;
+  row-gap: 12px;
+}
+
+.evaluation-result > .panel-header > div:first-child {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
 .evaluation-result-header {
   display: flex;
-  flex-wrap: wrap;
+  flex: none;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 8px;
-  margin: 0;
+  margin: 0 0 0 auto;
 }
 
 .evaluation-result > .alert {
@@ -219,8 +237,14 @@
     justify-content: center;
   }
 
+  .evaluation-result > .panel-header > div:first-child {
+    flex: none;
+  }
+
   .evaluation-result-header {
-    justify-content: space-between;
+    flex-wrap: wrap;
+    justify-content: flex-start;
     width: 100%;
+    margin: 0;
   }
 }

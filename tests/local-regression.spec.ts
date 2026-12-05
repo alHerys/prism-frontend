@@ -89,15 +89,22 @@ test("workflow lengkap: unggah PDF/Excel, koreksi, HEA, Harga Timpang, snapshot 
     page.getByRole("heading", { level: 1, name: "Perbaikan Dermaga Uji Regresi" }),
   ).toBeVisible();
   await page.getByRole("tab", { name: "Unggah manual", exact: true }).click();
-  // One page: OE and vendors on top, the evaluation below and locked until a Form A5 counts.
+  // Dokumen: OE and vendors.
   await expect(
     page.getByRole("heading", { name: "Unggah Owner Estimate (OE)", exact: true }),
   ).toBeVisible();
   await expect(page.getByRole("region", { name: "Identitas dan vendor" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Evaluasi", exact: true })).toBeVisible();
+  // Every Tahap Kerja opens; HEA stays locked until a Form A5 counts.
+  const stage = (name: string) =>
+    page
+      .getByRole("navigation", { name: "Tahap Kerja" })
+      .getByRole("link", { name: new RegExp(`^${name} `) });
+  await expect(stage("HEA")).toContainText("Butuh Form A5 terkonfirmasi");
+  await stage("HEA").click();
   const heaLock = page.getByRole("region", { name: "Evaluasi HEA belum tersedia" });
   await expect(heaLock).toContainText("Unggah Form A5 vendor");
   await expect(page.getByLabel("Preferensi barang (%)")).toHaveCount(0);
+  await page.getByRole("link", { name: "Buka Dokumen", exact: true }).click();
   for (const name of [karang.name, lumut.name]) {
     await button(page, "Tambah vendor").click();
     await page.getByRole("button", { name: "Isi nama vendor secara manual", exact: true }).click();
@@ -125,8 +132,10 @@ test("workflow lengkap: unggah PDF/Excel, koreksi, HEA, Harga Timpang, snapshot 
   await page.screenshot({ path: info.outputPath("review-pdf.png"), fullPage: true });
   await leaveReview(page);
   await closeVendorDocuments(page);
+  await stage("HEA").click();
   await expect(heaLock).toHaveCount(0);
   await expect(page.getByLabel("Preferensi barang (%)")).toBeVisible();
+  await stage("Dokumen").click();
   await page.getByRole("link", { name: `${lumut.name} · Buka dokumen`, exact: true }).click();
   await expect(page.getByRole("heading", { name: "Pilih Dokumen", exact: true })).toBeVisible();
   await upload(page, lumut.a5, "Unggah Form A5");
@@ -135,6 +144,7 @@ test("workflow lengkap: unggah PDF/Excel, koreksi, HEA, Harga Timpang, snapshot 
   await page.getByLabel("TKDN jasa (%)").fill("31.6");
   await leaveReview(page);
   await closeVendorDocuments(page);
+  await stage("HEA").click();
   await page.getByLabel("Preferensi barang (%)").fill("15");
   await page.getByLabel("Preferensi jasa (%)").fill("7,5");
   await button(page, "Simpan").click();
@@ -146,6 +156,7 @@ test("workflow lengkap: unggah PDF/Excel, koreksi, HEA, Harga Timpang, snapshot 
   expect(rows).toContain("4121217587.9198015661097479848443603459697102702025");
   expect(rows).toContain("4177475925.8227694920040068804630002237783192423423");
   // Leaving no longer confirms a table; "Konfirmasi" confirms it and goes back.
+  await stage("Dokumen").click();
   await upload(page, JETTY.oe);
   await button(page, "Konfirmasi").click();
   await expect(page).not.toHaveURL(/\/review\//);
@@ -154,11 +165,11 @@ test("workflow lengkap: unggah PDF/Excel, koreksi, HEA, Harga Timpang, snapshot 
   await button(page, "Konfirmasi").click();
   await expect(page).not.toHaveURL(/\/review\//);
   await closeVendorDocuments(page);
-  await button(page, "Harga Timpang").click();
+  await stage("Harga Timpang").click();
   await expect(
     page.getByRole("heading", { name: "Pilih vendor untuk melihat hasil Harga Timpang." }),
   ).toBeVisible();
-  await button(page, "HEA").click();
+  await stage("HEA").click();
   await expect(page.getByRole("heading", { name: "Leaderboard HEA" })).toBeVisible();
   expect(errors).toEqual([]);
   expect(external).toEqual([]);

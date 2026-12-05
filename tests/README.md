@@ -130,8 +130,13 @@ lokal `prism.storybookConfigDir`; konfigurasi tidak disertakan dalam repository.
 `npm run test:procurement` memeriksa card OE, penggantian dan konfirmasi ulang,
 penghapusan dengan konfirmasi/batal, sumber lama melalui navigasi browser,
 unggahan gagal, metadata header, serta chip dokumen pada Petak/Tabel vendor.
-Alur kini memiliki tiga tahap. Identitas, vendor dan OE berada pada tahap
-Identitas & vendor; URL lama `tab=dokumen` dialihkan ke `tab=ringkasan`.
+Detail Pengadaan memakai kolom Tahap Kerja (Dokumen, HEA, Harga Timpang). Di bawah
+1024px kolom itu ada di drawer yang dibuka tombol "Tahap: <nama>"; tes membukanya lewat
+`workStages` dari `tests/helpers/work-stages.ts`, dan `npm run test:responsive` memeriksa
+drawer, fokus kembali ke tombol, dan tanpa geser horizontal. Kolom itu juga memuat tautan
+What-if, jadi tes yang membuka What-if dari Leaderboard HEA memakai `leaderboardWhatIf`.
+Identitas, vendor dan OE berada di tahap Dokumen; URL lama `tab=ringkasan`
+dialihkan ke `tab=dokumen`.
 Buka dokumen membuka modal vendor berisi Form A5 dan Rincian Penawaran: kartu
 berkas menuju review, sedangkan bagian kosong menerima unggahan. Kembali dari
 review membuka modal vendor terkait. URL `/pengadaan/:id/vendor/:vendorId` lama
@@ -163,8 +168,8 @@ Pengujian memakai data sintetis frontend lokal; konfirmasi tetap wajib.
 ponsel: dua tahap pengadaan, satu aksi simpan/konfirmasi/evaluasi preferensi,
 evaluasi seluruh A5 aktif terkonfirmasi, penghapusan A5 menghasilkan hasil
 parsial, dan ekspor Excel tetap menyimpan vendor serta sumber. Tautan lama
-`tab=riwayat` dialihkan ke evaluasi dengan parameter snapshot dipertahankan.
-Tahap riwayat pengadaan dihapus dari UI; data snapshot/aktivitas tetap disimpan.
+`tab=riwayat&hasil=` dialihkan ke HEA dengan parameter snapshot dipertahankan;
+`tab=riwayat` tanpa `hasil` membuka Riwayat Aktivitas Pengadaan.
 Preferensi berada di kiri dan sticky pada desktop (mulai 1024px), lalu ditumpuk
 di atas hasil pada layar lebih kecil. Tes scroll memeriksa posisi sticky nyata.
 Leaderboard memakai urutan snapshot tanpa filter/sorting, dengan tautan PDF

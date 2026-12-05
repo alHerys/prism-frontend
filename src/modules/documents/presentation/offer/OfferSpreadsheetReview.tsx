@@ -88,7 +88,7 @@ export function OfferSpreadsheetReview({ document }: { document: DocumentRecord 
             </p>
             <Link
               className="btn"
-              to={`${path}?tab=ringkasan&vendor=${encodeURIComponent(document.vendorId ?? "")}`}
+              to={`${path}?tab=dokumen&vendor=${encodeURIComponent(document.vendorId ?? "")}`}
             >
               Kembali ke dokumen vendor
             </Link>

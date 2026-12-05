@@ -8,5 +8,5 @@ export function spreadsheetReturnTo(document: DocumentRecord, origin: unknown): 
     ["hea", "harga"].includes(new URLSearchParams(origin.split("?")[1]).get("tab") ?? "")
   )
     return origin;
-  return `${path}?tab=ringkasan${document.vendorId ? `&vendor=${encodeURIComponent(document.vendorId)}` : ""}`;
+  return `${path}?tab=dokumen${document.vendorId ? `&vendor=${encodeURIComponent(document.vendorId)}` : ""}`;
 }

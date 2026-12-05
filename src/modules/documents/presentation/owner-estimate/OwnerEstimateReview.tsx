@@ -24,7 +24,7 @@ export function OwnerEstimateReview({ document }: { document: DocumentRecord }) 
             Dokumen lama hanya memiliki harga satuan. Unggah ulang XLSX OE untuk membaca struktur
             lengkap.
           </p>
-          <Link className="btn" to={`/pengadaan/${document.procurementId}?tab=ringkasan`}>
+          <Link className="btn" to={`/pengadaan/${document.procurementId}?tab=dokumen`}>
             Kembali ke dokumen OE
           </Link>
         </>

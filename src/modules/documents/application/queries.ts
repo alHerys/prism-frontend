@@ -63,21 +63,28 @@ export interface DriveDraft {
   kind: "FORM_A5" | "OE" | "OFFER";
   /** Form A5 and Rincian Penawaran: the Vendor, named as its tab. */
   vendorName?: string;
+  /** Its file could not be read. */
+  failed: boolean;
 }
 
 export function driveDrafts(data: DriveBatchData): DriveDraft[] {
   return data.batches.flatMap((batch) =>
     driveBatchTabs(batch).flatMap((tab) =>
-      tab.items
-        .filter((item) => !finishedStatus(driveItemStatus(batch, item)))
-        .map((item) => ({
-          procurementId: batch.procurementId,
-          batchId: batch.id,
-          itemId: item.id,
-          name: item.file.name,
-          kind: item.kind,
-          ...(item.kind === "OE" ? {} : { vendorName: tab.label }),
-        })),
+      tab.items.flatMap((item) => {
+        const status = driveItemStatus(batch, item);
+        if (finishedStatus(status)) return [];
+        return [
+          {
+            procurementId: batch.procurementId,
+            batchId: batch.id,
+            itemId: item.id,
+            name: item.file.name,
+            kind: item.kind,
+            ...(item.kind === "OE" ? {} : { vendorName: tab.label }),
+            failed: status === "gagal",
+          },
+        ];
+      }),
     ),
   );
 }

@@ -2,10 +2,8 @@ import type { ProcurementData } from "../../modules/procurement/application/quer
 import type { DocumentRecord } from "../../modules/documents/domain/models";
 import type { DriveDraft } from "../../modules/documents/application/queries";
 import { vendorNameKey } from "../../shared/kernel/vendor-name";
-import {
-  currentProcurementStage,
-  procurementStageLabels,
-} from "../../modules/procurement/application/stage";
+import { procurementWorkStages } from "../../modules/procurement/application/stage";
+import type { WorkStageExtras } from "../../modules/procurement/application/stage";
 import type {
   ActivityRow,
   DocumentKindCount,
@@ -66,7 +64,6 @@ export function recentProcurements(state: ProcurementData, limit: number): Recen
           .filter((event) => event.procurementId === procurement.id)
           .map((event) => event.createdAt),
       ].reduce((latest, value) => (Date.parse(value) > Date.parse(latest) ? value : latest));
-      const stage = currentProcurementStage(procurement.id, state.snapshots);
       const done = own.filter(confirmed).length;
       return {
         id: procurement.id,
@@ -78,9 +75,6 @@ export function recentProcurements(state: ProcurementData, limit: number): Recen
           .map((vendor) => vendor.name),
         documents: own.length,
         confirmed: done,
-        review: own.length - done,
-        stage,
-        stageLabel: procurementStageLabels[stage],
         lastActivity,
       };
     })
@@ -120,7 +114,10 @@ const documentKindLabels: Record<string, string> = {
  */
 export function pendingWork(
   state: ProcurementData,
-  driveDrafts: readonly DriveDraft[] = [],
+  {
+    driveDrafts = [],
+    oeWorkspaceDrafts = [],
+  }: Omit<WorkStageExtras, "driveDrafts"> & { driveDrafts?: readonly DriveDraft[] } = {},
 ): PendingWork {
   const documents = activeProcurementDocuments(state.documents);
   const procurements = state.procurements.flatMap((procurement): PendingProcurement[] => {
@@ -190,11 +187,13 @@ export function pendingWork(
       tone: "error",
       to,
     }));
+    // Ready once nothing is left to do here and HEA is open without a Hasil Evaluasi yet.
     const ready =
       !review.length &&
       !incomplete.length &&
       !missing.length &&
-      currentProcurementStage(procurement.id, state.snapshots) !== "hea";
+      procurementWorkStages(state, procurement.id, { driveDrafts, oeWorkspaceDrafts }).hea
+        .status === "todo";
     const tasks: PendingTask[] = ready
       ? [
           {
@@ -203,7 +202,7 @@ export function pendingWork(
             tags: [],
             tone: "confirmed",
             action: "Evaluasi",
-            to,
+            to: `${to}?tab=hea`,
           },
         ]
       : [...review, ...incomplete, ...missing];

@@ -28,8 +28,11 @@ async function click(page: Page, name: string) {
   await page.getByRole("button", { name, exact: true }).click();
 }
 async function tab(page: Page, name: string) {
-  if (name === "HEA" || name === "Harga Timpang") {
-    await click(page, name);
+  if (name === "Dokumen" || name === "HEA" || name === "Harga Timpang") {
+    await page
+      .getByRole("navigation", { name: "Tahap Kerja" })
+      .getByRole("link", { name: new RegExp(`^${name} `) })
+      .click();
   } else await page.getByRole("tab", { name, exact: true }).click();
 }
 async function capture(page: Page, name: string) {
@@ -146,7 +149,6 @@ test("desktop shell, sidebar, keyboard dialog and unsaved correction protection"
   await click(page, "Perluas navigasi");
   await openProcurement(page, JETTY.name);
   await capture(page, "procurement-detail");
-  await tab(page, "HEA");
   await openA5Review(page);
   await expect(page.getByRole("navigation", { name: "Navigasi utama" })).toHaveCount(0);
   await capture(page, "review");
@@ -180,13 +182,13 @@ test("desktop shell, sidebar, keyboard dialog and unsaved correction protection"
   await expect(page.getByLabel("TKDN jasa (%)")).toHaveValue("31.6");
   await click(page, "Kembali ke pengadaan");
   await dialog.getByRole("button", { name: "Buang perubahan" }).click();
-  await returnToEvaluation(page);
+  await returnToEvaluation(page, "Dokumen");
   await openA5Review(page);
   await expect(page.getByLabel("TKDN jasa (%)")).toHaveValue("21.6");
   await page.getByLabel("TKDN jasa (%)").fill("31.6");
   await click(page, "Kembali ke pengadaan");
   await dialog.getByRole("button", { name: "Simpan" }).click();
-  await returnToEvaluation(page);
+  await returnToEvaluation(page, "Dokumen");
   await openA5Review(page);
   await expect(page.getByLabel("TKDN jasa (%)")).toHaveValue("31.6");
   await expect(page.getByText("Dikoreksi", { exact: true })).toBeVisible();
@@ -197,7 +199,7 @@ test("desktop shell, sidebar, keyboard dialog and unsaved correction protection"
   await expect(page.getByLabel("TKDN jasa (%)")).toHaveValue("32");
   await page.goBack();
   await dialog.getByRole("button", { name: "Buang perubahan" }).click();
-  await returnToEvaluation(page);
+  await returnToEvaluation(page, "Dokumen");
   await openA5Review(page);
   await expect(page.getByLabel("TKDN jasa (%)")).toHaveValue("31.6");
 });
@@ -315,7 +317,7 @@ test("real file upload rejects unsupported bytes and accepts registered PDF thro
     .getByRole("dialog", { name: "Simpan sebagai draf atau buang?" })
     .getByRole("button", { name: "Simpan sebagai draf", exact: true })
     .click();
-  await expect(page).toHaveURL(/tab=ringkasan&vendor=/);
+  await expect(page).toHaveURL(/tab=dokumen&vendor=/);
   await expect(
     page
       .getByRole("dialog", { name: "Pilih Dokumen", exact: true })
@@ -483,7 +485,6 @@ test("direct routes and navigation load the same styles and preserve tab drafts"
   await page.getByRole("link", { name: "Semua pengadaan", exact: true }).click();
   await page.getByRole("link", { name: "Dashboard", exact: true }).click();
   await openProcurement(page, JETTY.name);
-  await tab(page, "HEA");
   await openA5Review(page);
   const review = await reviewPath(context, JETTY.id, lumut.a5, lumut.id);
   await compareStyles(review, lumut.a5, [".focus-head", ".review-editor", ".review-source"]);

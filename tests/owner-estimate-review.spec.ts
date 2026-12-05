@@ -14,7 +14,7 @@ const cell = (page: Page, sourceRow = 22, field = "material") =>
 const editorLabel = "Jumlah Harga Material 1.3.1";
 const search = (page: Page) => page.getByRole("textbox", { name: "Cari item", exact: true });
 async function open(page: Page) {
-  await page.goto(`/pengadaan/${PIPELINE.id}?tab=ringkasan`);
+  await page.goto(`/pengadaan/${PIPELINE.id}?tab=dokumen`);
   await page
     .locator(".owner-estimate-document")
     .getByRole("link", { name: "Lihat", exact: true })
@@ -164,7 +164,7 @@ test("actual upload chooses between detail sheets before replacement and confirm
 }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto(`/pengadaan/${PIPELINE.id}?tab=ringkasan`);
+  await page.goto(`/pengadaan/${PIPELINE.id}?tab=dokumen`);
   await page.getByRole("button", { name: "Ganti OE", exact: true }).click();
   const upload = page.getByLabel("Pilih berkas OE terbaru", { exact: true });
   await upload.setInputFiles({

@@ -68,7 +68,7 @@ test("simplified review and vendor headers fit all layout boundaries with readab
       }
       if (route === "vendor") {
         await back.click();
-        await expect(page).toHaveURL(/\?tab=ringkasan$/);
+        await expect(page).toHaveURL(/\?tab=dokumen$/);
       }
     }
     if (width === 390 || width === 1521) {
@@ -93,7 +93,7 @@ test("simplified review and vendor headers fit all layout boundaries with readab
       await expect(trigger).toBeFocused();
     }
     await page.goto(`/pengadaan/${JETTY.id}?tab=dokumen`);
-    await expect(page).toHaveURL(/\?tab=ringkasan$/);
+    await expect(page).toHaveURL(/\?tab=dokumen$/);
     const overview = page.locator(".procurement-summary-layout");
     await expect(overview.locator("> section").first()).toContainText("Owner Estimate (OE)");
     await expect(

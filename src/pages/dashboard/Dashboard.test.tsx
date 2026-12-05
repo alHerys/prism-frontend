@@ -74,7 +74,11 @@ it("shows the three most recently updated Pengadaan as cards with an add card", 
     expect(
       within(card).getByRole("img", { name: /^\d+ dari \d+ dokumen terkonfirmasi$/ }),
     ).toBeInTheDocument();
+    // The card ends at its vendors and documents: no Tahap Kerja and no Draft count below.
+    expect(within(card).queryByRole("list", { name: "Tahap Kerja" })).toBeNull();
+    expect(within(card).queryByText(/\d+ Draft$/)).toBeNull();
   }
+  expect(screen.queryByText(/Pengadaan selesai/i)).toBeNull();
   expect(hrefOf("Tambah pengadaan", recent)).toBe("/pengadaan?baru=1");
 });
 

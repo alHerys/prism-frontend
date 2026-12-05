@@ -88,7 +88,7 @@ describe("documents", () => {
 });
 
 describe("recent Pengadaan", () => {
-  it("puts the most recently touched first with its vendors, documents and stage", () => {
+  it("puts the most recently touched first with its vendors and documents", () => {
     const state: ProcurementData = {
       procurements: [
         procurement("p1", "2026-11-01T00:00:00.000Z"),
@@ -104,7 +104,12 @@ describe("recent Pengadaan", () => {
         document({ id: "b", procurementId: "p1" }),
       ],
       snapshots: [
-        { procurementId: "p1", module: "HEA" },
+        {
+          procurementId: "p1",
+          module: "HEA",
+          status: "COMPLETE",
+          createdAt: "2026-11-04T00:00:00.000Z",
+        },
       ] as unknown as ProcurementData["snapshots"],
       events: [
         {
@@ -124,12 +129,9 @@ describe("recent Pengadaan", () => {
       vendors: ["PT Lumut Samudra", "CV Karang Bahari"],
       documents: 2,
       confirmed: 1,
-      review: 1,
-      stage: "hea",
-      stageLabel: "Evaluasi",
       lastActivity: "2026-11-05T00:00:00.000Z",
     });
-    expect(recent[1]).toMatchObject({ documents: 0, stage: "ringkasan" });
+    expect(recent[1]).toMatchObject({ documents: 0 });
   });
 });
 
@@ -222,7 +224,12 @@ describe("pending work", () => {
       ]),
     ],
     snapshots: [
-      { procurementId: "done", module: "HEA" },
+      {
+        procurementId: "done",
+        module: "HEA",
+        status: "PARTIAL",
+        createdAt: "2026-11-05T00:00:00.000Z",
+      },
     ] as unknown as ProcurementData["snapshots"],
     events: [],
   };
@@ -286,7 +293,7 @@ describe("pending work", () => {
         tags: [],
         tone: "confirmed",
         action: "Evaluasi",
-        to: "/pengadaan/ready",
+        to: "/pengadaan/ready?tab=hea",
       },
     ]);
   });
@@ -299,17 +306,34 @@ describe("pending work", () => {
   });
 
   it("lists documents taken from a Folder Pengadaan and not yet finished as Draft", () => {
-    const work = pendingWork(state, [
-      { procurementId: "empty", batchId: "batch-1", itemId: "drv-oe", name: "OE.xlsx", kind: "OE" },
-      {
-        procurementId: "empty",
-        batchId: "batch-1",
-        itemId: "drv-a5",
-        name: "Form A5.pdf",
-        kind: "FORM_A5",
-      },
-      { procurementId: "done", batchId: "batch-2", itemId: "rp", name: "RP.xlsx", kind: "OFFER" },
-    ]);
+    const work = pendingWork(state, {
+      driveDrafts: [
+        {
+          procurementId: "empty",
+          batchId: "batch-1",
+          itemId: "drv-oe",
+          name: "OE.xlsx",
+          kind: "OE",
+          failed: false,
+        },
+        {
+          procurementId: "empty",
+          batchId: "batch-1",
+          itemId: "drv-a5",
+          name: "Form A5.pdf",
+          kind: "FORM_A5",
+          failed: false,
+        },
+        {
+          procurementId: "done",
+          batchId: "batch-2",
+          itemId: "rp",
+          name: "RP.xlsx",
+          kind: "OFFER",
+          failed: false,
+        },
+      ],
+    });
     const empty = work.procurements.find((item) => item.id === "empty")!;
     expect(empty.chips).toEqual([
       { text: "2 dokumen direview", tone: "pending" },
@@ -339,16 +363,19 @@ describe("pending work", () => {
   });
 
   it("counts a Drive document waiting for review as the document its Vendor has", () => {
-    const busy = pendingWork(state, [
-      {
-        procurementId: "busy",
-        batchId: "batch-1",
-        itemId: "rp-karang",
-        name: "RP Karang.xlsx",
-        kind: "OFFER",
-        vendorName: "cv karang bahari",
-      },
-    ]).procurements.find((item) => item.id === "busy")!;
+    const busy = pendingWork(state, {
+      driveDrafts: [
+        {
+          procurementId: "busy",
+          batchId: "batch-1",
+          itemId: "rp-karang",
+          name: "RP Karang.xlsx",
+          kind: "OFFER",
+          vendorName: "cv karang bahari",
+          failed: false,
+        },
+      ],
+    }).procurements.find((item) => item.id === "busy")!;
     expect(busy.tasks.find((task) => task.key === "vendor-b2")?.tags).toEqual(["Form A5"]);
     expect(busy.tasks.some((task) => task.key === "drive-batch-1-rp-karang")).toBe(true);
   });

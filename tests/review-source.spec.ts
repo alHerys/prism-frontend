@@ -1,5 +1,6 @@
 import { expect, test } from "./helpers/session";
 import { FIRE, JETTY, PIPELINE, reviewPath } from "./helpers/synthetic";
+import { workStages } from "./helpers/work-stages";
 
 const { karang, lumut } = JETTY.vendors;
 const { tanjung } = PIPELINE.vendors;
@@ -133,7 +134,7 @@ test("native PDF and compact header retain correction, confirmation and vendor r
   await page.getByRole("button", { name: "Simpan", exact: true }).click();
   await expect(page.getByRole("button", { name: "Simpan", exact: true })).toBeDisabled();
   await page.getByRole("button", { name: "Kembali ke pengadaan", exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`tab=ringkasan&vendor=${lumut.id}`));
+  await expect(page).toHaveURL(new RegExp(`tab=dokumen&vendor=${lumut.id}`));
   await page
     .getByRole("dialog", { name: "Pilih Dokumen", exact: true })
     .getByRole("link", { name: "Buka Form A5", exact: true })
@@ -206,7 +207,10 @@ test("a Form A5 counts for evaluation once confirmed, not when left as a draft",
   const lock = page.locator(".hea-result-empty");
   await expect(lock).toContainText("Buka Form A5 berikut");
   await expect(lock).toContainText(karang.a5);
+  const stage = async (name: string) =>
+    (await workStages(page)).getByRole("link", { name: new RegExp(`^${name} `) });
   const openForm = async () => {
+    await (await stage("Dokumen")).click();
     await page.getByRole("link", { name: `${karang.name} · Buka dokumen`, exact: true }).click();
     await page
       .getByRole("dialog", { name: "Pilih Dokumen", exact: true })
@@ -221,6 +225,7 @@ test("a Form A5 counts for evaluation once confirmed, not when left as a draft",
     .getByRole("button", { name: "Simpan sebagai draf", exact: true })
     .click();
   await page.getByRole("button", { name: "Tutup dokumen vendor", exact: true }).click();
+  await (await stage("HEA")).click();
   await expect(lock).toContainText(karang.a5);
   await openForm();
   await openDrawer(page);
@@ -228,6 +233,7 @@ test("a Form A5 counts for evaluation once confirmed, not when left as a draft",
   await expect(page.getByRole("button", { name: "Simpan", exact: true })).toBeDisabled();
   await page.goBack();
   await page.getByRole("button", { name: "Tutup dokumen vendor", exact: true }).click();
+  await (await stage("HEA")).click();
   await expect(lock).toBeVisible();
   await expect(lock).not.toContainText(karang.a5);
 });
@@ -264,7 +270,7 @@ test("vendor file removal requires confirmation and leaves the counterpart avail
 });
 
 test("OE upload date and time use stacked icon rows", async ({ page }, info) => {
-  await page.goto(`/pengadaan/${PIPELINE.id}?tab=ringkasan`);
+  await page.goto(`/pengadaan/${PIPELINE.id}?tab=dokumen`);
   const metadata = page.locator(".owner-estimate-uploaded");
   await expect(metadata.locator("small svg")).toHaveCount(2);
   const date = metadata.getByLabel(/^Tanggal unggah/);

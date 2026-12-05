@@ -4,10 +4,10 @@ import { X } from "@phosphor-icons/react/dist/csr/X";
 import "../../../shared/styles/focus.css";
 import { Button } from "../../../shared/ui/button";
 import { HeaderAction } from "../../../shared/ui/header-action";
-import { procurementStageLabels } from "../application/stage";
+import { workStageList } from "../application/stage";
 import type { ProcurementSort } from "./procurement-overview";
 import { NewProcurementDialog } from "./NewProcurementDialog";
-import { ProcurementPreview, StageDot } from "./ProcurementPreview";
+import { ProcurementPreview, StageDots } from "./ProcurementPreview";
 import type { ProcurementListModel } from "./view-models";
 import "./procurement.css";
 
@@ -102,12 +102,16 @@ export function ProcurementListView({
                       openProcurement(item.id);
                     }}
                   >
-                    <StageDot stage={item.stage} />
+                    <StageDots stages={item.stages} />
                     <span className="procurement-row-main">
                       <strong>{item.name}</strong>
                       <small>
                         {item.number} · {item.vendorCount} Vendor
-                        <span className="sr-only"> · {procurementStageLabels[item.stage]}</span>
+                        <span className="sr-only">
+                          {workStageList(item.stages).map(
+                            (stage) => ` · ${stage.label}: ${stage.note}`,
+                          )}
+                        </span>
                       </small>
                     </span>
                     {item.pending > 0 && (

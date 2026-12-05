@@ -165,35 +165,6 @@ body {
   font-size: var(--prism-text-body-size);
 }
 
-.evaluation-switch {
-  display: inline-flex;
-  width: fit-content;
-  padding: 4px;
-  gap: 4px;
-  border: 1px solid var(--prism-color-line);
-  border-radius: var(--prism-radius-control);
-  background: var(--prism-color-surface);
-}
-
-.evaluation-switch button {
-  border: 0;
-  border-radius: var(--prism-radius-control);
-  padding: 9px 14px;
-  color: var(--prism-color-muted);
-  background: transparent;
-  font-weight: 600;
-}
-
-.evaluation-switch button.selected {
-  color: var(--prism-color-on-brand);
-  background: var(--prism-color-brand);
-}
-
-.evaluation-switch button:focus-visible {
-  outline: 2px solid var(--prism-color-brand);
-  outline-offset: 2px;
-}
-
 @media (max-width: 760px) {
   .stage-vendors .panel-header {
     align-items: flex-start;

@@ -92,14 +92,6 @@ export function DashboardProcurementCard({ procurement }: { procurement: RecentP
           <ConfirmedRing value={procurement.confirmed} total={procurement.documents} />
         </div>
       </div>
-      <div className="dashboard-card-foot">
-        <span className="dashboard-stage-status" data-stage={procurement.stage}>
-          {procurement.stageLabel}
-        </span>
-        {procurement.review > 0 && (
-          <span className="dashboard-review-badge">{procurement.review} Draft</span>
-        )}
-      </div>
     </article>
   );
 }

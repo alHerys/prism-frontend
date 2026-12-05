@@ -4,6 +4,8 @@ import { CheckCircle } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import { CalendarBlank } from "@phosphor-icons/react/dist/csr/CalendarBlank";
 import { SquaresFour } from "@phosphor-icons/react/dist/csr/SquaresFour";
 import { ListBullets } from "@phosphor-icons/react/dist/csr/ListBullets";
+import { Warning } from "@phosphor-icons/react/dist/csr/Warning";
+import { WarningCircle } from "@phosphor-icons/react/dist/csr/WarningCircle";
 import { XCircle } from "@phosphor-icons/react/dist/csr/XCircle";
 import { useState } from "react";
 import type { ReactNode } from "react";
@@ -13,11 +15,13 @@ import type { DocumentRecord } from "../../documents/domain/models";
 import { DataTable } from "../../../shared/ui/data-table";
 import { useWorkspaceTime } from "../../../shared/ui/workspace-time";
 import { vendorRows } from "./vendor-rows";
-import type { VendorRow } from "./vendor-rows";
+import type { DocumentState, VendorDocument, VendorDraft, VendorRow } from "./vendor-rows";
 import "./vendors.css";
 
+export type { VendorDraft } from "./vendor-rows";
+
 function vendorUrl(vendor: Vendor) {
-  return `/pengadaan/${vendor.procurementId}?tab=ringkasan&vendor=${encodeURIComponent(vendor.id)}`;
+  return `/pengadaan/${vendor.procurementId}?tab=dokumen&vendor=${encodeURIComponent(vendor.id)}`;
 }
 
 function VendorCard({ row }: { row: VendorRow }) {
@@ -49,27 +53,48 @@ function VendorCard({ row }: { row: VendorRow }) {
   );
 }
 
-/** A chip opens its document; a missing document opens the vendor's upload dialog. */
+const chipStates: Record<
+  DocumentState,
+  { tone: string; Icon: typeof CheckCircle; name: string; weight?: "fill" }
+> = {
+  confirmed: { tone: "success", Icon: CheckCircle, name: "buka dokumen, terkonfirmasi" },
+  // Work waiting on the Evaluator: the amber warning of the Drive review.
+  review: { tone: "warning", Icon: Warning, name: "buka dokumen, perlu diperiksa", weight: "fill" },
+  failed: {
+    tone: "error",
+    Icon: WarningCircle,
+    name: "buka dokumen, gagal dibaca",
+    weight: "fill",
+  },
+  missing: { tone: "error", Icon: XCircle, name: "belum tersedia, unggah" },
+};
+
+/**
+ * A chip opens its document, or the Drive review of a folder Draft; a missing document opens the
+ * vendor's upload dialog.
+ */
 function DocumentChip({
   label,
   vendor,
-  documentId,
+  document,
 }: {
   label: string;
   vendor: Vendor;
-  documentId?: string;
+  document: VendorDocument;
 }) {
-  const available = !!documentId;
-  const Icon = available ? CheckCircle : XCircle;
+  const { tone, Icon, name, weight } = chipStates[document.state];
   return (
     <Link
-      className={`badge ${available ? "success" : "error"} vendor-document-chip`}
+      className={`badge ${tone} vendor-document-chip`}
       to={
-        documentId ? `/pengadaan/${vendor.procurementId}/review/${documentId}` : vendorUrl(vendor)
+        document.to ??
+        (document.documentId
+          ? `/pengadaan/${vendor.procurementId}/review/${document.documentId}`
+          : vendorUrl(vendor))
       }
-      aria-label={`${label}: ${available ? "buka dokumen" : "belum tersedia, unggah"}`}
+      aria-label={`${label}: ${name}`}
     >
-      <Icon size={14} aria-hidden="true" /> {label}
+      <Icon size={14} weight={weight} aria-hidden="true" /> {label}
     </Link>
   );
 }
@@ -77,8 +102,8 @@ function DocumentChip({
 function VendorDocumentChips({ row }: { row: VendorRow }) {
   return (
     <div className="vendor-document-chips">
-      <DocumentChip label="Form A5" vendor={row.vendor} documentId={row.a5Id} />
-      <DocumentChip label="Rincian Penawaran" vendor={row.vendor} documentId={row.offerId} />
+      <DocumentChip label="Form A5" vendor={row.vendor} document={row.a5} />
+      <DocumentChip label="Rincian Penawaran" vendor={row.vendor} document={row.offer} />
     </div>
   );
 }
@@ -151,18 +176,21 @@ function VendorTable({ rows }: { rows: VendorRow[] }) {
 export function VendorCollection({
   vendors,
   documents,
+  drafts,
   heading,
   actions,
   empty,
 }: {
   vendors: Vendor[];
   documents: readonly DocumentRecord[];
+  /** Form A5 and Rincian Penawaran taken from a Folder Pengadaan and not finished yet. */
+  drafts?: readonly VendorDraft[];
   heading?: { title: string; description: string };
   actions?: ReactNode;
   empty?: ReactNode;
 }) {
   const [layout, setLayout] = useState<"grid" | "table">("grid");
-  const rows = vendorRows(vendors, documents);
+  const rows = vendorRows(vendors, documents, drafts);
   return (
     <div className="vendor-collection">
       <div className="vendor-collection-header">

@@ -1,16 +1,50 @@
+import { useMemo } from "react";
 import { useSearchParams } from "react-router";
 import { VendorDocumentDialog } from "../../modules/documents/presentation/VendorDocumentDialog";
-import { useOwnerEstimateReading } from "../../modules/documents/presentation/binding";
+import {
+  useDriveBatchData,
+  useOwnerEstimateReading,
+} from "../../modules/documents/presentation/binding";
+import { driveDrafts } from "../../modules/documents/application/queries";
 import type { Procurement, Vendor } from "../../modules/procurement/domain/models";
 import type { DocumentRecord } from "../../modules/documents/domain/models";
 import { UploadPanel } from "../../modules/documents/presentation/UploadPanel";
 import { VendorCollection } from "../../modules/procurement/presentation/VendorCollection";
+import type { VendorDraft } from "../../modules/procurement/presentation/VendorCollection";
 import { A5DropArea } from "../../modules/documents/presentation/A5DropArea";
 import { FolderLinkCard } from "../../modules/documents/presentation/FolderLinkCard";
 import { ProcurementSources } from "./ProcurementSources";
+import type { DocumentCard } from "./WorkStageRail";
 import type { DocumentSource } from "./ProcurementSources";
 import { useHistoricalPricesData } from "../../modules/historical-prices/presentation/binding";
 import { oeStatusOf } from "../../modules/historical-prices/domain/oe-workspace";
+
+/** The OE card or the Identitas & vendor card of Dokumen, when it is shown. */
+export const findDocumentCard = (root: HTMLElement, card: DocumentCard) =>
+  root.querySelector<HTMLElement>(
+    `.procurement-summary-layout > ${card === "oe" ? ".upload-card" : ".a5-drop-area"}`,
+  );
+
+/** Form A5 and Rincian Penawaran of this Pengadaan still waiting in a Drive review. */
+function useVendorDrafts(procurementId: string) {
+  const batches = useDriveBatchData();
+  return useMemo(
+    () =>
+      driveDrafts(batches).flatMap((draft): VendorDraft[] =>
+        draft.procurementId === procurementId && draft.kind !== "OE" && draft.vendorName
+          ? [
+              {
+                kind: draft.kind,
+                vendorName: draft.vendorName,
+                failed: draft.failed,
+                to: `/pengadaan/${encodeURIComponent(procurementId)}/impor-drive/${encodeURIComponent(draft.batchId)}?dokumen=${encodeURIComponent(draft.itemId)}`,
+              },
+            ]
+          : [],
+      ),
+    [batches, procurementId],
+  );
+}
 
 export function ProcurementWorkspace({
   procurement,
@@ -24,6 +58,7 @@ export function ProcurementWorkspace({
   onAddVendor: () => void;
 }) {
   const [params, setParams] = useSearchParams();
+  const drafts = useVendorDrafts(procurement.id);
   const bank = useHistoricalPricesData();
   const oeStatus = oeStatusOf(procurement.id, bank.workspaceDrafts, bank.documents);
   // OE Workspace opens only for a Pengadaan whose OE was not uploaded.
@@ -34,11 +69,8 @@ export function ProcurementWorkspace({
           drafting: oeStatus === "draft",
         }
       : undefined;
-  // On the evaluation the vendor parameter selects a Harga Timpang result instead.
-  const showsEvaluation = ["hea", "harga"].includes(params.get("tab") ?? "");
-  const selectedVendor = showsEvaluation
-    ? undefined
-    : vendors.find((vendor) => vendor.id === params.get("vendor"));
+  // Only on Dokumen; on Harga Timpang the vendor parameter selects its result instead.
+  const selectedVendor = vendors.find((vendor) => vendor.id === params.get("vendor"));
   const closeDocuments = () => {
     const next = new URLSearchParams(params);
     next.delete("vendor");
@@ -86,6 +118,7 @@ export function ProcurementWorkspace({
               <VendorCollection
                 vendors={vendors}
                 documents={documents}
+                drafts={drafts}
                 heading={{
                   title: "Identitas & vendor",
                   description: "Tambahkan vendor dan periksa dokumennya sebelum evaluasi.",

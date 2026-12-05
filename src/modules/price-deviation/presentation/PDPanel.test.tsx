@@ -83,7 +83,7 @@ it("starts without a result, changes compositions and exports only the chosen ve
   expect(screen.getByText("Belum ada Rincian Penawaran untuk vendor ini")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Buka dokumen vendor" })).toHaveAttribute(
     "href",
-    "/pengadaan/p?tab=ringkasan&vendor=c",
+    "/pengadaan/p?tab=dokumen&vendor=c",
   );
   expect(screen.queryByRole("figure")).not.toBeInTheDocument();
 });

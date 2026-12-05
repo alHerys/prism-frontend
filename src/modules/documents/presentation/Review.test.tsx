@@ -309,7 +309,7 @@ it.each([
   ],
   [
     "https://example.com?tab=hea",
-    "/pengadaan/proc-dermaga?tab=ringkasan&vendor=vendor-karang-bahari",
+    "/pengadaan/proc-dermaga?tab=dokumen&vendor=vendor-karang-bahari",
   ],
 ])(
   "returns to the evaluation origin and rejects unrelated destinations: %s",

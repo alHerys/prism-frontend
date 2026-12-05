@@ -40,13 +40,13 @@ test("requested composition and honest counts fit desktop and breakpoint boundar
   await expect(page.locator(".dashboard-metric-trend,.dashboard-trend-change")).toHaveCount(0);
 
   await expect(page.getByRole("region", { name: "Aksi cepat", exact: true })).toHaveCount(0);
-  // Each recently updated Pengadaan names its stage.
+  // A recently updated Pengadaan ends at its vendors and documents, with nothing below them.
   const cards = page.getByRole("region", { name: "Terakhir diperbarui", exact: true });
   await expect(cards.locator(".dashboard-card")).toHaveCount(3);
-  for (const card of await cards.locator(".dashboard-card").all())
-    await expect(card.locator(".dashboard-stage-status")).toHaveText(
-      /^(Identitas & vendor|Evaluasi)$/,
-    );
+  for (const card of await cards.locator(".dashboard-card").all()) {
+    await expect(card.getByRole("img", { name: /dokumen terkonfirmasi$/ })).toBeVisible();
+    await expect(card.getByRole("list", { name: "Tahap Kerja" })).toHaveCount(0);
+  }
   const activity = page.getByRole("region", { name: "Aktivitas", exact: true });
   await expect(activity.locator("li")).toHaveCount(5);
   await expect(activity.locator("time[datetime]")).toHaveCount(5);
@@ -108,7 +108,7 @@ test("adding a real procurement increments the workspace count and preserves dri
   await expect(
     page.getByRole("heading", { name: "Pengadaan statistik nyata", exact: true }),
   ).toBeVisible();
-  await expect(page).toHaveURL(/\/pengadaan\/[^/?]+\?tab=/);
+  await expect(page).toHaveURL(/\/pengadaan\/[^/?]+$/);
   await page.keyboard.press("g");
   await page.keyboard.press("d");
   await count.getByRole("link", { name: "Pengadaan", exact: true }).click();

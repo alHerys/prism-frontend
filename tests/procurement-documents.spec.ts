@@ -3,6 +3,7 @@ import type { Page, TestInfo } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { PIPELINE, TANK } from "./helpers/synthetic";
+import { closeWorkStages, workStages } from "./helpers/work-stages";
 
 const { tanjung } = PIPELINE.vendors;
 const pipeline = `/pengadaan/${PIPELINE.id}`;
@@ -82,7 +83,7 @@ test("OE card and vendor layouts keep review links, document availability and re
   await table.getByRole("link", { name: `${tanjung.name} · Buka dokumen` }).click();
   await expect(page).toHaveURL(new RegExp(`vendor=${tanjung.id}`));
   await expect(page.getByRole("dialog", { name: "Pilih Dokumen", exact: true })).toBeVisible();
-  await page.goto(`${pipeline}?tab=ringkasan`);
+  await page.goto(`${pipeline}?tab=dokumen`);
   await page.getByRole("button", { name: "Tambah vendor", exact: true }).click();
   await page.getByRole("button", { name: "Isi nama vendor secara manual", exact: true }).click();
   await page.getByLabel("Nama badan usaha").fill("Vendor Baru Review");
@@ -125,7 +126,13 @@ test("OE deletion requires confirmation, supports cancel and permits a freshly r
   await expect(
     page.getByRole("heading", { name: "Unggah Owner Estimate (OE)", exact: true }),
   ).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Leaderboard HEA", exact: true })).toBeVisible();
+  // Without an OE only Harga Timpang is locked; HEA keeps its result.
+  const stages = await workStages(page);
+  await expect(stages.getByRole("link", { name: /^Harga Timpang / })).toContainText(
+    "Butuh OE terkonfirmasi",
+  );
+  await expect(stages.getByRole("link", { name: /^HEA / })).toContainText("Hasil lengkap");
+  await closeWorkStages(page);
   await page
     .getByLabel("Pilih berkas dokumen", { exact: true })
     .setInputFiles(path.resolve(`public/files/${PIPELINE.oe}`));
@@ -214,7 +221,7 @@ test("OE replacement survives failure, requires review, preserves old evidence a
 test("vendor document dialog supports available, mixed and empty slots and returns from review", async ({
   page,
 }, info) => {
-  await page.goto(`${pipeline}?tab=ringkasan`);
+  await page.goto(`${pipeline}?tab=dokumen`);
   await page.getByRole("link", { name: `${tanjung.name} · Buka dokumen`, exact: true }).click();
   let dialog = page.getByRole("dialog", { name: "Pilih Dokumen", exact: true });
   await expect(dialog.getByRole("link", { name: "Buka Form A5", exact: true })).toBeVisible();
@@ -246,7 +253,7 @@ test("vendor document dialog supports available, mixed and empty slots and retur
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Tutup dokumen vendor", exact: true }).click();
   // Pemeliharaan Tangki Timbun has Form A5 but no Penawaran: a mixed slot.
-  await page.goto(`/pengadaan/${TANK.id}?tab=ringkasan`);
+  await page.goto(`/pengadaan/${TANK.id}?tab=dokumen`);
   await page.getByRole("button", { name: "Tabel", exact: true }).click();
   const mixedRow = page.getByRole("row").filter({ hasText: TANK.vendors.sungai.name });
   await expect(mixedRow.locator(".vendor-documents-cell > svg")).toHaveCount(1);
@@ -261,7 +268,7 @@ test("vendor document dialog supports available, mixed and empty slots and retur
   );
   await capture(page, info, "vendor-documents-mixed");
   await dialog.getByRole("button", { name: "Tutup dokumen vendor", exact: true }).click();
-  await page.goto(`${pipeline}?tab=ringkasan`);
+  await page.goto(`${pipeline}?tab=dokumen`);
   await page.getByRole("button", { name: "Tabel", exact: true }).click();
   await page.getByRole("button", { name: "Tambah vendor", exact: true }).click();
   await page.getByRole("button", { name: "Isi nama vendor secara manual", exact: true }).click();
@@ -310,6 +317,6 @@ test("vendor document dialog supports available, mixed and empty slots and retur
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await page.goto(`${pipeline}/vendor/${tanjung.id}`);
-  await expect(page).toHaveURL(new RegExp(`tab=ringkasan&vendor=${tanjung.id}`));
+  await expect(page).toHaveURL(new RegExp(`tab=dokumen&vendor=${tanjung.id}`));
   await expect(page.getByRole("dialog", { name: "Pilih Dokumen", exact: true })).toBeVisible();
 });

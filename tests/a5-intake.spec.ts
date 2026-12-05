@@ -91,7 +91,7 @@ test("one primary add action opens a multi-PDF drop dialog and cancellation pres
   page,
 }, info) => {
   const calls = await backend(page);
-  await page.goto(`/pengadaan/${PIPELINE.id}?tab=ringkasan`);
+  await page.goto(`/pengadaan/${PIPELINE.id}?tab=dokumen`);
   const panel = page.getByRole("region", { name: "Identitas dan vendor", exact: true });
   const add = panel.getByRole("button", { name: "Tambah vendor", exact: true });
   await expect(add).toHaveCount(1);
@@ -175,7 +175,7 @@ test("five PDFs stay candidates until confirmation, preserve drafts/tabs and ret
   await expect(page.getByRole("tab").filter({ hasText: "Terkonfirmasi" })).toHaveCount(5);
   expect(calls).toHaveLength(5);
   await page.getByRole("button", { name: "Selesai", exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(procurement + "\\?tab=ringkasan&sumber=manual"));
+  await expect(page).toHaveURL(new RegExp(procurement + "\\?tab=dokumen&sumber=manual"));
   // Back from a manual upload, the page stays on "Unggah manual".
   await expect(page.getByRole("tab", { name: "Unggah manual", exact: true })).toHaveAttribute(
     "aria-selected",
@@ -202,7 +202,7 @@ test("conflicts require a choice, replacing an A5 preserves the vendor offer, re
     },
     "Retry-2.pdf",
   );
-  await page.goto(`/pengadaan/${PIPELINE.id}?tab=ringkasan`);
+  await page.goto(`/pengadaan/${PIPELINE.id}?tab=dokumen`);
   await selectPdfs(page, await pdfs(["New-Tanjung.pdf", "Other-Tanjung.pdf", "Retry-2.pdf"]));
   const conflict = page.getByRole("dialog", { name: "Pilih Form A5 yang digunakan" });
   await expect(conflict).toBeVisible();

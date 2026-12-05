@@ -8,8 +8,8 @@ import { PageErrorBoundary } from "./PageErrorBoundary";
 import { VersionUpdateToast } from "./VersionUpdateToast";
 
 const ProcurementList = lazy(() =>
-  import("../../modules/procurement/presentation/ProcurementList").then((m) => ({
-    default: m.ProcurementList,
+  import("../../pages/procurement/ProcurementListPage").then((m) => ({
+    default: m.ProcurementListPage,
   })),
 );
 const ProcurementDetail = lazy(() =>
