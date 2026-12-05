@@ -6,7 +6,7 @@ export function VendorDocuments() {
   return (
     <Navigate
       replace
-      to={`/pengadaan/${id}?tab=ringkasan&vendor=${encodeURIComponent(vendorId ?? "")}`}
+      to={`/pengadaan/${id}?tab=dokumen&vendor=${encodeURIComponent(vendorId ?? "")}`}
     />
   );
 }

@@ -301,7 +301,7 @@ describe("pending work", () => {
         tags: [],
         tone: "confirmed",
         action: "Evaluasi",
-        to: "/pengadaan/ready",
+        to: "/pengadaan/ready?tab=hea",
       },
     ]);
   });

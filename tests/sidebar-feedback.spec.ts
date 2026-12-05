@@ -290,7 +290,7 @@ const firstLevelUrls = [
 ];
 const lumut = JETTY.vendors.lumut;
 const secondLevelUrls = (review: string) => [
-  `/pengadaan/${JETTY.id}?tab=ringkasan`,
+  `/pengadaan/${JETTY.id}?tab=dokumen`,
   `/pengadaan/${JETTY.id}?tab=hea`,
   `/pengadaan/${JETTY.id}?tab=harga`,
   "/pengadaan/tidak-ada",
@@ -341,7 +341,10 @@ for (const [device, width, height] of [
       .first();
     const work = new RegExp(`${await continuation.getAttribute("href")}\\?tab=hea$`);
     await continuation.click();
-    await page.getByRole("button", { name: "HEA", exact: true }).click();
+    await page
+      .getByRole("navigation", { name: "Tahap Kerja" })
+      .getByRole("link", { name: /^HEA / })
+      .click();
     await expect(page).toHaveURL(work);
     await back.click();
     await expect(page).toHaveURL(/\/pengadaan$/);
@@ -369,7 +372,7 @@ for (const [device, width, height] of [
     page,
   }) => {
     await page.setViewportSize({ width, height });
-    await page.goto(`/pengadaan/${JETTY.id}?tab=ringkasan`);
+    await page.goto(`/pengadaan/${JETTY.id}?tab=dokumen`);
     const header = page.locator(".work-header");
     const back = header.getByRole("link", { name: "Semua pengadaan", exact: true });
     await expect(page.getByRole("navigation", { name: "Tahap pengadaan" })).toHaveCount(0);
@@ -401,10 +404,16 @@ for (const [device, width, height] of [
       };
     };
     const start = await layout();
-    await page.getByRole("button", { name: "HEA", exact: true }).click();
+    await page
+      .getByRole("navigation", { name: "Tahap Kerja" })
+      .getByRole("link", { name: /^HEA / })
+      .click();
     await expect(page).toHaveURL(/tab=hea$/);
     expect(await layout()).toEqual(start);
-    await page.getByRole("button", { name: "Harga Timpang", exact: true }).click();
+    await page
+      .getByRole("navigation", { name: "Tahap Kerja" })
+      .getByRole("link", { name: /^Harga Timpang / })
+      .click();
     await expect(page).toHaveURL(/tab=harga$/);
     expect(await layout()).toEqual(start);
     await expect

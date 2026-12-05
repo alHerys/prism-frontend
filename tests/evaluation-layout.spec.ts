@@ -2,9 +2,16 @@ import { selectPriceVendor } from "./helpers/price-vendor";
 import { JETTY, PIPELINE, reviewPath } from "./helpers/synthetic";
 import { test, expect } from "./helpers/session";
 import ExcelJS from "exceljs";
+import type { Page } from "@playwright/test";
 
 const { lintang, selat, tanjung } = PIPELINE.vendors;
 const { karang } = JETTY.vendors;
+
+/** A Tahap Kerja in the column of Detail Pengadaan. */
+const stage = (page: Page, name: string) =>
+  page.getByRole("navigation", { name: "Tahap Kerja" }).getByRole("link", {
+    name: new RegExp(`^${name} `),
+  });
 
 test("compact evaluation preserves confirmed inputs, results and workbook export", async ({
   page,
@@ -116,7 +123,10 @@ test("compact evaluation preserves confirmed inputs, results and workbook export
   expect(report.getCell("I14").value).toBe(5756453829);
   const rows = JSON.stringify(workbook.getWorksheet("Rincian")!.getSheetValues());
   for (const vendor of Object.values(PIPELINE.vendors)) expect(rows).toContain(vendor.name);
-  await page.getByRole("button", { name: "Harga Timpang", exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "Tahap Kerja" })
+    .getByRole("link", { name: /^Harga Timpang / })
+    .click();
   await selectPriceVendor(page, tanjung.name);
   await expect(
     page.getByRole("region", { name: "Overview Harga Timpang", exact: true }),
@@ -136,6 +146,7 @@ test("empty preferences show guidance, and one click saves, confirms and calcula
   const evaluate = page.getByRole("button", { name: "Simpan", exact: true });
   await expect(page.getByRole("region", { name: "Evaluasi HEA belum tersedia" })).toBeVisible();
   await expect(evaluate).toHaveCount(0);
+  await page.getByRole("link", { name: "Buka Dokumen", exact: true }).click();
   await page.getByRole("link", { name: `${karang.name} · Buka dokumen`, exact: true }).click();
   await page
     .getByRole("dialog", { name: "Pilih Dokumen", exact: true })
@@ -149,6 +160,7 @@ test("empty preferences show guidance, and one click saves, confirms and calcula
   await expect(page.getByRole("button", { name: "Simpan", exact: true })).toBeDisabled();
   await page.goBack();
   await page.getByRole("button", { name: "Tutup dokumen vendor", exact: true }).click();
+  await stage(page, "HEA").click();
   await expect(page.getByRole("region", { name: "Leaderboard HEA belum tersedia" })).toBeVisible();
   await expect(page.getByRole("table", { name: "Leaderboard HEA", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Simpan preferensi", exact: true })).toHaveCount(0);
@@ -190,6 +202,7 @@ test("automatic evaluation excludes a removed A5 and reports the remaining parti
     .getByRole("button", { name: "Hapus Form A5", exact: true })
     .click();
   await page.getByRole("button", { name: "Tutup dokumen vendor", exact: true }).click();
+  await stage(page, "HEA").click();
   await page.getByRole("button", { name: "Simpan", exact: true }).click();
   await expect(
     page.getByRole("table", { name: "Leaderboard HEA", exact: true }).locator("tbody tr"),
@@ -278,23 +291,20 @@ test("history keeps activity statistics without the removed evaluation browser",
   await expect(page.getByRole("button", { name: "Ekspor Excel" })).toHaveCount(0);
 });
 
-test("old links open the single page at the top with the right module", async ({ page }) => {
+test("old links open the right Tahap Kerja at the top", async ({ page }) => {
   for (const [link, module] of [
     ["hea", "HEA"],
     [`harga&vendor=${tanjung.id}`, "Harga Timpang"],
   ]) {
     await page.goto(`/pengadaan/${PIPELINE.id}?tab=${link}`);
-    await expect(page.getByRole("button", { name: module, exact: true })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    await expect(stage(page, module)).toHaveAttribute("aria-current", "step");
     await page.waitForTimeout(100);
     expect(await page.evaluate(() => scrollY)).toBe(0);
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
       .toBe(true);
   }
-  await page.goto(`/pengadaan/${PIPELINE.id}?tab=ringkasan`);
+  await page.goto(`/pengadaan/${PIPELINE.id}?tab=dokumen`);
   await expect(page.getByRole("tab", { name: "Link Google Drive" })).toHaveAttribute(
     "aria-selected",
     "true",
@@ -302,8 +312,8 @@ test("old links open the single page at the top with the right module", async ({
   await expect(page.getByRole("heading", { name: "Owner Estimate (OE)" })).toBeVisible();
   await page.waitForTimeout(100);
   expect(await page.evaluate(() => scrollY)).toBe(0);
-  await page.goto(`/pengadaan/${PIPELINE.id}?tab=dokumen`);
-  await expect(page).toHaveURL(/tab=ringkasan/);
+  await page.goto(`/pengadaan/${PIPELINE.id}?tab=ringkasan`);
+  await expect(page).toHaveURL(/tab=dokumen$/);
   await page.goto(`/pengadaan/${JETTY.id}?tab=hea`);
   await expect(page.locator(".hea-result-empty")).toContainText(karang.a5);
   await expect(page.getByLabel("Preferensi barang (%)")).toHaveCount(0);

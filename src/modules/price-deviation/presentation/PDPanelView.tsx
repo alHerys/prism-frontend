@@ -93,7 +93,7 @@ export function PDPanelView({
                 <p>
                   <Link
                     className="btn"
-                    to={`/pengadaan/${encodeURIComponent(p.id)}?tab=ringkasan&vendor=${encodeURIComponent(vendor.id)}`}
+                    to={`/pengadaan/${encodeURIComponent(p.id)}?tab=dokumen&vendor=${encodeURIComponent(vendor.id)}`}
                   >
                     Buka dokumen vendor
                   </Link>

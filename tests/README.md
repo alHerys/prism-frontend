@@ -130,8 +130,9 @@ lokal `prism.storybookConfigDir`; konfigurasi tidak disertakan dalam repository.
 `npm run test:procurement` memeriksa card OE, penggantian dan konfirmasi ulang,
 penghapusan dengan konfirmasi/batal, sumber lama melalui navigasi browser,
 unggahan gagal, metadata header, serta chip dokumen pada Petak/Tabel vendor.
-Alur kini memiliki tiga tahap. Identitas, vendor dan OE berada pada tahap
-Identitas & vendor; URL lama `tab=dokumen` dialihkan ke `tab=ringkasan`.
+Detail Pengadaan memakai kolom Tahap Kerja (Dokumen, HEA, Harga Timpang).
+Identitas, vendor dan OE berada di tahap Dokumen; URL lama `tab=ringkasan`
+dialihkan ke `tab=dokumen`.
 Buka dokumen membuka modal vendor berisi Form A5 dan Rincian Penawaran: kartu
 berkas menuju review, sedangkan bagian kosong menerima unggahan. Kembali dari
 review membuka modal vendor terkait. URL `/pengadaan/:id/vendor/:vendorId` lama

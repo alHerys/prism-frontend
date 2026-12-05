@@ -208,7 +208,7 @@ export function pendingWork(
             tags: [],
             tone: "confirmed",
             action: "Evaluasi",
-            to,
+            to: `${to}?tab=hea`,
           },
         ]
       : [...review, ...incomplete, ...missing];

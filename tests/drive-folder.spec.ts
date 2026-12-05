@@ -280,7 +280,7 @@ test("a Folder Pengadaan fills a new Pengadaan, then Periksa lagi takes only wha
 test("the card explains a wrong link, a folder that cannot be opened and a busy Drive", async ({
   page,
 }, info) => {
-  await page.goto(`/pengadaan/${JETTY.id}?tab=ringkasan`);
+  await page.goto(`/pengadaan/${JETTY.id}?tab=dokumen`);
   await openDriveTab(page);
   const card = linkCard(page);
   const field = card.getByLabel("Link Google Drive", { exact: true });

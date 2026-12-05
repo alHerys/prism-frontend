@@ -1,5 +1,8 @@
+import { ArrowLeft } from "@phosphor-icons/react/dist/csr/ArrowLeft";
+import { ArrowRight } from "@phosphor-icons/react/dist/csr/ArrowRight";
 import { SlidersHorizontal } from "@phosphor-icons/react/dist/csr/SlidersHorizontal";
 import { ResultPanel } from "../../modules/evaluations/presentation/ResultPanel";
+import { useEffect, useRef, useState } from "react";
 import type { ComponentProps } from "react";
 import { Link } from "react-router";
 import "../../shared/styles/focus.css";
@@ -11,6 +14,7 @@ import { PDPanel } from "../../modules/price-deviation/presentation/PDPanel";
 import type { ProcurementDetailModel } from "./view-models";
 import { ProcurementWorkHeader } from "./ProcurementWorkHeader";
 import { ProcurementWorkspace } from "./ProcurementWorkspace";
+import { detailStages, stageAt, WorkStageRail } from "./WorkStageRail";
 import "./procurement.css";
 
 /** The Leaderboard HEA, with a way into What-if when What-if starts from this result. */
@@ -34,8 +38,9 @@ function HEAResult({
 }
 
 export function ProcurementDetailView({
-  setParams,
-  evaluation,
+  tab,
+  stageSearch,
+  stages,
   p,
   vendorOpen,
   setVendorOpen,
@@ -46,7 +51,15 @@ export function ProcurementDetailView({
   addVendor,
   dateTime,
 }: ProcurementDetailModel) {
-  if (!p)
+  const heading = useRef<HTMLHeadingElement>(null);
+  // A stage chosen below its content brings the Evaluator back to the top of the new stage.
+  const [focusHeading, setFocusHeading] = useState(false);
+  useEffect(() => {
+    if (!focusHeading) return;
+    heading.current?.focus();
+    setFocusHeading(false);
+  }, [focusHeading, tab]);
+  if (!p || !stages)
     return (
       <div className="work-screen">
         <SkipToContent />
@@ -58,47 +71,65 @@ export function ProcurementDetailView({
         </main>
       </div>
     );
+  const { index, label, status, note } = stageAt(stages, tab);
+  const previous = index > 0 ? stageAt(stages, detailStages[index - 1].tab) : undefined;
+  const next =
+    index < detailStages.length - 1 ? stageAt(stages, detailStages[index + 1].tab) : undefined;
   return (
     <div className="work-screen">
       <SkipToContent />
       <ProcurementWorkHeader procurement={p} vendorCount={vendors.length} dateTime={dateTime} />
       <main className="page procurement-detail-page" id="main-content" tabIndex={-1}>
-        <div className="procurement-stage-content">
-          <ProcurementWorkspace
-            procurement={p}
-            documents={docs}
-            vendors={vendors}
-            onAddVendor={() => setVendorOpen(true)}
-          />
-          <section
-            className="procurement-evaluation"
-            id="evaluasi"
-            aria-labelledby="evaluasi-heading"
-          >
-            <div className="procurement-evaluation-heading">
-              <h2 id="evaluasi-heading">Evaluasi</h2>
-              <div className="evaluation-switch" role="group" aria-label="Pilih modul evaluasi">
-                <button
-                  className={evaluation === "hea" ? "selected" : ""}
-                  aria-pressed={evaluation === "hea"}
-                  onClick={() => setParams({ tab: "hea" })}
-                >
-                  HEA
-                </button>
-                <button
-                  className={evaluation === "harga" ? "selected" : ""}
-                  aria-pressed={evaluation === "harga"}
-                  onClick={() => setParams({ tab: "harga" })}
-                >
-                  Harga Timpang
-                </button>
-              </div>
+        <div className="procurement-stage-layout">
+          <WorkStageRail stages={stages} tab={tab} stageSearch={stageSearch} />
+          <section className="procurement-stage-content" aria-labelledby="tahap-heading">
+            <div className="procurement-stage-heading">
+              <h2 id="tahap-heading" ref={heading} tabIndex={-1}>
+                {label}
+              </h2>
+              <span className="procurement-stage-note" data-status={status}>
+                {note}
+              </span>
+              {status === "locked" && (
+                <Link className="btn" to={stageSearch("dokumen")}>
+                  Buka Dokumen
+                </Link>
+              )}
             </div>
-            {evaluation === "hea" ? (
+            {tab === "dokumen" ? (
+              <ProcurementWorkspace
+                procurement={p}
+                documents={docs}
+                vendors={vendors}
+                onAddVendor={() => setVendorOpen(true)}
+              />
+            ) : tab === "hea" ? (
               <HEAPanel procurement={p} ResultView={HEAResult} />
             ) : (
               <PDPanel procurement={p} ResultView={ResultPanel} />
             )}
+            <div className="procurement-stage-steps">
+              {previous && (
+                <Link
+                  className="btn"
+                  to={stageSearch(detailStages[index - 1].tab)}
+                  onClick={() => setFocusHeading(true)}
+                >
+                  <ArrowLeft aria-hidden="true" />
+                  {previous.label}
+                </Link>
+              )}
+              {next && (
+                <Link
+                  className="btn procurement-stage-next"
+                  to={stageSearch(detailStages[index + 1].tab)}
+                  onClick={() => setFocusHeading(true)}
+                >
+                  {next.label}
+                  <ArrowRight aria-hidden="true" />
+                </Link>
+              )}
+            </div>
           </section>
           <Modal
             open={vendorOpen}

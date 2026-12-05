@@ -1,9 +1,14 @@
 import type * as React from "react";
 
+/** The `?tab=` value of each Tahap Kerja on Detail Pengadaan. */
+export type WorkStageTab = "dokumen" | "hea" | "harga";
+
 export interface ProcurementDetailModel {
   id: string | undefined;
-  setParams: import("react-router").SetURLSearchParams;
-  evaluation: "hea" | "harga";
+  tab: WorkStageTab;
+  /** The address of a Tahap Kerja, keeping the document source. */
+  stageSearch: (tab: WorkStageTab) => string;
+  stages: import("../../modules/procurement/application/stage").WorkStages | undefined;
   p: import("../../modules/procurement/domain/models").Procurement | undefined;
   vendorOpen: boolean;
   setVendorOpen: React.Dispatch<React.SetStateAction<boolean>>;

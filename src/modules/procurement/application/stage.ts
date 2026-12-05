@@ -4,19 +4,6 @@ import type { Snapshot } from "../../evaluations/domain/models";
 import type { ProcurementData } from "./queries";
 
 /**
- * The tab Detail Pengadaan opens on: its evaluation once an HEA result has been saved. Only Detail
- * Pengadaan still asks this; the list and the Dashboard show the Tahap Kerja below.
- */
-export function currentProcurementStage(
-  procurementId: string | undefined,
-  snapshots: readonly { procurementId: string; module: string }[],
-): "ringkasan" | "hea" {
-  return snapshots.some((s) => s.procurementId === procurementId && s.module === "HEA")
-    ? "hea"
-    : "ringkasan";
-}
-
-/**
  * done: finished. pending: the Evaluator has something to do. error: a file could not be read.
  * locked: a condition is missing. todo: open, nothing urgent.
  */

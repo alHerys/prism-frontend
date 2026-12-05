@@ -1,26 +1,33 @@
-import type { ProcurementDetailModel } from "./view-models";
+import type { ProcurementDetailModel, WorkStageTab } from "./view-models";
 import { useEffect, useState } from "react";
 import { useParams, useSearchParams } from "react-router";
 import {
   useProcurementCommands,
   useProcurementData,
 } from "../../modules/procurement/presentation/binding";
-import { currentProcurementStage } from "../../modules/procurement/application/stage";
+import { procurementWorkStages } from "../../modules/procurement/application/stage";
 import { errorMessage } from "../../shared/kernel/error-message";
 import { useToast } from "../../shared/ui/toast-provider";
 import { useWorkspaceTime } from "../../shared/ui/workspace-time";
+import { useWorkStageExtras } from "./useWorkStageExtras";
+import { isWorkStageTab } from "./WorkStageRail";
 
-const retiredTabs: Record<string, string> = { dokumen: "ringkasan", riwayat: "hea" };
+/** Addresses from before the Tahap Kerja, kept so old links and bookmarks still arrive. */
+const retiredTabs: Record<string, WorkStageTab> = { ringkasan: "dokumen", riwayat: "hea" };
 
 export function useProcurementDetail(): ProcurementDetailModel {
   const { id } = useParams();
   const service = useProcurementCommands();
   const state = useProcurementData();
+  const extras = useWorkStageExtras();
   const [params, setParams] = useSearchParams();
-  const requestedTab = params.get("tab");
-  const replacementTab = requestedTab ? retiredTabs[requestedTab] : undefined;
-  const defaultTab = currentProcurementStage(id, state.snapshots);
-  const tab = replacementTab || requestedTab || defaultTab;
+  const requestedTab = params.get("tab") ?? "";
+  const replacementTab = Object.hasOwn(retiredTabs, requestedTab)
+    ? retiredTabs[requestedTab]
+    : undefined;
+  // Without a tab, or with one PRISM does not know, a Pengadaan opens on Dokumen.
+  const tab: WorkStageTab =
+    replacementTab ?? (isWorkStageTab(requestedTab) ? requestedTab : "dokumen");
   useEffect(() => {
     if (!replacementTab) return;
     const next = new URLSearchParams(params);
@@ -45,10 +52,18 @@ export function useProcurementDetail(): ProcurementDetailModel {
       toast(errorMessage(e), true);
     }
   }
+  /** The address of a Tahap Kerja; the document source chosen on Dokumen stays. */
+  const stageSearch = (next: WorkStageTab) => {
+    const search = new URLSearchParams({ tab: next });
+    const source = params.get("sumber");
+    if (source) search.set("sumber", source);
+    return `?${search}`;
+  };
   return {
     id,
-    setParams,
-    evaluation: tab === "harga" ? "harga" : "hea",
+    tab,
+    stageSearch,
+    stages: p ? procurementWorkStages(state, p.id, extras) : undefined,
     p,
     vendorOpen,
     setVendorOpen,

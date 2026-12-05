@@ -119,7 +119,7 @@ export async function reviewPath(
   const probe = await context.newPage();
   try {
     await probe.goto(
-      `/pengadaan/${procurementId}?tab=ringkasan${vendorId ? `&vendor=${vendorId}` : ""}`,
+      `/pengadaan/${procurementId}?tab=dokumen${vendorId ? `&vendor=${vendorId}` : ""}`,
     );
     const scope = vendorId
       ? probe.getByRole("dialog", { name: "Pilih Dokumen", exact: true })

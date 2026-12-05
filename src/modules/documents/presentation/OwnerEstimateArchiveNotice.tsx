@@ -5,7 +5,7 @@ export function OwnerEstimateArchiveNotice({ document }: { document: DocumentRec
   const removed = !!document.removedAt;
   const label =
     document.kind === "OE" ? "OE" : document.kind === "FORM_A5" ? "Form A5" : "Rincian Penawaran";
-  const uploadRoute = `/pengadaan/${document.procurementId}?tab=ringkasan${document.vendorId ? `&vendor=${encodeURIComponent(document.vendorId)}` : ""}`;
+  const uploadRoute = `/pengadaan/${document.procurementId}?tab=dokumen${document.vendorId ? `&vendor=${encodeURIComponent(document.vendorId)}` : ""}`;
   return (
     <section className="panel">
       <h2>
