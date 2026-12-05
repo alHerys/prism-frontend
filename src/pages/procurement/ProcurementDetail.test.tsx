@@ -357,11 +357,12 @@ it("fills the OE and Vendor rows from one Folder Pengadaan link", async () => {
     sourceUrl: `/files/${id}`,
     ...patch,
   });
-  const files = [
-    file("oe", { role: "OE", notRead: true }),
+  const unread = file("oe", { role: "OE", notRead: true });
+  const offers = [
     file("rp-daya", { vendorName: "PT Daya Lentera Kencana" }),
     file("rp-rimba", { vendorName: "PT Rimba Arus Elektrindo" }),
   ];
+  const taken = folderPreview(offers);
   act(() =>
     runtime.folders.batches.replace({
       batches: [
@@ -369,7 +370,8 @@ it("fills the OE and Vendor rows from one Folder Pengadaan link", async () => {
           id: "batch",
           procurementId: "proc-genset",
           folder: { id: "folder", name: "Genset", url: "https://drive.google.com/x" },
-          preview: folderPreview(files),
+          // Taken before files that could not be read were left out of a pengambilan.
+          preview: { ...taken, oeOptions: [unread], oe: unread, taken: [unread, ...taken.taken] },
           sources: {},
         }),
       ],

@@ -473,7 +473,13 @@ describe("reviewing the OE and Rincian Penawaran of a Folder Pengadaan", () => {
 
   it("reads every table in the background, one at a time, leaving a failed one for Coba lagi", async () => {
     const unread = { ...oe, notRead: true as const };
-    const s = setup({ files: [unread, offer("rp-arus", "PT Arus"), offer("rp-bayu", "CV Bayu")] });
+    const offers = [offer("rp-arus", "PT Arus"), offer("rp-bayu", "CV Bayu")];
+    const taken = folderPreview(offers);
+    // Taken before files that could not be read were left out of a pengambilan.
+    const s = setup({
+      files: [unread, ...offers],
+      preview: { ...taken, oeOptions: [unread], oe: unread, taken: [unread, ...taken.taken] },
+    });
     const waiting: (() => void)[] = [];
     s.offerSpreadsheet.prepare.mockImplementation(
       (file: { name: string }) =>
