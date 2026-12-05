@@ -2,6 +2,8 @@ import { Check } from "@phosphor-icons/react/dist/csr/Check";
 import { Plus } from "@phosphor-icons/react/dist/csr/Plus";
 import { Link } from "react-router";
 import { FunctionChip, functionAccent } from "../../shared/ui/function-accent";
+import { WorkStageSteps } from "../../shared/ui/work-stages";
+import { workStageList } from "../../modules/procurement/application/stage";
 import { vendorInitials } from "./dashboard-data";
 import type { RecentProcurement } from "./view-models";
 
@@ -93,9 +95,7 @@ export function DashboardProcurementCard({ procurement }: { procurement: RecentP
         </div>
       </div>
       <div className="dashboard-card-foot">
-        <span className="dashboard-stage-status" data-stage={procurement.stage}>
-          {procurement.stageLabel}
-        </span>
+        <WorkStageSteps items={workStageList(procurement.stages)} compact />
         {procurement.review > 0 && (
           <span className="dashboard-review-badge">{procurement.review} Draft</span>
         )}

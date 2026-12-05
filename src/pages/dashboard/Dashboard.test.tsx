@@ -74,7 +74,17 @@ it("shows the three most recently updated Pengadaan as cards with an add card", 
     expect(
       within(card).getByRole("img", { name: /^\d+ dari \d+ dokumen terkonfirmasi$/ }),
     ).toBeInTheDocument();
+    const stages = within(within(card).getByRole("list", { name: "Tahap Kerja" }))
+      .getAllByRole("listitem")
+      .map((item) => item.querySelector("strong")?.textContent);
+    expect(stages).toEqual(["Dokumen", "HEA", "Harga Timpang"]);
   }
+  // A Pengadaan whose documents are all Draft: HEA names its condition, as in the list.
+  const dermaga = cards.find((card) => card.textContent?.includes("Perbaikan Dermaga"))!;
+  expect(within(dermaga).getByRole("list", { name: "Tahap Kerja" })).toHaveTextContent(
+    "HEA: Butuh Form A5 terkonfirmasi",
+  );
+  expect(screen.queryByText(/Pengadaan selesai/i)).toBeNull();
   expect(hrefOf("Tambah pengadaan", recent)).toBe("/pengadaan?baru=1");
 });
 

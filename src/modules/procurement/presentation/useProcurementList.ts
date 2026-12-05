@@ -6,9 +6,12 @@ import { useProcurementData } from "./binding";
 import { useToast } from "../../../shared/ui/toast-provider";
 import { procurementListItems, procurementOverview } from "./procurement-overview";
 import type { ProcurementSort } from "./procurement-overview";
+import type { WorkStageExtras } from "../application/stage";
 import { useArrowSelection } from "./useArrowSelection";
 
-export function useProcurementList(): ProcurementListModel {
+const NO_EXTRAS: WorkStageExtras = {};
+
+export function useProcurementList(extras = NO_EXTRAS): ProcurementListModel {
   const state = useProcurementData();
   const toast = useToast();
   const navigate = useNavigate();
@@ -30,15 +33,18 @@ export function useProcurementList(): ProcurementListModel {
       ),
     [setParams],
   );
-  const items = useMemo(() => procurementListItems(state, search, sort), [state, search, sort]);
+  const items = useMemo(
+    () => procurementListItems(state, search, sort, extras),
+    [state, search, sort, extras],
+  );
   const ids = useMemo(() => items.map((item) => item.id), [items]);
   const wanted = params.get("pilih");
   const selectedId = wanted && ids.includes(wanted) ? wanted : (ids[0] ?? null);
   const select = useCallback((id: string) => setParam("pilih", id), [setParam]);
   useArrowSelection(ids, selectedId, select);
   const preview = useMemo(
-    () => (selectedId ? procurementOverview(state, selectedId) : undefined),
-    [state, selectedId],
+    () => (selectedId ? procurementOverview(state, selectedId, extras) : undefined),
+    [state, selectedId, extras],
   );
 
   const [open, setOpenState] = useState(params.get("baru") === "1");

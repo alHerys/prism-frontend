@@ -40,13 +40,13 @@ test("requested composition and honest counts fit desktop and breakpoint boundar
   await expect(page.locator(".dashboard-metric-trend,.dashboard-trend-change")).toHaveCount(0);
 
   await expect(page.getByRole("region", { name: "Aksi cepat", exact: true })).toHaveCount(0);
-  // Each recently updated Pengadaan names its stage.
+  // Each recently updated Pengadaan shows its Tahap Kerja.
   const cards = page.getByRole("region", { name: "Terakhir diperbarui", exact: true });
   await expect(cards.locator(".dashboard-card")).toHaveCount(3);
   for (const card of await cards.locator(".dashboard-card").all())
-    await expect(card.locator(".dashboard-stage-status")).toHaveText(
-      /^(Identitas & vendor|Evaluasi)$/,
-    );
+    await expect(
+      card.getByRole("list", { name: "Tahap Kerja" }).locator(".work-stage-text strong"),
+    ).toHaveText(["Dokumen", "HEA", "Harga Timpang"]);
   const activity = page.getByRole("region", { name: "Aktivitas", exact: true });
   await expect(activity.locator("li")).toHaveCount(5);
   await expect(activity.locator("time[datetime]")).toHaveCount(5);

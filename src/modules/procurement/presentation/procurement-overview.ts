@@ -1,6 +1,6 @@
 import type { ProcurementData } from "../application/queries";
-import { currentProcurementStage } from "../application/stage";
-import type { ProcurementStage } from "../application/stage";
+import { procurementWorkStages } from "../application/stage";
+import type { WorkStageExtras, WorkStages } from "../application/stage";
 import type { Procurement, Vendor } from "../domain/models";
 import type { DocumentRecord } from "../../documents/domain/models";
 import type { Activity, Snapshot } from "../../evaluations/domain/models";
@@ -12,7 +12,7 @@ export interface ProcurementListItem {
   name: string;
   number: string;
   vendorCount: number;
-  stage: ProcurementStage;
+  stages: WorkStages;
   /** Current documents of this Pengadaan that are not confirmed yet. */
   pending: number;
 }
@@ -26,7 +26,7 @@ export interface VendorOverview {
 
 export interface ProcurementOverview {
   procurement: Procurement;
-  stage: ProcurementStage;
+  stages: WorkStages;
   vendors: VendorOverview[];
   oe?: DocumentRecord;
   hea?: Snapshot;
@@ -53,6 +53,7 @@ function currentDocuments(state: ProcurementData, procurementId: string) {
 export function procurementOverview(
   state: ProcurementData,
   procurementId: string,
+  extras: WorkStageExtras = {},
 ): ProcurementOverview | undefined {
   const procurement = state.procurements.find((p) => p.id === procurementId);
   if (!procurement) return undefined;
@@ -77,7 +78,7 @@ export function procurementOverview(
     });
   return {
     procurement,
-    stage: currentProcurementStage(procurementId, state.snapshots),
+    stages: procurementWorkStages(state, procurementId, extras),
     vendors,
     oe: documents.find((d) => d.kind === "OE"),
     hea,
@@ -94,6 +95,7 @@ export function procurementListItems(
   state: ProcurementData,
   search: string,
   sort: ProcurementSort,
+  extras: WorkStageExtras = {},
 ): ProcurementListItem[] {
   const needle = search.trim().toLocaleLowerCase("id-ID");
   const lastActivity = new Map(state.procurements.map((p) => [p.id, p.createdAt]));
@@ -127,7 +129,7 @@ export function procurementListItems(
         name: procurement.name,
         number: procurement.number,
         vendorCount: vendors.length,
-        stage: currentProcurementStage(procurement.id, state.snapshots),
+        stages: procurementWorkStages(state, procurement.id, extras),
         pending: documents.filter((d) => d.status !== "CONFIRMED").length,
       },
     ];

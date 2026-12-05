@@ -687,10 +687,21 @@ describe("unfinished documents of Drive review batches", () => {
   it("count as Draft until saved or skipped", async () => {
     const s = setup();
     expect(unfinishedDriveBatch(s.store.getSnapshot(), "proc")?.id).toBe("batch");
+    // A file that could not be read says so.
+    expect(
+      driveDrafts(s.store.getSnapshot()).map(({ itemId, failed }) => [itemId, failed]),
+    ).toContainEqual(["a5-bayu", true]);
     s.commands.skip("batch", "a5-bayu");
     await s.commands.save("batch", "a5-arus");
     expect(driveDrafts(s.store.getSnapshot())).toEqual([
-      { procurementId: "proc", batchId: "batch", itemId: "oe", name: "oe.xlsx", kind: "OE" },
+      {
+        procurementId: "proc",
+        batchId: "batch",
+        itemId: "oe",
+        name: "oe.xlsx",
+        kind: "OE",
+        failed: false,
+      },
       {
         procurementId: "proc",
         batchId: "batch",
@@ -698,6 +709,7 @@ describe("unfinished documents of Drive review batches", () => {
         name: "rp-arus.xlsx",
         kind: "OFFER",
         vendorName: "PT Arus Contoh",
+        failed: false,
       },
     ]);
     expect(unfinishedDriveBatch(s.store.getSnapshot(), "lain")).toBeUndefined();

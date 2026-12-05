@@ -124,7 +124,7 @@ describe("Daftar pengadaan", () => {
     expect(location()).toBe(`/pengadaan/${state().procurements.find((p) => p.name === name)!.id}`);
   });
 
-  it("shows the documents to review and the stage facts of a Pengadaan without results", () => {
+  it("shows the documents to review and the Tahap Kerja of a Pengadaan without results", () => {
     const { state } = renderList("/pengadaan?pilih=proc-dermaga");
     const { documents, vendors } = state();
     const pending = documents.filter(
@@ -136,11 +136,17 @@ describe("Daftar pengadaan", () => {
     ).length;
     const vendorCount = vendors.filter((v) => v.procurementId === "proc-dermaga").length;
     expect(row("Perbaikan Dermaga dan Pengecatan")).toHaveTextContent(`${pending} Draft`);
-    const steps = within(preview()).getByRole("list", { name: "Tahap" });
-    expect(within(steps).getAllByRole("listitem")[0]).toHaveAttribute("aria-current", "step");
-    expect(steps).toHaveTextContent(`Form A50/${vendorCount}`);
-    expect(steps).toHaveTextContent("HEA–belum ada");
-    expect(within(preview()).getByText("Identitas & vendor", { selector: "span" })).toBeVisible();
+    const stages = within(preview()).getByRole("list", { name: "Tahap Kerja" });
+    const [documentStage, heaStage, priceStage] = within(stages)
+      .getAllByRole("listitem")
+      .filter((item) => item.parentElement === stages);
+    expect(documentStage).toHaveTextContent(`Dokumen${pending} dari ${pending} perlu diperiksa`);
+    expect(documentStage).toHaveTextContent("OEPerlu diperiksa");
+    expect(documentStage).toHaveTextContent(`Vendor${pending - 1} perlu diperiksa`);
+    expect(heaStage).toHaveTextContent("HEAButuh Form A5 terkonfirmasi");
+    expect(priceStage).toHaveTextContent("Harga TimpangButuh OE terkonfirmasi");
+    expect(within(preview()).queryByText("Identitas & vendor")).toBeNull();
+    expect(within(preview()).queryByText(/Pengadaan selesai/i)).toBeNull();
     const table = within(preview()).getByRole("table");
     expect(within(table).getAllByRole("row")).toHaveLength(vendorCount + 1);
     expect(within(table).queryByRole("columnheader", { name: "Peringkat" })).toBeNull();
@@ -162,7 +168,9 @@ describe("Daftar pengadaan", () => {
     expect(
       within(within(preview()).getByRole("table")).getByRole("columnheader", { name: "Peringkat" }),
     ).toBeInTheDocument();
-    expect(within(preview()).getByRole("list", { name: "Tahap" })).toHaveTextContent("HEAselesai");
+    const stages = within(preview()).getByRole("list", { name: "Tahap Kerja" });
+    expect(stages).toHaveTextContent("HEAHasil lengkap");
+    expect(stages).toHaveTextContent("Harga TimpangButuh OE terkonfirmasi");
   });
 
   it("opens the add dialog from ?baru=1 and closes it without losing the search", () => {

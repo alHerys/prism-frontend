@@ -2,10 +2,8 @@ import type { ProcurementData } from "../../modules/procurement/application/quer
 import type { DocumentRecord } from "../../modules/documents/domain/models";
 import type { DriveDraft } from "../../modules/documents/application/queries";
 import { vendorNameKey } from "../../shared/kernel/vendor-name";
-import {
-  currentProcurementStage,
-  procurementStageLabels,
-} from "../../modules/procurement/application/stage";
+import { procurementWorkStages } from "../../modules/procurement/application/stage";
+import type { WorkStageExtras } from "../../modules/procurement/application/stage";
 import type {
   ActivityRow,
   DocumentKindCount,
@@ -54,7 +52,11 @@ export function activeProcurementDocuments(documents: readonly DocumentRecord[])
 const confirmed = (document: DocumentRecord) => document.status === "CONFIRMED";
 
 /** The Pengadaan touched most recently first, by creation, documents and activity. */
-export function recentProcurements(state: ProcurementData, limit: number): RecentProcurement[] {
+export function recentProcurements(
+  state: ProcurementData,
+  limit: number,
+  extras: WorkStageExtras = {},
+): RecentProcurement[] {
   const documents = activeProcurementDocuments(state.documents);
   return state.procurements
     .map((procurement) => {
@@ -66,7 +68,6 @@ export function recentProcurements(state: ProcurementData, limit: number): Recen
           .filter((event) => event.procurementId === procurement.id)
           .map((event) => event.createdAt),
       ].reduce((latest, value) => (Date.parse(value) > Date.parse(latest) ? value : latest));
-      const stage = currentProcurementStage(procurement.id, state.snapshots);
       const done = own.filter(confirmed).length;
       return {
         id: procurement.id,
@@ -79,8 +80,7 @@ export function recentProcurements(state: ProcurementData, limit: number): Recen
         documents: own.length,
         confirmed: done,
         review: own.length - done,
-        stage,
-        stageLabel: procurementStageLabels[stage],
+        stages: procurementWorkStages(state, procurement.id, extras),
         lastActivity,
       };
     })
@@ -120,7 +120,10 @@ const documentKindLabels: Record<string, string> = {
  */
 export function pendingWork(
   state: ProcurementData,
-  driveDrafts: readonly DriveDraft[] = [],
+  {
+    driveDrafts = [],
+    oeWorkspaceDrafts = [],
+  }: Omit<WorkStageExtras, "driveDrafts"> & { driveDrafts?: readonly DriveDraft[] } = {},
 ): PendingWork {
   const documents = activeProcurementDocuments(state.documents);
   const procurements = state.procurements.flatMap((procurement): PendingProcurement[] => {
@@ -190,11 +193,13 @@ export function pendingWork(
       tone: "error",
       to,
     }));
+    // Ready once nothing is left to do here and HEA is open without a Hasil Evaluasi yet.
     const ready =
       !review.length &&
       !incomplete.length &&
       !missing.length &&
-      currentProcurementStage(procurement.id, state.snapshots) !== "hea";
+      procurementWorkStages(state, procurement.id, { driveDrafts, oeWorkspaceDrafts }).hea
+        .status === "todo";
     const tasks: PendingTask[] = ready
       ? [
           {
