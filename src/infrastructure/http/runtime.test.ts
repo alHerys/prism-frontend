@@ -79,6 +79,35 @@ describe("server runtime", () => {
     ).not.toEqual([]);
   });
 
+  it("adds no wait of its own before Bantuan Estimasi, HEA or Harga Timpang", async () => {
+    vi.useFakeTimers();
+    try {
+      const { runtime } = createServerRuntime({ client: createHttpClient({ request: vi.fn() }) });
+      const waited = runtime.delay(800);
+      expect(vi.getTimerCount()).toBe(0);
+      await waited;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("leaves the mock runtime's wait, so its loading states still show", async () => {
+    vi.useFakeTimers();
+    try {
+      let done = false;
+      const waited = createLocalRuntime(true, true)
+        .delay(800)
+        .then(() => (done = true));
+      await vi.advanceTimersByTimeAsync(799);
+      expect(done).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      await waited;
+      expect(done).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("keeps modules without an HTTP adapter running in the browser", async () => {
     const request = vi.fn();
     const { runtime } = createServerRuntime({ client: createHttpClient({ request }), modules: [] });

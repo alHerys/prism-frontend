@@ -97,5 +97,7 @@ export function createServerRuntime({
     },
     signedInAccount,
   );
-  return { runtime, reload, clear: server.clear };
+  // The mock runtime waits so its loading states show; a real server request takes its own time.
+  const noWait: typeof runtime.delay = () => Promise.resolve();
+  return { runtime: { ...runtime, delay: noWait }, reload, clear: server.clear };
 }
