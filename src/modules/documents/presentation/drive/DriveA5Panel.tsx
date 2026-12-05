@@ -17,7 +17,6 @@ export function DriveA5Panel({
   onEdit,
   onRetry,
   onSave,
-  onSkip,
 }: {
   item: DriveA5Item;
   saveConfirms: boolean;
@@ -25,7 +24,6 @@ export function DriveA5Panel({
   onEdit: (patch: Parameters<DriveBatchUseCases["edit"]>[2]) => void;
   onRetry: () => void;
   onSave: () => void;
-  onSkip: () => void;
 }) {
   const fixed = item.phase !== "ready";
   const busy = Boolean(item.publishing || item.reading);
@@ -43,6 +41,38 @@ export function DriveA5Panel({
         title={`Preview PDF ${item.source.name}`}
       />
       <section className="drive-a5-editor review-editor" aria-label="Vendor dan angka Form A5">
+        {/* Simpan sits at the top, where Konfirmasi sits on an OE or Rincian Penawaran. */}
+        <div className="drive-a5-actions">
+          {item.target && !fixed && (
+            <p className="drive-a5-target">
+              {item.target.document
+                ? `Mengganti ${item.target.document.name}`
+                : `Menambahkan Form A5 untuk ${item.target.name}`}
+            </p>
+          )}
+          {item.phase === "confirmed" ? (
+            <span className="drive-a5-done">
+              <CheckCircle size={18} weight="fill" aria-hidden="true" />
+              Terkonfirmasi
+            </span>
+          ) : item.phase === "skipped" ? (
+            <span className="drive-a5-skipped">Dilewati</span>
+          ) : (
+            <Button
+              variant="primary"
+              className="drive-a5-save"
+              disabled={busy || (!saveConfirms && warnings.length > 0 && !item.acknowledged)}
+              onClick={onSave}
+            >
+              {item.publishing ? "Menyimpan…" : "Simpan"}
+            </Button>
+          )}
+        </div>
+        {message && !fixed && (
+          <p className="alert error" role="alert">
+            {message}
+          </p>
+        )}
         {item.unread && !fixed && (
           <div className="drive-banner" role="status">
             <WarningCircle size={20} weight="fill" aria-hidden="true" />
@@ -98,41 +128,6 @@ export function DriveA5Panel({
             </div>
           )}
         </fieldset>
-        {item.target && !fixed && (
-          <p className="drive-a5-target">
-            {item.target.document
-              ? `Mengganti ${item.target.document.name}`
-              : `Menambahkan Form A5 untuk ${item.target.name}`}
-          </p>
-        )}
-        {message && !fixed && (
-          <p className="alert error" role="alert">
-            {message}
-          </p>
-        )}
-        <div className="drive-a5-actions">
-          {item.phase === "confirmed" ? (
-            <span className="drive-a5-done">
-              <CheckCircle size={18} weight="fill" aria-hidden="true" />
-              Terkonfirmasi
-            </span>
-          ) : item.phase === "skipped" ? (
-            <span className="drive-a5-skipped">Dilewati</span>
-          ) : (
-            <>
-              <Button variant="quiet" disabled={busy} onClick={onSkip}>
-                Lewati dokumen
-              </Button>
-              <Button
-                variant="primary"
-                disabled={busy || (!saveConfirms && warnings.length > 0 && !item.acknowledged)}
-                onClick={onSave}
-              >
-                {item.publishing ? "Menyimpan…" : "Simpan"}
-              </Button>
-            </>
-          )}
-        </div>
       </section>
     </div>
   );

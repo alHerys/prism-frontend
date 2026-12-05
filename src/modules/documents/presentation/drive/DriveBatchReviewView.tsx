@@ -1,11 +1,12 @@
 import { ArrowLeft } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import { CheckCircle } from "@phosphor-icons/react/dist/csr/CheckCircle";
-import { GoogleDriveLogo } from "@phosphor-icons/react/dist/csr/GoogleDriveLogo";
+import { Warning } from "@phosphor-icons/react/dist/csr/Warning";
 import { WarningCircle } from "@phosphor-icons/react/dist/csr/WarningCircle";
 import { useEffect, useRef } from "react";
 import { Link } from "react-router";
 import { Button } from "../../../../shared/ui/button";
 import { EmptyState } from "../../../../shared/ui/empty-state";
+import { GoogleDriveMark } from "../../../../shared/ui/google-drive-mark";
 import { SkipToContent } from "../../../../shared/ui/skip-to-content";
 import {
   driveBatchProgress,
@@ -18,6 +19,7 @@ import { A5ConflictDialog } from "../a5-intake/A5ConflictDialog";
 import { UnconfirmedUploadDialog } from "../common/UnconfirmedUploadDialog";
 import { DriveA5Panel } from "./DriveA5Panel";
 import { DriveSheetPanel } from "./DriveSheetPanel";
+import { UnreadableLeftDialog } from "./UnreadableLeftDialog";
 import type { DriveBatchReviewModel } from "./useDriveBatchReview";
 
 const statusLabels: Record<DriveItemStatus, string> = {
@@ -37,6 +39,9 @@ function StatusIcon({ status }: { status: DriveItemStatus }) {
     return <CheckCircle size={18} weight="fill" data-status={status} aria-hidden="true" />;
   if (status === "gagal")
     return <WarningCircle size={18} weight="fill" data-status={status} aria-hidden="true" />;
+  // Work waiting on the Evaluator stands out from the documents already done.
+  if (status === "periksa")
+    return <Warning size={18} weight="fill" data-status={status} aria-hidden="true" />;
   return <span className="drive-status-dot" data-status={status} aria-hidden="true" />;
 }
 
@@ -53,12 +58,13 @@ export function DriveBatchReviewView({
   busy,
   open,
   save,
-  skip,
   finish,
   confirmSheet,
   leaving,
   setLeaving,
   leaveAs,
+  unreadable,
+  skipUnreadable,
 }: DriveBatchReviewModel) {
   const tablist = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -97,7 +103,7 @@ export function DriveBatchReviewView({
         >
           <ArrowLeft size={24} aria-hidden="true" />
         </button>
-        <GoogleDriveLogo className="drive-review-icon" size={24} aria-hidden="true" />
+        <GoogleDriveMark size={24} />
         <h1 title={batch.folder.name}>{batch.folder.name}</h1>
         <span className="drive-review-progress">
           {progress.done} dari {progress.total} selesai
@@ -192,7 +198,6 @@ export function DriveBatchReviewView({
               onEdit={(patch) => commands.edit(batchId, active.id, patch)}
               onRetry={() => void commands.retry(batchId, active.id)}
               onSave={() => void save()}
-              onSkip={skip}
             />
           ) : (
             <DriveSheetPanel
@@ -208,8 +213,15 @@ export function DriveBatchReviewView({
           )}
         </main>
       </div>
+      <UnreadableLeftDialog
+        open={leaving.open && unreadable.length > 0}
+        names={unreadable.map((item) => item.file.name)}
+        onSkip={skipUnreadable}
+        onDraft={() => leaveAs("draft")}
+        onStay={() => setLeaving({ open: false, left: 0 })}
+      />
       <UnconfirmedUploadDialog
-        open={leaving.open}
+        open={leaving.open && unreadable.length === 0 && !leaving.saved}
         subject={`${leaving.left} dokumen`}
         busy={leaving.busy}
         failure=""

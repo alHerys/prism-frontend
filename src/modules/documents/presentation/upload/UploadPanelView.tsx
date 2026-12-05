@@ -15,6 +15,7 @@ import { OESheetChoice } from "../OESheetChoice";
 import { Link } from "react-router";
 import { Table } from "@phosphor-icons/react/dist/csr/Table";
 import { ReadingStatus } from "../reading/ReadingStatus";
+import { OeWorkspaceDraftCard } from "./OeWorkspaceDraftCard";
 
 export function UploadPanelView({
   scope,
@@ -159,19 +160,7 @@ export function UploadPanelView({
       )}
       {!currentDocument &&
         (oeWorkspace?.drafting ? (
-          <div className="owner-estimate-document">
-            <div className="owner-estimate-identity">
-              <span className="owner-estimate-symbol">
-                <Table size={28} aria-hidden="true" />
-              </span>
-              <strong>OE sedang disusun di OE Workspace</strong>
-            </div>
-            <div className="owner-estimate-actions">
-              <Link className="btn small" to={oeWorkspace.to}>
-                Lanjutkan
-              </Link>
-            </div>
-          </div>
+          <OeWorkspaceDraftCard workspace={oeWorkspace} />
         ) : (
           <>
             {uploadContent}

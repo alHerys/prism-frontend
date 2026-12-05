@@ -65,11 +65,13 @@ export function A5ValueFields({
                 onValueChange={(value) => onChange(key, value)}
               />
             )}
-            {value !== original && !(followsTable && !value) && (
-              <div className="review-field-meta">
-                <span className="badge info">Dikoreksi</span>
-              </div>
-            )}
+            {/* A TKDN typed with a dot is the same figure as with a comma. */}
+            {(key.startsWith("tkdn") ? value.replace(".", ",") : value) !== original &&
+              !(followsTable && !value) && (
+                <div className="review-field-meta">
+                  <span className="badge info">Dikoreksi</span>
+                </div>
+              )}
             {markUnread && !original && !value && (
               <div className="review-field-meta">
                 <span className="badge warning">Belum terbaca</span>

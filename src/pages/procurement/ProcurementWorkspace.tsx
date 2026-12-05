@@ -9,7 +9,10 @@ import { A5DropArea } from "../../modules/documents/presentation/A5DropArea";
 import { FolderLinkCard } from "../../modules/documents/presentation/FolderLinkCard";
 import { ProcurementSources } from "./ProcurementSources";
 import type { DocumentSource } from "./ProcurementSources";
-import { useHistoricalPricesData } from "../../modules/historical-prices/presentation/binding";
+import {
+  useHistoricalPricesCommands,
+  useHistoricalPricesData,
+} from "../../modules/historical-prices/presentation/binding";
 import { oeStatusOf } from "../../modules/historical-prices/domain/oe-workspace";
 
 export function ProcurementWorkspace({
@@ -25,6 +28,7 @@ export function ProcurementWorkspace({
 }) {
   const [params, setParams] = useSearchParams();
   const bank = useHistoricalPricesData();
+  const bankCommands = useHistoricalPricesCommands();
   const oeStatus = oeStatusOf(procurement.id, bank.workspaceDrafts, bank.documents);
   // OE Workspace opens only for a Pengadaan whose OE was not uploaded.
   const oeWorkspace =
@@ -32,6 +36,7 @@ export function ProcurementWorkspace({
       ? {
           to: `/bank/workspace/${encodeURIComponent(procurement.id)}`,
           drafting: oeStatus === "draft",
+          discard: () => bankCommands.discardWorkspaceDraft(procurement.id),
         }
       : undefined;
   // On the evaluation the vendor parameter selects a Harga Timpang result instead.

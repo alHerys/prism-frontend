@@ -95,3 +95,8 @@
 .document-list-card .table small {
   margin-top: 4px;
 }
+
+/* "Hapus draft" of an OE Workspace Draft, beside Lanjutkan. */
+.btn.owner-estimate-discard {
+  color: var(--prism-color-error);
+}
