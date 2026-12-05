@@ -88,7 +88,7 @@ describe("documents", () => {
 });
 
 describe("recent Pengadaan", () => {
-  it("puts the most recently touched first with its vendors, documents and Tahap Kerja", () => {
+  it("puts the most recently touched first with its vendors and documents", () => {
     const state: ProcurementData = {
       procurements: [
         procurement("p1", "2026-11-01T00:00:00.000Z"),
@@ -129,17 +129,9 @@ describe("recent Pengadaan", () => {
       vendors: ["PT Lumut Samudra", "CV Karang Bahari"],
       documents: 2,
       confirmed: 1,
-      review: 1,
       lastActivity: "2026-11-05T00:00:00.000Z",
     });
-    expect(recent[0].stages.documents).toMatchObject({
-      status: "pending",
-      note: "1 dari 2 perlu diperiksa",
-    });
-    expect(recent[0].stages.hea).toEqual({ status: "done", note: "Hasil lengkap" });
     expect(recent[1]).toMatchObject({ documents: 0 });
-    expect(recent[1].stages.documents).toMatchObject({ status: "todo", note: "Belum ada dokumen" });
-    expect(recent[1].stages.hea).toEqual({ status: "locked", note: "Butuh Form A5 terkonfirmasi" });
   });
 });
 

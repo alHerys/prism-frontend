@@ -268,27 +268,6 @@
   margin-top: 12px;
 }
 
-.dashboard-card-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 44px;
-  padding: 8px 16px;
-  border-top: 1px solid var(--prism-color-line);
-}
-
-.dashboard-review-badge {
-  padding: 2px 8px;
-  border-radius: var(--prism-radius-pill);
-  background: var(--prism-color-pending-soft);
-  color: var(--prism-color-pending);
-  font-size: var(--prism-text-caption-size);
-  line-height: var(--prism-text-caption-line);
-  font-weight: 600;
-  white-space: nowrap;
-}
-
 .dashboard-add-card {
   display: flex;
   flex-direction: column;

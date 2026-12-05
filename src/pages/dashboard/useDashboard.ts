@@ -42,7 +42,7 @@ export function useDashboard(): DashboardModel {
       { label: "Draft", value: documents.review + extras.driveDrafts.length, to: "/pengadaan" },
       { label: "Hasil Evaluasi", value: state.snapshots.length, to: "/riwayat" },
     ],
-    recent: recentProcurements(state, 3, extras),
+    recent: recentProcurements(state, 3),
     pending: pendingWork(state, extras),
     activities: activityRows(state, 5),
     documents,

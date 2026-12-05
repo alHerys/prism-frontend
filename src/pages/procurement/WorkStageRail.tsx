@@ -1,6 +1,5 @@
 import { ArrowSquareOut } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { ClockCounterClockwise } from "@phosphor-icons/react/dist/csr/ClockCounterClockwise";
-import { LockSimple } from "@phosphor-icons/react/dist/csr/LockSimple";
 import { SlidersHorizontal } from "@phosphor-icons/react/dist/csr/SlidersHorizontal";
 import { Link } from "react-router";
 import { workStageLabels } from "../../modules/procurement/application/stage";
@@ -20,7 +19,7 @@ export type OrderedStageTab = (typeof detailStages)[number]["tab"];
 /** Riwayat Aktivitas, below the line: a Tahap Kerja outside the order. */
 export const activityStage = { tab: "riwayat", label: "Riwayat Aktivitas" } as const;
 
-/** The cards of Dokumen that its OE and Vendor rows bring into view. */
+/** The cards of Dokumen that its OE and Vendor rows light up. */
 export type DocumentCard = "oe" | "vendors";
 
 const documentRows = [
@@ -58,7 +57,7 @@ function WhatIfLink({
         aria-disabled="true"
         data-status="locked"
       >
-        <LockSimple className="work-stage-rail-icon" size={18} aria-hidden="true" />
+        <WorkStageMark status="locked" />
         <span className="work-stage-rail-label">What-if</span>
         <span className="work-stage-rail-note"> {whatIf.note}</span>
       </span>
@@ -69,9 +68,13 @@ function WhatIfLink({
       to={`/what-if/${procurementId}?dari=pengadaan`}
       onClick={() => onChoose?.()}
     >
-      <SlidersHorizontal className="work-stage-rail-icon" size={18} aria-hidden="true" />
+      <WorkStageMark
+        status="todo"
+        icon={<SlidersHorizontal size={13} weight="bold" aria-hidden="true" />}
+      />
       <span className="work-stage-rail-label">What-if</span>
       <ArrowSquareOut className="work-stage-rail-go" size={16} aria-hidden="true" />
+      <span className="work-stage-rail-note"> Bisa disimulasikan</span>
     </Link>
   );
 }
@@ -92,7 +95,7 @@ export function WorkStageRail({
   stages: WorkStages;
   tab: WorkStageTab;
   stageSearch: (tab: WorkStageTab) => string;
-  /** An OE or Vendor row was chosen: Dokumen opens and brings that card into view. */
+  /** An OE or Vendor row was chosen: Dokumen opens and lights up that card. */
   onDocumentCard: (card: DocumentCard) => void;
   /** A stage, What-if or Riwayat Aktivitas was chosen; an OE or Vendor row calls onDocumentCard. */
   onChoose?: () => void;
@@ -116,7 +119,11 @@ export function WorkStageRail({
                       data-status={status}
                       onClick={() => onChoose?.()}
                     >
-                      <WorkStageMark status={status} number={index + 1} />
+                      <WorkStageMark
+                        status={status}
+                        number={index + 1}
+                        current={stage.tab === tab}
+                      />
                       <span className="work-stage-rail-label">{label}</span>
                       <span className="work-stage-rail-note"> {note}</span>
                     </Link>
@@ -161,7 +168,7 @@ export function WorkStageRail({
         aria-current={tab === activityStage.tab ? "step" : undefined}
         onClick={() => onChoose?.()}
       >
-        <ClockCounterClockwise className="work-stage-rail-icon" size={18} aria-hidden="true" />
+        <ClockCounterClockwise className="work-stage-rail-icon" size={16} aria-hidden="true" />
         <span className="work-stage-rail-label">{activityStage.label}</span>
       </Link>
     </nav>

@@ -179,6 +179,20 @@ test("the Tahap Kerja of Detail Pengadaan open from a drawer below 1024 px", asy
   if (info.project.use.viewport!.width >= 1024) {
     await expect(column).toBeVisible();
     await expect(page.getByRole("button", { name: /^Tahap:/ })).toHaveCount(0);
+    // A side panel against the left edge, as tall as the page below the header.
+    const panel = (await column.locator("..").boundingBox())!;
+    expect(panel.x).toBe(0);
+    const pageHeight = await page.evaluate(() => document.documentElement.scrollHeight);
+    expect(Math.round(panel.y + panel.height)).toBe(pageHeight);
+    // The OE row lights up its card for a moment and leaves the page where it is.
+    await page.evaluate(() => scrollTo(0, 120));
+    const scrolled = await page.evaluate(() => scrollY);
+    await column.getByRole("link", { name: /^OE / }).click();
+    const lit = page.locator("[data-highlight]");
+    await expect(lit).toHaveCount(1);
+    await expect(lit.getByRole("heading", { name: "Owner Estimate (OE)" })).toBeVisible();
+    expect(await page.evaluate(() => scrollY)).toBe(scrolled);
+    await expect(lit).toHaveCount(0, { timeout: 4000 });
     return;
   }
   await expect(column).toHaveCount(0);

@@ -52,11 +52,7 @@ export function activeProcurementDocuments(documents: readonly DocumentRecord[])
 const confirmed = (document: DocumentRecord) => document.status === "CONFIRMED";
 
 /** The Pengadaan touched most recently first, by creation, documents and activity. */
-export function recentProcurements(
-  state: ProcurementData,
-  limit: number,
-  extras: WorkStageExtras = {},
-): RecentProcurement[] {
+export function recentProcurements(state: ProcurementData, limit: number): RecentProcurement[] {
   const documents = activeProcurementDocuments(state.documents);
   return state.procurements
     .map((procurement) => {
@@ -79,8 +75,6 @@ export function recentProcurements(
           .map((vendor) => vendor.name),
         documents: own.length,
         confirmed: done,
-        review: own.length - done,
-        stages: procurementWorkStages(state, procurement.id, extras),
         lastActivity,
       };
     })

@@ -10,6 +10,7 @@ import { ApplicationProviders } from "../../app/providers/ApplicationProviders";
 import { createLocalRuntime } from "../../infrastructure/local/runtime";
 import { ToastProvider } from "../../shared/ui/toast-provider";
 import { ProcurementDetail } from "./ProcurementDetail";
+import { highlightMs } from "./ProcurementDetailView";
 import { VendorDocuments } from "./VendorDocuments";
 
 beforeEach(() => {
@@ -19,6 +20,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 function setup(url: string, prepare?: (application: ReturnType<typeof createApplication>) => void) {
@@ -157,11 +159,14 @@ it("opens a locked HEA and Harga Timpang with their condition and a way to Dokum
   expect(stage(/^HEA/)).toHaveAccessibleName("HEA Butuh Form A5 terkonfirmasi");
   const heading = await screen.findByRole("heading", { name: "HEA", level: 2 });
   const content = within(heading.closest("section")!);
-  expect(content.getByText("Butuh Form A5 terkonfirmasi")).toBeInTheDocument();
+  // The condition is named in the column only, not again beside the title.
+  const titleRow = () => within(screen.getByRole("heading", { level: 2 }).parentElement!);
+  expect(titleRow().queryByText("Butuh Form A5 terkonfirmasi")).toBeNull();
   expect(content.getByText("HEA belum dapat dihitung")).toBeInTheDocument();
   await act(() => router.navigate("/pengadaan/proc-tank?tab=harga"));
   expect(screen.getByRole("heading", { name: "Harga Timpang", level: 2 })).toBeInTheDocument();
-  expect(content.getByText("Butuh OE terkonfirmasi")).toBeInTheDocument();
+  expect(stage(/^Harga Timpang/)).toHaveAccessibleName("Harga Timpang Butuh OE terkonfirmasi");
+  expect(titleRow().queryByText("Butuh OE terkonfirmasi")).toBeNull();
   fireEvent.click(screen.getByRole("link", { name: "Buka Dokumen" }));
   await waitFor(() => expect(router.state.location.search).toBe("?tab=dokumen"));
   expect(screen.getByRole("tab", { name: "Link Google Drive" })).toBeInTheDocument();
@@ -292,28 +297,48 @@ it("shows an uploaded OE as before, without OE Workspace", () => {
   expect(screen.queryByText("OE sedang disusun di OE Workspace")).not.toBeInTheDocument();
 });
 
-it("shows the OE and Vendor rows under Dokumen and brings their card into view", async () => {
+it("shows the OE and Vendor rows under Dokumen and lights up their card without scrolling", async () => {
   const scroll = vi.fn();
   HTMLElement.prototype.scrollIntoView = scroll;
-  const { router } = setup("/pengadaan/proc-genset?tab=hea");
-  await screen.findByRole("heading", { name: "HEA", level: 2 });
-  const rows = within(stages().getByRole("list", { name: "Dokumen" }));
-  expect(rows.getByRole("link", { name: "OE Belum ada" })).toBeInTheDocument();
-  expect(rows.getByRole("link", { name: "Vendor Dokumen kurang" })).toBeInTheDocument();
-  fireEvent.click(rows.getByRole("link", { name: "Vendor Dokumen kurang" }));
-  expect(await screen.findByRole("heading", { name: "Dokumen", level: 2 })).toBeInTheDocument();
-  expect(router.state.location.search).toBe("?tab=dokumen");
-  await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1));
-  const vendors = scroll.mock.contexts[0] as HTMLElement;
-  expect(within(vendors).getByRole("heading", { name: "Identitas & vendor" })).toBeInTheDocument();
-  expect(vendors).toHaveFocus();
-  fireEvent.click(rows.getByRole("link", { name: "OE Belum ada" }));
-  await waitFor(() => expect(scroll).toHaveBeenCalledTimes(2));
-  const oe = scroll.mock.contexts[1] as HTMLElement;
-  expect(
-    within(oe).getByRole("heading", { name: "Unggah Owner Estimate (OE)" }),
-  ).toBeInTheDocument();
-  expect(oe).toHaveFocus();
+  // Beside the column the page never moves, even for a card out of sight (jsdom has no layout).
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const { router } = setup("/pengadaan/proc-genset?tab=hea");
+    await screen.findByRole("heading", { name: "HEA", level: 2 });
+    const rows = within(stages().getByRole("list", { name: "Dokumen" }));
+    expect(rows.getByRole("link", { name: "OE Belum ada" })).toBeInTheDocument();
+    expect(rows.getByRole("link", { name: "Vendor Dokumen kurang" })).toBeInTheDocument();
+    fireEvent.click(rows.getByRole("link", { name: "Vendor Dokumen kurang" }));
+    expect(await screen.findByRole("heading", { name: "Dokumen", level: 2 })).toBeInTheDocument();
+    expect(router.state.location.search).toBe("?tab=dokumen");
+    const vendors = await waitFor(() => {
+      const lit = document.querySelector<HTMLElement>("[data-highlight]");
+      expect(lit).not.toBeNull();
+      return lit!;
+    });
+    expect(
+      within(vendors).getByRole("heading", { name: "Identitas & vendor" }),
+    ).toBeInTheDocument();
+    expect(vendors).toHaveFocus();
+    fireEvent.click(rows.getByRole("link", { name: "OE Belum ada" }));
+    const oe = await waitFor(() => {
+      const lit = document.querySelector<HTMLElement>("[data-highlight]");
+      expect(lit).not.toBe(vendors);
+      return lit!;
+    });
+    expect(
+      within(oe).getByRole("heading", { name: "Unggah Owner Estimate (OE)" }),
+    ).toBeInTheDocument();
+    expect(oe).toHaveFocus();
+    expect(vendors).not.toHaveAttribute("data-highlight");
+    expect(scroll).not.toHaveBeenCalled();
+    // The light goes out by itself.
+    act(() => vi.advanceTimersByTime(highlightMs));
+    expect(oe).not.toHaveAttribute("data-highlight");
+  } finally {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  }
 });
 
 it("fills the OE and Vendor rows from one Folder Pengadaan link", async () => {
@@ -364,6 +389,7 @@ it("links What-if from Hasil to the simulation in the same tab", async () => {
   await screen.findByRole("heading", { name: "Dokumen", level: 2 });
   expect(stages().getByText("Hasil")).toBeInTheDocument();
   const whatIf = stage(/^What-if/);
+  expect(whatIf).toHaveAccessibleName("What-if Bisa disimulasikan");
   expect(whatIf).toHaveAttribute("href", "/what-if/proc-genset?dari=pengadaan");
   expect(whatIf).not.toHaveAttribute("target");
   expect(whatIf).not.toHaveAttribute("aria-disabled");
@@ -505,7 +531,7 @@ it("puts the Tahap Kerja in a drawer below 1024 px and returns to its button", a
   );
 });
 
-it("closes the drawer on Escape and on an OE row, which brings its card into view", async () => {
+it("closes the drawer on Escape and on an OE row, which lights up its card", async () => {
   narrowViewport();
   const scroll = vi.fn();
   HTMLElement.prototype.scrollIntoView = scroll;
@@ -525,9 +551,14 @@ it("closes the drawer on Escape and on an OE row, which brings its card into vie
       name: "Dokumen",
     }),
   );
+  // On a phone the card lies wholly below the screen: it comes just into view, and lights up.
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+    new DOMRect(0, window.innerHeight + 400, 360, 300),
+  );
   fireEvent.click(rows.getByRole("link", { name: "OE Belum ada" }));
   await waitFor(() => expect(router.state.location.search).toBe("?tab=dokumen"));
   await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1));
+  expect(scroll).toHaveBeenCalledWith({ block: "nearest" });
   await waitFor(() =>
     expect(screen.queryByRole("dialog", { name: "Tahap Kerja" })).not.toBeInTheDocument(),
   );
@@ -535,5 +566,6 @@ it("closes the drawer on Escape and on an OE row, which brings its card into vie
   expect(
     within(oe).getByRole("heading", { name: "Unggah Owner Estimate (OE)" }),
   ).toBeInTheDocument();
+  expect(oe).toHaveAttribute("data-highlight");
   expect(oe).toHaveFocus();
 });

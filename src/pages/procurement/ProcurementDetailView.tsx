@@ -3,7 +3,7 @@ import { ArrowRight } from "@phosphor-icons/react/dist/csr/ArrowRight";
 import { SlidersHorizontal } from "@phosphor-icons/react/dist/csr/SlidersHorizontal";
 import { ResultPanel } from "../../modules/evaluations/presentation/ResultPanel";
 import { useEffect, useRef, useState } from "react";
-import type { ComponentProps } from "react";
+import type { ComponentProps, RefObject } from "react";
 import { Link } from "react-router";
 import "../../shared/styles/focus.css";
 import { EmptyState as Empty } from "../../shared/ui/empty-state";
@@ -20,6 +20,22 @@ import { WorkStageDrawer } from "./WorkStageDrawer";
 import { useNarrowViewport } from "../../shared/ui/viewport";
 import type { DocumentCard } from "./WorkStageRail";
 import "./procurement.css";
+
+/** How long a card of Dokumen stays lit after its OE or Vendor row is chosen. */
+export const highlightMs = 1600;
+
+interface Lit {
+  target: HTMLElement;
+  timer: number;
+}
+
+/** Puts out the light of a card of Dokumen, if one is lit. */
+function unlight(lit: RefObject<Lit | undefined>) {
+  if (!lit.current) return;
+  window.clearTimeout(lit.current.timer);
+  lit.current.target.removeAttribute("data-highlight");
+  lit.current = undefined;
+}
 
 /** The Leaderboard HEA, with a way into What-if when What-if starts from this result. */
 function HEAResult({
@@ -66,17 +82,29 @@ export function ProcurementDetailView({
   }, [focusHeading, tab]);
   const narrow = useNarrowViewport();
   const content = useRef<HTMLElement>(null);
-  // An OE or Vendor row of the rail brings its card into view once Dokumen shows it.
+  // An OE or Vendor row of the rail lights up its card for a moment once Dokumen shows it. Beside the
+  // column the page stays where it is; from the drawer below 1024 px, where the card can be wholly
+  // out of sight, the page moves just enough to show it.
   const [card, setCard] = useState<DocumentCard>();
+  const lit = useRef<Lit>(undefined);
+  useEffect(() => () => unlight(lit), []);
   useEffect(() => {
     if (!card || tab !== "dokumen") return;
     const target = content.current && findDocumentCard(content.current, card);
     setCard(undefined);
     if (!target) return;
-    target.scrollIntoView({ block: "start" });
+    unlight(lit);
+    if (narrow) {
+      const { top, bottom } = target.getBoundingClientRect();
+      if (bottom <= 0 || top >= window.innerHeight) target.scrollIntoView({ block: "nearest" });
+    }
     target.setAttribute("tabindex", "-1");
     target.focus({ preventScroll: true });
-  }, [card, tab]);
+    // Read the layout once so the light starts again when the same card is chosen twice.
+    void target.offsetWidth;
+    target.setAttribute("data-highlight", "");
+    lit.current = { target, timer: window.setTimeout(() => unlight(lit), highlightMs) };
+  }, [card, tab, narrow]);
   if (!p || !stages)
     return (
       <div className="work-screen">
@@ -116,7 +144,9 @@ export function ProcurementDetailView({
               )}
             </WorkStageDrawer>
           ) : (
-            <WorkStageRail {...rail} onDocumentCard={setCard} />
+            <div className="procurement-stage-side">
+              <WorkStageRail {...rail} onDocumentCard={setCard} />
+            </div>
           )}
           <section
             ref={content}
@@ -127,11 +157,7 @@ export function ProcurementDetailView({
               <h2 id="tahap-heading" ref={heading} tabIndex={-1}>
                 {ordered?.label ?? activityStage.label}
               </h2>
-              {ordered ? (
-                <span className="procurement-stage-note" data-status={ordered.status}>
-                  {ordered.note}
-                </span>
-              ) : (
+              {!ordered && (
                 <Link className="procurement-activity-all" to="/riwayat">
                   Semua
                 </Link>

@@ -1,5 +1,3 @@
-import type { WorkStages } from "../../modules/procurement/application/stage";
-
 export interface HeroCount {
   label: string;
   value: number;
@@ -15,8 +13,6 @@ export interface RecentProcurement {
   /** Active documents of the Pengadaan. */
   documents: number;
   confirmed: number;
-  review: number;
-  stages: WorkStages;
   lastActivity: string;
 }
 
