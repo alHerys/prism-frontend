@@ -1,7 +1,7 @@
 import type * as React from "react";
 
 /** The `?tab=` value of each Tahap Kerja on Detail Pengadaan. */
-export type WorkStageTab = "dokumen" | "hea" | "harga";
+export type WorkStageTab = "dokumen" | "hea" | "harga" | "riwayat";
 
 export interface ProcurementDetailModel {
   id: string | undefined;
@@ -18,4 +18,6 @@ export interface ProcurementDetailModel {
   vendors: import("../../modules/procurement/domain/models").Vendor[];
   addVendor: (e: React.FormEvent<Element>) => Promise<void>;
   dateTime: (value: string) => string;
+  /** The activity of this Pengadaan, newest first. */
+  events: import("../../modules/evaluations/domain/models").Activity[];
 }

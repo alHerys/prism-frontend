@@ -164,8 +164,8 @@ Pengujian memakai data sintetis frontend lokal; konfirmasi tetap wajib.
 ponsel: dua tahap pengadaan, satu aksi simpan/konfirmasi/evaluasi preferensi,
 evaluasi seluruh A5 aktif terkonfirmasi, penghapusan A5 menghasilkan hasil
 parsial, dan ekspor Excel tetap menyimpan vendor serta sumber. Tautan lama
-`tab=riwayat` dialihkan ke evaluasi dengan parameter snapshot dipertahankan.
-Tahap riwayat pengadaan dihapus dari UI; data snapshot/aktivitas tetap disimpan.
+`tab=riwayat&hasil=` dialihkan ke HEA dengan parameter snapshot dipertahankan;
+`tab=riwayat` tanpa `hasil` membuka Riwayat Aktivitas Pengadaan.
 Preferensi berada di kiri dan sticky pada desktop (mulai 1024px), lalu ditumpuk
 di atas hasil pada layar lebih kecil. Tes scroll memeriksa posisi sticky nyata.
 Leaderboard memakai urutan snapshot tanpa filter/sorting, dengan tautan PDF

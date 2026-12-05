@@ -14,7 +14,8 @@ import { PDPanel } from "../../modules/price-deviation/presentation/PDPanel";
 import type { ProcurementDetailModel } from "./view-models";
 import { ProcurementWorkHeader } from "./ProcurementWorkHeader";
 import { findDocumentCard, ProcurementWorkspace } from "./ProcurementWorkspace";
-import { detailStages, stageAt, WorkStageRail } from "./WorkStageRail";
+import { ProcurementActivity } from "./ProcurementActivity";
+import { activityStage, detailStages, stageAt, WorkStageRail } from "./WorkStageRail";
 import type { DocumentCard } from "./WorkStageRail";
 import "./procurement.css";
 
@@ -51,6 +52,7 @@ export function ProcurementDetailView({
   vendors,
   addVendor,
   dateTime,
+  events,
 }: ProcurementDetailModel) {
   const heading = useRef<HTMLHeadingElement>(null);
   // A stage chosen below its content brings the Evaluator back to the top of the new stage.
@@ -84,10 +86,12 @@ export function ProcurementDetailView({
         </main>
       </div>
     );
-  const { index, label, status, note } = stageAt(stages, tab);
-  const previous = index > 0 ? stageAt(stages, detailStages[index - 1].tab) : undefined;
-  const next =
-    index < detailStages.length - 1 ? stageAt(stages, detailStages[index + 1].tab) : undefined;
+  // Riwayat Aktivitas has no status and no stage before or after it.
+  const ordered = tab === activityStage.tab ? undefined : stageAt(stages, tab);
+  const before = ordered && detailStages[ordered.index - 1];
+  const after = ordered && detailStages[ordered.index + 1];
+  const previous = before && { tab: before.tab, ...stageAt(stages, before.tab) };
+  const next = after && { tab: after.tab, ...stageAt(stages, after.tab) };
   return (
     <div className="work-screen">
       <SkipToContent />
@@ -95,6 +99,7 @@ export function ProcurementDetailView({
       <main className="page procurement-detail-page" id="main-content" tabIndex={-1}>
         <div className="procurement-stage-layout">
           <WorkStageRail
+            procurementId={p.id}
             stages={stages}
             tab={tab}
             stageSearch={stageSearch}
@@ -107,12 +112,18 @@ export function ProcurementDetailView({
           >
             <div className="procurement-stage-heading">
               <h2 id="tahap-heading" ref={heading} tabIndex={-1}>
-                {label}
+                {ordered?.label ?? activityStage.label}
               </h2>
-              <span className="procurement-stage-note" data-status={status}>
-                {note}
-              </span>
-              {status === "locked" && (
+              {ordered ? (
+                <span className="procurement-stage-note" data-status={ordered.status}>
+                  {ordered.note}
+                </span>
+              ) : (
+                <Link className="procurement-activity-all" to="/riwayat">
+                  Semua
+                </Link>
+              )}
+              {ordered?.status === "locked" && (
                 <Link className="btn" to={stageSearch("dokumen")}>
                   Buka Dokumen
                 </Link>
@@ -127,31 +138,35 @@ export function ProcurementDetailView({
               />
             ) : tab === "hea" ? (
               <HEAPanel procurement={p} ResultView={HEAResult} />
-            ) : (
+            ) : tab === "harga" ? (
               <PDPanel procurement={p} ResultView={ResultPanel} />
+            ) : (
+              <ProcurementActivity events={events} dateTime={dateTime} />
             )}
-            <div className="procurement-stage-steps">
-              {previous && (
-                <Link
-                  className="btn"
-                  to={stageSearch(detailStages[index - 1].tab)}
-                  onClick={() => setFocusHeading(true)}
-                >
-                  <ArrowLeft aria-hidden="true" />
-                  {previous.label}
-                </Link>
-              )}
-              {next && (
-                <Link
-                  className="btn procurement-stage-next"
-                  to={stageSearch(detailStages[index + 1].tab)}
-                  onClick={() => setFocusHeading(true)}
-                >
-                  {next.label}
-                  <ArrowRight aria-hidden="true" />
-                </Link>
-              )}
-            </div>
+            {ordered && (
+              <div className="procurement-stage-steps">
+                {previous && (
+                  <Link
+                    className="btn"
+                    to={stageSearch(previous.tab)}
+                    onClick={() => setFocusHeading(true)}
+                  >
+                    <ArrowLeft aria-hidden="true" />
+                    {previous.label}
+                  </Link>
+                )}
+                {next && (
+                  <Link
+                    className="btn procurement-stage-next"
+                    to={stageSearch(next.tab)}
+                    onClick={() => setFocusHeading(true)}
+                  >
+                    {next.label}
+                    <ArrowRight aria-hidden="true" />
+                  </Link>
+                )}
+              </div>
+            )}
           </section>
           <Modal
             open={vendorOpen}

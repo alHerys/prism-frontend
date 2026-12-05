@@ -13,7 +13,7 @@ import { useWorkStageExtras } from "./useWorkStageExtras";
 import { isWorkStageTab } from "./WorkStageRail";
 
 /** Addresses from before the Tahap Kerja, kept so old links and bookmarks still arrive. */
-const retiredTabs: Record<string, WorkStageTab> = { ringkasan: "dokumen", riwayat: "hea" };
+const retiredTabs: Record<string, WorkStageTab> = { ringkasan: "dokumen" };
 
 export function useProcurementDetail(): ProcurementDetailModel {
   const { id } = useParams();
@@ -22,9 +22,13 @@ export function useProcurementDetail(): ProcurementDetailModel {
   const extras = useWorkStageExtras();
   const [params, setParams] = useSearchParams();
   const requestedTab = params.get("tab") ?? "";
-  const replacementTab = Object.hasOwn(retiredTabs, requestedTab)
-    ? retiredTabs[requestedTab]
-    : undefined;
+  // The old results tab named a Hasil Evaluasi HEA; that result now shows on HEA.
+  const replacementTab =
+    requestedTab === "riwayat" && params.has("hasil")
+      ? "hea"
+      : Object.hasOwn(retiredTabs, requestedTab)
+        ? retiredTabs[requestedTab]
+        : undefined;
   // Without a tab, or with one PRISM does not know, a Pengadaan opens on Dokumen.
   const tab: WorkStageTab =
     replacementTab ?? (isWorkStageTab(requestedTab) ? requestedTab : "dokumen");
@@ -41,6 +45,9 @@ export function useProcurementDetail(): ProcurementDetailModel {
   const [vendorName, setVendorName] = useState("");
   const docs = state.documents.filter((d) => d.procurementId === id);
   const vendors = state.vendors.filter((v) => v.procurementId === id);
+  const events = state.events
+    .filter((e) => e.procurementId === id)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   async function addVendor(e: React.FormEvent) {
     e.preventDefault();
     try {
@@ -73,5 +80,6 @@ export function useProcurementDetail(): ProcurementDetailModel {
     vendors,
     addVendor,
     dateTime,
+    events,
   };
 }

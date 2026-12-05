@@ -20,10 +20,7 @@ export interface WorkStages {
   documents: WorkStage & { oe: WorkStage; vendors: WorkStage };
   hea: WorkStage;
   priceDeviation: WorkStage;
-  /**
-   * What-if is a link: open, or closed with its condition. The What-if page also refuses a
-   * complete result whose saved inputs cannot be read; that check stays in the HEA module.
-   */
+  /** What-if is a link: open, or closed with its condition. */
   whatIf: { open: true } | { open: false; note: string };
 }
 
@@ -50,6 +47,11 @@ export interface WorkStageExtras {
   driveDrafts?: readonly WorkStageDraft[];
   /** Pengadaan whose OE is a Draft in OE Workspace. */
   oeWorkspaceDrafts?: readonly string[];
+  /**
+   * Pengadaan the What-if page can start from, as the HEA module decides: it also refuses a
+   * complete result whose saved inputs cannot be read. Without it, a complete result is enough.
+   */
+  whatIfReady?: readonly string[];
 }
 
 const isCurrent = (d: DocumentRecord) => !d.supersededBy && !d.removedAt;
@@ -163,11 +165,12 @@ export function procurementWorkStages(
     hea,
     priceDeviation,
     whatIf:
-      latestHea?.status === "COMPLETE"
+      latestHea?.status === "COMPLETE" && (extras.whatIfReady?.includes(procurementId) ?? true)
         ? { open: true }
         : {
             open: false,
-            note: latestHea ? "Peringkat Parsial" : "Butuh Hasil Evaluasi HEA",
+            note:
+              latestHea?.status === "PARTIAL" ? "Peringkat Parsial" : "Butuh Hasil Evaluasi HEA",
           },
   };
 }

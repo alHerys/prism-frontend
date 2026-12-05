@@ -164,6 +164,16 @@ describe("Tahap Kerja", () => {
     expect(done.whatIf).toEqual({ open: true });
   });
 
+  it("keeps What-if closed when the What-if page cannot start from the complete result", () => {
+    const input = { ...complete(), snapshots: [hea("COMPLETE", "2026-11-02T00:00:00.000Z")] };
+    const unreadable = procurementWorkStages(input, "p1", { whatIfReady: ["p2"] });
+    expect(unreadable.hea).toEqual({ status: "done", note: "Hasil lengkap" });
+    expect(unreadable.whatIf).toEqual({ open: false, note: "Butuh Hasil Evaluasi HEA" });
+    expect(procurementWorkStages(input, "p1", { whatIfReady: ["p1"] }).whatIf).toEqual({
+      open: true,
+    });
+  });
+
   it("locks Harga Timpang while the OE is a Draft in OE Workspace", () => {
     const base = complete();
     const stages = procurementWorkStages(

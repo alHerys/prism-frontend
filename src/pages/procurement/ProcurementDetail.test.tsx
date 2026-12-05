@@ -21,16 +21,18 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function setup(url: string) {
+function setup(url: string, prepare?: (application: ReturnType<typeof createApplication>) => void) {
   const runtime = createLocalRuntime(true, true);
   const router = createMemoryRouter(
     [
       { path: "/pengadaan/:id", element: <ProcurementDetail /> },
       { path: "/pengadaan/:id/vendor/:vendorId", element: <VendorDocuments /> },
+      { path: "/what-if/:id", element: <h1>Simulasi What-if</h1> },
     ],
     { initialEntries: [url] },
   );
   const application = createApplication(runtime);
+  prepare?.(application);
   render(
     <ApplicationProviders application={application}>
       <ToastProvider>
@@ -355,4 +357,106 @@ it("fills the OE and Vendor rows from one Folder Pengadaan link", async () => {
   expect(
     screen.getAllByLabelText("Rincian Penawaran: buka dokumen, perlu diperiksa")[0],
   ).toHaveAttribute("href", "/pengadaan/proc-genset/impor-drive/batch?dokumen=rp-daya");
+});
+
+it("links What-if from Hasil to the simulation in the same tab", async () => {
+  const { router } = setup("/pengadaan/proc-genset");
+  await screen.findByRole("heading", { name: "Dokumen", level: 2 });
+  expect(stages().getByText("Hasil")).toBeInTheDocument();
+  const whatIf = stage(/^What-if/);
+  expect(whatIf).toHaveAttribute("href", "/what-if/proc-genset?dari=pengadaan");
+  expect(whatIf).not.toHaveAttribute("target");
+  expect(whatIf).not.toHaveAttribute("aria-disabled");
+  fireEvent.click(whatIf);
+  await waitFor(() => expect(router.state.location.pathname).toBe("/what-if/proc-genset"));
+  expect(router.state.location.search).toBe("?dari=pengadaan");
+});
+
+it("locks What-if with its condition until the latest Hasil Evaluasi HEA is complete", async () => {
+  setup("/pengadaan/proc-tank");
+  await screen.findByRole("heading", { name: "Dokumen", level: 2 });
+  const locked = () => stages().getByText("What-if").closest("[aria-disabled]")!;
+  expect(locked()).toHaveAttribute("aria-disabled", "true");
+  expect(locked()).not.toHaveAttribute("href");
+  expect(locked()).toHaveAccessibleName("What-if Butuh Hasil Evaluasi HEA");
+  cleanup();
+
+  // A newer result without one Vendor's Form A5 is a Peringkat Parsial.
+  const genset = setup("/pengadaan/proc-genset");
+  await screen.findByRole("heading", { name: "Dokumen", level: 2 });
+  await act(async () => {
+    const { procurements, documents } = genset.runtime.procurement.queries.getSnapshot();
+    const procurement = procurements.find((p) => p.id === "proc-genset")!;
+    const forms = documents.filter(
+      (d) =>
+        d.procurementId === "proc-genset" &&
+        d.kind === "FORM_A5" &&
+        d.status === "CONFIRMED" &&
+        !d.removedAt &&
+        !d.supersededBy,
+    );
+    await genset.application.hea.commands.evaluateWithPreferences({
+      procurementId: "proc-genset",
+      preferences: procurement.preferences!,
+      expectedRevision: procurement.preferenceRevision,
+      documentIds: forms.slice(1).map((d) => d.id),
+    });
+  });
+  await waitFor(() => expect(locked()).toHaveAccessibleName("What-if Peringkat Parsial"));
+  expect(document.querySelector('a[href^="/what-if/"]')).toBeNull();
+});
+
+it("shows the activity of this Pengadaan, newest first, with who and when", async () => {
+  const { router, runtime } = setup("/pengadaan/proc-pipa-penyalur?tab=riwayat");
+  expect(
+    await screen.findByRole("heading", { name: "Riwayat Aktivitas", level: 2 }),
+  ).toBeInTheDocument();
+  expect(router.state.location.search).toBe("?tab=riwayat");
+  expect(stage(/^Riwayat Aktivitas/)).toHaveAttribute("aria-current", "step");
+  expect(stage(/^Dokumen/)).not.toHaveAttribute("aria-current");
+  const content = within(
+    screen.getByRole("heading", { name: "Riwayat Aktivitas" }).closest("section")!,
+  );
+  const events = runtime.procurement.queries
+    .getSnapshot()
+    .events.filter((e) => e.procurementId === "proc-pipa-penyalur")
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const items = content.getAllByRole("listitem");
+  expect(items).toHaveLength(events.length);
+  expect(items[0]).toHaveTextContent(events[0].summary);
+  expect(items[0]).toHaveTextContent(events[0].actor!.name);
+  expect(within(items[0]).getByRole("time")).toHaveAttribute("datetime", events[0].createdAt);
+  expect(content.queryByText("Evaluasi historis selesai")).not.toBeInTheDocument();
+  expect(content.getByRole("link", { name: "Semua" })).toHaveAttribute("href", "/riwayat");
+  // Riwayat Aktivitas sits apart from Dokumen → HEA → Harga Timpang.
+  expect(content.queryByRole("link", { name: /^(Dokumen|HEA|Harga Timpang)$/ })).toBeNull();
+  fireEvent.click(stage(/^HEA/));
+  await waitFor(() => expect(router.state.location.search).toBe("?tab=hea"));
+  expect(router.state.historyAction).toBe("PUSH");
+});
+
+it("keeps Bank Data OE and Berita Acara out of the Tahap Kerja", async () => {
+  setup("/pengadaan/proc-genset");
+  await screen.findByRole("heading", { name: "Dokumen", level: 2 });
+  expect(stages().queryByText(/Bank Data OE/)).not.toBeInTheDocument();
+  expect(stages().queryByText(/Berita Acara/)).not.toBeInTheDocument();
+});
+
+it("locks What-if when the What-if page cannot start from the complete result", async () => {
+  setup("/pengadaan/proc-genset", ({ hea }) => {
+    const entries = hea.commands.whatIf.entries;
+    // The saved inputs of the result cannot be read: What-if refuses it, as its page does.
+    vi.spyOn(hea.commands.whatIf, "entries").mockImplementation((procurements, snapshots) =>
+      entries(procurements, snapshots).map((entry) =>
+        entry.procurement.id === "proc-genset"
+          ? { procurement: entry.procurement, status: "none" }
+          : entry,
+      ),
+    );
+  });
+  await screen.findByRole("heading", { name: "Dokumen", level: 2 });
+  expect(stage(/^HEA/)).toHaveAccessibleName("HEA Hasil lengkap");
+  const locked = stages().getByText("What-if").closest("[aria-disabled]")!;
+  expect(locked).toHaveAccessibleName("What-if Butuh Hasil Evaluasi HEA");
+  expect(document.querySelector('a[href^="/what-if/"]')).toBeNull();
 });
