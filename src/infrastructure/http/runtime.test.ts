@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createHttpClient } from "./client";
 import { createServerRuntime } from "./runtime";
 import { withReload } from "./server-module";
@@ -77,6 +77,31 @@ describe("server runtime", () => {
     expect(
       createLocalRuntime(true, true).historicalPrices.queries.getSnapshot().historicalItems,
     ).not.toEqual([]);
+  });
+
+  // Bantuan Estimasi, HEA and Harga Timpang wait through `delay` before they run.
+  describe("wait before a calculation", () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it("ends at once in the server runtime", async () => {
+      const { runtime } = createServerRuntime({ client: createHttpClient({ request: vi.fn() }) });
+      let done = false;
+      void runtime.delay(800).then(() => (done = true));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(done).toBe(true);
+    });
+
+    it("lasts 800 ms in the mock runtime, so its loading states still show", async () => {
+      let done = false;
+      void createLocalRuntime(true, true)
+        .delay(800)
+        .then(() => (done = true));
+      await vi.advanceTimersByTimeAsync(799);
+      expect(done).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(done).toBe(true);
+    });
   });
 
   it("keeps modules without an HTTP adapter running in the browser", async () => {

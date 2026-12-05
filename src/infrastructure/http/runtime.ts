@@ -53,7 +53,8 @@ export function createServerReload(
 
 /**
  * The runtime connected to the PRISM backend. It is the local runtime with an empty store, no
- * synthetic records, and the services of each connected module swapped for HTTP adapters.
+ * synthetic records, no wait before a calculation, and the services of each connected module
+ * swapped for HTTP adapters.
  * `onLoadProblem` hears every reload that fails, also the one after a saved command, with the
  * words the page shows; an ended session has its own dialog and is not reported.
  */
@@ -97,5 +98,7 @@ export function createServerRuntime({
     },
     signedInAccount,
   );
-  return { runtime, reload, clear: server.clear };
+  // The mock runtime waits so its loading states show; a server request takes its own time.
+  const noWait: typeof runtime.delay = () => Promise.resolve();
+  return { runtime: { ...runtime, delay: noWait }, reload, clear: server.clear };
 }
