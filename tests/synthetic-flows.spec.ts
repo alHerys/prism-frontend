@@ -2,6 +2,7 @@ import { test, expect } from "./helpers/session";
 import type { Locator, Page } from "@playwright/test";
 import ExcelJS from "exceljs";
 import { selectPriceVendor } from "./helpers/price-vendor";
+import { leaderboardWhatIf } from "./helpers/work-stages";
 import { FIRE, GENSET, JETTY, PIPELINE, SYNTHETIC, TANK } from "./helpers/synthetic";
 
 // The synthetic Pengadaan in the standard runtime: list, HEA with Seri, What-if and Harga Timpang
@@ -104,7 +105,7 @@ test("What-if starts at zero change, cannot pass a Seri, and gives Preferensi at
 }) => {
   const { sungai, kayu, bukit } = TANK.vendors;
   await page.goto(`/pengadaan/${TANK.id}?tab=hea`);
-  await page.getByRole("link", { name: "What-if", exact: true }).click();
+  await leaderboardWhatIf(page).click();
   await expect(page).toHaveURL(new RegExp(`/what-if/${TANK.id}\\?dari=pengadaan$`));
   const summary = page.getByRole("region", { name: "Ringkasan Vendor terpilih" });
   const ranking = page.getByRole("region", { name: "Peringkat Vendor" });

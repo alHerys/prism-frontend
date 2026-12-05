@@ -1,5 +1,5 @@
 import { selectPriceVendor } from "./helpers/price-vendor";
-import { workStages } from "./helpers/work-stages";
+import { leaderboardWhatIf, workStages } from "./helpers/work-stages";
 import { test, expect } from "./helpers/session";
 import type { Page, TestInfo } from "@playwright/test";
 import { readFileSync } from "node:fs";
@@ -339,7 +339,7 @@ for (const viewport of whatIfSizes)
       await expect(rows.nth(0)).toContainText(leader);
 
       // What-if from the Pengadaan page starts from that Hasil Evaluasi HEA.
-      await page.getByRole("link", { name: "What-if", exact: true }).click();
+      await leaderboardWhatIf(page).click();
       await expect(page).toHaveURL(/\/what-if\/proc-pertamina-complete\?dari=pengadaan$/);
       const pickVendor = async (vendor: string) => {
         await page.getByRole("button", { name: "Pilih Vendor", exact: true }).click();

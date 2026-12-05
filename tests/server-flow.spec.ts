@@ -4,6 +4,7 @@ import path from "node:path";
 import ExcelJS from "exceljs";
 import { fillProcurementKind } from "./helpers/fungsi";
 import { selectPriceVendor } from "./helpers/price-vendor";
+import { leaderboardWhatIf } from "./helpers/work-stages";
 import { serverAccounts } from "./helpers/server-accounts";
 import { signInOnMasuk } from "./helpers/session";
 
@@ -117,7 +118,7 @@ test("the mandatory flow is kept on the server and seen by a second Akun", async
   });
 
   await test.step("What-if", async () => {
-    await page.getByRole("link", { name: "What-if", exact: true }).click();
+    await leaderboardWhatIf(page).click();
     await expect(page).toHaveURL(/\/what-if\//);
     const ranking = page.getByRole("region", { name: "Peringkat Vendor" });
     await expect(ranking.getByRole("listitem").first()).toContainText(VENDORS[0].name);

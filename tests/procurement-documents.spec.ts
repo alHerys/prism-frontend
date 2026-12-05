@@ -131,7 +131,7 @@ test("OE deletion requires confirmation, supports cancel and permits a freshly r
   await expect(stages.getByRole("link", { name: /^Harga Timpang / })).toContainText(
     "Butuh OE terkonfirmasi",
   );
-  await expect(stages.getByRole("link", { name: /^HEA / })).not.toContainText("Butuh");
+  await expect(stages.getByRole("link", { name: /^HEA / })).toContainText("Hasil lengkap");
   await closeWorkStages(page);
   await page
     .getByLabel("Pilih berkas dokumen", { exact: true })

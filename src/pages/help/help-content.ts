@@ -28,7 +28,7 @@ export const HELP_FAQS = [
     topic: "documents",
     title: "Bagaimana menambah vendor dan mengunggah dokumen?",
     answer:
-      "Pada halaman pengadaan, tambahkan vendor dan unggah Owner Estimate (OE) pengadaan. Pilih Buka dokumen pada vendor untuk mengunggah Form A5 atau Rincian Penawaran. Buka setiap dokumen dan periksa hasil pembacaannya di halaman review sebelum evaluasi.",
+      "Pada halaman pengadaan, buka tahap Dokumen di kolom Tahap Kerja. Masukkan berkas lewat Link Google Drive atau Unggah manual: tambahkan vendor dan unggah Owner Estimate (OE) pengadaan, lalu pilih Buka dokumen pada vendor untuk mengunggah Form A5 atau Rincian Penawaran. Dokumen Draft masih perlu dibuka; periksa hasil pembacaannya di halaman review sebelum evaluasi.",
     link: "/pengadaan",
     action: "Pilih pengadaan",
   },
@@ -37,7 +37,7 @@ export const HELP_FAQS = [
     topic: "documents",
     title: "Mengapa setiap dokumen harus dibuka dan diperiksa?",
     answer:
-      "Hasil pembacaan dokumen merupakan kandidat data. Cocokkan nilai dengan sumber dan perbaiki bila perlu. Setelah dokumen dibuka lalu ditinggalkan, datanya otomatis dipakai untuk evaluasi, dan koreksi yang disimpan tetap dipakai. Dokumen yang belum dibuka, atau yang masih memiliki nilai belum tersedia, belum dihitung; halaman Evaluasi menyebut dokumen yang perlu dibuka.",
+      "Hasil pembacaan dokumen merupakan kandidat data. Cocokkan nilai dengan sumber dan perbaiki bila perlu. Setelah dokumen dibuka lalu ditinggalkan, datanya otomatis dipakai untuk evaluasi, dan koreksi yang disimpan tetap dipakai. Dokumen yang belum dibuka, atau yang masih memiliki nilai belum tersedia, belum dihitung; tahap HEA dan Harga Timpang menyebut dokumen yang perlu dibuka.",
     link: "/pengadaan",
     action: "Buka ruang kerja pengadaan",
   },
@@ -46,7 +46,7 @@ export const HELP_FAQS = [
     topic: "evaluation",
     title: "Apa yang perlu disiapkan sebelum HEA atau Harga Timpang?",
     answer:
-      "Pada bagian Evaluasi di bawah OE dan vendor, pilih HEA atau Harga Timpang. HEA membutuhkan Form A5 yang telah dibuka serta preferensi pengadaan yang telah disimpan. Harga Timpang menggunakan OE dan penawaran, kelompok harga, serta pasangan item yang telah ditelaah. Ikuti pemeriksaan kesiapan dan pesan pada layar; evaluasi mengikuti data serta aturan PRISM yang tersedia.",
+      "Di kolom Tahap Kerja pada halaman pengadaan, pilih HEA atau Harga Timpang. HEA membutuhkan Form A5 yang telah dibuka serta preferensi pengadaan yang telah disimpan. Harga Timpang menggunakan OE dan Rincian Penawaran yang telah dibuka, kelompok harga, serta pasangan item yang telah ditelaah. Tahap yang belum bisa dikerjakan menyebut syaratnya; ikuti pesan pada layar; evaluasi mengikuti data serta aturan PRISM yang tersedia.",
     link: "/pengadaan",
     action: "Pilih pengadaan untuk evaluasi",
   },
@@ -55,7 +55,7 @@ export const HELP_FAQS = [
     topic: "evaluation",
     title: "Bagaimana membuka dan mengekspor hasil evaluasi?",
     answer:
-      "Buka hasil dari ruang kerja pengadaan. Periksa status lengkap atau parsial, sumber, dan rincian snapshot sebelum memilih ekspor Excel. Snapshot menyimpan hasil saat evaluasi dilakukan; koreksi sumber tidak mengganti hasil lama.",
+      "Buka hasil dari tahap HEA atau Harga Timpang di halaman pengadaan. Periksa status lengkap atau parsial, sumber, dan rincian snapshot sebelum memilih ekspor Excel. Snapshot menyimpan hasil saat evaluasi dilakukan; koreksi sumber tidak mengganti hasil lama. What-if di kolom Tahap Kerja membuka simulasi dari Hasil Evaluasi HEA yang lengkap, dan Riwayat Aktivitas menampilkan aktivitas pengadaan itu.",
     link: "/pengadaan",
     action: "Buka Pengadaan",
   },

@@ -14,3 +14,9 @@ export async function closeWorkStages(page: Page) {
   await page.keyboard.press("Escape");
   await page.getByRole("dialog", { name: "Tahap Kerja" }).waitFor({ state: "detached" });
 }
+
+/** The What-if button of the Leaderboard HEA, beside the What-if link in the column of Tahap Kerja. */
+export const leaderboardWhatIf = (page: Page) =>
+  page
+    .getByRole("link", { name: "What-if", exact: true })
+    .and(page.locator(":not(nav[aria-label='Tahap Kerja'] a)"));
