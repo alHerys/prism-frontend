@@ -1,37 +1,66 @@
+import { BuildingOffice } from "@phosphor-icons/react/dist/csr/BuildingOffice";
 import { Check } from "@phosphor-icons/react/dist/csr/Check";
+import { CheckCircle } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import { Circle } from "@phosphor-icons/react/dist/csr/Circle";
 import { CircleNotch } from "@phosphor-icons/react/dist/csr/CircleNotch";
-import { FilePdf } from "@phosphor-icons/react/dist/csr/FilePdf";
-import { FileXls } from "@phosphor-icons/react/dist/csr/FileXls";
-import { MinusCircle } from "@phosphor-icons/react/dist/csr/MinusCircle";
+import { Question } from "@phosphor-icons/react/dist/csr/Question";
 import { WarningCircle } from "@phosphor-icons/react/dist/csr/WarningCircle";
-import { useEffect, useState } from "react";
+import { XCircle } from "@phosphor-icons/react/dist/csr/XCircle";
+import { useEffect, useId, useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import { Button } from "../../../../shared/ui/button";
-import { fileIcons } from "../../../../shared/ui/drive-folder/drive-files";
+import { SelectField } from "../../../../shared/ui/select-field";
+import { FileName, UnusedFiles, fileIcons } from "../../../../shared/ui/drive-folder/drive-files";
 import { GoogleDriveMark } from "../../../../shared/ui/google-drive-mark";
 import { Modal } from "../../../../shared/ui/modal";
+import { folderPreview } from "../../domain/folder-preview";
+import type { ProcurementDocuments } from "../../domain/folder-preview";
 import type {
   FolderCheckState,
+  FolderFile,
   FolderFileProgress,
   FolderItem,
   FolderItemBefore,
   FolderListing,
   ReadyFolderCheck,
 } from "../../domain/folder";
-import {
-  OUTCOME_LABELS,
-  fileOutcome,
-  fileSteps,
-  readingSummary,
-  timeLeftOfFolder,
-} from "./folder-reading";
+import { OUTCOME_LABELS, fileOutcome, fileSteps, timeLeftOfFolder } from "./folder-reading";
 import "./folder-read.css";
 
-/** What the pop-up shows: the choice, the reading of the chosen files, or the end summary. */
+/** Periksa lagi: how many files were taken from this folder before, and what the Pengadaan has. */
+export interface FolderRecheck {
+  alreadyTaken: number;
+  documents: ProcurementDocuments;
+}
+
+/** What the pop-up shows: the choice, the reading of the chosen files, or what can be taken. */
 export type FolderReadView =
   | { phase: "choosing"; listing: FolderListing }
   | Omit<Extract<FolderCheckState, { phase: "reading" }>, "procurementId" | "link" | "sinceTakeId">
-  | { phase: "summary"; check: ReadyFolderCheck };
+  | { phase: "ready"; check: ReadyFolderCheck; taking: boolean; takeFailed: boolean };
+
+const STEPS = ["Pilih berkas", "Baca berkas", "Ambil berkas"];
+const STEP_OF: Record<FolderReadView["phase"], number> = { choosing: 0, reading: 1, ready: 2 };
+
+/** The three steps on the left: done ones ticked, the one under way marked; none can be clicked. */
+function Steps({ now }: { now: number }) {
+  return (
+    <ol className="folder-read-rail" aria-label="Langkah">
+      {STEPS.map((title, index) => (
+        <li
+          key={title}
+          data-state={index < now ? "done" : index === now ? "now" : "todo"}
+          aria-current={index === now ? "step" : undefined}
+        >
+          <span className="folder-read-rail-status" aria-hidden="true">
+            {index < now && <Check size={12} weight="bold" />}
+          </span>
+          {title}
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 const TAGS: Record<FolderItemBefore, { label: string; tone?: "new" | "failed" }> = {
   NEW: { label: "Baru", tone: "new" },
@@ -243,92 +272,251 @@ function Reading({
   );
 }
 
-function Summary({
-  check,
+/** A red row with Coba lagi: a file that could not be read, or a pengambilan that failed. */
+function Failure({
+  disabled,
   onRetry,
-  onShow,
+  children,
 }: {
-  check: ReadyFolderCheck;
-  onRetry: (fileIds: string[]) => void;
-  onShow: () => void;
+  disabled?: boolean;
+  onRetry: () => void;
+  children: ReactNode;
 }) {
-  const summary = readingSummary(check.files);
-  const tiles = [
-    {
-      label: OUTCOME_LABELS.OE,
-      count: summary.counts.OE,
-      icon: <FileXls size={20} className="is-XLSX" />,
-    },
-    {
-      label: OUTCOME_LABELS.VENDOR_BID,
-      count: summary.counts.VENDOR_BID,
-      icon: <FileXls size={20} className="is-XLSX" />,
-    },
-    {
-      label: OUTCOME_LABELS.FORM_A5,
-      count: summary.counts.FORM_A5,
-      icon: <FilePdf size={20} className="is-PDF" />,
-    },
-    {
-      label: OUTCOME_LABELS.UNUSED,
-      count: summary.counts.UNUSED,
-      icon: <MinusCircle size={20} className="is-OTHER" />,
-    },
-  ];
   return (
-    <div className="folder-read-summary">
-      <p className="folder-read-done">
-        <Check size={20} aria-hidden="true" /> {summary.total} berkas selesai diperiksa
-      </p>
-      <ul className="folder-read-tiles">
-        {tiles.map((tile) => (
-          <li key={tile.label} className={tile.count ? undefined : "is-zero"}>
-            {tile.icon}
-            <strong>{tile.count}</strong>
-            <span>{tile.label}</span>
-          </li>
-        ))}
-      </ul>
-      {summary.failed.map((file) => (
-        <div key={file.id} className="folder-read-failed" role="alert">
-          <WarningCircle size={20} aria-hidden="true" />
-          <span>
-            <strong title={file.name}>{file.name}</strong>
-            <span>Berkas belum bisa dibaca.</span>
-          </span>
-          <Button className="small" onClick={() => onRetry([file.id])}>
-            Coba lagi
-          </Button>
-        </div>
-      ))}
-      <div className="folder-read-foot">
-        <Button variant="primary" className="folder-read-show" onClick={onShow}>
-          Lihat hasil
-        </Button>
-      </div>
+    <div className="folder-read-failed" role="alert">
+      <WarningCircle size={20} aria-hidden="true" />
+      {children}
+      <Button className="small" disabled={disabled} onClick={onRetry}>
+        Coba lagi
+      </Button>
     </div>
   );
 }
 
+type LineState = "ada" | "sudah ada" | "belum ada";
+
 /**
- * The pop-up of a Folder Pengadaan check, as large as the Vendor document dialog: the files to read
- * are chosen first, then each chosen file shows its steps while it is read, then the end summary.
- * The card behind it keeps the progress.
+ * One line of the checklist: ticked when the Pengadaan gets the document from the folder or already
+ * has it, crossed when it still lacks it.
+ */
+function Line({
+  label,
+  file,
+  has = false,
+  children,
+}: {
+  label: string;
+  file: FolderFile | null;
+  /** The Pengadaan already has this document (after Periksa lagi). */
+  has?: boolean;
+  /** In place of the file name, such as the choice of OE. */
+  children?: ReactNode;
+}) {
+  const state: LineState = file
+    ? file.alreadyPresent
+      ? "sudah ada"
+      : "ada"
+    : has
+      ? "sudah ada"
+      : "belum ada";
+  const present = state !== "belum ada";
+  return (
+    <li
+      className={`folder-read-line${present ? "" : " is-missing"}`}
+      aria-label={`${label}: ${state}`}
+    >
+      {present ? (
+        <CheckCircle size={18} weight="fill" className="folder-read-yes" aria-hidden="true" />
+      ) : (
+        <XCircle size={18} weight="fill" className="folder-read-no" aria-hidden="true" />
+      )}
+      <span className="folder-read-line-label">{label}</span>
+      <span className="folder-read-line-file">
+        {children ??
+          (file ? (
+            <>
+              <FileName file={file} />
+              {file.alreadyPresent && <span className="badge">Sudah ada</span>}
+            </>
+          ) : (
+            <span className={present ? "folder-read-soft" : "folder-read-none"}>
+              {present ? "Sudah ada" : "Belum ada"}
+            </span>
+          ))}
+      </span>
+    </li>
+  );
+}
+
+/** A part of the checklist with its heading: the OE, a Vendor, or files without a Vendor name. */
+function Part({ title, icon, children }: { title: string; icon?: ReactNode; children: ReactNode }) {
+  const id = useId();
+  return (
+    <section className="folder-read-part" role="group" aria-labelledby={id}>
+      <h4 id={id}>
+        {icon}
+        {title}
+      </h4>
+      <ul>{children}</ul>
+    </section>
+  );
+}
+
+/**
+ * Ambil berkas: the files that could not be read, with Coba lagi, then a checklist of the OE and
+ * each Vendor, then what is not used. Batal or closing drops the result; nothing is kept before
+ * "Ambil N berkas".
+ */
+function Take({
+  view,
+  recheck,
+  procurementHasOE,
+  onRetry,
+  onTake,
+  onClose,
+}: {
+  view: Extract<FolderReadView, { phase: "ready" }>;
+  recheck?: FolderRecheck;
+  procurementHasOE: boolean;
+  onRetry: (fileIds: string[]) => void;
+  onTake: (oeFileId: string | null) => void;
+  onClose: () => void;
+}) {
+  const { check, taking, takeFailed } = view;
+  const [oeFileId, setOeFileId] = useState<string | null>(null);
+  const documents = recheck?.documents;
+  const preview = useMemo(
+    () => folderPreview(check.files, oeFileId, documents, procurementHasOE),
+    [check.files, oeFileId, documents, procurementHasOE],
+  );
+  const { oeOptions, vendors, unknownVendor, unused, failed, taken, missing } = preview;
+  // A file that could not be read still shows where it belongs: its document is missing.
+  const noInput = !oeOptions.length && !vendors.length && !unknownVendor.length && !failed.length;
+  const unchanged = recheck && !check.files.length;
+  const take = () => onTake(preview.oe?.id ?? null);
+  return (
+    <>
+      <h3 className="folder-read-heading">Ambil berkas</h3>
+      {recheck && (
+        <p className="folder-read-soft">{recheck.alreadyTaken} berkas sudah diambil sebelumnya</p>
+      )}
+      {takeFailed && !taking && (
+        <Failure onRetry={take}>
+          <span>Berkas belum tersimpan.</span>
+        </Failure>
+      )}
+      {failed.map((file) => (
+        <Failure key={file.id} disabled={taking} onRetry={() => onRetry([file.id])}>
+          <span>
+            <strong title={file.name}>{file.name}</strong>
+            <span>{OUTCOME_LABELS.FAILED}</span>
+          </span>
+        </Failure>
+      ))}
+      {unchanged ? (
+        <p className="folder-read-empty">Tidak ada berkas baru atau berubah.</p>
+      ) : noInput ? (
+        <p className="folder-read-empty">Tidak ada OE, Form A5, atau Rincian Penawaran.</p>
+      ) : (
+        <div className="folder-read-checklist">
+          <Part title="Owner Estimate (OE)">
+            {preview.oeKept ? (
+              <Line label="OE" file={null} has>
+                <span className="folder-read-file-list">
+                  {oeOptions.map((file) => (
+                    <FileName key={file.id} file={file} />
+                  ))}
+                </span>
+              </Line>
+            ) : oeOptions.length > 1 ? (
+              <Line label="OE" file={preview.oe}>
+                <SelectField
+                  ariaLabel={`${oeOptions.length} OE, pilih satu`}
+                  value={preview.oe?.id ?? ""}
+                  onValueChange={setOeFileId}
+                  items={oeOptions.map((file) => ({ value: file.id, label: file.name }))}
+                />
+              </Line>
+            ) : (
+              <Line label="OE" file={preview.oe} has={preview.oeInProcurement} />
+            )}
+          </Part>
+          {preview.oeKept && (
+            <p className="alert" role="status">
+              OE sudah ada di Pengadaan ini. OE dari folder tidak diambil.
+            </p>
+          )}
+          {vendors.map((vendor) => (
+            <Part
+              key={vendor.name}
+              title={vendor.name}
+              icon={<BuildingOffice size={16} aria-hidden="true" />}
+            >
+              <Line label="Form A5" file={vendor.formA5} has={vendor.inProcurement?.formA5} />
+              <Line
+                label="Rincian Penawaran"
+                file={vendor.offer}
+                has={vendor.inProcurement?.offer}
+              />
+            </Part>
+          ))}
+          {unknownVendor.length > 0 && (
+            <Part title="Vendor belum diketahui" icon={<Question size={16} aria-hidden="true" />}>
+              {unknownVendor.map((file) => (
+                <li key={file.id} className="folder-read-line is-unknown">
+                  <FileName file={file} />
+                  <span className="badge">tidak diambil</span>
+                </li>
+              ))}
+            </Part>
+          )}
+        </div>
+      )}
+      {unused.length > 0 && <UnusedFiles files={unused} open={noInput} />}
+      <div className="folder-read-foot">
+        {missing > 0 && !unchanged && (
+          <span className="folder-read-missing">{missing} dokumen kurang</span>
+        )}
+        <Button disabled={taking} onClick={onClose}>
+          Batal
+        </Button>
+        <Button variant="primary" disabled={!taken.length || taking} onClick={take}>
+          {taking ? "Menyimpan…" : `Ambil ${taken.length} berkas`}
+        </Button>
+      </div>
+    </>
+  );
+}
+
+/**
+ * The pop-up of a Folder Pengadaan check, with its steps on the left: the files to read are chosen
+ * first, then each chosen file shows its steps while it is read, then what the folder holds is
+ * shown as a checklist and taken. The card behind it keeps the progress.
  */
 export function FolderReadDialog({
   folder,
   view,
+  recheck,
+  procurementHasOE,
   onRead,
   onRetry,
-  onShow,
+  onTake,
   onCancel,
+  onClose,
 }: {
   folder: string;
   view: FolderReadView;
+  /** Periksa lagi: the files taken from this folder before, and what the Pengadaan has. */
+  recheck?: FolderRecheck;
+  /** The Pengadaan already has an OE, so the folder's is not taken. */
+  procurementHasOE: boolean;
   onRead: (fileIds: string[]) => void;
   onRetry: (fileIds: string[]) => void;
-  onShow: () => void;
+  onTake: (oeFileId: string | null) => void;
+  /** Batal while choosing or reading. */
   onCancel: () => void;
+  /** Batal or closing at Ambil berkas: the result is dropped. */
+  onClose: () => void;
 }) {
   return (
     <Modal
@@ -336,9 +524,9 @@ export function FolderReadDialog({
       open
       onOpenChange={(open) => {
         if (open) return;
-        // Escape never stops a reading by mistake; Batal does.
+        // Escape never stops a reading or a pengambilan by mistake; Batal does.
         if (view.phase === "choosing") onCancel();
-        if (view.phase === "summary") onShow();
+        if (view.phase === "ready" && !view.taking) onClose();
       }}
       title={
         <>
@@ -346,11 +534,25 @@ export function FolderReadDialog({
         </>
       }
     >
-      {view.phase === "choosing" && (
-        <Choice listing={view.listing} onRead={onRead} onCancel={onCancel} />
-      )}
-      {view.phase === "reading" && <Reading view={view} onCancel={onCancel} />}
-      {view.phase === "summary" && <Summary check={view.check} onRetry={onRetry} onShow={onShow} />}
+      <div className="folder-read-layout">
+        <Steps now={STEP_OF[view.phase]} />
+        <div className="folder-read-main">
+          {view.phase === "choosing" && (
+            <Choice listing={view.listing} onRead={onRead} onCancel={onCancel} />
+          )}
+          {view.phase === "reading" && <Reading view={view} onCancel={onCancel} />}
+          {view.phase === "ready" && (
+            <Take
+              view={view}
+              recheck={recheck}
+              procurementHasOE={procurementHasOE}
+              onRetry={onRetry}
+              onTake={onTake}
+              onClose={onClose}
+            />
+          )}
+        </div>
+      </div>
     </Modal>
   );
 }

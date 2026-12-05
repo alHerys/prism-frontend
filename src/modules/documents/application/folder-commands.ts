@@ -13,12 +13,10 @@ export interface FolderIntakeUseCases {
    * batch of the Pengadaan is unfinished.
    */
   recheck(procurementId: string): Promise<void>;
-  /** "Baca N berkas": reads only the chosen files of the listed folder, then shows the summary. */
+  /** "Baca N berkas": reads only the chosen files of the listed folder, then shows what can be taken. */
   read(procurementId: string, fileIds: string[]): Promise<void>;
-  /** Coba lagi on the summary: reads these files of the finished check again. */
+  /** Coba lagi on a file not read: reads these files of the finished check again. */
   retry(procurementId: string, fileIds: string[]): Promise<void>;
-  /** "Lihat hasil": the summary closes on the preview. */
-  showResult(procurementId: string): void;
   /** Stops a running check or the choice; the link stays and no error shows. */
   cancel(procurementId: string): void;
   /**

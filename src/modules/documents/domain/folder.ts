@@ -61,8 +61,8 @@ export type FolderListAnswer = FolderListing | { status: "FAILED"; errorCode: Fo
 /**
  * The link card of one Pengadaan. The link stays in every phase, so the Evaluator can correct it.
  * "checking" lists the folder; "in-use" waits for "Tetap pakai"; "choosing" waits for the files to
- * read; "reading" reads them; "ready" is the open preview, behind the end summary while `summary`
- * is set. `sinceTakeId` marks "Periksa lagi": a check of the linked folder since that pengambilan.
+ * read; "reading" reads them; "ready" shows what can be taken. `sinceTakeId` marks "Periksa lagi":
+ * a check of the linked folder since that pengambilan.
  */
 export type FolderCheckState = { procurementId: string; link: string; sinceTakeId?: string } & (
   | { phase: "idle" }
@@ -85,8 +85,6 @@ export type FolderCheckState = { procurementId: string; link: string; sinceTakeI
       phase: "ready";
       check: ReadyFolderCheck;
       listing?: FolderListing;
-      /** The end summary shows until "Lihat hasil". */
-      summary?: boolean;
       /** "Ambil N berkas" is running. */
       taking?: boolean;
       /** The last pengambilan kept nothing. */

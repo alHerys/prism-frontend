@@ -51,7 +51,7 @@ describe("previewing a Folder Pengadaan", () => {
     expect(preview.unused).toEqual([]);
   });
 
-  it("leaves out files with a problem and files that are not input, with their reason", () => {
+  it("leaves out files with a problem, files that are not input, and files not read", () => {
     const files = [
       oe("OE.xlsx", { problem: "UNREADABLE" }),
       formA5("PT Karang Bahari Wiratama"),
@@ -79,11 +79,12 @@ describe("previewing a Folder Pengadaan", () => {
     expect(preview.taken).toEqual([files[1]]);
     expect(preview.unused).toEqual([
       { file: files[0], reason: "UNREADABLE" },
-      { file: files[2], reason: "CHANGED_WHILE_READING" },
       { file: files[3], reason: "NOT_INPUT" },
       { file: files[4], reason: "UNSUPPORTED_FORMAT" },
       { file: files[5], reason: "SUBFOLDER" },
     ]);
+    // A file that changed while it was read is not read: Coba lagi, never taken or "Tidak dipakai".
+    expect(preview.failed).toEqual([files[2]]);
   });
 
   it("counts a missing OE and each Form A5 or Rincian Penawaran a shown Vendor lacks", () => {
@@ -192,6 +193,7 @@ describe("previewing a Folder Pengadaan", () => {
         { file: files[0], reason: "NOT_INPUT" },
         { file: files[1], reason: "UNSUPPORTED_FORMAT" },
       ],
+      failed: [],
       taken: [],
       missing: 1,
       oeKept: false,
