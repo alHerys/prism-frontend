@@ -37,7 +37,7 @@
 }
 
 /* The line joining the circles of one group. */
-.work-stage-rail li:not(:last-child)::after {
+.work-stage-rail-group > ol > li:not(:last-child)::after {
   content: "";
   position: absolute;
   top: 34px;
@@ -66,6 +66,52 @@
 .work-stage-rail-item:hover,
 .work-stage-rail-item[aria-current="step"] {
   background: var(--prism-color-selected);
+}
+
+/* The OE and Vendor rows below Dokumen, aligned with its name. */
+.work-stage-rail .work-stage-rail-rows {
+  margin: -4px 0 4px 32px;
+}
+
+.work-stage-rail-row {
+  display: grid;
+  grid-template-columns: 8px auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 8px;
+  padding: 4px 8px;
+  border-radius: var(--prism-radius-control);
+  color: var(--prism-color-ink);
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
+  text-decoration: none;
+}
+
+.work-stage-rail-row:hover {
+  background: var(--prism-color-selected);
+}
+
+.work-stage-rail-row > .work-stage-rail-note {
+  justify-self: end;
+  text-align: right;
+}
+
+.work-stage-rail-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--prism-radius-pill);
+  background: var(--prism-color-line-strong);
+}
+
+[data-status="done"] > .work-stage-rail-status-dot {
+  background: var(--prism-color-confirmed);
+}
+
+[data-status="pending"] > .work-stage-rail-status-dot {
+  background: var(--prism-color-pending);
+}
+
+[data-status="error"] > .work-stage-rail-status-dot {
+  background: var(--prism-color-error);
 }
 
 .work-stage-rail-item[aria-current="step"] .work-stage-rail-label {

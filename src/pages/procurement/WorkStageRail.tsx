@@ -11,6 +11,14 @@ export const detailStages = [
   { tab: "harga", key: "priceDeviation", group: "Evaluasi" },
 ] as const satisfies readonly { tab: WorkStageTab; key: WorkStageKey; group: string }[];
 
+/** The cards of Dokumen that its OE and Vendor rows bring into view. */
+export type DocumentCard = "oe" | "vendors";
+
+const documentRows = [
+  { card: "oe", label: "OE" },
+  { card: "vendors", label: "Vendor" },
+] as const satisfies readonly { card: DocumentCard; label: string }[];
+
 export const isWorkStageTab = (value: string): value is WorkStageTab =>
   detailStages.some((stage) => stage.tab === value);
 
@@ -31,10 +39,13 @@ export function WorkStageRail({
   stages,
   tab,
   stageSearch,
+  onDocumentCard,
 }: {
   stages: WorkStages;
   tab: WorkStageTab;
   stageSearch: (tab: WorkStageTab) => string;
+  /** An OE or Vendor row was chosen: Dokumen opens and brings that card into view. */
+  onDocumentCard: (card: DocumentCard) => void;
 }) {
   return (
     <nav className="work-stage-rail" aria-label="Tahap Kerja">
@@ -58,6 +69,27 @@ export function WorkStageRail({
                       <span className="work-stage-rail-label">{label}</span>
                       <span className="work-stage-rail-note"> {note}</span>
                     </Link>
+                    {stage.tab === "dokumen" && (
+                      <ol className="work-stage-rail-rows" aria-label={label}>
+                        {documentRows.map((row) => {
+                          const { status: rowStatus, note: rowNote } = stages.documents[row.card];
+                          return (
+                            <li key={row.card}>
+                              <Link
+                                className="work-stage-rail-row"
+                                to={stageSearch("dokumen")}
+                                onClick={() => onDocumentCard(row.card)}
+                                data-status={rowStatus}
+                              >
+                                <span className="work-stage-rail-status-dot" aria-hidden="true" />
+                                <span>{row.label}</span>
+                                <span className="work-stage-rail-note"> {rowNote}</span>
+                              </Link>
+                            </li>
+                          );
+                        })}
+                      </ol>
+                    )}
                   </li>
                 );
               })}

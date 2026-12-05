@@ -13,8 +13,9 @@ import { HEAPanel } from "../../modules/hea/presentation/HEAPanel";
 import { PDPanel } from "../../modules/price-deviation/presentation/PDPanel";
 import type { ProcurementDetailModel } from "./view-models";
 import { ProcurementWorkHeader } from "./ProcurementWorkHeader";
-import { ProcurementWorkspace } from "./ProcurementWorkspace";
+import { findDocumentCard, ProcurementWorkspace } from "./ProcurementWorkspace";
 import { detailStages, stageAt, WorkStageRail } from "./WorkStageRail";
+import type { DocumentCard } from "./WorkStageRail";
 import "./procurement.css";
 
 /** The Leaderboard HEA, with a way into What-if when What-if starts from this result. */
@@ -59,6 +60,18 @@ export function ProcurementDetailView({
     heading.current?.focus();
     setFocusHeading(false);
   }, [focusHeading, tab]);
+  const content = useRef<HTMLElement>(null);
+  // An OE or Vendor row of the rail brings its card into view once Dokumen shows it.
+  const [card, setCard] = useState<DocumentCard>();
+  useEffect(() => {
+    if (!card || tab !== "dokumen") return;
+    const target = content.current && findDocumentCard(content.current, card);
+    setCard(undefined);
+    if (!target) return;
+    target.scrollIntoView({ block: "start" });
+    target.setAttribute("tabindex", "-1");
+    target.focus({ preventScroll: true });
+  }, [card, tab]);
   if (!p || !stages)
     return (
       <div className="work-screen">
@@ -81,8 +94,17 @@ export function ProcurementDetailView({
       <ProcurementWorkHeader procurement={p} vendorCount={vendors.length} dateTime={dateTime} />
       <main className="page procurement-detail-page" id="main-content" tabIndex={-1}>
         <div className="procurement-stage-layout">
-          <WorkStageRail stages={stages} tab={tab} stageSearch={stageSearch} />
-          <section className="procurement-stage-content" aria-labelledby="tahap-heading">
+          <WorkStageRail
+            stages={stages}
+            tab={tab}
+            stageSearch={stageSearch}
+            onDocumentCard={setCard}
+          />
+          <section
+            ref={content}
+            className="procurement-stage-content"
+            aria-labelledby="tahap-heading"
+          >
             <div className="procurement-stage-heading">
               <h2 id="tahap-heading" ref={heading} tabIndex={-1}>
                 {label}

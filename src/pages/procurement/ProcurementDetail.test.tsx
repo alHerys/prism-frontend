@@ -3,6 +3,9 @@ import { transferableAbortController } from "node:util";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createTestApplication as createApplication } from "../../testing/application";
+import { createDriveBatch } from "../../modules/documents/domain/drive-batch";
+import type { FolderFile } from "../../modules/documents/domain/folder";
+import { folderPreview } from "../../modules/documents/domain/folder-preview";
 import { ApplicationProviders } from "../../app/providers/ApplicationProviders";
 import { createLocalRuntime } from "../../infrastructure/local/runtime";
 import { ToastProvider } from "../../shared/ui/toast-provider";
@@ -285,4 +288,71 @@ it("shows an uploaded OE as before, without OE Workspace", () => {
   expect(screen.getByRole("button", { name: "Ganti OE" })).toBeInTheDocument();
   expect(screen.queryByRole("link", { name: "Susun di OE Workspace" })).not.toBeInTheDocument();
   expect(screen.queryByText("OE sedang disusun di OE Workspace")).not.toBeInTheDocument();
+});
+
+it("shows the OE and Vendor rows under Dokumen and brings their card into view", async () => {
+  const scroll = vi.fn();
+  HTMLElement.prototype.scrollIntoView = scroll;
+  const { router } = setup("/pengadaan/proc-genset?tab=hea");
+  await screen.findByRole("heading", { name: "HEA", level: 2 });
+  const rows = within(stages().getByRole("list", { name: "Dokumen" }));
+  expect(rows.getByRole("link", { name: "OE Belum ada" })).toBeInTheDocument();
+  expect(rows.getByRole("link", { name: "Vendor Dokumen kurang" })).toBeInTheDocument();
+  fireEvent.click(rows.getByRole("link", { name: "Vendor Dokumen kurang" }));
+  expect(await screen.findByRole("heading", { name: "Dokumen", level: 2 })).toBeInTheDocument();
+  expect(router.state.location.search).toBe("?tab=dokumen");
+  await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1));
+  const vendors = scroll.mock.contexts[0] as HTMLElement;
+  expect(within(vendors).getByRole("heading", { name: "Identitas & vendor" })).toBeInTheDocument();
+  expect(vendors).toHaveFocus();
+  fireEvent.click(rows.getByRole("link", { name: "OE Belum ada" }));
+  await waitFor(() => expect(scroll).toHaveBeenCalledTimes(2));
+  const oe = scroll.mock.contexts[1] as HTMLElement;
+  expect(
+    within(oe).getByRole("heading", { name: "Unggah Owner Estimate (OE)" }),
+  ).toBeInTheDocument();
+  expect(oe).toHaveFocus();
+});
+
+it("fills the OE and Vendor rows from one Folder Pengadaan link", async () => {
+  const { runtime } = setup("/pengadaan/proc-genset?tab=dokumen&sumber=manual");
+  await screen.findByRole("heading", { name: "Dokumen", level: 2 });
+  const file = (id: string, patch: Partial<FolderFile>): FolderFile => ({
+    id,
+    name: `${id}.xlsx`,
+    format: "XLSX",
+    byteSize: 100,
+    version: "1",
+    role: "VENDOR_BID",
+    vendorName: null,
+    problem: null,
+    alreadyPresent: false,
+    sourceUrl: `/files/${id}`,
+    ...patch,
+  });
+  const files = [
+    file("oe", { role: "OE", notRead: true }),
+    file("rp-daya", { vendorName: "PT Daya Lentera Kencana" }),
+    file("rp-rimba", { vendorName: "PT Rimba Arus Elektrindo" }),
+  ];
+  act(() =>
+    runtime.folders.batches.replace({
+      batches: [
+        createDriveBatch({
+          id: "batch",
+          procurementId: "proc-genset",
+          folder: { id: "folder", name: "Genset", url: "https://drive.google.com/x" },
+          preview: folderPreview(files),
+          sources: {},
+        }),
+      ],
+    }),
+  );
+  const rows = within(stages().getByRole("list", { name: "Dokumen" }));
+  expect(rows.getByRole("link", { name: "OE Gagal dibaca" })).toBeInTheDocument();
+  expect(rows.getByRole("link", { name: "Vendor 2 perlu diperiksa" })).toBeInTheDocument();
+  // The chips of the documents taken from the folder open them in the Drive review.
+  expect(
+    screen.getAllByLabelText("Rincian Penawaran: buka dokumen, perlu diperiksa")[0],
+  ).toHaveAttribute("href", "/pengadaan/proc-genset/impor-drive/batch?dokumen=rp-daya");
 });
