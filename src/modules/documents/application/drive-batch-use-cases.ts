@@ -323,6 +323,14 @@ export function createDriveBatchUseCases({
         });
       }
     },
+    readAll: async (batchId) => {
+      for (const item of find(batchId)?.items ?? []) {
+        if (item.kind === "FORM_A5") continue;
+        const batch = find(batchId);
+        if (!batch || driveItemStatus(batch, sheetItem(batchId, item.id)) !== "periksa") continue;
+        await use.open(batchId, item.id);
+      }
+    },
     chooseSheet: (batchId, itemId, sheetId) => {
       const current = sheetItem(batchId, itemId);
       if (current.phase !== "ready" || current.saving || current.document) return;

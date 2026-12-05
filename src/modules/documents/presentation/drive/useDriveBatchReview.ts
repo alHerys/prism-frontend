@@ -46,6 +46,12 @@ export function useDriveBatchReview() {
   const active = batch?.items.find((item) => item.id === activeId) ?? batch?.items[0];
   const conflicts = commands.conflicts(batchId);
   const busy = batch?.items.some((item) => item.kind === "FORM_A5" && item.publishing) ?? false;
+  // The tables of every OE and Rincian Penawaran are read in the background once the batch is
+  // here, so a tab opened later shows them at once.
+  const loaded = Boolean(batch);
+  useEffect(() => {
+    if (loaded) void commands.readAll(batchId);
+  }, [loaded, batchId, commands]);
   useEffect(() => {
     if (!leaving || !batch) return;
     const next = nextDocument(batch, leaving);

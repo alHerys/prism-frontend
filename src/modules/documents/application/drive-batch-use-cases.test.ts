@@ -466,6 +466,29 @@ describe("reviewing the OE and Rincian Penawaran of a Folder Pengadaan", () => {
     expect(s.status("oe")).toBe("periksa");
   });
 
+  it("reads every table in the background, one at a time, leaving a failed one for Coba lagi", async () => {
+    const unread = { ...oe, notRead: true as const };
+    const s = setup({ files: [unread, offer("rp-arus", "PT Arus"), offer("rp-bayu", "CV Bayu")] });
+    const waiting: (() => void)[] = [];
+    s.offerSpreadsheet.prepare.mockImplementation(
+      (file: { name: string }) =>
+        new Promise((resolve) => waiting.push(() => resolve(workbook(file.name)))),
+    );
+    const reading = s.commands.readAll("batch");
+    await vi.waitFor(() => expect(waiting).toHaveLength(1));
+    expect(s.sheet("rp-arus").reading).toBe(true);
+    expect(s.sheet("rp-bayu").reading).toBeFalsy();
+    waiting[0]();
+    await vi.waitFor(() => expect(waiting).toHaveLength(2));
+    expect(s.sheet("rp-arus").sheetId).toBe("RAB");
+    waiting[1]();
+    await reading;
+    expect(s.sheet("rp-bayu").sheetId).toBe("RAB");
+    // The OE the folder check could not read costs a reading only on Coba lagi.
+    expect(s.ownerEstimate.prepare).not.toHaveBeenCalled();
+    expect(s.status("oe")).toBe("gagal");
+  });
+
   it("confirms a saved OE on the next Konfirmasi when confirming it failed", async () => {
     const s = setup();
     await s.commands.open("batch", "oe");
