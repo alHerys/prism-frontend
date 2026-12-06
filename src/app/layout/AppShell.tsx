@@ -14,7 +14,7 @@ import { CaretRight } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { List } from "@phosphor-icons/react/dist/csr/List";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useEffect, useRef, useState } from "react";
-import { useLocation } from "react-router";
+import { matchPath, useLocation } from "react-router";
 import { Hint } from "../../shared/ui/hint";
 import { useNarrowViewport } from "../../shared/ui/viewport";
 import { AppRoutes } from "../router/AppRoutes";
@@ -28,6 +28,10 @@ import { useUnfinishedReadings } from "../../modules/documents/presentation/bind
 const descriptions: Record<string, string> = {
   "/pengaturan": "Atur profil dan pemberitahuan Anda.",
   "/bantuan": "Temukan panduan penggunaan PRISM dan pintasan untuk ruang kerja Anda.",
+};
+// Pages under the shell below a first-level page carry its title.
+const subpages: Record<string, string[]> = {
+  "/bank": ["/bank/kalkulator", "/bank/workspace"],
 };
 export function AppShell() {
   const location = useLocation();
@@ -48,9 +52,10 @@ export function AppShell() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [location.pathname]);
-  // First-level pages have exact addresses; anything longer under the shell is "not found".
-  const pathname = location.pathname.replace(/(.)\/+$/, "$1");
-  const active = [...links, ...generalLinks].find(([url]) => pathname === url);
+  // Matched as the router matches its routes; any other address under the shell is "not found".
+  const active = [...links, ...generalLinks].find(([url]) =>
+    [url, ...(subpages[url] ?? [])].some((path) => matchPath(path, location.pathname)),
+  );
   const title = active?.[1] || "Halaman tidak ditemukan";
   const description = descriptions[active?.[0] || ""];
   const content = <AppRoutes />;
