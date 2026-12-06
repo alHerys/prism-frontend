@@ -46,7 +46,7 @@ function whatIfTab() {
 const subJumlahJasa = () => within(screen.getByRole("row", { name: /^Sub jumlah jasa/ }));
 const tkdnJasa = () => within(screen.getByRole("region", { name: "TKDN jasa" }));
 
-it("opens the TKDN entry from its card, follows what is typed in the table, and gives way to a cell", async () => {
+it("opens the TKDN entry from its card and follows what is typed in the table", async () => {
   const { prism, procurementId, titikAwal, typed } = whatIfTab();
   const was = titikAwal.titikAwal.results[0].tkdn.services;
   const moved = typed("95").vendors[0].form.servicesTotal;
@@ -63,6 +63,16 @@ it("opens the TKDN entry from its card, follows what is typed in the table, and 
   expect(subJumlahJasa().getAllByRole("cell")[1]).toHaveTextContent(amount(moved.foreign));
   expect(tkdnJasa().getByText("95,00%")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Simpan skenario" })).toBeEnabled();
+});
+
+it("refuses a TKDN without changing the table, resets it, and gives way to a cell", async () => {
+  const { prism, procurementId, titikAwal } = whatIfTab();
+  await act(() => prism.router.navigate(`/what-if/${procurementId}`));
+  await prism.user.click(await screen.findByRole("button", { name: "Ubah TKDN jasa" }));
+  const field = screen.getByRole("textbox", { name: "TKDN Jasa baru" });
+  await prism.user.clear(field);
+  await prism.user.type(field, "95");
+  expect(tkdnJasa().getByText("95,00%")).toBeInTheDocument();
 
   // A refused TKDN leaves the table as it was and holds back saving.
   await prism.user.type(field, "x");
