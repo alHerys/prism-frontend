@@ -3,13 +3,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Hint } from "../../../shared/ui/hint";
 import type { TkdnOption } from "../application/what-if";
 import type { CostSection, TkdnAdjust } from "../domain/what-if";
-import { percent } from "../application/what-if-format";
-
-const adjustNames: Record<TkdnAdjust, string> = {
-  total: "Biaya Total tetap",
-  foreign: "Biaya Luar Negeri",
-  domestic: "Biaya Dalam Negeri",
-};
+import { percent, tkdnAdjustNames } from "../application/what-if-format";
 
 /**
  * The TKDN field of one section, in place of a cell's rupiah field, and "Yang menyesuaikan". Each
@@ -158,7 +152,7 @@ export function WhatIfTkdnPanel({
                   if (!option.reason) setError(onChoose(option.adjust, pending));
                 }}
               >
-                {adjustNames[option.adjust]}
+                {tkdnAdjustNames[option.adjust]}
               </button>
             );
             return option.reason ? (

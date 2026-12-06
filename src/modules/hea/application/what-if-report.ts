@@ -1,6 +1,6 @@
 import type { Actor } from "../../../shared/kernel/actor";
 import { compareDecimals, editKey, subtractDecimals } from "../domain/what-if";
-import type { CostAmounts, CostLine, CostSection, TkdnAdjust } from "../domain/what-if";
+import type { CostAmounts, CostLine, CostSection } from "../domain/what-if";
 import type { HargaTarget, ScenarioListing, WhatIfVendor, WhatIfWorkspace } from "./what-if";
 import {
   OLD_SCENARIO,
@@ -12,6 +12,7 @@ import {
   shortPercent,
   signedRupiah,
   targetChange,
+  tkdnAdjusting,
   unreachableTarget,
 } from "./what-if-format";
 
@@ -143,13 +144,6 @@ export function buildWhatIfReport({
 
 const sectionName: Record<CostSection, string> = { goods: "barang", services: "jasa" };
 
-/** "Yang menyesuaikan" as the TKDN entry names it. */
-const adjusting: Record<TkdnAdjust, string> = {
-  total: "Biaya Total tetap",
-  foreign: "Biaya Luar Negeri menyesuaikan",
-  domestic: "Biaya Dalam Negeri menyesuaikan",
-};
-
 const differs = (a: CostAmounts, b: CostAmounts) =>
   (["domestic", "foreign", "total"] as const).some(
     (column) => compareDecimals(a[column], b[column]) !== 0,
@@ -252,7 +246,7 @@ function componentSection(workspace: WhatIfWorkspace, vendor: WhatIfVendor): Wha
   const lines = appliedEdits(workspace, vendor).flatMap((edit) =>
     "tkdn" in edit
       ? [
-          `TKDN ${sectionName[edit.tkdn.section]} diketik ${percent(edit.tkdn.value)} (${adjusting[edit.tkdn.adjust]})`,
+          `TKDN ${sectionName[edit.tkdn.section]} diketik ${percent(edit.tkdn.value)} (${tkdnAdjusting(edit.tkdn.adjust)})`,
         ]
       : [],
   );

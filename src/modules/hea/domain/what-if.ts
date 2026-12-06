@@ -450,7 +450,8 @@ function lowestTkdn(titikAwal: CostAmounts, printed: string): Fraction {
   };
 }
 
-const costNames: Record<CostColumn, string> = {
+/** Biaya Dalam Negeri and Biaya Luar Negeri as the Form A5 table names them. */
+export const costNames: Record<CostColumn, string> = {
   domestic: "Biaya Dalam Negeri",
   foreign: "Biaya Luar Negeri",
 };

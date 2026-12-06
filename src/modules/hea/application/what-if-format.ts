@@ -1,3 +1,5 @@
+import { costNames } from "../domain/what-if";
+import type { TkdnAdjust } from "../domain/what-if";
 import type { HargaTarget } from "./what-if";
 
 // Display only: values arrive as exact decimal strings and are rounded half up for people.
@@ -119,3 +121,13 @@ export const unreachableTarget: Record<
 export function targetChange(target: Extract<HargaTarget, { status: "reachable" }>) {
   return `${target.costs === "up" ? "+" : MINUS}${percent(target.offerChange.replace(/^-/, ""))}`;
 }
+
+/** "Yang menyesuaikan" of a typed TKDN, as its options name it. */
+export const tkdnAdjustNames: Record<TkdnAdjust, string> = {
+  total: "Biaya Total tetap",
+  ...costNames,
+};
+
+/** What adjusted to a typed TKDN, as a phrase: "Biaya Luar Negeri menyesuaikan". */
+export const tkdnAdjusting = (adjust: TkdnAdjust) =>
+  adjust === "total" ? tkdnAdjustNames.total : `${tkdnAdjustNames[adjust]} menyesuaikan`;
