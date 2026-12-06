@@ -152,6 +152,10 @@ export function whatIfForm(values: A5Values): WhatIfForm {
 }
 
 export type CostSection = "goods" | "services";
+
+/** The field of WhatIfForm holding a section's sub jumlah: HPB for barang, HPJ for jasa. */
+export const sectionTotal = (section: CostSection) =>
+  section === "goods" ? ("goodsTotal" as const) : ("servicesTotal" as const);
 export type CostColumn = "domestic" | "foreign";
 /** Biaya Dalam Negeri, Biaya Luar Negeri or Biaya Total. */
 export type AmountColumn = CostColumn | "total";
@@ -166,12 +170,37 @@ export type WhatIfCell =
   | { kind: "knb" };
 
 /** A new value for one cell, against the Titik Awal; the official figures never change. */
-export interface WhatIfEdit {
+export interface CellEdit {
   vendorId: string;
   cell: WhatIfCell;
   /** Whole rupiah, never negative. */
   value: string;
 }
+
+/**
+ * "Yang menyesuaikan" of a typed TKDN. total, Biaya Total tetap: part of the section's Biaya Luar
+ * Negeri moves to its Biaya Dalam Negeri or back. foreign: only Biaya Luar Negeri changes, so a
+ * higher TKDN lowers the price. domestic: only Biaya Dalam Negeri changes, so a higher TKDN raises
+ * it.
+ */
+export type TkdnAdjust = "total" | "foreign" | "domestic";
+
+/**
+ * A typed TKDN barang or jasa (DEC-022, Pembaruan 6 Desember 2026): the section's Biaya Dalam
+ * Negeri and Biaya Luar Negeri move so that TKDN simulasi is this value, up to whole rupiah.
+ */
+export interface TkdnEdit {
+  vendorId: string;
+  tkdn: {
+    section: CostSection;
+    /** The final TKDN as a ratio, from 0 to 1. */
+    value: string;
+    adjust: TkdnAdjust;
+  };
+}
+
+/** One change of the simulation: a cell, or a TKDN. */
+export type WhatIfEdit = CellEdit | TkdnEdit;
 
 /** A stable name for a cell: "line:goods:0:domestic" or "knb". */
 export function cellKey(cell: WhatIfCell) {
@@ -181,13 +210,41 @@ export function cellKey(cell: WhatIfCell) {
   return `line:${cell.section}:${cell.index}:${cell.column}`;
 }
 
+/** A stable name for the TKDN of a section: "tkdn:goods" or "tkdn:services". */
+export const tkdnKey = (section: CostSection) => `tkdn:${section}`;
+
+/** What an edit changes within one Vendor: its cellKey, or its tkdnKey. */
+export function editKey(edit: WhatIfEdit) {
+  return "cell" in edit ? cellKey(edit.cell) : tkdnKey(edit.tkdn.section);
+}
+
+/** TKDN barang and jasa of the Titik Awal as printed, as ratios. */
+export interface PrintedTkdn {
+  goods: string;
+  services: string;
+}
+
 /** The value of a cell, or undefined when the table has no such cell. */
 export function cellValue(form: WhatIfForm, cell: WhatIfCell): string | undefined {
   if (cell.kind === "knb") return form.knb;
   if (cell.kind === "combined") return form.combined[cell.column];
-  if (cell.kind === "subtotal")
-    return form[cell.section === "goods" ? "goodsTotal" : "servicesTotal"][cell.column];
+  if (cell.kind === "subtotal") return form[sectionTotal(cell.section)][cell.column];
   return form[cell.section][cell.index]?.[cell.column];
+}
+
+/** Typed TKDN as a ratio: "95", "95,5" or "95,00%" → "0.955". Only 0–100% is taken. */
+export function readTkdn(typed: string): { value: string } | { error: string } {
+  const body = typed
+    .trim()
+    .replace(/%$/, "")
+    .trim()
+    .replace(/^\u2212/, "-")
+    .replace(",", ".");
+  if (!/^[+-]?\d+(\.\d+)?$/.test(body)) return { error: "Masukkan persen" };
+  const percent = exact(body.replace(/^\+/, ""));
+  if (percent.value < 0n || percent.value > 100n * 10n ** BigInt(percent.digits))
+    return { error: "TKDN 0–100%" };
+  return { value: text({ value: percent.value, digits: percent.digits + 2 }) };
 }
 
 /** Typed text as whole rupiah: "Rp1.250.000" → "1250000". Negative amounts are refused. */
@@ -311,12 +368,140 @@ function write(leaves: Leaves, cell: WhatIfCell, value: string) {
   }
 }
 
+/** An exact fraction; the denominator is above zero. */
+interface Fraction {
+  numerator: bigint;
+  denominator: bigint;
+}
+
 /**
- * The table with every edit applied in order, each to the figures as the edits before it left
- * them. Every figure above an edited one is added up again, so it moves by the same amount. An
- * edit of a cell the table does not have is ignored.
+ * The Biaya Dalam Negeri ÷ Biaya Total a typed TKDN needs, the inverse of simulatedTkdn:
+ * r = Titik Awal ratio + (typed TKDN − printed TKDN). Printed TKDN has two decimals of a percent,
+ * so an r within 0,00005 of 0 or 1 is exactly that.
  */
-export function editedForm(form: WhatIfForm, edits: readonly WhatIfEdit[]): WhatIfForm {
+function neededRatio(titikAwal: CostAmounts, printed: string, typed: string): Fraction {
+  const before = ratio(titikAwal) ?? { numerator: 0n, denominator: 1n };
+  const shift = exact(subtractDecimals(typed, printed));
+  const scale = 10n ** BigInt(shift.digits);
+  const denominator = before.denominator * scale;
+  const numerator = before.numerator * scale + shift.value * before.denominator;
+  const near = (value: bigint) => (value < 0n ? -value : value) * 20000n < denominator;
+  if (near(numerator)) return { numerator: 0n, denominator };
+  if (near(numerator - denominator)) return { numerator: denominator, denominator };
+  return { numerator, denominator };
+}
+
+/** a × numerator ÷ denominator in whole rupiah, half up; a is whole rupiah, the rest positive. */
+function rupiahOf(a: string, numerator: bigint, denominator: bigint) {
+  const amount = exact(a);
+  const top = amount.value * numerator;
+  const bottom = denominator * 10n ** BigInt(amount.digits);
+  return ((top * 2n + bottom) / (bottom * 2n)).toString();
+}
+
+/** A fraction as a percent with two decimals, half away from zero: "99,00%" or "−1,00%". */
+function fractionPercent({ numerator, denominator }: Fraction) {
+  const negative = numerator < 0n;
+  const hundredths =
+    ((negative ? -numerator : numerator) * 20000n + denominator) / (denominator * 2n);
+  const digits = hundredths.toString().padStart(3, "0");
+  const sign = negative && hundredths > 0n ? "\u2212" : "";
+  return `${sign}${digits.slice(0, -2)},${digits.slice(-2)}%`;
+}
+
+/**
+ * A ratio as a percent with two decimals, half away from zero: "0.4" → "40,00%", "-0.01" →
+ * "−1,00%". The one percent text of What-if, for its refusals and for the screen and PDF.
+ */
+export function percentText(ratio: string) {
+  const { value, digits } = exact(ratio);
+  return fractionPercent({ numerator: value, denominator: 10n ** BigInt(digits) });
+}
+
+/**
+ * The section's Biaya Dalam Negeri and Biaya Luar Negeri at ratio r = Dalam Negeri ÷ Total
+ * (DEC-022, Pembaruan 6 Desember 2026), or why the option cannot reach it:
+ * total: Dalam Negeri = r × Biaya Total, Luar Negeri the rest;
+ * foreign: Dalam Negeri stays, Luar Negeri = Dalam Negeri × (1 − r) ÷ r, so r must be above 0;
+ * domestic: Luar Negeri stays, Dalam Negeri = r × Luar Negeri ÷ (1 − r), so r must be below 1.
+ * `lowest` is the TKDN at r = 0, for the reason: the TKDN at r = 1 is one more.
+ */
+function nextAmounts(
+  now: Record<CostColumn, string>,
+  r: Fraction,
+  adjust: TkdnAdjust,
+  lowest: Fraction,
+): Record<CostColumn, string> | string {
+  const { numerator: n, denominator: d } = r;
+  if (adjust === "foreign") {
+    if (compareDecimals(now.domestic, "0") === 0) return "Biaya Dalam Negeri Rp0";
+    if (n === 0n) return `Harus di atas ${fractionPercent(lowest)}`;
+    return { domestic: now.domestic, foreign: rupiahOf(now.domestic, d - n, n) };
+  }
+  if (adjust === "domestic") {
+    if (compareDecimals(now.foreign, "0") === 0) return "Biaya Luar Negeri Rp0";
+    if (n === d)
+      return `Harus di bawah ${fractionPercent({
+        numerator: lowest.numerator + lowest.denominator,
+        denominator: lowest.denominator,
+      })}`;
+    return { domestic: rupiahOf(now.foreign, n, d - n), foreign: now.foreign };
+  }
+  const domestic = rupiahOf(add(now.domestic, now.foreign), n, d);
+  return { domestic, foreign: subtractDecimals(add(now.domestic, now.foreign), domestic) };
+}
+
+/** The TKDN at ratio 0: printed TKDN − the Titik Awal ratio. */
+function lowestTkdn(titikAwal: CostAmounts, printed: string): Fraction {
+  const before = ratio(titikAwal) ?? { numerator: 0n, denominator: 1n };
+  const tkdn = exact(printed);
+  const scale = 10n ** BigInt(tkdn.digits);
+  return {
+    numerator: tkdn.value * before.denominator - before.numerator * scale,
+    denominator: before.denominator * scale,
+  };
+}
+
+/** Biaya Dalam Negeri and Biaya Luar Negeri as the Form A5 table names them. */
+export const costNames: Record<CostColumn, string> = {
+  domestic: "Biaya Dalam Negeri",
+  foreign: "Biaya Luar Negeri",
+};
+
+/**
+ * Applies a typed TKDN to the section as the edits before it left it, or tells why it cannot:
+ * the section's Biaya Total is zero, the TKDN is out of reach of its figures, or an amount has to
+ * move while all its Komponen Biaya are zero. A refused TKDN changes nothing.
+ */
+function applyTkdn(
+  leaves: Leaves,
+  titikAwal: WhatIfForm,
+  printed: PrintedTkdn,
+  { section, value, adjust }: TkdnEdit["tkdn"],
+): string | undefined {
+  const cell = (column: CostColumn): WhatIfCell => ({ kind: "subtotal", section, column });
+  const now = { domestic: read(leaves, cell("domestic")), foreign: read(leaves, cell("foreign")) };
+  if (compareDecimals(add(now.domestic, now.foreign), "0") === 0) return "Biaya Total Rp0";
+  const start = titikAwal[sectionTotal(section)];
+  const r = neededRatio(start, printed[section], value);
+  if (r.numerator < 0n || r.numerator > r.denominator) return "TKDN tidak tercapai";
+  const next = nextAmounts(now, r, adjust, lowestTkdn(start, printed[section]));
+  if (typeof next === "string") return next;
+  const moved = (["domestic", "foreign"] as const).filter(
+    (column) => compareDecimals(next[column], now[column]) !== 0,
+  );
+  for (const column of moved)
+    if (parts(leaves, cell(column))?.every((part) => exact(read(leaves, part)).value === 0n))
+      return `Semua ${costNames[column]} Rp0`;
+  for (const column of moved) write(leaves, cell(column), next[column]);
+  return undefined;
+}
+
+/**
+ * The amounts typed directly once every edit is applied in order, and the typed TKDN the edits
+ * before them could not reach, by tkdnKey.
+ */
+function applyEdits(form: WhatIfForm, edits: readonly WhatIfEdit[], printed: PrintedTkdn) {
   const pair = ({ domestic, foreign }: CostAmounts) => ({ domestic, foreign });
   const leaves: Leaves = {
     withoutComponents: form.withoutComponents,
@@ -324,8 +509,53 @@ export function editedForm(form: WhatIfForm, edits: readonly WhatIfEdit[]): What
     services: form.withoutComponents ? [pair(form.servicesTotal)] : form.services.map(pair),
     knb: form.knb,
   };
+  const unreached: string[] = [];
   for (const edit of edits)
-    if (cellValue(form, edit.cell) !== undefined) write(leaves, edit.cell, edit.value);
+    if ("tkdn" in edit) {
+      if (applyTkdn(leaves, form, printed, edit.tkdn)) unreached.push(tkdnKey(edit.tkdn.section));
+    } else if (cellValue(form, edit.cell) !== undefined) write(leaves, edit.cell, edit.value);
+  return { leaves, unreached };
+}
+
+const editedLeaves = (form: WhatIfForm, edits: readonly WhatIfEdit[], printed: PrintedTkdn) =>
+  applyEdits(form, edits, printed).leaves;
+
+/**
+ * The typed TKDN, by tkdnKey, that editedForm skips because the edits before them can no longer
+ * reach them: they stay among the edits but change nothing.
+ */
+export function unreachedTkdn(
+  form: WhatIfForm,
+  edits: readonly WhatIfEdit[],
+  printed: PrintedTkdn,
+): string[] {
+  return applyEdits(form, edits, printed).unreached;
+}
+
+/**
+ * Why a typed TKDN cannot follow these edits of the Titik Awal table, or undefined when it can.
+ */
+export function refusedTkdn(
+  form: WhatIfForm,
+  edits: readonly WhatIfEdit[],
+  printed: PrintedTkdn,
+  edit: TkdnEdit,
+) {
+  return applyTkdn(editedLeaves(form, edits, printed), form, printed, edit.tkdn);
+}
+
+/**
+ * The Titik Awal table with every edit applied in order, each to the figures as the edits before
+ * it left them. Every figure above an edited one is added up again, so it moves by the same
+ * amount. A typed TKDN needs the printed TKDN of the Titik Awal. An edit of a cell the table does
+ * not have is ignored, and so is a typed TKDN the table before it cannot reach.
+ */
+export function editedForm(
+  form: WhatIfForm,
+  edits: readonly WhatIfEdit[],
+  printed: PrintedTkdn,
+): WhatIfForm {
+  const leaves = editedLeaves(form, edits, printed);
   const lines = (section: CostSection) =>
     form[section].map((item, index) => ({
       name: item.name,
@@ -367,13 +597,17 @@ function summedCells(form: WhatIfForm): WhatIfCell[] {
  * value would apply to, that is with every other edit of the Vendor (DEC-022). Their parts can
  * still be typed in, and a figure the Evaluator set to zero can be typed again.
  */
-export function lockedCells(titikAwal: WhatIfForm, edits: readonly WhatIfEdit[]): string[] {
-  const now = editedForm(titikAwal, edits);
+export function lockedCells(
+  titikAwal: WhatIfForm,
+  edits: readonly WhatIfEdit[],
+  printed: PrintedTkdn,
+): string[] {
+  const now = editedForm(titikAwal, edits, printed);
   return summedCells(now)
     .filter((cell) => {
       const key = cellKey(cell);
-      const others = edits.filter((edit) => cellKey(edit.cell) !== key);
-      const before = others.length < edits.length ? editedForm(titikAwal, others) : now;
+      const others = edits.filter((edit) => editKey(edit) !== key);
+      const before = others.length < edits.length ? editedForm(titikAwal, others, printed) : now;
       return parts(before, cell)!.every((part) => exact(cellValue(before, part)!).value === 0n);
     })
     .map(cellKey);

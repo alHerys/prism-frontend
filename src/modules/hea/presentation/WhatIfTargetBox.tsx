@@ -5,15 +5,8 @@ import { useEffect, useRef } from "react";
 import { Hint } from "../../../shared/ui/hint";
 import { SelectField } from "../../../shared/ui/select-field";
 import type { HargaTarget } from "../application/what-if";
-import { percent, rupiah } from "./what-if-format";
+import { percent, rupiah, targetChange, unreachableTarget } from "../application/what-if-format";
 import "./what-if-target.css";
-
-const unreachable: Record<Extract<HargaTarget, { status: "unreachable" }>["reason"], string> = {
-  knb: "KNB sudah melebihi HEA Vendor di peringkat ini",
-  tied: "Dua Vendor di sekitar peringkat ini Seri, tidak ada celah di antaranya",
-  zero: "Semua biaya Rp0, tidak ada yang dapat diubah",
-  rounding: "Tidak ada nilai rupiah penuh yang menempatkan Vendor sendiri di peringkat ini",
-};
 
 const magnitude = (ratio: string) => percent(ratio.replace(/^-/, ""));
 
@@ -88,7 +81,7 @@ export function WhatIfTargetBox({
             )}
           </>
         ) : target.status === "unreachable" ? (
-          <Hint label={unreachable[target.reason]}>
+          <Hint label={unreachableTarget[target.reason]}>
             <strong className="what-if-target-off" tabIndex={0}>
               Tidak tercapai
             </strong>
@@ -104,8 +97,7 @@ export function WhatIfTargetBox({
                 <span
                   className={`what-if-status-chip ${target.costs === "up" ? "is-warn" : "is-good"}`}
                 >
-                  {target.costs === "up" ? "+" : "−"}
-                  {magnitude(target.offerChange)}
+                  {targetChange(target)}
                 </span>
               </span>
             </div>

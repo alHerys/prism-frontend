@@ -7,9 +7,11 @@ import { SkipToContent } from "../../../shared/ui/skip-to-content";
 import { useToast } from "../../../shared/ui/toast-provider";
 import type { ScenarioListing } from "../application/what-if";
 import { CompositionCard, GapCard, RankingCard, SummaryCard } from "./WhatIfCards";
+import { WhatIfExportDialog } from "./WhatIfExportDialog";
 import { WhatIfFormPanel } from "./WhatIfFormPanel";
 import { WhatIfSaveDialog } from "./WhatIfSaveDialog";
-import { OLD_SCENARIO, WhatIfScenarioTabs, tabId } from "./WhatIfScenarioTabs";
+import { OLD_SCENARIO } from "../application/what-if-format";
+import { WhatIfScenarioTabs, tabId } from "./WhatIfScenarioTabs";
 import { WhatIfSnackbar } from "./WhatIfSnackbar";
 import { WhatIfTargetBox } from "./WhatIfTargetBox";
 import { WhatIfWhiteboard } from "./WhatIfWhiteboard";
@@ -28,6 +30,7 @@ export function WhatIfWorkspaceView({
   scenario,
   vendor,
   activeCell,
+  activeTkdn,
   blocker,
   dirty,
   canSave,
@@ -35,9 +38,17 @@ export function WhatIfWorkspaceView({
   selectVendor,
   showTab,
   selectCell,
+  selectTkdn,
+  closeTkdn,
+  tkdnMoved,
   editCell,
   editPercent,
+  editTkdn,
+  tkdnAdjust,
+  tkdnOptions,
+  chooseTkdnAdjust,
   resetCell,
+  resetTkdn,
   resetVendor,
   resetAll,
   save,
@@ -58,6 +69,7 @@ export function WhatIfWorkspaceView({
   const toast = useToast();
   const [confirmReset, setConfirmReset] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [replacing, setReplacing] = useState(false);
   const [removing, setRemoving] = useState<ScenarioListing>();
   const before = vendor && workspace?.titikAwal.results.find((row) => row.vendorId === vendor.id);
@@ -99,6 +111,13 @@ export function WhatIfWorkspaceView({
                     Lanjutkan dari sini
                   </button>
                 )}
+                <button
+                  type="button"
+                  className="what-if-secondary"
+                  onClick={() => setExporting(true)}
+                >
+                  Ekspor PDF
+                </button>
               </>
             ) : (
               <>
@@ -117,6 +136,14 @@ export function WhatIfWorkspaceView({
                   onClick={() => setSaving(true)}
                 >
                   Simpan skenario
+                </button>
+                <button
+                  type="button"
+                  className="what-if-secondary"
+                  disabled={!canSave}
+                  onClick={() => setExporting(true)}
+                >
+                  Ekspor PDF
                 </button>
               </>
             ))}
@@ -149,12 +176,21 @@ export function WhatIfWorkspaceView({
             entries={entries}
             readOnly={!!scenario}
             activeCell={activeCell}
+            activeTkdn={activeTkdn}
             onProcurement={onProcurement}
             onVendor={selectVendor}
             onSelectCell={selectCell}
+            onSelectTkdn={selectTkdn}
+            onCloseTkdn={closeTkdn}
+            tkdnMoved={tkdnMoved}
             onEdit={editCell}
             onPercent={editPercent}
+            onEditTkdn={editTkdn}
+            tkdnAdjust={tkdnAdjust}
+            tkdnOptions={tkdnOptions}
+            onChooseTkdnAdjust={chooseTkdnAdjust}
             onResetCell={resetCell}
+            onResetTkdn={resetTkdn}
             onResetVendor={resetVendor}
             onInvalid={setInvalid}
           >
@@ -239,6 +275,15 @@ export function WhatIfWorkspaceView({
           </button>
         </div>
       </Modal>
+      {exporting && workspace && procurement && (
+        <WhatIfExportDialog
+          workspace={workspace}
+          procurement={procurement}
+          scenario={scenario}
+          target={vendor && target && { vendorId: vendor.id, rank: targetRank, value: target }}
+          onClose={() => setExporting(false)}
+        />
+      )}
       <WhatIfSaveDialog
         open={saving}
         onOpenChange={setSaving}

@@ -300,6 +300,7 @@ function connect(
     async () => {},
     runtime.hea.calculator,
     runtime.hea.scenarios,
+    runtime.hea.report,
   );
   const documents = createDocumentsUseCases({
     gateway: runtime.documents.gateway,

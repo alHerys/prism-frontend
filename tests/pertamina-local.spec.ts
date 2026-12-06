@@ -125,7 +125,7 @@ test("local HEA follows saved A5/preferences and reports the saved values", asyn
   await checkLayout(page);
   await page.screenshot({ path: info.outputPath("hea-local.png"), fullPage: true });
   await page.getByRole("button", { name: "Lihat Detail", exact: true }).click();
-  await expect(page.locator("embed.hea-report-pdf")).toBeVisible();
+  await expect(page.locator("embed.pdf-preview-frame")).toBeVisible();
   const pdf = page.waitForEvent("download");
   await page.getByRole("dialog").getByRole("button", { name: "Ekspor", exact: true }).click();
   await page.getByRole("menuitem", { name: "PDF", exact: true }).click();

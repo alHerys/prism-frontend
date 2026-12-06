@@ -2,7 +2,8 @@ import { useMemo, useState } from "react";
 import { useHEACommands, useHEAData } from "./binding";
 import { useLeaveGuard } from "./useLeaveGuard";
 import type { AppliedTarget } from "../application/what-if";
-import type { WhatIfCell, WhatIfEdit } from "../domain/what-if";
+import { editKey, tkdnKey } from "../domain/what-if";
+import type { CostSection, TkdnAdjust, WhatIfCell, WhatIfEdit } from "../domain/what-if";
 import type { Procurement } from "../../procurement/domain/models";
 
 export function useWhatIfWorkspace({
@@ -46,8 +47,27 @@ export function useWhatIfWorkspace({
   // A Skenario Tersimpan opens on the first Vendor it changed.
   const [vendorId, setVendorId] = useState(() => scenario?.scenario.simulation.edits[0]?.vendorId);
   const [activeCell, setActiveCell] = useState<WhatIfCell>();
+  // The TKDN card whose entry is open in place of a cell's.
+  const [activeTkdn, setActiveTkdn] = useState<CostSection>();
+  const select = (cell?: WhatIfCell, tkdn?: CostSection) => {
+    setActiveCell(cell);
+    setActiveTkdn(tkdn);
+  };
   // The Vendor ranked first at the Titik Awal until the Evaluator picks another.
   const vendor = view?.vendors.find((item) => item.id === vendorId) ?? view?.vendors[0];
+  // "Yang menyesuaikan" picked per Vendor and section for the rest of the simulation, by
+  // "<vendorId> <section>"; a typed TKDN carries its own.
+  const [adjustsPicked, setAdjustsPicked] = useState<Readonly<Record<string, TkdnAdjust>>>({});
+  const adjustOf = (vendorId: string, section: CostSection): TkdnAdjust => {
+    const typed = edits.find(
+      (edit) => edit.vendorId === vendorId && editKey(edit) === tkdnKey(section),
+    );
+    return typed && "tkdn" in typed
+      ? typed.tkdn.adjust
+      : (adjustsPicked[`${vendorId} ${section}`] ?? "total");
+  };
+  const pickAdjust = (vendorId: string, section: CostSection, adjust: TkdnAdjust) =>
+    setAdjustsPicked((picked) => ({ ...picked, [`${vendorId} ${section}`]: adjust }));
   // Back at the Titik Awal nothing is lost by leaving, even after continuing a Skenario Tersimpan.
   const dirty = edits.length > 0 && !whatIf.sameEdits(edits, savedEdits);
   const blocker = useLeaveGuard(dirty);
@@ -72,7 +92,7 @@ export function useWhatIfWorkspace({
   const selectVendor = (id: string | undefined) => {
     if (id && id !== vendor?.id) setTargetRank(1);
     if (id) setVendorId(id);
-    setActiveCell(undefined);
+    select();
   };
   /** Opens the Simulasi tab, or a Skenario Tersimpan on the first Vendor it changed. */
   const showTab = (id?: string) => {
@@ -92,6 +112,8 @@ export function useWhatIfWorkspace({
     scenario,
     vendor,
     activeCell: scenario ? undefined : activeCell,
+    /** The TKDN section whose entry is open; none on a Skenario Tersimpan. */
+    activeTkdn: scenario ? undefined : activeTkdn,
     blocker,
     /** The simulation has changes that are not in a Skenario Tersimpan it was saved as. */
     dirty,
@@ -100,7 +122,20 @@ export function useWhatIfWorkspace({
     setInvalid,
     selectVendor: (id: string) => selectVendor(id),
     showTab,
-    selectCell: setActiveCell,
+    selectCell: (cell: WhatIfCell) => select(cell),
+    /**
+     * Opens the TKDN entry of a section of the selected Vendor in place of a cell's, or closes it
+     * when it is the one open.
+     */
+    selectTkdn(section: CostSection) {
+      if (!scenario) select(undefined, activeTkdn === section ? undefined : section);
+    },
+    closeTkdn: () => setActiveTkdn(undefined),
+    /** The figures of the open TKDN entry's section that its typed TKDN moved, by cellKey. */
+    tkdnMoved:
+      !scenario && workspace && vendor && activeTkdn
+        ? whatIf.tkdnMoved(workspace, vendor.id, activeTkdn)
+        : [],
     /** Applies a typed amount to the selected cell; returns why it was refused. */
     editCell(text: string): string | undefined {
       if (scenario || !workspace || !vendor || !activeCell || !text.trim()) return;
@@ -115,18 +150,67 @@ export function useWhatIfWorkspace({
       if ("error" in outcome) return outcome.error;
       setEdits(outcome.workspace.edits);
     },
+    /** "Yang menyesuaikan" of the open TKDN entry. */
+    tkdnAdjust: vendor && activeTkdn ? adjustOf(vendor.id, activeTkdn) : "total",
+    /**
+     * The options of the open TKDN entry for TKDN `text`, or the one typed before, each with why it
+     * cannot reach it.
+     */
+    tkdnOptions(text?: string) {
+      if (scenario || !workspace || !vendor || !activeTkdn) return [];
+      return whatIf.tkdnOptions(workspace, vendor.id, activeTkdn, text);
+    },
+    /** Applies a typed TKDN to the open section; returns why it was refused. */
+    editTkdn(text: string): string | undefined {
+      if (scenario || !workspace || !vendor || !activeTkdn || !text.trim()) return;
+      const outcome = whatIf.editTkdn(workspace, {
+        vendorId: vendor.id,
+        section: activeTkdn,
+        text,
+        adjust: adjustOf(vendor.id, activeTkdn),
+      });
+      if ("error" in outcome) return outcome.error;
+      setEdits(outcome.workspace.edits);
+    },
+    /**
+     * Picks what adjusts for the open section and applies it to TKDN `text`, or to the one typed
+     * before. An option that cannot reach that TKDN changes nothing. Returns why it was refused.
+     */
+    chooseTkdnAdjust(adjust: TkdnAdjust, text?: string): string | undefined {
+      if (scenario || !workspace || !vendor || !activeTkdn) return;
+      const change = {
+        vendorId: vendor.id,
+        section: activeTkdn,
+        text: text?.trim() ? text : undefined,
+      };
+      const option = whatIf
+        .tkdnOptions(workspace, change.vendorId, change.section, change.text)
+        .find((item) => item.adjust === adjust);
+      if (option?.reason) return option.reason;
+      pickAdjust(vendor.id, activeTkdn, adjust);
+      // Text that is not a TKDN keeps its message; the option still counts for the next one.
+      const outcome = whatIf.editTkdn(workspace, { ...change, adjust });
+      if ("error" in outcome) return outcome.error;
+      setEdits(outcome.workspace.edits);
+    },
     resetCell() {
       if (!scenario && workspace && vendor && activeCell)
         setEdits(whatIf.resetCell(workspace, vendor.id, activeCell).edits);
     },
+    /** Back to the TKDN before it was typed; what adjusts stays picked. */
+    resetTkdn() {
+      if (scenario || !workspace || !vendor || !activeTkdn) return;
+      pickAdjust(vendor.id, activeTkdn, adjustOf(vendor.id, activeTkdn));
+      setEdits(whatIf.resetTkdn(workspace, vendor.id, activeTkdn).edits);
+    },
     resetVendor() {
       if (!scenario && workspace && vendor)
         setEdits(whatIf.resetVendor(workspace, vendor.id).edits);
-      setActiveCell(undefined);
+      select();
     },
     resetAll() {
       setEdits([]);
-      setActiveCell(undefined);
+      select();
     },
     /** Saves the simulation as a new Skenario Tersimpan; the Evaluator stays on the simulation. */
     async save(input: { name: string; note: string }) {
@@ -160,7 +244,7 @@ export function useWhatIfWorkspace({
       if (!outcome) return false;
       setApplied({ ...outcome.applied, serial: (applied?.serial ?? 0) + 1 });
       setEdits(outcome.workspace.edits);
-      setActiveCell({ kind: "combined", column: "total" });
+      select({ kind: "combined", column: "total" });
       return true;
     },
     /** Urungkan: the simulation as it was before the last Terapkan, on that Terapkan's Vendor. */
@@ -171,7 +255,7 @@ export function useWhatIfWorkspace({
       setEdits(before.edits);
       setVendorId(undoable.vendorId);
       setApplied(undefined);
-      setActiveCell(undefined);
+      select();
       return true;
     },
   };

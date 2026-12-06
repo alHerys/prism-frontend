@@ -1,3 +1,7 @@
+import { costNames, percentText } from "../domain/what-if";
+import type { TkdnAdjust } from "../domain/what-if";
+import type { HargaTarget } from "./what-if";
+
 // Display only: values arrive as exact decimal strings and are rounded half up for people.
 const MINUS = "−";
 const grouped = (digits: string) => digits.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
@@ -42,12 +46,7 @@ export function rupiahSign(value: string) {
 }
 
 /** A ratio as a percentage with two decimals: "0.4" → "40,00%". */
-export function percent(ratio: string) {
-  const [whole, decimals = ""] = ratio.trim().split(".");
-  const shifted = `${whole}${decimals.slice(0, 2).padEnd(2, "0")}.${decimals.slice(2)}`;
-  const { whole: integer, decimals: fraction } = rounded(shifted, 2);
-  return `${integer.replace(/^0+(?=\d)/, "")},${fraction}%`;
-}
+export const percent = percentText;
 
 /** Whole rupiah as a number of millions, for chart scales only. */
 export function millions(value: string) {
@@ -93,3 +92,37 @@ export function rupiahDigits(value: string) {
   const { negative, whole } = rounded(value, 0);
   return (negative ? MINUS : "") + grouped(whole);
 }
+
+/** A ratio as a percentage without trailing zeros, as Preferensi and ambang show: "0.075" → "7,5%". */
+export function shortPercent(ratio: string) {
+  return percent(ratio).replace(/,?0+%$/, "%");
+}
+
+/** The label of a Skenario Tersimpan made from an older Hasil Evaluasi than the latest. */
+export const OLD_SCENARIO = "Dibuat dari Hasil Evaluasi lama";
+
+/** Why a Harga Target cannot be reached, as the Harga Target box says it. */
+export const unreachableTarget: Record<
+  Extract<HargaTarget, { status: "unreachable" }>["reason"],
+  string
+> = {
+  knb: "KNB sudah melebihi HEA Vendor di peringkat ini",
+  tied: "Dua Vendor di sekitar peringkat ini Seri, tidak ada celah di antaranya",
+  zero: "Semua biaya Rp0, tidak ada yang dapat diubah",
+  rounding: "Tidak ada nilai rupiah penuh yang menempatkan Vendor sendiri di peringkat ini",
+};
+
+/** The change of a reachable Harga Target: "−0,49%" when costs go down, "+1,20%" when up. */
+export function targetChange(target: Extract<HargaTarget, { status: "reachable" }>) {
+  return `${target.costs === "up" ? "+" : MINUS}${percent(target.offerChange.replace(/^-/, ""))}`;
+}
+
+/** "Yang menyesuaikan" of a typed TKDN, as its options name it. */
+export const tkdnAdjustNames: Record<TkdnAdjust, string> = {
+  total: "Biaya Total tetap",
+  ...costNames,
+};
+
+/** What adjusted to a typed TKDN, as a phrase: "Biaya Luar Negeri menyesuaikan". */
+export const tkdnAdjusting = (adjust: TkdnAdjust) =>
+  adjust === "total" ? tkdnAdjustNames.total : `${tkdnAdjustNames[adjust]} menyesuaikan`;

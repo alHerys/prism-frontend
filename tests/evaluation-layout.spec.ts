@@ -90,7 +90,7 @@ test("compact evaluation preserves confirmed inputs, results and workbook export
   }
   await page.getByRole("button", { name: "Lihat Detail", exact: true }).click();
   const reportDialog = page.getByRole("dialog", { name: "Detail perhitungan HEA", exact: true });
-  await expect(reportDialog.locator("embed.hea-report-pdf")).toBeVisible();
+  await expect(reportDialog.locator("embed.pdf-preview-frame")).toBeVisible();
   expect((await reportDialog.boundingBox())!.width).toBeGreaterThan(
     page.viewportSize()!.width * 0.9,
   );

@@ -1,6 +1,8 @@
 import { test, expect } from "./helpers/session";
 import type { Locator, Page } from "@playwright/test";
 import ExcelJS from "exceljs";
+import { PDFDocument } from "pdf-lib";
+import { readFile } from "node:fs/promises";
 import { selectPriceVendor } from "./helpers/price-vendor";
 import { leaderboardWhatIf } from "./helpers/work-stages";
 import { FIRE, GENSET, JETTY, PIPELINE, SYNTHETIC, TANK } from "./helpers/synthetic";
@@ -243,3 +245,71 @@ test("Harga Timpang shows each Penawaran per Bab, with the 110% boundary and a v
   expect(text).toContain(selat.name);
   for (const title of titles) expect(text).toContain(title);
 });
+
+// TKDN typed in What-if and its PDF, at the two laptop widths the Evaluator uses.
+for (const viewport of [
+  { width: 1366, height: 768 },
+  { width: 1440, height: 900 },
+])
+  test.describe(`What-if TKDN and Ekspor PDF ${viewport.width}×${viewport.height}`, () => {
+    test.use({ viewport });
+    test("a typed TKDN Jasa highlights the figures it moved and exports to a PDF", async ({
+      page,
+    }, info) => {
+      test.skip(
+        info.project.name !== "desktop-1366",
+        "The viewport is set here, not by the project.",
+      );
+      await page.goto(`/what-if/${PIPELINE.id}`);
+      const exportPdf = page.getByRole("button", { name: "Ekspor PDF", exact: true });
+      await expect(exportPdf).toBeDisabled();
+      const row = (name: RegExp) => page.getByRole("row", { name }).locator("td.what-if-cell");
+      const moved = (name: RegExp) => row(name).and(page.locator(".is-tkdn-moved"));
+
+      // Biaya Total tetap: Biaya Dalam Negeri and Biaya Luar Negeri of the jasa move, not the price.
+      const card = page.getByRole("button", { name: "Ubah TKDN jasa", exact: true });
+      await card.click();
+      await page.getByRole("textbox", { name: "TKDN Jasa baru", exact: true }).fill("95");
+      const adjust = (name: string) => page.getByRole("radio", { name, exact: true });
+      await expect(adjust("Biaya Total tetap")).toHaveAttribute("aria-checked", "true");
+      await expect(moved(/^Sub jumlah jasa/)).toHaveCount(2);
+      await expect(moved(/^Sub jumlah jasa/).first()).toBeInViewport();
+      await expect(moved(/^Jumlah Nilai Penawaran/)).toHaveCount(0);
+      await expect(moved(/^Sub jumlah barang/)).toHaveCount(0);
+
+      // Biaya Luar Negeri: Biaya Dalam Negeri stays, so Biaya Total and the price move.
+      await adjust("Biaya Luar Negeri").click();
+      await expect(adjust("Biaya Luar Negeri")).toHaveAttribute("aria-checked", "true");
+      await expect(row(/^Sub jumlah jasa/).nth(0)).not.toHaveClass(/is-tkdn-moved/);
+      await expect(row(/^Sub jumlah jasa/).nth(2)).toHaveClass(/is-tkdn-moved/);
+      await expect(moved(/^Jumlah Nilai Penawaran/)).toHaveCount(1);
+      await expect(moved(/^Jumlah Nilai Penawaran/)).toBeInViewport();
+      await fitsWidth(page);
+
+      // Ekspor PDF previews the unsaved simulation and downloads it under the Pengadaan number.
+      await expect(exportPdf).toBeEnabled();
+      await exportPdf.click();
+      const dialog = page.getByRole("dialog", { name: "Pratinjau PDF What-if", exact: true });
+      await expect(dialog.locator("embed.pdf-preview-frame")).toBeVisible();
+      await expect(dialog.locator("embed.pdf-preview-frame")).toHaveAttribute(
+        "title",
+        "PDF Hasil Simulasi What-if",
+      );
+      const pending = page.waitForEvent("download");
+      await dialog.getByRole("link", { name: "Unduh PDF", exact: true }).click();
+      const download = await pending;
+      expect(download.suggestedFilename()).toBe(`What-if-${PIPELINE.number}-2026-11-02.pdf`);
+      const file = info.outputPath("what-if.pdf");
+      await download.saveAs(file);
+      const pdf = await PDFDocument.load(await readFile(file));
+      expect(pdf.getPageCount()).toBeGreaterThan(0);
+      const [{ width, height }] = pdf.getPages().map((p) => p.getSize());
+      expect([Math.round(width), Math.round(height)]).toEqual([595, 842]);
+
+      await dialog.getByRole("button", { name: "Tutup", exact: true }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(
+        page.getByRole("button", { name: "Simpan skenario", exact: true }),
+      ).toBeEnabled();
+    });
+  });

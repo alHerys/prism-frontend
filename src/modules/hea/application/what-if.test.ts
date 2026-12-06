@@ -1104,9 +1104,9 @@ describe("reset to the Titik Awal", () => {
 
   it("resets one cell and keeps every other edit", () => {
     const workspace = whatIf.resetCell(editedTwice(), "borneo", line("services", 1, "foreign"));
-    expect(workspace.edits.map((item) => [item.vendorId, item.cell.kind])).toEqual([
-      ["kembar", "line"],
-      ["borneo", "knb"],
+    expect(workspace.edits).toEqual([
+      { vendorId: "kembar", cell: line("services", 0, "domestic"), value: "29000000" },
+      { vendorId: "borneo", cell: { kind: "knb" }, value: "8000000" },
     ]);
     expect(vendor(workspace, "borneo").form.services[1].foreign).toBe("118000000");
     expect(simulated(workspace, "borneo").hea).toBe(
@@ -1466,6 +1466,7 @@ describe("Skenario Tersimpan", () => {
       async () => {},
       decimalHEACalculator,
       scenarios,
+      { pdf: unused },
     );
     return { scenarios, hea };
   }
@@ -1586,6 +1587,53 @@ describe("Skenario Tersimpan", () => {
     expect(again.simulation.edits).toHaveLength(3);
   });
 
+  it("keeps a typed TKDN, and continuing from it gives the same figures", async () => {
+    const { hea } = session();
+    let workspace = typeTkdn(open([titikAwal]), "borneo", "services", "95");
+    workspace = edit(workspace, "cakra", { kind: "knb" }, "15000000");
+    const saved = await hea.saveScenario(workspace, { name: "Borneo TKDN jasa 95%", note: "" });
+    expect(saved.simulation.edits).toEqual([
+      { vendorId: "borneo", tkdn: { section: "services", value: "0.95", adjust: "total" } },
+      { vendorId: "cakra", cell: { kind: "knb" }, value: "15000000" },
+    ]);
+    const continued = whatIf.continueFrom(open([titikAwal]), saved)!;
+    expect(continued.edits).toEqual(saved.simulation.edits);
+    expect(continued.vendors).toEqual(saved.simulation.vendors);
+    expect(continued.results).toEqual(saved.simulation.results);
+    expect(simulated(continued, "borneo").tkdn.services).toBe("0.95");
+    expect(whatIf.sameEdits(continued.edits, saved.simulation.edits)).toBe(true);
+  });
+
+  it("keeps what adjusted to a typed TKDN, and continuing from it gives the same figures", async () => {
+    const { hea } = session();
+    const outcome = whatIf.editTkdn(open([titikAwal]), {
+      vendorId: "borneo",
+      section: "services",
+      text: "95",
+      adjust: "foreign",
+    });
+    if (!("workspace" in outcome)) throw new Error(outcome.error);
+    const saved = await hea.saveScenario(outcome.workspace, {
+      name: "Borneo potong impor",
+      note: "",
+    });
+    expect(saved.simulation.edits).toEqual([
+      { vendorId: "borneo", tkdn: { section: "services", value: "0.95", adjust: "foreign" } },
+    ]);
+    const continued = whatIf.continueFrom(open([titikAwal]), saved)!;
+    expect(continued.vendors).toEqual(saved.simulation.vendors);
+    expect(continued.results).toEqual(saved.simulation.results);
+    expect(vendor(continued, "borneo").form.servicesTotal.foreign).toBe("5894737");
+    expect(whatIf.tkdnOptions(continued, "borneo", "services", "0")[1]).toEqual({
+      adjust: "foreign",
+      reason: "Harus di atas 0,00%",
+    });
+    // The same TKDN with Biaya Total tetap is another simulation.
+    expect(
+      whatIf.sameEdits(continued.edits, typeTkdn(continued, "borneo", "services", "95").edits),
+    ).toBe(false);
+  });
+
   it("marks a Skenario Tersimpan from an older Hasil Evaluasi as old, which cannot be continued", async () => {
     const { hea, scenarios } = session();
     const saved = await hea.saveScenario(cakraKnb(), { name: "Cakra turunkan KNB", note: "" });
@@ -1611,5 +1659,576 @@ describe("Skenario Tersimpan", () => {
         .savedScenarios(scenarios.getSnapshot(), [titikAwal], "proc")
         .map((listed) => listed.scenario),
     ).toEqual([second]);
+  });
+});
+
+// Typed TKDN figures were checked with Python Decimal (precision 50) and exact fractions.
+type Section = "goods" | "services";
+function typeTkdn(workspace: Workspace, vendorId: string, section: Section, text: string) {
+  const outcome = whatIf.editTkdn(workspace, { vendorId, section, text, adjust: "total" });
+  if (!("workspace" in outcome)) throw new Error(`TKDN ditolak: ${outcome.error}`);
+  return outcome.workspace;
+}
+
+describe("typing TKDN, Biaya Total tetap", () => {
+  it("moves Biaya Luar Negeri jasa to Biaya Dalam Negeri until TKDN jasa is the one typed, the Jumlah Nilai Penawaran unchanged", () => {
+    const workspace = typeTkdn(open([hasilEvaluasi()]), "borneo", "services", "95");
+    expect(workspace.edits).toEqual([
+      { vendorId: "borneo", tkdn: { section: "services", value: "0.95", adjust: "total" } },
+    ]);
+    const { form, titikAwalForm } = vendor(workspace, "borneo");
+    // 95% of Rp320.000.000 is Biaya Dalam Negeri, split over 60 : 22 : 30; the rest over 0 : 118 : 90.
+    expect(form.services).toEqual([
+      { name: "Biaya Manajemen Proyek", domestic: "162857144", foreign: "0", total: "162857144" },
+      { name: "Biaya Alat Kerja", domestic: "59714285", foreign: "9076924", total: "68791209" },
+      { name: "Biaya Konstruksi", domestic: "81428571", foreign: "6923076", total: "88351647" },
+    ]);
+    expect(form.servicesTotal).toEqual({
+      domestic: "304000000",
+      foreign: "16000000",
+      total: "320000000",
+    });
+    expect(form.goods).toEqual(titikAwalForm.goods);
+    expect(form.offerTotal).toBe("1378000000");
+    expect(simulated(workspace, "borneo")).toMatchObject({
+      tkdn: { goods: "0.5", services: "0.95" },
+      preference: { goods: true, services: true },
+      hea: "1284158313.2072399663509809774497299937586496974302",
+      rank: 3,
+    });
+  });
+
+  it("loses Preferensi jasa when the typed TKDN is below the threshold, so HEA rises", () => {
+    // Kembar sits exactly on the 30% threshold.
+    const workspace = typeTkdn(open([hasilEvaluasi()]), "kembar", "services", "29,99");
+    expect(vendor(workspace, "kembar").form.services).toEqual([
+      { name: "Biaya Manajemen Proyek", domestic: "29990000", foreign: "0", total: "29990000" },
+      { name: "Biaya Konstruksi", domestic: "59980000", foreign: "210030000", total: "270010000" },
+    ]);
+    expect(simulated(workspace, "kembar")).toMatchObject({
+      tkdn: { goods: "0.4", services: "0.2999" },
+      preference: { goods: true, services: false },
+      hea: "1268396226.4150943396226415094339622641509433962264",
+      rank: 2,
+    });
+    expect(vendor(workspace, "kembar").form.offerTotal).toBe("1325000000");
+  });
+
+  // Printed TKDN jasa 28% against a table ratio of 50 ÷ 200 = 25%.
+  const tercetak: Offer = {
+    vendorId: "tercetak",
+    vendorName: "PT Tercetak Lain",
+    values: {
+      hpb: "1000000000",
+      hpj: "200000000",
+      knb: "10000000",
+      tkdn_barang: "0.3",
+      tkdn_jasa: "0.28",
+      komponen_biaya: {
+        goods: [
+          {
+            name: "Biaya Material Langsung",
+            domestic: "300000000",
+            foreign: "700000000",
+            total: "1000000000",
+          },
+        ],
+        services: [
+          {
+            name: "Biaya Konstruksi",
+            domestic: "50000000",
+            foreign: "150000000",
+            total: "200000000",
+          },
+        ],
+        printed: {
+          goods: { domestic: "300000000", foreign: "700000000", total: "1000000000" },
+          services: { domestic: "50000000", foreign: "150000000", total: "200000000" },
+          combined: { domestic: "350000000", foreign: "850000000", total: "1200000000" },
+          offerTotal: "1210000000",
+        },
+      },
+    },
+    hea: "1166937799.0430622009569377990430622009569377990431",
+    rank: 1,
+  };
+
+  it("gains Preferensi jasa, counting from the printed TKDN when it differs from the table", () => {
+    const workspace = typeTkdn(open([hasilEvaluasi({}, [tercetak])]), "tercetak", "services", "30");
+    // r = 25% + (30% − 28%) = 27% of Rp200.000.000.
+    expect(vendor(workspace, "tercetak").form.servicesTotal).toEqual({
+      domestic: "54000000",
+      foreign: "146000000",
+      total: "200000000",
+    });
+    expect(workspace.titikAwal.results[0].preference.services).toBe(false);
+    expect(simulated(workspace, "tercetak")).toMatchObject({
+      tkdn: { goods: "0.3", services: "0.3" },
+      preference: { goods: true, services: true },
+      hea: "1162536821.0479521765070600484318152571916566254489",
+    });
+  });
+
+  it("reaches 100% and 0% although the printed TKDN is the table ratio rounded to two decimals", () => {
+    // Table ratios 84,434% and 15,996%, printed 84,43% and 16,00%: r is 1,00004 and −0,00004.
+    const bulat: Offer = {
+      vendorId: "bulat",
+      vendorName: "PT Bulat Dua Desimal",
+      values: {
+        hpb: "100000000",
+        hpj: "100000000",
+        knb: "0",
+        tkdn_barang: "0.8443",
+        tkdn_jasa: "0.16",
+        komponen_biaya: {
+          goods: [
+            {
+              name: "Biaya Material Langsung",
+              domestic: "80000000",
+              foreign: "10000000",
+              total: "90000000",
+            },
+            { name: "Biaya Peralatan", domestic: "4434000", foreign: "5566000", total: "10000000" },
+          ],
+          services: [
+            {
+              name: "Biaya Tenaga Kerja",
+              domestic: "5996000",
+              foreign: "4004000",
+              total: "10000000",
+            },
+            {
+              name: "Biaya Konstruksi",
+              domestic: "10000000",
+              foreign: "80000000",
+              total: "90000000",
+            },
+          ],
+          printed: {
+            goods: { domestic: "84434000", foreign: "15566000", total: "100000000" },
+            services: { domestic: "15996000", foreign: "84004000", total: "100000000" },
+            combined: { domestic: "100430000", foreign: "99570000", total: "200000000" },
+            offerTotal: "200000000",
+          },
+        },
+      },
+      hea: "188759103.35553790235611039857275361804295053011374",
+      rank: 1,
+    };
+    let workspace = typeTkdn(open([hasilEvaluasi({}, [bulat])]), "bulat", "goods", "100");
+    workspace = typeTkdn(workspace, "bulat", "services", "0%");
+    const { form } = vendor(workspace, "bulat");
+    expect(form.goods.map((item) => [item.domestic, item.foreign])).toEqual([
+      ["94748562", "0"],
+      ["5251438", "0"],
+    ]);
+    expect(form.services.map((item) => [item.domestic, item.foreign])).toEqual([
+      ["0", "4766439"],
+      ["0", "95233561"],
+    ]);
+    // 84,43% + (100% − 84,434%) and 16% + (0% − 15,996%): 100,00% and 0,00% once printed.
+    expect(simulated(workspace, "bulat")).toMatchObject({
+      tkdn: { goods: "0.99996", services: "0.00004" },
+      hea: "186956975.4276978836411320406889079421283937133585",
+    });
+  });
+
+  /** Refused, the TKDN changes nothing: the outcome is only the reason. */
+  const refused = (workspace: Workspace, vendorId: string, section: Section, text: string) =>
+    whatIf.editTkdn(workspace, { vendorId, section, text, adjust: "total" });
+
+  it("refuses text that is not a percent, and a TKDN outside 0–100%", () => {
+    const workspace = typeTkdn(open([hasilEvaluasi()]), "borneo", "goods", "60");
+    for (const text of ["abc", "", "95,5,0", "1e3", "5 persen", "%"])
+      expect(refused(workspace, "borneo", "services", text)).toEqual({
+        error: "Masukkan persen",
+      });
+    for (const text of ["-5", "\u22121", "100,01", "150"])
+      expect(refused(workspace, "borneo", "services", text)).toEqual({ error: "TKDN 0–100%" });
+    expect(workspace.edits).toEqual([
+      { vendorId: "borneo", tkdn: { section: "goods", value: "0.6", adjust: "total" } },
+    ]);
+  });
+
+  it("refuses a TKDN whose ratio falls outside 0–1, beyond the rounding of the printed TKDN", () => {
+    // Printed 29% against a table ratio of 30%: 100% would need a ratio of 101%.
+    const kembarLower: Offer = { ...offers[1], values: { ...kembar, tkdn_jasa: "0.29" } };
+    const lower = open([hasilEvaluasi({}, [offers[0], kembarLower, offers[2]])]);
+    expect(refused(lower, "kembar", "services", "100")).toEqual({ error: "TKDN tidak tercapai" });
+    expect(simulated(typeTkdn(lower, "kembar", "services", "99"), "kembar").tkdn.services).toBe(
+      "0.99",
+    );
+    // Printed 28% against 25%: 2,995% needs −0,005%, just outside; 2,996% needs −0,004%, so 0.
+    const higher = open([hasilEvaluasi({}, [tercetak])]);
+    expect(refused(higher, "tercetak", "services", "2,995")).toEqual({
+      error: "TKDN tidak tercapai",
+    });
+    expect(
+      vendor(typeTkdn(higher, "tercetak", "services", "2,996"), "tercetak").form.servicesTotal,
+    ).toEqual({ domestic: "0", foreign: "200000000", total: "200000000" });
+  });
+
+  it("refuses a TKDN that has to move an amount whose Komponen Biaya are all Rp0, naming it", () => {
+    let workspace = open([hasilEvaluasi()]);
+    const noForeign = edit(workspace, "borneo", subtotal("services", "foreign"), "0");
+    expect(refused(noForeign, "borneo", "services", "80")).toEqual({
+      error: "Semua Biaya Luar Negeri Rp0",
+    });
+    const noDomestic = edit(workspace, "borneo", subtotal("services", "domestic"), "0");
+    expect(refused(noDomestic, "borneo", "services", "50")).toEqual({
+      error: "Semua Biaya Dalam Negeri Rp0",
+    });
+    workspace = edit(workspace, "borneo", subtotal("services", "total"), "0");
+    expect(refused(workspace, "borneo", "services", "50")).toEqual({ error: "Biaya Total Rp0" });
+    expect(workspace.edits).toHaveLength(1);
+  });
+
+  const borneoServices = (value: string) => ({
+    vendorId: "borneo",
+    tkdn: { section: "services" as const, value, adjust: "total" as const },
+  });
+
+  it("replaces an earlier TKDN of the same section and moves it to the end, like a cell", () => {
+    let workspace = typeTkdn(open([hasilEvaluasi()]), "borneo", "services", "95");
+    workspace = edit(workspace, "borneo", { kind: "knb" }, "8000000");
+    workspace = typeTkdn(workspace, "borneo", "goods", "60");
+    workspace = typeTkdn(workspace, "borneo", "services", "90");
+    expect(workspace.edits).toEqual([
+      { vendorId: "borneo", cell: { kind: "knb" }, value: "8000000" },
+      { vendorId: "borneo", tkdn: { section: "goods", value: "0.6", adjust: "total" } },
+      borneoServices("0.9"),
+    ]);
+    expect(vendor(workspace, "borneo").typed).toEqual(["knb", "tkdn:goods", "tkdn:services"]);
+    expect(simulated(workspace, "borneo").tkdn).toEqual({ goods: "0.6", services: "0.9" });
+    expect(whatIf.sameEdits(workspace.edits, workspace.edits)).toBe(true);
+    expect(
+      whatIf.sameEdits(workspace.edits, typeTkdn(workspace, "borneo", "services", "95").edits),
+    ).toBe(false);
+  });
+
+  it("resets one TKDN and keeps every other edit; Reset Vendor and Reset Semua remove it too", () => {
+    let workspace = edit(open([hasilEvaluasi()]), "kembar", { kind: "knb" }, "20000000");
+    workspace = typeTkdn(workspace, "borneo", "services", "95");
+    workspace = typeTkdn(workspace, "borneo", "goods", "60");
+    const reset = whatIf.resetTkdn(workspace, "borneo", "services");
+    expect(reset.edits).toEqual([
+      { vendorId: "kembar", cell: { kind: "knb" }, value: "20000000" },
+      { vendorId: "borneo", tkdn: { section: "goods", value: "0.6", adjust: "total" } },
+    ]);
+    expect(vendor(reset, "borneo").form.services).toEqual(
+      vendor(reset, "borneo").titikAwalForm.services,
+    );
+    expect(simulated(reset, "borneo").tkdn).toEqual({ goods: "0.6", services: "0.35" });
+    expect(whatIf.resetVendor(workspace, "borneo").edits).toEqual([
+      { vendorId: "kembar", cell: { kind: "knb" }, value: "20000000" },
+    ]);
+    expect(whatIf.resetAll(workspace)).toEqual(open([hasilEvaluasi()]));
+  });
+
+  it("applies to the table the earlier edits left, so Biaya Total tetap means the new one", () => {
+    // Biaya Alat Kerja jasa Biaya Luar Negeri down by Rp40.000.000: Biaya Total jasa Rp280.000.000.
+    let workspace = edit(
+      open([hasilEvaluasi()]),
+      "borneo",
+      line("services", 1, "foreign"),
+      "78000000",
+    );
+    workspace = typeTkdn(workspace, "borneo", "services", "95");
+    expect(
+      vendor(workspace, "borneo").form.services.map((item) => [item.domestic, item.foreign]),
+    ).toEqual([
+      ["142500000", "0"],
+      ["52250000", "6500000"],
+      ["71250000", "7500000"],
+    ]);
+    expect(simulated(workspace, "borneo")).toMatchObject({
+      tkdn: { goods: "0.5", services: "0.95" },
+      hea: "1246818756.6144745054408292855010718840737022061816",
+    });
+  });
+
+  it("lets a Komponen Biaya typed afterwards move TKDN again", () => {
+    let workspace = typeTkdn(open([hasilEvaluasi()]), "borneo", "services", "95");
+    workspace = edit(workspace, "borneo", line("services", 1, "foreign"), "20000000");
+    expect(workspace.edits).toEqual([
+      borneoServices("0.95"),
+      { vendorId: "borneo", cell: line("services", 1, "foreign"), value: "20000000" },
+    ]);
+    // 304.000.000 ÷ 330.923.076.
+    expect(simulated(workspace, "borneo")).toMatchObject({
+      tkdn: { goods: "0.5", services: "0.91864249442671081662494881438851366170668617863325" },
+      hea: "1295034560.6860704132580611114541333563460536924601",
+    });
+  });
+
+  it("keeps the typed TKDN when Harga Target is applied afterwards", () => {
+    const typed = typeTkdn(open([hasilEvaluasi({}, ranked)]), "borneo", "services", "95");
+    const { workspace } = whatIf.applyTarget(typed, "borneo", 1)!;
+    expect(workspace.edits).toEqual([
+      borneoServices("0.95"),
+      { vendorId: "borneo", cell: combined("total"), value: expect.any(String) },
+    ]);
+    expect(simulated(workspace, "borneo").rank).toBe(1);
+    // Only the rupiah left over from splitting the Harga Target can move it.
+    const { tkdn } = simulated(workspace, "borneo");
+    expect(Math.abs(Number(tkdn.services) - 0.95)).toBeLessThan(0.000001);
+    expect(Math.abs(Number(tkdn.goods) - 0.5)).toBeLessThan(0.000001);
+  });
+
+  it("leaves the table alone when a reset before the typed TKDN puts it out of reach", () => {
+    let workspace = edit(open([hasilEvaluasi()]), "borneo", subtotal("services", "foreign"), "0");
+    workspace = edit(workspace, "borneo", line("services", 1, "foreign"), "10000000");
+    workspace = typeTkdn(workspace, "borneo", "services", "80");
+    // Without the Biaya Alat Kerja amount every Biaya Luar Negeri jasa is Rp0 again.
+    const reset = whatIf.resetCell(workspace, "borneo", line("services", 1, "foreign"));
+    expect(reset.edits).toHaveLength(2);
+    expect(vendor(workspace, "borneo").unreached).toEqual([]);
+    // Kept, so it can be reset, but marked as not reached: it changed nothing.
+    expect(vendor(reset, "borneo").typed).toEqual(["subtotal:services:foreign", "tkdn:services"]);
+    expect(vendor(reset, "borneo").unreached).toEqual(["tkdn:services"]);
+    expect(vendor(reset, "borneo").form).toEqual(
+      vendor(
+        edit(open([hasilEvaluasi()]), "borneo", subtotal("services", "foreign"), "0"),
+        "borneo",
+      ).form,
+    );
+    expect(simulated(reset, "borneo").tkdn.services).toBe("1");
+  });
+
+  it("types TKDN of a Vendor without Komponen Biaya at the HPB and HPJ level", () => {
+    const workspace = typeTkdn(open([hasilEvaluasi()]), "nusa", "goods", "60");
+    expect(vendor(workspace, "nusa").form.goodsTotal).toEqual({
+      domestic: "600000000",
+      foreign: "400000000",
+      total: "1000000000",
+    });
+    expect(simulated(workspace, "nusa")).toMatchObject({
+      tkdn: { goods: "0.6", services: "0.3" },
+      hea: "1235829725.6678854220407797043583589421502433772235",
+      rank: 1,
+    });
+  });
+});
+
+describe("typing TKDN, what adjusts", () => {
+  const adjusted = (
+    workspace: Workspace,
+    vendorId: string,
+    section: Section,
+    text: string,
+    adjust: "total" | "foreign" | "domestic",
+  ) => whatIf.editTkdn(workspace, { vendorId, section, text, adjust });
+  const typeAdjusted = (...args: Parameters<typeof adjusted>) => {
+    const outcome = adjusted(...args);
+    if (!("workspace" in outcome)) throw new Error(`TKDN ditolak: ${outcome.error}`);
+    return outcome.workspace;
+  };
+
+  it("Biaya Luar Negeri: keeps Biaya Dalam Negeri and cuts Biaya Luar Negeri, so the price goes down", () => {
+    const workspace = typeAdjusted(open([hasilEvaluasi()]), "borneo", "services", "95", "foreign");
+    expect(workspace.edits).toEqual([
+      { vendorId: "borneo", tkdn: { section: "services", value: "0.95", adjust: "foreign" } },
+    ]);
+    const { form, titikAwalForm } = vendor(workspace, "borneo");
+    // 112.000.000 × 5% ÷ 95% = 5.894.736,8…, split over 0 : 118 : 90.
+    expect(form.services.map((item) => [item.domestic, item.foreign])).toEqual([
+      ["60000000", "0"],
+      ["22000000", "3344130"],
+      ["30000000", "2550607"],
+    ]);
+    expect(form.goods).toEqual(titikAwalForm.goods);
+    expect(form.offerTotal).toBe("1175894737");
+    expect(simulated(workspace, "borneo")).toMatchObject({
+      tkdn: { goods: "0.5", services: "0.94999999872767857313257333955458927738224650350592" },
+      preference: { goods: true, services: true },
+    });
+  });
+
+  it("Biaya Dalam Negeri: keeps Biaya Luar Negeri and adds Biaya Dalam Negeri, so the price goes up", () => {
+    const workspace = typeAdjusted(open([hasilEvaluasi()]), "borneo", "services", "95", "domestic");
+    const { form } = vendor(workspace, "borneo");
+    // 95% × 208.000.000 ÷ 5% = 3.952.000.000, split over 60 : 22 : 30.
+    expect(form.services.map((item) => [item.domestic, item.foreign])).toEqual([
+      ["2117142858", "0"],
+      ["776285714", "118000000"],
+      ["1058571428", "90000000"],
+    ]);
+    expect(form.offerTotal).toBe("5218000000");
+    expect(simulated(workspace, "borneo").tkdn).toEqual({ goods: "0.5", services: "0.95" });
+  });
+
+  it("refuses the end each option cannot reach, with the TKDN it must stay above or below", () => {
+    const workspace = open([hasilEvaluasi()]);
+    // Biaya Luar Negeri alone cannot make Biaya Dalam Negeri zero, nor Biaya Dalam Negeri alone
+    // Biaya Luar Negeri.
+    expect(adjusted(workspace, "borneo", "services", "0", "foreign")).toEqual({
+      error: "Harus di atas 0,00%",
+    });
+    expect(adjusted(workspace, "borneo", "services", "100", "domestic")).toEqual({
+      error: "Harus di bawah 100,00%",
+    });
+    expect(typeAdjusted(workspace, "borneo", "services", "100", "foreign").edits).toHaveLength(1);
+    expect(typeAdjusted(workspace, "borneo", "services", "0", "domestic").edits).toHaveLength(1);
+    // Printed 29% against a table ratio of 30%: the ends are −1% and 99%.
+    const kembarLower: Offer = { ...offers[1], values: { ...kembar, tkdn_jasa: "0.29" } };
+    const lower = open([hasilEvaluasi({}, [offers[0], kembarLower, offers[2]])]);
+    expect(adjusted(lower, "kembar", "services", "99", "domestic")).toEqual({
+      error: "Harus di bawah 99,00%",
+    });
+    expect(adjusted(lower, "kembar", "services", "100", "domestic")).toEqual({
+      error: "TKDN tidak tercapai",
+    });
+  });
+
+  it("refuses an option whose fixed amount is Rp0, since the other cannot move alone", () => {
+    const workspace = open([hasilEvaluasi()]);
+    const noForeign = edit(workspace, "borneo", subtotal("services", "foreign"), "0");
+    expect(adjusted(noForeign, "borneo", "services", "80", "domestic")).toEqual({
+      error: "Biaya Luar Negeri Rp0",
+    });
+    expect(adjusted(noForeign, "borneo", "services", "80", "foreign")).toEqual({
+      error: "Semua Biaya Luar Negeri Rp0",
+    });
+    const noDomestic = edit(workspace, "borneo", subtotal("services", "domestic"), "0");
+    expect(adjusted(noDomestic, "borneo", "services", "20", "foreign")).toEqual({
+      error: "Biaya Dalam Negeri Rp0",
+    });
+    expect(adjusted(noDomestic, "borneo", "services", "20", "domestic")).toEqual({
+      error: "Semua Biaya Dalam Negeri Rp0",
+    });
+  });
+
+  it("lists the three options for a TKDN, each with why it cannot reach it, from the table without that TKDN", () => {
+    let workspace = open([hasilEvaluasi()]);
+    expect(whatIf.tkdnOptions(workspace, "borneo", "services", "0")).toEqual([
+      { adjust: "total" },
+      { adjust: "foreign", reason: "Harus di atas 0,00%" },
+      { adjust: "domestic" },
+    ]);
+    // 100% with Biaya Luar Negeri leaves no Biaya Luar Negeri jasa; the options still start from
+    // the table before it, so Biaya Dalam Negeri can reach 80%.
+    workspace = typeAdjusted(workspace, "borneo", "services", "100", "foreign");
+    expect(whatIf.tkdnOptions(workspace, "borneo", "services", "80")).toEqual([
+      { adjust: "total" },
+      { adjust: "foreign" },
+      { adjust: "domestic" },
+    ]);
+    // Without text, the TKDN typed before.
+    expect(whatIf.tkdnOptions(workspace, "borneo", "services")).toEqual([
+      { adjust: "total" },
+      { adjust: "foreign" },
+      { adjust: "domestic", reason: "Harus di bawah 100,00%" },
+    ]);
+    // Nothing typed, or text that is not a TKDN: every option is open.
+    for (const text of [undefined, "abc"])
+      expect(whatIf.tkdnOptions(workspace, "borneo", "goods", text)).toEqual([
+        { adjust: "total" },
+        { adjust: "foreign" },
+        { adjust: "domestic" },
+      ]);
+    const zero = edit(open([hasilEvaluasi()]), "borneo", subtotal("services", "total"), "0");
+    expect(whatIf.tkdnOptions(zero, "borneo", "services", "50")).toEqual([
+      { adjust: "total", reason: "Biaya Total Rp0" },
+      { adjust: "foreign", reason: "Biaya Total Rp0" },
+      { adjust: "domestic", reason: "Biaya Total Rp0" },
+    ]);
+  });
+
+  it("names the figures a typed TKDN moved, per option, against the table without it", () => {
+    const start = edit(open([hasilEvaluasi()]), "borneo", { kind: "knb" }, "8000000");
+    const moved = (adjust: "total" | "foreign" | "domestic") =>
+      whatIf.tkdnMoved(
+        typeAdjusted(start, "borneo", "services", "95", adjust),
+        "borneo",
+        "services",
+      );
+    // Biaya Total tetap: Biaya Dalam Negeri and Biaya Luar Negeri trade places; Biaya Manajemen
+    // Proyek has no Biaya Luar Negeri, so its Biaya Total moves; the sub jumlah total does not.
+    expect(moved("total")).toEqual([
+      "line:services:0:domestic",
+      "line:services:0:total",
+      "line:services:1:domestic",
+      "line:services:1:foreign",
+      "line:services:1:total",
+      "line:services:2:domestic",
+      "line:services:2:foreign",
+      "line:services:2:total",
+      "subtotal:services:domestic",
+      "subtotal:services:foreign",
+      "combined:domestic",
+      "combined:foreign",
+    ]);
+    expect(moved("foreign")).toEqual([
+      "line:services:1:foreign",
+      "line:services:1:total",
+      "line:services:2:foreign",
+      "line:services:2:total",
+      "subtotal:services:foreign",
+      "subtotal:services:total",
+      "combined:foreign",
+      "combined:total",
+      "offerTotal",
+    ]);
+    expect(moved("domestic")).toEqual([
+      "line:services:0:domestic",
+      "line:services:0:total",
+      "line:services:1:domestic",
+      "line:services:1:total",
+      "line:services:2:domestic",
+      "line:services:2:total",
+      "subtotal:services:domestic",
+      "subtotal:services:total",
+      "combined:domestic",
+      "combined:total",
+      "offerTotal",
+    ]);
+    // No typed TKDN in that section: nothing moved, whatever else was typed.
+    expect(whatIf.tkdnMoved(start, "borneo", "services")).toEqual([]);
+    expect(
+      whatIf.tkdnMoved(typeAdjusted(start, "borneo", "services", "95", "total"), "borneo", "goods"),
+    ).toEqual([]);
+  });
+
+  it("names the HPB and HPJ figures a typed TKDN moved for a Vendor without Komponen Biaya", () => {
+    const workspace = typeAdjusted(open([hasilEvaluasi()]), "nusa", "goods", "60", "foreign");
+    expect(whatIf.tkdnMoved(workspace, "nusa", "goods")).toEqual([
+      "subtotal:goods:foreign",
+      "subtotal:goods:total",
+      "combined:foreign",
+      "combined:total",
+      "offerTotal",
+    ]);
+  });
+
+  it("switching the option replaces the TKDN of that section instead of stacking on it", () => {
+    const start = edit(open([hasilEvaluasi()]), "borneo", { kind: "knb" }, "8000000");
+    let workspace = typeAdjusted(start, "borneo", "services", "95", "foreign");
+    workspace = typeAdjusted(workspace, "borneo", "services", "95", "domestic");
+    expect(workspace).toEqual(typeAdjusted(start, "borneo", "services", "95", "domestic"));
+    workspace = typeAdjusted(workspace, "borneo", "services", "95", "total");
+    expect(workspace).toEqual(typeAdjusted(start, "borneo", "services", "95", "total"));
+    // Without text the option applies to the TKDN typed before, here 95,125%.
+    const precise = typeAdjusted(start, "borneo", "services", "95,125", "total");
+    const switched = whatIf.editTkdn(precise, {
+      vendorId: "borneo",
+      section: "services",
+      adjust: "domestic",
+    });
+    expect(switched).toEqual({
+      workspace: typeAdjusted(start, "borneo", "services", "95,125", "domestic"),
+    });
+    expect(
+      whatIf.editTkdn(start, { vendorId: "borneo", section: "services", adjust: "foreign" }),
+    ).toEqual({
+      workspace: start,
+    });
+    // An option that cannot reach the TKDN changes nothing.
+    expect(adjusted(workspace, "borneo", "services", "100", "domestic")).toEqual({
+      error: "Harus di bawah 100,00%",
+    });
+    expect(workspace.edits[1]).toEqual({
+      vendorId: "borneo",
+      tkdn: { section: "services", value: "0.95", adjust: "total" },
+    });
   });
 });

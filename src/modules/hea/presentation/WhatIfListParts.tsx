@@ -4,7 +4,7 @@ import { PlayCircle } from "@phosphor-icons/react/dist/csr/PlayCircle";
 import { Link } from "react-router";
 import { useWorkspaceTimeParts } from "../../../shared/ui/workspace-time";
 import type { ScenarioListing } from "../application/what-if";
-import { OLD_SCENARIO } from "./WhatIfScenarioTabs";
+import { OLD_SCENARIO } from "../application/what-if-format";
 import type { WhatIfRow } from "./useWhatIfList";
 
 /** The part of the text the search found, marked. */
