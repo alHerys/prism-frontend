@@ -435,6 +435,9 @@ export function WhatIfFormPanel({
   const now = workspace.results.find((row) => row.vendorId === vendor.id)!;
   const edited = new Set(workspace.edits.map((edit) => edit.vendorId));
   const typed = new Set(vendor.typed);
+  // A typed TKDN the edits before it no longer reach changed nothing, so it is not tinted.
+  const tintedTkdn = (section: CostSection) =>
+    typed.has(tkdnKey(section)) && !vendor.unreached.includes(tkdnKey(section));
   const activeKey = activeCell && cellKey(activeCell);
   const table: TableState = {
     readOnly,
@@ -593,7 +596,7 @@ export function WhatIfFormPanel({
           threshold={workspace.thresholds.goods}
           preference={workspace.preferences.goods}
           active={activeTkdn === "goods"}
-          typed={typed.has(tkdnKey("goods"))}
+          typed={tintedTkdn("goods")}
           disabled={compareDecimals(vendor.form.goodsTotal.total, "0") === 0}
           onOpen={readOnly ? undefined : () => onSelectTkdn("goods")}
         />
@@ -604,7 +607,7 @@ export function WhatIfFormPanel({
           threshold={workspace.thresholds.services}
           preference={workspace.preferences.services}
           active={activeTkdn === "services"}
-          typed={typed.has(tkdnKey("services"))}
+          typed={tintedTkdn("services")}
           disabled={compareDecimals(vendor.form.servicesTotal.total, "0") === 0}
           onOpen={readOnly ? undefined : () => onSelectTkdn("services")}
         />

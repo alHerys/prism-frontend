@@ -106,3 +106,40 @@ it("shows the TKDN cards read-only on a Skenario Tersimpan", async () => {
   expect(screen.queryByRole("button", { name: "Ubah TKDN jasa" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Ubah TKDN barang" })).not.toBeInTheDocument();
 });
+
+it("does not tint a typed TKDN that the edits before it no longer reach", async () => {
+  const { prism, procurementId, titikAwal } = whatIfTab();
+  const { whatIf } = prism.application.hea.commands;
+  const vendorId = titikAwal.vendors[0].id;
+  const step = (outcome: ReturnType<typeof whatIf.edit>) => {
+    if ("error" in outcome) throw new Error(outcome.error);
+    return outcome.workspace;
+  };
+  const line = { kind: "line", section: "services", index: 1, column: "foreign" } as const;
+  let workspace = step(
+    whatIf.edit(titikAwal, {
+      vendorId,
+      cell: { kind: "subtotal", section: "services", column: "foreign" },
+      text: "0",
+    }),
+  );
+  workspace = step(whatIf.edit(workspace, { vendorId, cell: line, text: "10.000.000" }));
+  workspace = step(
+    whatIf.editTkdn(workspace, { vendorId, section: "services", text: "80", adjust: "total" }),
+  );
+  const reached = await act(() =>
+    prism.application.hea.commands.saveScenario(workspace, { name: "Tercapai", note: "" }),
+  );
+  // Every Biaya Luar Negeri jasa is Rp0 again, so TKDN jasa 80% cannot be reached.
+  const unreached = await act(() =>
+    prism.application.hea.commands.saveScenario(whatIf.resetCell(workspace, vendorId, line), {
+      name: "Tidak tercapai",
+      note: "",
+    }),
+  );
+
+  await act(() => prism.router.navigate(`/what-if/${procurementId}?skenario=${reached.id}`));
+  expect(await screen.findByRole("region", { name: "TKDN jasa" })).toHaveClass("is-typed");
+  await act(() => prism.router.navigate(`/what-if/${procurementId}?skenario=${unreached.id}`));
+  expect(await screen.findByRole("region", { name: "TKDN jasa" })).not.toHaveClass("is-typed");
+});

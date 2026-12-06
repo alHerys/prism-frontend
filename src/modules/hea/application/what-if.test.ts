@@ -1982,6 +1982,10 @@ describe("typing TKDN, Biaya Total tetap", () => {
     // Without the Biaya Alat Kerja amount every Biaya Luar Negeri jasa is Rp0 again.
     const reset = whatIf.resetCell(workspace, "borneo", line("services", 1, "foreign"));
     expect(reset.edits).toHaveLength(2);
+    expect(vendor(workspace, "borneo").unreached).toEqual([]);
+    // Kept, so it can be reset, but marked as not reached: it changed nothing.
+    expect(vendor(reset, "borneo").typed).toEqual(["subtotal:services:foreign", "tkdn:services"]);
+    expect(vendor(reset, "borneo").unreached).toEqual(["tkdn:services"]);
     expect(vendor(reset, "borneo").form).toEqual(
       vendor(
         edit(open([hasilEvaluasi()]), "borneo", subtotal("services", "foreign"), "0"),

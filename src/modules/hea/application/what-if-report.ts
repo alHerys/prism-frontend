@@ -1,5 +1,5 @@
 import type { Actor } from "../../../shared/kernel/actor";
-import { compareDecimals, subtractDecimals } from "../domain/what-if";
+import { compareDecimals, editKey, subtractDecimals } from "../domain/what-if";
 import type { CostAmounts, CostLine, CostSection, TkdnAdjust } from "../domain/what-if";
 import type { HargaTarget, ScenarioListing, WhatIfVendor, WhatIfWorkspace } from "./what-if";
 import {
@@ -163,14 +163,19 @@ function change(before: string, after: string) {
   return share === undefined ? signedRupiah(moved) : `${signedRupiah(moved)} (${share}%)`;
 }
 
+/** The Vendor's edits that changed its table: without a typed TKDN it can no longer reach. */
+const appliedEdits = (workspace: WhatIfWorkspace, vendor: WhatIfVendor) =>
+  workspace.edits.filter(
+    (edit) =>
+      edit.vendorId === vendor.id && !("tkdn" in edit && vendor.unreached.includes(editKey(edit))),
+  );
+
 /**
- * For the Vendors with an edit, in Titik Awal rank order: how their Jumlah Nilai Penawaran and
- * TKDN moved, then per Vendor the Komponen Biaya that changed and the TKDN typed.
+ * For the Vendors with an edit applied, in Titik Awal rank order: how their Jumlah Nilai
+ * Penawaran and TKDN moved, then per Vendor the Komponen Biaya that changed and the TKDN typed.
  */
 function changedSections(workspace: WhatIfWorkspace): WhatIfReportSection[] {
-  const vendors = workspace.vendors.filter((vendor) =>
-    workspace.edits.some((edit) => edit.vendorId === vendor.id),
-  );
+  const vendors = workspace.vendors.filter((vendor) => appliedEdits(workspace, vendor).length);
   if (!vendors.length) return [];
   const group = (name: string, labels: string[], width: number) =>
     labels.map((label) => ({ label, group: name, align: "right" as const, width }));
@@ -244,8 +249,8 @@ function componentSection(workspace: WhatIfWorkspace, vendor: WhatIfVendor): Wha
       "",
       amount(after.knb),
     ]);
-  const lines = workspace.edits.flatMap((edit) =>
-    edit.vendorId === vendor.id && "tkdn" in edit
+  const lines = appliedEdits(workspace, vendor).flatMap((edit) =>
+    "tkdn" in edit
       ? [
           `TKDN ${sectionName[edit.tkdn.section]} diketik ${percent(edit.tkdn.value)} (${adjusting[edit.tkdn.adjust]})`,
         ]

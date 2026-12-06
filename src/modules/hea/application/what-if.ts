@@ -20,6 +20,7 @@ import {
   simulatedTkdn,
   subtractDecimals,
   tkdnKey,
+  unreachedTkdn,
   whatIfForm,
 } from "../domain/what-if";
 import type {
@@ -66,6 +67,11 @@ export interface WhatIfVendor {
   typed: readonly string[];
   /** Figures whose parts are all zero, by cellKey: only their parts can change. */
   locked: readonly string[];
+  /**
+   * Typed TKDN the edits before them can no longer reach, by tkdnKey: kept in `typed` so they can
+   * be reset, but they change nothing.
+   */
+  unreached: readonly string[];
 }
 
 export interface WhatIfWorkspace {
@@ -338,6 +344,7 @@ export function createWhatIf(calculator: HEACalculator) {
         form: formOf(workspace, vendor, own),
         typed: own.map(editKey),
         locked: lockedCells(vendor.titikAwalForm, own, printedTkdn(workspace, vendor.id)),
+        unreached: unreachedTkdn(vendor.titikAwalForm, own, printedTkdn(workspace, vendor.id)),
       };
     });
     const tkdn = new Map(vendors.map((vendor) => [vendor.id, tkdnOf(workspace, vendor)]));
@@ -673,6 +680,7 @@ export function createWhatIf(calculator: HEACalculator) {
           titikAwalForm: form,
           typed: [],
           locked: [],
+          unreached: [],
         };
       }),
       results: [],

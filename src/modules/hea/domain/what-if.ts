@@ -484,8 +484,11 @@ function applyTkdn(
   return undefined;
 }
 
-/** The amounts typed directly once every edit is applied in order. */
-function editedLeaves(form: WhatIfForm, edits: readonly WhatIfEdit[], printed: PrintedTkdn) {
+/**
+ * The amounts typed directly once every edit is applied in order, and the typed TKDN the edits
+ * before them could not reach, by tkdnKey.
+ */
+function applyEdits(form: WhatIfForm, edits: readonly WhatIfEdit[], printed: PrintedTkdn) {
   const pair = ({ domestic, foreign }: CostAmounts) => ({ domestic, foreign });
   const leaves: Leaves = {
     withoutComponents: form.withoutComponents,
@@ -493,10 +496,27 @@ function editedLeaves(form: WhatIfForm, edits: readonly WhatIfEdit[], printed: P
     services: form.withoutComponents ? [pair(form.servicesTotal)] : form.services.map(pair),
     knb: form.knb,
   };
+  const unreached: string[] = [];
   for (const edit of edits)
-    if ("tkdn" in edit) applyTkdn(leaves, form, printed, edit.tkdn);
-    else if (cellValue(form, edit.cell) !== undefined) write(leaves, edit.cell, edit.value);
-  return leaves;
+    if ("tkdn" in edit) {
+      if (applyTkdn(leaves, form, printed, edit.tkdn)) unreached.push(tkdnKey(edit.tkdn.section));
+    } else if (cellValue(form, edit.cell) !== undefined) write(leaves, edit.cell, edit.value);
+  return { leaves, unreached };
+}
+
+const editedLeaves = (form: WhatIfForm, edits: readonly WhatIfEdit[], printed: PrintedTkdn) =>
+  applyEdits(form, edits, printed).leaves;
+
+/**
+ * The typed TKDN, by tkdnKey, that editedForm skips because the edits before them can no longer
+ * reach them: they stay among the edits but change nothing.
+ */
+export function unreachedTkdn(
+  form: WhatIfForm,
+  edits: readonly WhatIfEdit[],
+  printed: PrintedTkdn,
+): string[] {
+  return applyEdits(form, edits, printed).unreached;
 }
 
 /**

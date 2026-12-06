@@ -209,6 +209,43 @@ it("names what adjusted to each TKDN typed", () => {
   ]);
 });
 
+it("leaves out a typed TKDN that the edits before it no longer reach", () => {
+  const { commands, procurement, titikAwal } = simulation();
+  const vendorId = "vendor-tanjung-arus";
+  const step = (outcome: ReturnType<typeof commands.whatIf.edit>) => {
+    if (!("workspace" in outcome)) throw new Error(outcome.error);
+    return outcome.workspace;
+  };
+  const alatKerja = { kind: "line", section: "services", index: 1, column: "foreign" } as const;
+  let workspace = step(
+    commands.whatIf.edit(titikAwal, {
+      vendorId,
+      cell: { kind: "subtotal", section: "services", column: "foreign" },
+      text: "0",
+    }),
+  );
+  workspace = step(
+    commands.whatIf.edit(workspace, { vendorId, cell: alatKerja, text: "10.000.000" }),
+  );
+  workspace = step(
+    commands.whatIf.editTkdn(workspace, {
+      vendorId,
+      section: "services",
+      text: "80",
+      adjust: "total",
+    }),
+  );
+  // Every Biaya Luar Negeri jasa is Rp0 again, so TKDN jasa 80% cannot be reached.
+  workspace = commands.whatIf.resetCell(workspace, vendorId, alatKerja);
+  expect(workspace.vendors[1].unreached).toEqual(["tkdn:services"]);
+
+  const report = buildWhatIfReport({ workspace, procurement, printedBy: bayu, ...printed });
+  const components = report.sections.at(-1)!;
+  expect(components.heading).toBe("Komponen Biaya yang berubah · PT Tanjung Arus Pipindo");
+  expect(components.table!.rows.at(-1)![0]).toBe("Sub jumlah jasa (HPJ)");
+  expect(components.lines).toBeUndefined();
+});
+
 it("uses the HPB and HPJ rows for a Vendor without Komponen Biaya, and writes a changed KNB", () => {
   const { commands, procurement, titikAwal } = simulation();
   const vendorId = "vendor-tanjung-arus";
