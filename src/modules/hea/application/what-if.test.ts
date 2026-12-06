@@ -2136,6 +2136,21 @@ describe("typing TKDN, what adjusts", () => {
     expect(workspace).toEqual(typeAdjusted(start, "borneo", "services", "95", "domestic"));
     workspace = typeAdjusted(workspace, "borneo", "services", "95", "total");
     expect(workspace).toEqual(typeAdjusted(start, "borneo", "services", "95", "total"));
+    // Without text the option applies to the TKDN typed before, here 95,125%.
+    const precise = typeAdjusted(start, "borneo", "services", "95,125", "total");
+    const switched = whatIf.editTkdn(precise, {
+      vendorId: "borneo",
+      section: "services",
+      adjust: "domestic",
+    });
+    expect(switched).toEqual({
+      workspace: typeAdjusted(start, "borneo", "services", "95,125", "domestic"),
+    });
+    expect(
+      whatIf.editTkdn(start, { vendorId: "borneo", section: "services", adjust: "foreign" }),
+    ).toEqual({
+      workspace: start,
+    });
     // An option that cannot reach the TKDN changes nothing.
     expect(adjusted(workspace, "borneo", "services", "100", "domestic")).toEqual({
       error: "Harus di bawah 100,00%",

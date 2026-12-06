@@ -93,8 +93,8 @@ export type WhatIfChange = { vendorId: string; cell: WhatIfCell } & (
 export interface TkdnChange {
   vendorId: string;
   section: CostSection;
-  /** "95", "95,5" or "95,00%". */
-  text: string;
+  /** "95", "95,5" or "95,00%"; without it, the TKDN of the section typed before. */
+  text?: string;
   adjust: TkdnAdjust;
 }
 
@@ -363,24 +363,39 @@ export function createWhatIf(calculator: HEACalculator) {
    * The edits without the Vendor's typed TKDN of a section, and why a TKDN for it with this
    * "Yang menyesuaikan" is refused, against the table those edits leave.
    */
-  function tkdnFit(workspace: WhatIfWorkspace, vendorId: string, section: CostSection) {
+  function tkdnFit(
+    workspace: WhatIfWorkspace,
+    vendorId: string,
+    section: CostSection,
+    text: string | undefined,
+  ) {
     const vendor = workspace.vendors.find((item) => item.id === vendorId);
     if (!vendor) throw new Error("Vendor tidak ditemukan.");
     const others = without(workspace, vendorId, tkdnKey(section));
     const own = others.filter((other) => other.vendorId === vendorId);
     const refused = (edit: TkdnEdit) =>
       refusedTkdn(vendor.titikAwalForm, own, printedTkdn(workspace, vendorId), edit);
-    return { others, refused };
+    const before = workspace.edits.find(
+      (edit): edit is TkdnEdit => edit.vendorId === vendorId && editKey(edit) === tkdnKey(section),
+    );
+    const typed = text === undefined ? before && { value: before.tkdn.value } : readTkdn(text);
+    return { others, refused, typed };
   }
 
   /**
    * Stores a typed TKDN for one section of one Vendor (DEC-022, Pembaruan 6 Desember 2026). It
    * replaces an earlier TKDN of that section, whatever adjusted to it, and applies to the table the
-   * other edits leave. A refused TKDN changes nothing.
+   * other edits leave. Without text, the TKDN typed before takes the new "Yang menyesuaikan";
+   * with none, nothing changes. A refused TKDN changes nothing.
    */
   function editTkdn(workspace: WhatIfWorkspace, change: TkdnChange): EditOutcome {
-    const { others, refused } = tkdnFit(workspace, change.vendorId, change.section);
-    const typed = readTkdn(change.text);
+    const { others, refused, typed } = tkdnFit(
+      workspace,
+      change.vendorId,
+      change.section,
+      change.text,
+    );
+    if (!typed) return { workspace };
     if ("error" in typed) return typed;
     const edit: TkdnEdit = {
       vendorId: change.vendorId,
@@ -402,11 +417,7 @@ export function createWhatIf(calculator: HEACalculator) {
     section: CostSection,
     text?: string,
   ): TkdnOption[] {
-    const { refused } = tkdnFit(workspace, vendorId, section);
-    const before = workspace.edits.find(
-      (edit): edit is TkdnEdit => edit.vendorId === vendorId && editKey(edit) === tkdnKey(section),
-    );
-    const typed = text === undefined ? before && { value: before.tkdn.value } : readTkdn(text);
+    const { refused, typed } = tkdnFit(workspace, vendorId, section, text);
     return tkdnAdjusts.map((adjust) => {
       const reason =
         typed && "value" in typed

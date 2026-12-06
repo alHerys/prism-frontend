@@ -370,3 +370,56 @@
 .what-if-tkdn-entry .what-if-link {
   white-space: nowrap;
 }
+
+/* "Yang menyesuaikan": a small label over three equal segments. */
+.what-if-tkdn-adjust {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.what-if-segments {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  overflow: hidden;
+  border: 1px solid var(--prism-color-line-strong);
+  border-radius: var(--prism-radius-control);
+  background: var(--prism-color-surface);
+}
+
+.what-if-segments button {
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 0;
+  border-left: 1px solid var(--prism-color-line-strong);
+  background: var(--prism-color-surface);
+  color: var(--prism-color-ink);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.what-if-segments button:first-child {
+  border-left: 0;
+}
+
+.what-if-segments button:hover:not([aria-disabled="true"]):not([aria-checked="true"]) {
+  background: var(--prism-color-selected);
+}
+
+.what-if-segments button[aria-checked="true"] {
+  background: var(--prism-color-brand);
+  color: var(--prism-color-on-brand);
+  font-weight: var(--prism-text-panel-weight);
+}
+
+.what-if-segments button[aria-disabled="true"] {
+  background: var(--prism-color-canvas);
+  color: var(--prism-color-muted);
+  cursor: default;
+}
+
+.what-if-segments button[aria-checked="true"][aria-disabled="true"] {
+  background: var(--prism-color-line-strong);
+  color: var(--prism-color-on-brand);
+}

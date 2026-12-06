@@ -2,7 +2,8 @@ import { useMemo, useState } from "react";
 import { useHEACommands, useHEAData } from "./binding";
 import { useLeaveGuard } from "./useLeaveGuard";
 import type { AppliedTarget } from "../application/what-if";
-import type { CostSection, WhatIfCell, WhatIfEdit } from "../domain/what-if";
+import { editKey, tkdnKey } from "../domain/what-if";
+import type { CostSection, TkdnAdjust, WhatIfCell, WhatIfEdit } from "../domain/what-if";
 import type { Procurement } from "../../procurement/domain/models";
 
 export function useWhatIfWorkspace({
@@ -54,6 +55,19 @@ export function useWhatIfWorkspace({
   };
   // The Vendor ranked first at the Titik Awal until the Evaluator picks another.
   const vendor = view?.vendors.find((item) => item.id === vendorId) ?? view?.vendors[0];
+  // "Yang menyesuaikan" picked per Vendor and section for the rest of the simulation, by
+  // "<vendorId> <section>"; a typed TKDN carries its own.
+  const [adjustsPicked, setAdjustsPicked] = useState<Readonly<Record<string, TkdnAdjust>>>({});
+  const adjustOf = (vendorId: string, section: CostSection): TkdnAdjust => {
+    const typed = edits.find(
+      (edit) => edit.vendorId === vendorId && editKey(edit) === tkdnKey(section),
+    );
+    return typed && "tkdn" in typed
+      ? typed.tkdn.adjust
+      : (adjustsPicked[`${vendorId} ${section}`] ?? "total");
+  };
+  const pickAdjust = (vendorId: string, section: CostSection, adjust: TkdnAdjust) =>
+    setAdjustsPicked((picked) => ({ ...picked, [`${vendorId} ${section}`]: adjust }));
   // Back at the Titik Awal nothing is lost by leaving, even after continuing a Skenario Tersimpan.
   const dirty = edits.length > 0 && !whatIf.sameEdits(edits, savedEdits);
   const blocker = useLeaveGuard(dirty);
@@ -127,15 +141,46 @@ export function useWhatIfWorkspace({
       if ("error" in outcome) return outcome.error;
       setEdits(outcome.workspace.edits);
     },
-    /** Applies a typed TKDN to the open section, Biaya Total tetap; returns why it was refused. */
+    /** "Yang menyesuaikan" of the open TKDN entry. */
+    tkdnAdjust: vendor && activeTkdn ? adjustOf(vendor.id, activeTkdn) : "total",
+    /**
+     * The options of the open TKDN entry for TKDN `text`, or the one typed before, each with why it
+     * cannot reach it.
+     */
+    tkdnOptions(text?: string) {
+      if (scenario || !workspace || !vendor || !activeTkdn) return [];
+      return whatIf.tkdnOptions(workspace, vendor.id, activeTkdn, text);
+    },
+    /** Applies a typed TKDN to the open section; returns why it was refused. */
     editTkdn(text: string): string | undefined {
       if (scenario || !workspace || !vendor || !activeTkdn || !text.trim()) return;
       const outcome = whatIf.editTkdn(workspace, {
         vendorId: vendor.id,
         section: activeTkdn,
         text,
-        adjust: "total",
+        adjust: adjustOf(vendor.id, activeTkdn),
       });
+      if ("error" in outcome) return outcome.error;
+      setEdits(outcome.workspace.edits);
+    },
+    /**
+     * Picks what adjusts for the open section and applies it to TKDN `text`, or to the one typed
+     * before. An option that cannot reach that TKDN changes nothing. Returns why it was refused.
+     */
+    chooseTkdnAdjust(adjust: TkdnAdjust, text?: string): string | undefined {
+      if (scenario || !workspace || !vendor || !activeTkdn) return;
+      const change = {
+        vendorId: vendor.id,
+        section: activeTkdn,
+        text: text?.trim() ? text : undefined,
+      };
+      const option = whatIf
+        .tkdnOptions(workspace, change.vendorId, change.section, change.text)
+        .find((item) => item.adjust === adjust);
+      if (option?.reason) return option.reason;
+      pickAdjust(vendor.id, activeTkdn, adjust);
+      // Text that is not a TKDN keeps its message; the option still counts for the next one.
+      const outcome = whatIf.editTkdn(workspace, { ...change, adjust });
       if ("error" in outcome) return outcome.error;
       setEdits(outcome.workspace.edits);
     },
@@ -143,9 +188,11 @@ export function useWhatIfWorkspace({
       if (!scenario && workspace && vendor && activeCell)
         setEdits(whatIf.resetCell(workspace, vendor.id, activeCell).edits);
     },
+    /** Back to the TKDN before it was typed; what adjusts stays picked. */
     resetTkdn() {
-      if (!scenario && workspace && vendor && activeTkdn)
-        setEdits(whatIf.resetTkdn(workspace, vendor.id, activeTkdn).edits);
+      if (scenario || !workspace || !vendor || !activeTkdn) return;
+      pickAdjust(vendor.id, activeTkdn, adjustOf(vendor.id, activeTkdn));
+      setEdits(whatIf.resetTkdn(workspace, vendor.id, activeTkdn).edits);
     },
     resetVendor() {
       if (!scenario && workspace && vendor)
