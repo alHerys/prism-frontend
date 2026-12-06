@@ -22,6 +22,10 @@ export interface BeritaAcara {
   vendors: BeritaAcaraVendor[];
 }
 
+/** Why a Berita Acara cannot be made yet. */
+export const BERITA_ACARA_NEEDS_COMPLETE_RESULT =
+  "Berita Acara butuh Hasil Evaluasi HEA yang lengkap.";
+
 function record(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
 }
@@ -36,7 +40,7 @@ export function buildBeritaAcara(
 ): BeritaAcara {
   if (snapshot.module !== "HEA") throw new Error("Berita Acara hanya dari Hasil Evaluasi HEA.");
   if (snapshot.status !== "COMPLETE" || snapshot.rows.some((row) => row.hea === undefined))
-    throw new Error("Berita Acara butuh Hasil Evaluasi HEA yang lengkap.");
+    throw new Error(BERITA_ACARA_NEEDS_COMPLETE_RESULT);
   const saved = record(record(snapshot.inputs).procurement);
   return {
     workName: typeof saved.name === "string" ? saved.name : procurement.name,

@@ -215,6 +215,26 @@ describe("Berita Acara download", () => {
     expect(recordExport).not.toHaveBeenCalled();
   });
 
+  it("names a missing writer, not the result, when no Word file can be written", async () => {
+    const commands = createEvaluationsUseCases(
+      { recordExport: vi.fn() },
+      {
+        getSnapshot: () => ({
+          procurements: [procurement],
+          vendors: [],
+          documents: [],
+          snapshots: [heaResult("latest", "COMPLETE", "2026-12-02T00:00:00Z")],
+          events: [],
+        }),
+        subscribe: () => () => {},
+      },
+      { download: vi.fn() },
+    );
+    await expect(commands.downloadBeritaAcara("proc")).rejects.toThrow(
+      "Berita Acara belum dapat dibuat.",
+    );
+  });
+
   it("does not record a Berita Acara whose file could not be made", async () => {
     const failure = new Error("Berita Acara belum dapat dibuat.");
     const { commands, recordExport } = setup(

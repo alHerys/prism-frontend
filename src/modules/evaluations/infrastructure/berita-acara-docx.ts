@@ -378,7 +378,7 @@ function recapTable(content: BeritaAcara) {
   const labelWidth = 2200;
   const width = Math.round((PAGE.content - labelWidth - numberWidth) / vendors.length);
   const blank = vendors.map(() => "");
-  const line = (no: string | undefined, label: string, values: string[]) =>
+  const recapRow = (no: string | undefined, label: string, values: string[]) =>
     row({
       children: [
         ...(no === undefined ? [cell(label, { span: 2, ...vs })] : [cell(no, vs), cell(label, vs)]),
@@ -395,27 +395,27 @@ function recapTable(content: BeritaAcara) {
           ...vendors.map((v) => cell(v.name, { fill: HEAD_FILL, ...vs })),
         ],
       }),
-      line("I", "Aspek Administrasi", blank),
-      line("II", `Aspek Teknis Scoring (${BLANK})`, blank),
-      line("III", `Aspek HSSE Plan Passing Grade ${BLANK}`, blank),
-      line(
+      recapRow("I", "Aspek Administrasi", blank),
+      recapRow("II", `Aspek Teknis Scoring (${BLANK})`, blank),
+      recapRow("III", `Aspek HSSE Plan Passing Grade ${BLANK}`, blank),
+      recapRow(
         "IV",
         `Aspek TKDN (${BLANK})`,
         vendors.map((v) => v.tkdn),
       ),
-      line("V", `Aspek Komersial\n(${BLANK})`, blank),
-      line(
+      recapRow("V", `Aspek Komersial\n(${BLANK})`, blank),
+      recapRow(
         "VI",
         "HEA",
         vendors.map((v) => v.hea),
       ),
-      line(undefined, "Keterangan", blank),
-      line(
+      recapRow(undefined, "Keterangan", blank),
+      recapRow(
         undefined,
         "Peringkat",
         vendors.map((v) => v.rank),
       ),
-      line(undefined, "Dilakukan Negosiasi", blank),
+      recapRow(undefined, "Dilakukan Negosiasi", blank),
     ],
     [numberWidth, labelWidth, ...vendors.map(() => width)],
   );

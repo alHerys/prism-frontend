@@ -7,7 +7,7 @@
 
 Aplikasi desktop untuk pengadaan/vendor, review dan konfirmasi dokumen, HEA,
 Harga Timpang, Bank Data OE, riwayat, serta ekspor hasil yang dapat ditelusuri.
-Menggunakan React 19, TypeScript, Vite, React Router, Radix, ExcelJS, dan JSZip.
+Menggunakan React 19, TypeScript, Vite, React Router, Radix, ExcelJS, docx, dan JSZip.
 
 ## Struktur dan dependensi
 
