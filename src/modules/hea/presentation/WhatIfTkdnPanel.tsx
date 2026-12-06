@@ -47,7 +47,7 @@ export function WhatIfTkdnPanel({
   onReset: () => void;
   /** Whether the field holds a refused TKDN, which blocks saving the simulation. */
   onInvalid: (invalid: boolean) => void;
-  /** Enter and Esc: hand focus back to the TKDN card. */
+  /** Enter in the field and Esc: hand focus back to the TKDN card. */
   onDone: () => void;
   /** Esc: close the entry. */
   onClose: () => void;
@@ -72,7 +72,16 @@ export function WhatIfTkdnPanel({
   }, []);
 
   return (
-    <div className="what-if-edit what-if-tkdn-entry">
+    // Esc closes the entry from anywhere in it: the field, an option or Reset TKDN.
+    <div
+      className="what-if-edit what-if-tkdn-entry"
+      onKeyDown={(event) => {
+        if (event.key !== "Escape") return;
+        event.preventDefault();
+        onDone();
+        onClose();
+      }}
+    >
       <div className="what-if-tkdn-entry-top">
         <div className="what-if-tkdn-input">
           <span className="what-if-currency" aria-hidden="true">
@@ -94,10 +103,9 @@ export function WhatIfTkdnPanel({
             }}
             onBlur={() => setFocused(false)}
             onKeyDown={(event) => {
-              if (event.key !== "Enter" && event.key !== "Escape") return;
+              if (event.key !== "Enter") return;
               event.preventDefault();
               onDone();
-              if (event.key === "Escape") onClose();
             }}
             onChange={(event) => {
               setDraft(event.target.value);

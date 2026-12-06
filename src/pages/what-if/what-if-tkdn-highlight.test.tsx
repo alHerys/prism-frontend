@@ -91,6 +91,26 @@ it("closes the TKDN entry with Esc and gives focus back to its card", async () =
   expect(anyHighlighted()).toBe(false);
 });
 
+it("closes the TKDN entry with Esc from an option or Reset TKDN too", async () => {
+  const prism = await whatIfPage();
+  const card = screen.getByRole("button", { name: "Ubah TKDN jasa" });
+  await prism.user.click(card);
+  await prism.user.click(screen.getByRole("radio", { name: "Biaya Luar Negeri" }));
+  expect(screen.getByRole("radio", { name: "Biaya Luar Negeri" })).toHaveFocus();
+  await prism.user.keyboard("{Escape}");
+  expect(screen.queryByRole("textbox", { name: "TKDN Jasa baru" })).not.toBeInTheDocument();
+  expect(card).toHaveFocus();
+
+  await prism.user.click(card);
+  const field = screen.getByRole("textbox", { name: "TKDN Jasa baru" });
+  await prism.user.clear(field);
+  await prism.user.type(field, "95");
+  screen.getByRole("button", { name: "Reset TKDN" }).focus();
+  await prism.user.keyboard("{Escape}");
+  expect(screen.queryByRole("textbox", { name: "TKDN Jasa baru" })).not.toBeInTheDocument();
+  expect(card).toHaveFocus();
+});
+
 it("turns off the TKDN card of a section whose Biaya Total is Rp0", async () => {
   const prism = await whatIfPage();
   const jasa = within(screen.getByRole("row", { name: /^Sub jumlah jasa/ }));
