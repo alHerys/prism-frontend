@@ -180,6 +180,35 @@ it("shows how each changed Vendor moved and only the Komponen Biaya that changed
   expect(components.lines).toEqual(["TKDN jasa diketik 45,00% (Biaya Luar Negeri menyesuaikan)"]);
 });
 
+it("names what adjusted to each TKDN typed", () => {
+  const { commands, procurement, titikAwal } = simulation();
+  const vendorId = "vendor-tanjung-arus";
+  const goods = commands.whatIf.editTkdn(titikAwal, {
+    vendorId,
+    section: "goods",
+    text: "50",
+    adjust: "total",
+  });
+  if (!("workspace" in goods)) throw new Error(goods.error);
+  const services = commands.whatIf.editTkdn(goods.workspace, {
+    vendorId,
+    section: "services",
+    text: "40,5",
+    adjust: "domestic",
+  });
+  if (!("workspace" in services)) throw new Error(services.error);
+  const report = buildWhatIfReport({
+    workspace: services.workspace,
+    procurement,
+    printedBy: bayu,
+    ...printed,
+  });
+  expect(report.sections.at(-1)?.lines).toEqual([
+    "TKDN barang diketik 50,00% (Biaya Total tetap)",
+    "TKDN jasa diketik 40,50% (Biaya Dalam Negeri menyesuaikan)",
+  ]);
+});
+
 it("uses the HPB and HPJ rows for a Vendor without Komponen Biaya, and writes a changed KNB", () => {
   const { commands, procurement, titikAwal } = simulation();
   const vendorId = "vendor-tanjung-arus";
