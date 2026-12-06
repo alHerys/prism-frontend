@@ -30,6 +30,29 @@ function simulation() {
   return { commands, procurement, titikAwal, moved };
 }
 
+/**
+ * PT Tanjung Arus Pipindo with its Bahan Baku Biaya Dalam Negeri typed as Rp1.200.000.000, then its
+ * TKDN jasa typed as 45% with Biaya Luar Negeri adjusting.
+ */
+function typedTkdn() {
+  const { commands, procurement, titikAwal } = simulation();
+  const vendorId = "vendor-tanjung-arus";
+  const cell = commands.whatIf.edit(titikAwal, {
+    vendorId,
+    cell: { kind: "line", section: "goods", index: 0, column: "domestic" },
+    text: "1.200.000.000",
+  });
+  if (!("workspace" in cell)) throw new Error(cell.error);
+  const tkdn = commands.whatIf.editTkdn(cell.workspace, {
+    vendorId,
+    section: "services",
+    text: "45",
+    adjust: "foreign",
+  });
+  if (!("workspace" in tkdn)) throw new Error(tkdn.error);
+  return { commands, procurement, typed: tkdn.workspace };
+}
+
 /** The lines of text drawn on each page of a PDF, in drawing order. */
 async function pageTexts(bytes: Uint8Array) {
   const pdf = await PDFDocument.load(bytes);
@@ -60,9 +83,9 @@ it("tells the reader which Titik Awal the simulation starts from and how every V
     ["Preferensi barang", "11% (ambang TKDN 25%)"],
     ["Preferensi jasa", "7% (ambang TKDN 30%)"],
   ]);
-  const [ranking] = report.tables;
-  expect(ranking.heading).toBe("HEA dan Peringkat Vendor");
-  expect(ranking.columns.map((column) => column.label)).toEqual([
+  const [{ heading, table: ranking }] = report.sections;
+  expect(heading).toBe("HEA dan Peringkat Vendor");
+  expect(ranking!.columns.map((column) => column.label)).toEqual([
     "Peringkat Simulasi",
     "Vendor",
     "HEA Titik Awal",
@@ -71,7 +94,7 @@ it("tells the reader which Titik Awal the simulation starts from and how every V
     "Peringkat Titik Awal",
   ]);
   // In simulated rank order; the Vendors nobody changed keep their HEA.
-  expect(ranking.rows.map((row) => [row[0], row[1], row[2], row[4], row[5]])).toEqual([
+  expect(ranking!.rows.map((row) => [row[0], row[1], row[2], row[4], row[5]])).toEqual([
     ["1", "PT Tanjung Arus Pipindo", "Rp5.784.728.897", expect.stringMatching(/^−Rp/), "2"],
     ["2", "CV Lintang Pesisir Mekanikal", "Rp5.756.453.829", "Rp0", "1"],
     ["3", "PT Bumi Kenanga Rekayasa", "Rp6.145.076.416", "Rp0", "3"],
@@ -80,6 +103,81 @@ it("tells the reader which Titik Awal the simulation starts from and how every V
   expect(report.footer).toBe(
     "Simulasi What-if PRISM · bukan Hasil Evaluasi · dicetak 6 Des 2026, 17.40 WITA oleh Bayu Pratama",
   );
+});
+
+it("shows how each changed Vendor moved and only the Komponen Biaya that changed", () => {
+  const { procurement, typed } = typedTkdn();
+  const report = buildWhatIfReport({ workspace: typed, procurement, printedBy: bayu, ...printed });
+  const [, changed, components, ...rest] = report.sections;
+  expect(rest).toEqual([]);
+
+  expect(changed.heading).toBe("Vendor yang diubah");
+  expect(changed.table!.columns.map((column) => [column.group, column.label])).toEqual([
+    [undefined, "Vendor"],
+    ["Jumlah Nilai Penawaran", "Titik Awal"],
+    ["Jumlah Nilai Penawaran", "Simulasi"],
+    ["Jumlah Nilai Penawaran", "Selisih"],
+    ["TKDN barang", "Titik Awal"],
+    ["TKDN barang", "Simulasi"],
+    ["TKDN jasa", "Titik Awal"],
+    ["TKDN jasa", "Simulasi"],
+  ]);
+  // Worked out by hand: Biaya Luar Negeri jasa becomes 784.980.924 × (1 − r) ÷ r, r = 45% + the
+  // Titik Awal share of Biaya Dalam Negeri jasa − 36,4%.
+  expect(changed.table!.rows).toEqual([
+    [
+      "PT Tanjung Arus Pipindo",
+      "Rp6.003.232.000",
+      "Rp5.693.348.053",
+      "−Rp309.883.947 (−5,16%)",
+      "41,80%",
+      "43,34%",
+      "36,40%",
+      "45,00%",
+    ],
+  ]);
+
+  expect(components.heading).toBe("Komponen Biaya yang berubah · PT Tanjung Arus Pipindo");
+  expect(components.table!.columns.map((column) => [column.group, column.label])).toEqual([
+    [undefined, "Komponen Biaya (Rp)"],
+    ["Titik Awal", "Dalam Negeri"],
+    ["Titik Awal", "Luar Negeri"],
+    ["Titik Awal", "Total"],
+    ["Simulasi", "Dalam Negeri"],
+    ["Simulasi", "Luar Negeri"],
+    ["Simulasi", "Total"],
+  ]);
+  const rows = components.table!.rows;
+  // Barang Jadi / Peralatan did not change, so it is left out.
+  expect(rows.map((row) => row[0])).toEqual([
+    "Bahan Baku / Material Langsung",
+    "Sub jumlah barang (HPB)",
+    "Manajemen Proyek dan Perekayasaan",
+    "Alat Kerja dan Fasilitas Kerja",
+    "Konstruksi dan Fabrikasi",
+    "Jasa Umum",
+    "Sub jumlah jasa (HPJ)",
+  ]);
+  expect(rows[0]).toEqual([
+    "Bahan Baku / Material Langsung",
+    "1.097.745.000",
+    "1.303.337.000",
+    "2.401.082.000",
+    "1.200.000.000",
+    "1.303.337.000",
+    "2.503.337.000",
+  ]);
+  expect(rows[6]).toEqual([
+    "Sub jumlah jasa (HPJ)",
+    "784.980.924",
+    "1.371.560.076",
+    "2.156.541.000",
+    "784.980.924",
+    "959.421.129",
+    "1.744.402.053",
+  ]);
+  expect(components.table!.summaryRows).toEqual([1, 6]);
+  expect(components.lines).toEqual(["TKDN jasa diketik 45,00% (Biaya Luar Negeri menyesuaikan)"]);
 });
 
 it("writes the simulation as an A4 portrait PDF", async () => {
@@ -98,31 +196,69 @@ it("writes the simulation as an A4 portrait PDF", async () => {
     await writeFile(`${process.env.PRISM_REPORT_QA_DIR}/what-if.pdf`, bytes);
 });
 
-it("puts the footer and the page number on every page of a long PDF, repeating the table head", async () => {
-  const { procurement, moved } = simulation();
+it("continues a long PDF over pages without cutting a row, with the head and footer on every page", async () => {
+  const { commands, procurement, typed } = typedTkdn();
+  // Every Vendor cuts its sub jumlah barang and jasa by 3%, so every Komponen Biaya changes.
+  let workspace = typed;
+  for (const vendor of typed.vendors)
+    for (const section of ["goods", "services"] as const) {
+      const outcome = commands.whatIf.edit(workspace, {
+        vendorId: vendor.id,
+        cell: { kind: "subtotal", section, column: "total" },
+        percent: "-3",
+      });
+      if (!("workspace" in outcome)) throw new Error(outcome.error);
+      workspace = outcome.workspace;
+    }
+  // Six times as many Vendors, each copy changed the same way.
+  const copies = [1, 2, 3, 4, 5, 6];
+  const copy = <T extends { vendorId: string; vendorName?: string }>(rows: readonly T[]) =>
+    copies.flatMap((n) =>
+      rows.map((row) => ({
+        ...row,
+        vendorId: `${row.vendorId}-${n}`,
+        ...(row.vendorName && { vendorName: `${row.vendorName} ${n}` }),
+      })),
+    );
   const many: WhatIfWorkspace = {
-    ...moved,
-    results: Array.from({ length: 60 }, (_, index) => ({
-      ...moved.results[index % moved.results.length],
-      rank: index + 1,
-    })),
+    ...workspace,
+    titikAwal: { ...workspace.titikAwal, results: copy(workspace.titikAwal.results) },
+    vendors: copies.flatMap((n) =>
+      workspace.vendors.map((vendor) => ({
+        ...vendor,
+        id: `${vendor.id}-${n}`,
+        name: `${vendor.name} ${n}`,
+      })),
+    ),
+    results: copy(workspace.results),
+    edits: copy(workspace.edits),
   };
   const report = buildWhatIfReport({ workspace: many, procurement, printedBy: bayu, ...printed });
   const bytes = await renderWhatIfPdf(report);
   if (process.env.PRISM_REPORT_QA_DIR)
     await writeFile(`${process.env.PRISM_REPORT_QA_DIR}/what-if-long.pdf`, bytes);
   const pages = await pageTexts(bytes);
-  expect(pages.length).toBeGreaterThan(1);
+  expect(pages.length).toBeGreaterThan(3);
+  const headings = report.sections.map((section) => section.heading);
   pages.forEach((lines, index) => {
     expect(lines).toContain(
       "Simulasi What-if PRISM · bukan Hasil Evaluasi · dicetak 6 Des 2026, 17.40 WITA oleh Bayu Pratama",
     );
     expect(lines).toContain(`Halaman ${index + 1} dari ${pages.length}`);
-    expect(lines).toContain("HEA Titik Awal");
+    // Each page goes on with a heading, or with the head of the table it continues.
+    if (index > 0)
+      expect([...headings, "Peringkat Simulasi", "Vendor", "Komponen Biaya (Rp)"]).toContain(
+        lines[0],
+      );
   });
-  // Every row is written once: none is cut between pages.
-  const ranks = pages.flat().filter((line) => /^\d+$/.test(line));
-  for (let rank = 1; rank <= 60; rank++) expect(ranks).toContain(String(rank));
+  // Every Vendor's table is written once, its rows whole: one Sub jumlah jasa each.
+  const text = pages.flat();
+  for (const vendor of many.vendors)
+    expect(
+      text.filter((line) => line === `Komponen Biaya yang berubah · ${vendor.name}`),
+    ).toHaveLength(1);
+  expect(text.filter((line) => line === "Sub jumlah jasa (HPJ)")).toHaveLength(24);
+  expect(text.filter((line) => line === "Alat Kerja dan Fasilitas Kerja")).toHaveLength(24);
   expect(pages[0]).toContain("HASIL SIMULASI WHAT-IF");
   expect(pages[1]).not.toContain("HASIL SIMULASI WHAT-IF");
 });
