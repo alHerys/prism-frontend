@@ -4,8 +4,7 @@
 
 Run `npm run verify` from the frontend repository for formatting, TypeScript,
 architecture lint, the complete unit suite with two workers, and a production
-build. Browser suites require a separate preview and are not included in this
-command. Use `--update-snapshots=none` after structural
+build. Browser suites are not included in this command. Use `--update-snapshots=none` after structural
 changes.
 
 ## Private Pertamina workflow
@@ -42,9 +41,10 @@ zero, precision and tie cases. Default standard-runtime regressions remain intac
 
 ## Standard synthetic acceptance
 
-Run the frontend preview at `http://127.0.0.1:5175`, then `npm run test:desktop`.
-`PRISM_PREVIEW_URL` overrides that URL; `PRISM_BROWSER_PATH` overrides the local
-Chrome executable. This suite uses the installed `@playwright/test` runner and
+Run `npm run test:desktop`. It builds the app and serves its own preview on a port
+derived from the checkout folder, so worktrees run their suites side by side;
+`PRISM_PREVIEW_URL` points it at a preview that is already running instead.
+`PRISM_BROWSER_PATH` overrides the local Chrome executable. This suite uses the installed `@playwright/test` runner and
 Chrome, with desktop projects at 1366×768 and 1920×1080, Indonesian locale,
 Jakarta timezone and reduced motion. It does not cover mobile.
 
