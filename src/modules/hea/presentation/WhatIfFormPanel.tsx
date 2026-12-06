@@ -12,6 +12,7 @@ import type {
   WhatIfVendor,
   WhatIfWorkspace,
 } from "../application/what-if";
+import { offerTotalKey } from "../application/what-if";
 import { cellKey, cellValue, compareDecimals, tkdnKey } from "../domain/what-if";
 import type {
   AmountColumn,
@@ -35,6 +36,8 @@ interface TableState {
   locked: ReadonlySet<string>;
   active?: string;
   select: (cell: WhatIfCell) => void;
+  /** The figures the open TKDN entry moved, highlighted, by cellKey or offerTotalKey. */
+  moved: ReadonlySet<string>;
 }
 
 /** The three cells of a row: Biaya Dalam Negeri, Biaya Luar Negeri and Biaya Total. */
@@ -49,6 +52,7 @@ function Cell({
   was,
   strong,
   cell,
+  figure,
   table,
 }: {
   value: string;
@@ -56,9 +60,12 @@ function Cell({
   strong?: boolean;
   /** Set when the Evaluator can type in this cell, unless it is locked. */
   cell?: WhatIfCell;
+  /** The key of a figure without a cell, for the TKDN highlight. */
+  figure?: string;
   table: TableState;
 }) {
   const key = cell && cellKey(cell);
+  const moved = table.moved.has(key ?? figure ?? "");
   const locked = !!key && table.locked.has(key);
   const editable = !!cell && !locked && !table.readOnly;
   const active = !!key && key === table.active;
@@ -69,6 +76,7 @@ function Cell({
     editable && "is-editable",
     key && table.typed.has(key) && "is-typed",
     active && "is-active",
+    moved && "is-tkdn-moved",
   ]
     .filter(Boolean)
     .join(" ");
@@ -148,7 +156,7 @@ function Group({
   const total = section === "goods" ? "goodsTotal" : "servicesTotal";
   return (
     <>
-      <tr className="what-if-group">
+      <tr className="what-if-group" data-tkdn-section={section}>
         <th scope="rowgroup" colSpan={4}>
           {label}
         </th>
@@ -195,7 +203,7 @@ function FormTable({ vendor, table }: { vendor: WhatIfVendor; table: TableState 
       <tbody>
         {form.withoutComponents ? (
           <>
-            <tr className="what-if-subtotal">
+            <tr className="what-if-subtotal" data-tkdn-section="goods">
               <th scope="row">Barang (HPB)</th>
               <Amounts
                 values={form.goodsTotal}
@@ -205,7 +213,7 @@ function FormTable({ vendor, table }: { vendor: WhatIfVendor; table: TableState 
                 table={table}
               />
             </tr>
-            <tr className="what-if-subtotal">
+            <tr className="what-if-subtotal" data-tkdn-section="services">
               <th scope="row">Jasa (HPJ)</th>
               <Amounts
                 values={form.servicesTotal}
@@ -256,7 +264,13 @@ function FormTable({ vendor, table }: { vendor: WhatIfVendor; table: TableState 
           <th scope="row">Jumlah Nilai Penawaran</th>
           <td className="what-if-cell is-void" />
           <td className="what-if-cell is-void" />
-          <Cell value={form.offerTotal} was={start.offerTotal} strong table={table} />
+          <Cell
+            value={form.offerTotal}
+            was={start.offerTotal}
+            strong
+            figure={offerTotalKey}
+            table={table}
+          />
         </tr>
       </tbody>
     </table>
@@ -293,6 +307,7 @@ function TkdnCard({
   preference,
   active,
   typed,
+  disabled,
   onOpen,
 }: {
   kind: CostSection;
@@ -302,6 +317,8 @@ function TkdnCard({
   preference: string;
   active: boolean;
   typed: boolean;
+  /** Biaya Total of the section is Rp0: no TKDN can move it. */
+  disabled: boolean;
   /** Unset on a Skenario Tersimpan: the card is read-only. */
   onOpen?: () => void;
 }) {
@@ -310,7 +327,7 @@ function TkdnCard({
   const flipped = reached !== was.preference[kind];
   const className = [
     "what-if-tkdn",
-    onOpen && "is-editable",
+    onOpen && !disabled && "is-editable",
     typed && "is-typed",
     active && "is-active",
   ]
@@ -324,6 +341,7 @@ function TkdnCard({
           className="what-if-tkdn-open"
           aria-pressed={active}
           aria-label={`Ubah TKDN ${word}`}
+          disabled={disabled}
           onClick={onOpen}
         />
       )}
@@ -361,6 +379,8 @@ export function WhatIfFormPanel({
   onVendor,
   onSelectCell,
   onSelectTkdn,
+  onCloseTkdn,
+  tkdnMoved,
   onEdit,
   onPercent,
   onEditTkdn,
@@ -384,7 +404,11 @@ export function WhatIfFormPanel({
   onProcurement: (procurementId: string) => void;
   onVendor: (vendorId: string) => void;
   onSelectCell: (cell: WhatIfCell) => void;
+  /** Opens the TKDN entry of a section, or closes it when it is the one open. */
   onSelectTkdn: (section: CostSection) => void;
+  onCloseTkdn: () => void;
+  /** The figures the open TKDN entry moved, by cellKey or offerTotalKey. */
+  tkdnMoved: readonly string[];
   /** Returns why the amount was refused. */
   onEdit: (text: string) => string | undefined;
   /** Returns why the percent was refused. */
@@ -418,6 +442,7 @@ export function WhatIfFormPanel({
     locked: new Set(vendor.locked),
     active: activeKey,
     select: onSelectCell,
+    moved: new Set(tkdnMoved),
   };
 
   // The edit panel sticks to the top of the Form A5 panel; once the table scrolls under it, a line
@@ -440,6 +465,22 @@ export function WhatIfFormPanel({
     scroller.addEventListener("scroll", measure, { passive: true });
     return () => scroller.removeEventListener("scroll", measure);
   }, [vendor.id]);
+
+  // When the TKDN entry opens or what adjusts changes, the section's rows scroll in right under
+  // the docked panel, so the highlighted figures can be seen. Typing in the field does not scroll.
+  useEffect(() => {
+    if (!activeTkdn) return;
+    const frame = requestAnimationFrame(() => {
+      const scroller = panel.current;
+      const box = dock.current;
+      const first = scroller?.querySelector<HTMLElement>(`[data-tkdn-section="${activeTkdn}"]`);
+      if (!scroller || !box || !first) return;
+      // Stuck, the dock's top meets the panel's top edge: its offset cancels the padding.
+      const below = scroller.getBoundingClientRect().top + box.offsetHeight + 8;
+      scroller.scrollBy?.({ top: first.getBoundingClientRect().top - below, behavior: "smooth" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [activeTkdn, tkdnAdjust, vendor.id]);
 
   return (
     <aside className="what-if-form" aria-label="Form A5" ref={panel}>
@@ -524,6 +565,7 @@ export function WhatIfFormPanel({
             onDone={() =>
               panel.current?.querySelector<HTMLElement>(".what-if-tkdn.is-active > button")?.focus()
             }
+            onClose={onCloseTkdn}
           />
         ) : (
           <WhatIfEditPanel
@@ -552,6 +594,7 @@ export function WhatIfFormPanel({
           preference={workspace.preferences.goods}
           active={activeTkdn === "goods"}
           typed={typed.has(tkdnKey("goods"))}
+          disabled={compareDecimals(vendor.form.goodsTotal.total, "0") === 0}
           onOpen={readOnly ? undefined : () => onSelectTkdn("goods")}
         />
         <TkdnCard
@@ -562,6 +605,7 @@ export function WhatIfFormPanel({
           preference={workspace.preferences.services}
           active={activeTkdn === "services"}
           typed={typed.has(tkdnKey("services"))}
+          disabled={compareDecimals(vendor.form.servicesTotal.total, "0") === 0}
           onOpen={readOnly ? undefined : () => onSelectTkdn("services")}
         />
       </div>

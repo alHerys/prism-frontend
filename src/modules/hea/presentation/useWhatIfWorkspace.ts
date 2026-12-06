@@ -123,10 +123,19 @@ export function useWhatIfWorkspace({
     selectVendor: (id: string) => selectVendor(id),
     showTab,
     selectCell: (cell: WhatIfCell) => select(cell),
-    /** Opens the TKDN entry of a section of the selected Vendor in place of a cell's. */
+    /**
+     * Opens the TKDN entry of a section of the selected Vendor in place of a cell's, or closes it
+     * when it is the one open.
+     */
     selectTkdn(section: CostSection) {
-      if (!scenario) select(undefined, section);
+      if (!scenario) select(undefined, activeTkdn === section ? undefined : section);
     },
+    closeTkdn: () => setActiveTkdn(undefined),
+    /** The figures of the open TKDN entry's section that its typed TKDN moved, by cellKey. */
+    tkdnMoved:
+      !scenario && workspace && vendor && activeTkdn
+        ? whatIf.tkdnMoved(workspace, vendor.id, activeTkdn)
+        : [],
     /** Applies a typed amount to the selected cell; returns why it was refused. */
     editCell(text: string): string | undefined {
       if (scenario || !workspace || !vendor || !activeCell || !text.trim()) return;

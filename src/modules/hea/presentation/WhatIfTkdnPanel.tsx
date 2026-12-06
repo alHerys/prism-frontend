@@ -28,6 +28,7 @@ export function WhatIfTkdnPanel({
   onReset,
   onInvalid,
   onDone,
+  onClose,
 }: {
   section: CostSection;
   /** TKDN simulasi of the section now and at the Titik Awal, as ratios. */
@@ -46,8 +47,10 @@ export function WhatIfTkdnPanel({
   onReset: () => void;
   /** Whether the field holds a refused TKDN, which blocks saving the simulation. */
   onInvalid: (invalid: boolean) => void;
-  /** Enter: hand focus back to the TKDN card. */
+  /** Enter and Esc: hand focus back to the TKDN card. */
   onDone: () => void;
+  /** Esc: close the entry. */
+  onClose: () => void;
 }) {
   const word = section === "goods" ? "Barang" : "Jasa";
   const input = useRef<HTMLInputElement>(null);
@@ -91,9 +94,10 @@ export function WhatIfTkdnPanel({
             }}
             onBlur={() => setFocused(false)}
             onKeyDown={(event) => {
-              if (event.key !== "Enter") return;
+              if (event.key !== "Enter" && event.key !== "Escape") return;
               event.preventDefault();
               onDone();
+              if (event.key === "Escape") onClose();
             }}
             onChange={(event) => {
               setDraft(event.target.value);

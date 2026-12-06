@@ -423,3 +423,20 @@
   background: var(--prism-color-line-strong);
   color: var(--prism-color-on-brand);
 }
+
+/*
+ * The figures the open TKDN entry moved: teal, over the typed tint and the blue sub jumlah rows.
+ * Provisional colour until the UI review.
+ */
+.what-if-table-a5 td.what-if-cell.is-tkdn-moved {
+  background: var(--prism-color-accent-teal-soft);
+  box-shadow: inset 0 0 0 1px var(--prism-color-accent-teal);
+}
+
+.what-if-table-a5 td.what-if-cell.is-tkdn-moved.is-active {
+  box-shadow: none;
+}
+
+.what-if-tkdn-open:disabled {
+  cursor: default;
+}
