@@ -239,7 +239,7 @@ test("confirmed HEA, read-only price results and Bank Data preserve XLSX traceab
   await capture(page, "hea-result");
   await click(page, "Lihat Detail");
   await expect(
-    page.getByRole("dialog", { name: "Detail perhitungan HEA" }).locator("embed.hea-report-pdf"),
+    page.getByRole("dialog", { name: "Detail perhitungan HEA" }).locator("embed.pdf-preview-frame"),
   ).toBeVisible();
   await click(page, "Tutup detail HEA");
   const hea = await exportWorkbook(page, info, "hea");
