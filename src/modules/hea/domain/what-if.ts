@@ -174,10 +174,12 @@ export interface CellEdit {
 }
 
 /**
- * "Yang menyesuaikan" of a typed TKDN. Biaya Total tetap: part of the section's Biaya Luar Negeri
- * moves to its Biaya Dalam Negeri or back, and Biaya Total stays.
+ * "Yang menyesuaikan" of a typed TKDN. total, Biaya Total tetap: part of the section's Biaya Luar
+ * Negeri moves to its Biaya Dalam Negeri or back. foreign: only Biaya Luar Negeri changes, so a
+ * higher TKDN lowers the price. domestic: only Biaya Dalam Negeri changes, so a higher TKDN raises
+ * it.
  */
-export type TkdnAdjust = "total";
+export type TkdnAdjust = "total" | "foreign" | "domestic";
 
 /**
  * A typed TKDN barang or jasa (DEC-022, Pembaruan 6 Desember 2026): the section's Biaya Dalam
@@ -386,6 +388,68 @@ function neededRatio(titikAwal: CostAmounts, printed: string, typed: string): Fr
   return { numerator, denominator };
 }
 
+/** a × numerator ÷ denominator in whole rupiah, half up; a is whole rupiah, the rest positive. */
+function rupiahOf(a: string, numerator: bigint, denominator: bigint) {
+  const amount = exact(a);
+  const top = amount.value * numerator;
+  const bottom = denominator * 10n ** BigInt(amount.digits);
+  return ((top * 2n + bottom) / (bottom * 2n)).toString();
+}
+
+/** A fraction as a percent with two decimals, half away from zero: "99,00%" or "−1,00%". */
+function percentText({ numerator, denominator }: Fraction) {
+  const negative = numerator < 0n;
+  const hundredths =
+    ((negative ? -numerator : numerator) * 20000n + denominator) / (denominator * 2n);
+  const digits = hundredths.toString().padStart(3, "0");
+  const sign = negative && hundredths > 0n ? "\u2212" : "";
+  return `${sign}${digits.slice(0, -2)},${digits.slice(-2)}%`;
+}
+
+/**
+ * The section's Biaya Dalam Negeri and Biaya Luar Negeri at ratio r = Dalam Negeri ÷ Total
+ * (DEC-022, Pembaruan 6 Desember 2026), or why the option cannot reach it:
+ * total: Dalam Negeri = r × Biaya Total, Luar Negeri the rest;
+ * foreign: Dalam Negeri stays, Luar Negeri = Dalam Negeri × (1 − r) ÷ r, so r must be above 0;
+ * domestic: Luar Negeri stays, Dalam Negeri = r × Luar Negeri ÷ (1 − r), so r must be below 1.
+ * `lowest` is the TKDN at r = 0, for the reason: the TKDN at r = 1 is one more.
+ */
+function nextAmounts(
+  now: Record<CostColumn, string>,
+  r: Fraction,
+  adjust: TkdnAdjust,
+  lowest: Fraction,
+): Record<CostColumn, string> | string {
+  const { numerator: n, denominator: d } = r;
+  if (adjust === "foreign") {
+    if (compareDecimals(now.domestic, "0") === 0) return "Biaya Dalam Negeri Rp0";
+    if (n === 0n) return `Harus di atas ${percentText(lowest)}`;
+    return { domestic: now.domestic, foreign: rupiahOf(now.domestic, d - n, n) };
+  }
+  if (adjust === "domestic") {
+    if (compareDecimals(now.foreign, "0") === 0) return "Biaya Luar Negeri Rp0";
+    if (n === d)
+      return `Harus di bawah ${percentText({
+        numerator: lowest.numerator + lowest.denominator,
+        denominator: lowest.denominator,
+      })}`;
+    return { domestic: rupiahOf(now.foreign, n, d - n), foreign: now.foreign };
+  }
+  const domestic = rupiahOf(add(now.domestic, now.foreign), n, d);
+  return { domestic, foreign: subtractDecimals(add(now.domestic, now.foreign), domestic) };
+}
+
+/** The TKDN at ratio 0: printed TKDN − the Titik Awal ratio. */
+function lowestTkdn(titikAwal: CostAmounts, printed: string): Fraction {
+  const before = ratio(titikAwal) ?? { numerator: 0n, denominator: 1n };
+  const tkdn = exact(printed);
+  const scale = 10n ** BigInt(tkdn.digits);
+  return {
+    numerator: tkdn.value * before.denominator - before.numerator * scale,
+    denominator: before.denominator * scale,
+  };
+}
+
 const costNames: Record<CostColumn, string> = {
   domestic: "Biaya Dalam Negeri",
   foreign: "Biaya Luar Negeri",
@@ -400,26 +464,18 @@ function applyTkdn(
   leaves: Leaves,
   titikAwal: WhatIfForm,
   printed: PrintedTkdn,
-  { section, value }: TkdnEdit["tkdn"],
+  { section, value, adjust }: TkdnEdit["tkdn"],
 ): string | undefined {
   const cell = (column: CostColumn): WhatIfCell => ({ kind: "subtotal", section, column });
-  const domestic = read(leaves, cell("domestic"));
-  const total = exact(add(domestic, read(leaves, cell("foreign"))));
-  if (total.value === 0n) return "Biaya Total Rp0";
+  const now = { domestic: read(leaves, cell("domestic")), foreign: read(leaves, cell("foreign")) };
+  if (compareDecimals(add(now.domestic, now.foreign), "0") === 0) return "Biaya Total Rp0";
   const start = titikAwal[section === "goods" ? "goodsTotal" : "servicesTotal"];
   const r = neededRatio(start, printed[section], value);
   if (r.numerator < 0n || r.numerator > r.denominator) return "TKDN tidak tercapai";
-  // Biaya Total tetap: Biaya Dalam Negeri = r × Biaya Total in whole rupiah, half up; Biaya Luar
-  // Negeri is the rest.
-  const top = r.numerator * total.value;
-  const bottom = r.denominator * 10n ** BigInt(total.digits);
-  const nextDomestic = ((top * 2n + bottom) / (bottom * 2n)).toString();
-  const next: Record<CostColumn, string> = {
-    domestic: nextDomestic,
-    foreign: subtractDecimals(text(total), nextDomestic),
-  };
+  const next = nextAmounts(now, r, adjust, lowestTkdn(start, printed[section]));
+  if (typeof next === "string") return next;
   const moved = (["domestic", "foreign"] as const).filter(
-    (column) => compareDecimals(next[column], read(leaves, cell(column))) !== 0,
+    (column) => compareDecimals(next[column], now[column]) !== 0,
   );
   for (const column of moved)
     if (parts(leaves, cell(column))?.every((part) => exact(read(leaves, part)).value === 0n))
