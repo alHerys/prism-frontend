@@ -19,7 +19,11 @@ import {
   WidthType,
 } from "docx";
 import type { IRunOptions, ITableRowOptions } from "docx";
-import type { BeritaAcara, VendorTableLayout } from "../application/berita-acara";
+import type {
+  BeritaAcara,
+  CommercialFigures,
+  VendorTableLayout,
+} from "../application/berita-acara";
 
 /** A blank the Evaluator fills in; in tables a blank is an empty cell. */
 const BLANK = "…………………";
@@ -324,13 +328,17 @@ function commercialNotes(fpp: string) {
 
 /** The font and cell margin the layout chose for the tables with a column per Vendor. */
 const vendorCell = (layout: VendorTableLayout) => ({ size: layout.size, pad: layout.margin });
+/** A rupiah figure, its "Rp" on a line of its own when the layout would not fit it otherwise. */
+const rupiah = (layout: VendorTableLayout, text: string) =>
+  layout.splitRp ? text.replace(/^Rp/, "Rp\n") : text;
 
 /** Rincian TKDN dan Komersial: a column for the OE and one per Vendor. */
 function commercialTable(content: BeritaAcara) {
   const { vendors, table: layout } = content;
   const vs = vendorCell(layout);
   const { label: labelWidth, column: width } = layout.detail;
-  const blanks = () => vendors.map(() => cell("", vs));
+  const figures = (key: keyof CommercialFigures) =>
+    [content.oe, ...vendors].map((column) => cell(rupiah(layout, column[key]), vs));
   return table(
     [
       row({
@@ -345,9 +353,15 @@ function commercialTable(content: BeritaAcara) {
         tableHeader: true,
         children: [cell("Harga Penawaran Awal", { span: vendors.length, fill: HEAD_FILL, ...vs })],
       }),
-      ...["Prime Cost", "Total Harga + K&R", "Total Pembulatan Harga + K&R"].map((label) =>
+      ...(
+        [
+          ["Prime Cost", "primeCost"],
+          ["Total Harga + K&R", "totalWithMargin"],
+          ["Total Pembulatan Harga + K&R", "rounded"],
+        ] as const
+      ).map(([label, key]) =>
         row({
-          children: [cell(label, { align: AlignmentType.LEFT, ...vs }), cell("", vs), ...blanks()],
+          children: [cell(label, { align: AlignmentType.LEFT, ...vs }), ...figures(key)],
         }),
       ),
       row({
@@ -360,7 +374,7 @@ function commercialTable(content: BeritaAcara) {
       row({
         children: [
           cell("Rincian Penawaran terhadap OE/HPS", { span: 2, align: AlignmentType.LEFT, ...vs }),
-          ...blanks(),
+          ...vendors.map((v) => cell(v.position, vs)),
         ],
       }),
     ],
@@ -368,12 +382,17 @@ function commercialTable(content: BeritaAcara) {
   );
 }
 
-/** Rekapitulasi: one column per Vendor, filled with Komitmen TKDN, HEA and Peringkat. */
+/** Rekapitulasi: one column per Vendor, filled with Komitmen TKDN, Pembulatan, HEA and Peringkat. */
 function recapTable(content: BeritaAcara) {
   const { vendors, table: layout } = content;
   const vs = vendorCell(layout);
   const { number: numberWidth, label: labelWidth, vendor: width } = layout.recap;
   const blank = vendors.map(() => "");
+  const oeRounded = content.oe.rounded
+    ? layout.splitTitle
+      ? content.oe.rounded.replace(/^Rp/, "Rp\n")
+      : content.oe.rounded
+    : BLANK;
   const recapRow = (no: string | undefined, label: string, values: string[]) =>
     row({
       children: [
@@ -399,12 +418,15 @@ function recapTable(content: BeritaAcara) {
         `Aspek TKDN (${BLANK})`,
         vendors.map((v) => v.tkdn),
       ),
-      recapRow("V", `Aspek Komersial\n(${BLANK})`, blank),
+      recapRow(
+        "V",
+        `Aspek Komersial\n(${oeRounded})`,
+        vendors.map((v) => rupiah(layout, v.rounded)),
+      ),
       recapRow(
         "VI",
         "HEA",
-        // "Rp" on a line of its own when the HEA would not fit one line otherwise.
-        vendors.map((v) => (layout.splitRp ? v.hea.replace(/^Rp/, "Rp\n") : v.hea)),
+        vendors.map((v) => rupiah(layout, v.hea)),
       ),
       recapRow(undefined, "Keterangan", blank),
       recapRow(

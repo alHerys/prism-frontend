@@ -8,6 +8,8 @@ import {
 import type { DriveBatchData } from "../domain/drive-batch";
 import type { ProcurementDocuments } from "../domain/folder-preview";
 import type { DocumentRecord } from "../domain/models";
+import { readPrintedRecap } from "../domain/printed-recap";
+import type { PrintedRecap } from "../domain/printed-recap";
 import type { Procurement } from "../../procurement/domain/models";
 import type { Vendor } from "../../procurement/domain/models";
 
@@ -26,6 +28,23 @@ export function currentOwnerEstimate(documents: readonly DocumentRecord[], procu
       !document.supersededBy &&
       !document.removedAt,
   );
+}
+
+export type { PrintedRecap } from "../domain/printed-recap";
+
+/**
+ * The recap figures an OE or Rincian Penawaran prints, read from its confirmed table only; a
+ * document not confirmed yet gives none.
+ */
+export function confirmedRecap(document: DocumentRecord | undefined): PrintedRecap {
+  if (document?.status !== "CONFIRMED") return {};
+  const table =
+    document.kind === "OE"
+      ? document.ownerEstimate
+      : document.kind === "OFFER" && document.offerSpreadsheet?.status === "CONFIRMED"
+        ? document.offerSpreadsheet
+        : undefined;
+  return table ? readPrintedRecap(table.reviewed ?? table.candidate) : {};
 }
 
 /**

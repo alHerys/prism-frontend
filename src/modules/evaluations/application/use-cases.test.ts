@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createEvaluationsUseCases } from "./use-cases";
 import type { Snapshot } from "../domain/models";
+import type { DocumentRecord } from "../../documents/domain/models";
 const snapshot: Snapshot = {
   id: "old-result",
   procurementId: "proc",
@@ -167,7 +168,11 @@ describe("Berita Acara download", () => {
     createdAt,
     rows: [{ vendorId: "v1", vendorName: "PT Satu", hea: "1500000.5", rank: 1 }],
   });
-  const setup = (snapshots: Snapshot[], downloadBeritaAcara = vi.fn(async () => {})) => {
+  const setup = (
+    snapshots: Snapshot[],
+    downloadBeritaAcara = vi.fn(async () => {}),
+    documents: DocumentRecord[] = [],
+  ) => {
     const recordExport = vi.fn(async () => {});
     const commands = createEvaluationsUseCases(
       { recordExport },
@@ -175,7 +180,7 @@ describe("Berita Acara download", () => {
         getSnapshot: () => ({
           procurements: [{ ...procurement, number: "PRC/2026/1" }],
           vendors: [],
-          documents: [],
+          documents,
           snapshots,
           events: [],
         }),
@@ -197,11 +202,67 @@ describe("Berita Acara download", () => {
       expect.objectContaining({
         workName: "Procurement",
         functionName: "Asset Operation Kalimantan",
-        vendors: [{ name: "PT Satu", tkdn: "", hea: "Rp1.500.001,00", rank: "1" }],
+        vendors: [
+          {
+            name: "PT Satu",
+            tkdn: "",
+            hea: "Rp1.500.001,00",
+            rank: "1",
+            primeCost: "",
+            totalWithMargin: "",
+            rounded: "",
+            position: "",
+          },
+        ],
       }),
       "Berita Acara - PRC-2026-1.docx",
     );
     expect(recordExport).toHaveBeenCalledWith("latest", "BERITA_ACARA");
+  });
+
+  it("fills the OE Pembulatan from the confirmed OE of the Pengadaan", async () => {
+    const rounded = {
+      id: "r1",
+      sourceRow: 1,
+      level: 0,
+      number: "",
+      description: "PEMBULATAN",
+      descriptionCells: [],
+      kind: "TOTAL" as const,
+      scope: "COMBINED" as const,
+      material: { state: "BLANK" as const, value: null, cell: "E1" },
+      services: { state: "VALUE" as const, value: "2000000", cell: "F1" },
+      combined: { state: "VALUE" as const, value: "2000000", cell: "F1" },
+    };
+    const oe: DocumentRecord = {
+      id: "oe",
+      procurementId: "proc",
+      sourceId: "oe",
+      name: "OE.xlsx",
+      kind: "OE",
+      uploadedAt: "2026-12-01T00:00:00Z",
+      revision: 1,
+      status: "CONFIRMED",
+      warnings: [],
+      acknowledged: true,
+      sources: [],
+      groups: [],
+      pairs: [],
+      published: false,
+      ownerEstimate: { candidate: { id: "s", name: "RAB", rows: [rounded], warnings: [] } },
+    };
+    const { commands, downloadBeritaAcara } = setup(
+      [heaResult("latest", "COMPLETE", "2026-12-02T00:00:00Z")],
+      undefined,
+      [oe],
+    );
+    await commands.downloadBeritaAcara("proc");
+    expect(downloadBeritaAcara).toHaveBeenCalledWith(
+      expect.objectContaining({
+        oe: { primeCost: "", totalWithMargin: "", rounded: "Rp2.000.000,00" },
+      }),
+      expect.any(String),
+    );
   });
 
   it("refuses when the latest result is partial, even with an older complete one", async () => {

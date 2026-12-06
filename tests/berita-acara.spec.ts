@@ -32,6 +32,9 @@ test("Berita Acara downloads the F-03 in Word and is noted in Riwayat Aktivitas"
   expect(xml).toContain(TANK.name);
   for (const vendor of Object.values(TANK.vendors)) expect(xml).toContain(vendor.name);
   expect(xml).toContain("(Seri)");
+  // The synthetic OE and Rincian Penawaran print their recap chain only on a separate summary
+  // sheet, which PRISM does not read: the commercial cells stay empty and the file still comes.
+  expect(xml).toContain("Total Pembulatan Harga + K&amp;R");
 
   await expect(rail.getByRole("button", { name: "Berita Acara Siap diunduh" })).toBeEnabled();
   await rail.getByRole("link", { name: "Riwayat Aktivitas" }).click();
