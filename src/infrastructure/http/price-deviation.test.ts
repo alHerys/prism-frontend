@@ -189,7 +189,8 @@ describe("Harga Timpang results from the server", () => {
       expect.objectContaining({ method: "POST" }),
     );
     expect(reload).toHaveBeenCalled();
-    await gateway.recordExport("other");
-    expect(base.recordExport).toHaveBeenCalledWith("other");
+    // Another result goes on to the next gateway with its kind, such as a Berita Acara of HEA.
+    await gateway.recordExport("other", "BERITA_ACARA");
+    expect(base.recordExport).toHaveBeenCalledWith("other", "BERITA_ACARA");
   });
 });

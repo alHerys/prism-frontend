@@ -342,13 +342,18 @@ export function createServerEvaluationsGateway(
   base: EvaluationsGateway,
 ): EvaluationsGateway {
   return {
-    async recordExport(snapshotId) {
+    async recordExport(snapshotId, kind) {
       const snapshot = store.state.snapshots.find((s) => s.id === snapshotId);
-      if (snapshot?.module !== "HEA") return base.recordExport(snapshotId);
+      if (snapshot?.module !== "HEA") return base.recordExport(snapshotId, kind);
       await client
         .request(
           `${procurementPath(snapshot.procurementId)}/evaluations/${encodeURIComponent(snapshotId)}/exports`,
-          { method: "POST", read: () => undefined },
+          {
+            method: "POST",
+            // The Excel report goes without a body, as servers before the Berita Acara expect.
+            body: kind === "BERITA_ACARA" ? { kind } : undefined,
+            read: () => undefined,
+          },
         )
         .catch((error: unknown) => {
           throw explained(error);

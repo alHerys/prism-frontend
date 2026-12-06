@@ -3,6 +3,8 @@ import { requirePriceSnapshot } from "../../price-deviation/application/queries"
 import type { EvaluationsGateway, SnapshotExporter } from "./ports";
 import type { ProcurementQueries } from "../../procurement/application/queries";
 import type { Snapshot } from "../domain/models";
+import { beritaAcaraFilename, buildBeritaAcara } from "./berita-acara";
+import { latestHEAResult } from "./queries";
 export function createEvaluationsUseCases(
   gateway: EvaluationsGateway,
   procurements: ProcurementQueries,
@@ -33,6 +35,16 @@ export function createEvaluationsUseCases(
         procurement ?? { name: "Bank Data OE", number: "OE-HISTORIS" },
       );
       await gateway.recordExport(snapshot.id);
+    },
+    downloadBeritaAcara: async (procurementId: string) => {
+      const { procurements: list, snapshots } = procurements.getSnapshot();
+      const procurement = list.find((p) => p.id === procurementId);
+      const snapshot = latestHEAResult(snapshots, procurementId);
+      if (!procurement || !snapshot || !exporter.downloadBeritaAcara)
+        throw new Error("Berita Acara butuh Hasil Evaluasi HEA yang lengkap.");
+      const content = buildBeritaAcara(snapshot, procurement);
+      await exporter.downloadBeritaAcara(content, beritaAcaraFilename(procurement.number));
+      await gateway.recordExport(snapshot.id, "BERITA_ACARA");
     },
   };
 }

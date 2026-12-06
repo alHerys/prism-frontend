@@ -1,9 +1,15 @@
 import { ArrowSquareOut } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { ClockCounterClockwise } from "@phosphor-icons/react/dist/csr/ClockCounterClockwise";
+import { DownloadSimple } from "@phosphor-icons/react/dist/csr/DownloadSimple";
+import { FileDoc } from "@phosphor-icons/react/dist/csr/FileDoc";
 import { SlidersHorizontal } from "@phosphor-icons/react/dist/csr/SlidersHorizontal";
+import { useState } from "react";
 import { Link } from "react-router";
+import { useEvaluationsCommands } from "../../modules/evaluations/presentation/binding";
 import { workStageLabels } from "../../modules/procurement/application/stage";
 import type { WorkStageKey, WorkStages } from "../../modules/procurement/application/stage";
+import { errorMessage } from "../../shared/kernel/error-message";
+import { useToast } from "../../shared/ui/toast-provider";
 import { WorkStageMark } from "../../shared/ui/work-stages";
 import type { WorkStageTab } from "./view-models";
 
@@ -76,6 +82,53 @@ function WhatIfLink({
       <ArrowSquareOut className="work-stage-rail-go" size={16} aria-hidden="true" />
       <span className="work-stage-rail-note"> Bisa disimulasikan</span>
     </Link>
+  );
+}
+
+/** Berita Acara downloads its Word file at once, or names what it still needs. */
+function BeritaAcaraButton({
+  procurementId,
+  beritaAcara,
+}: {
+  procurementId: string;
+  beritaAcara: WorkStages["beritaAcara"];
+}) {
+  const commands = useEvaluationsCommands();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const download = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await commands.downloadBeritaAcara(procurementId);
+    } catch (failure) {
+      toast(errorMessage(failure), true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const locked = !beritaAcara.open;
+  return (
+    <button
+      type="button"
+      className="work-stage-rail-item work-stage-rail-link work-stage-rail-button"
+      disabled={locked}
+      aria-disabled={locked || busy || undefined}
+      aria-busy={busy || undefined}
+      data-status={locked ? "locked" : undefined}
+      onClick={() => void download()}
+    >
+      <WorkStageMark
+        status={locked ? "locked" : "todo"}
+        icon={<FileDoc size={13} weight="bold" aria-hidden="true" />}
+      />
+      <span className="work-stage-rail-label">Berita Acara</span>
+      {!locked && <DownloadSimple className="work-stage-rail-go" size={16} aria-hidden="true" />}
+      <span className="work-stage-rail-note">
+        {" "}
+        {!beritaAcara.open ? beritaAcara.note : busy ? "Sedang dibuat…" : "Siap diunduh"}
+      </span>
+    </button>
   );
 }
 
@@ -159,6 +212,9 @@ export function WorkStageRail({
         <ul>
           <li>
             <WhatIfLink procurementId={procurementId} whatIf={stages.whatIf} onChoose={onChoose} />
+          </li>
+          <li>
+            <BeritaAcaraButton procurementId={procurementId} beritaAcara={stages.beritaAcara} />
           </li>
         </ul>
       </div>

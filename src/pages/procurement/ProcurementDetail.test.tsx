@@ -463,11 +463,65 @@ it("shows the activity of this Pengadaan, newest first, with who and when", asyn
   expect(router.state.historyAction).toBe("PUSH");
 });
 
-it("keeps Bank Data OE and Berita Acara out of the Tahap Kerja", async () => {
+it("keeps Bank Data OE out of the Tahap Kerja", async () => {
   setup("/pengadaan/proc-genset");
   await screen.findByRole("heading", { name: "Dokumen", level: 2 });
   expect(stages().queryByText(/Bank Data OE/)).not.toBeInTheDocument();
-  expect(stages().queryByText(/Berita Acara/)).not.toBeInTheDocument();
+});
+
+const beritaAcara = () => stages().getByRole("button", { name: /^Berita Acara/ });
+
+it("downloads the Berita Acara from Hasil once at a time", async () => {
+  let finish: () => void = () => {};
+  const download = vi.fn(
+    () =>
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+  );
+  setup("/pengadaan/proc-genset", ({ evaluations }) => {
+    vi.spyOn(evaluations.commands, "downloadBeritaAcara").mockImplementation(download);
+  });
+  await screen.findByRole("heading", { name: "Dokumen", level: 2 });
+  // Below What-if in Hasil.
+  const items = within(stages().getByText("Hasil").parentElement!).getAllByRole("listitem");
+  expect(items.map((item) => item.textContent)).toEqual([
+    expect.stringMatching(/^What-if/),
+    expect.stringMatching(/^Berita Acara/),
+  ]);
+  expect(beritaAcara()).toHaveAccessibleName("Berita Acara Siap diunduh");
+  expect(beritaAcara()).toBeEnabled();
+  fireEvent.click(beritaAcara());
+  expect(beritaAcara()).toHaveAccessibleName("Berita Acara Sedang dibuat…");
+  expect(beritaAcara()).toHaveAttribute("aria-busy", "true");
+  fireEvent.click(beritaAcara());
+  expect(download).toHaveBeenCalledTimes(1);
+  expect(download).toHaveBeenCalledWith("proc-genset");
+  await act(async () => finish());
+  expect(beritaAcara()).toHaveAccessibleName("Berita Acara Siap diunduh");
+  expect(beritaAcara()).not.toHaveAttribute("aria-busy");
+});
+
+it("says why a Berita Acara could not be made, and lets it be tried again", async () => {
+  setup("/pengadaan/proc-genset", ({ evaluations }) => {
+    vi.spyOn(evaluations.commands, "downloadBeritaAcara").mockRejectedValue(
+      new Error("Berita Acara belum dapat dibuat. Coba kembali."),
+    );
+  });
+  await screen.findByRole("heading", { name: "Dokumen", level: 2 });
+  fireEvent.click(beritaAcara());
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Berita Acara belum dapat dibuat. Coba kembali.",
+  );
+  expect(beritaAcara()).toBeEnabled();
+});
+
+it("locks Berita Acara with its condition until the latest Hasil Evaluasi HEA is complete", async () => {
+  setup("/pengadaan/proc-tank");
+  await screen.findByRole("heading", { name: "Dokumen", level: 2 });
+  expect(beritaAcara()).toBeDisabled();
+  expect(beritaAcara()).toHaveAttribute("aria-disabled", "true");
+  expect(beritaAcara()).toHaveAccessibleName("Berita Acara Butuh Hasil Evaluasi HEA");
 });
 
 it("locks What-if when the What-if page cannot start from the complete result", async () => {
@@ -516,6 +570,7 @@ it("puts the Tahap Kerja in a drawer below 1024 px and returns to its button", a
     "href",
     "/what-if/proc-genset?dari=pengadaan",
   );
+  expect(rail.getByRole("button", { name: "Berita Acara Siap diunduh" })).toBeEnabled();
   expect(rail.getByRole("link", { name: "Riwayat Aktivitas" })).toBeInTheDocument();
   fireEvent.click(rail.getByRole("link", { name: "HEA Hasil lengkap" }));
   await waitFor(() => expect(router.state.location.search).toBe("?tab=hea"));

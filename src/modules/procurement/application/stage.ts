@@ -1,6 +1,6 @@
 import { vendorNameKey } from "../../../shared/kernel/vendor-name";
 import type { DocumentRecord } from "../../documents/domain/models";
-import type { Snapshot } from "../../evaluations/domain/models";
+import { latestHEAResult } from "../../evaluations/application/queries";
 import type { ProcurementData } from "./queries";
 
 /**
@@ -21,8 +21,13 @@ export interface WorkStages {
   hea: WorkStage;
   priceDeviation: WorkStage;
   /** What-if is a link: open, or closed with its condition. */
-  whatIf: { open: true } | { open: false; note: string };
+  whatIf: ResultStage;
+  /** Berita Acara downloads a Word file: open, or closed with its condition. */
+  beritaAcara: ResultStage;
 }
+
+/** An item of the Hasil group: open, or closed with its condition. */
+export type ResultStage = { open: true } | { open: false; note: string };
 
 export const workStageLabels = {
   documents: "Dokumen",
@@ -63,7 +68,8 @@ const first = (...stages: (WorkStage | false)[]) => stages.find(Boolean) as Work
 /**
  * The Tahap Kerja of one Pengadaan, from the data PRISM already has. The conditions are the ones
  * the panels apply: HEA needs a confirmed Form A5; Harga Timpang needs a confirmed OE and a
- * confirmed Rincian Penawaran; What-if needs the latest Hasil Evaluasi HEA to be complete.
+ * confirmed Rincian Penawaran; What-if and Berita Acara need the latest Hasil Evaluasi HEA to be
+ * complete.
  */
 export function procurementWorkStages(
   data: ProcurementData,
@@ -131,14 +137,7 @@ export function procurementWorkStages(
     { status: "todo", note: "Belum ada vendor" },
   );
 
-  // The latest Hasil Evaluasi HEA, picked as What-if picks its Titik Awal.
-  const latestHea = data.snapshots
-    .filter((s) => s.procurementId === procurementId && s.module === "HEA")
-    .reduce<Snapshot | undefined>(
-      (latest, s) =>
-        !latest || Date.parse(s.createdAt) > Date.parse(latest.createdAt) ? s : latest,
-      undefined,
-    );
+  const latestHea = latestHEAResult(data.snapshots, procurementId);
   const heaReady = documents.some((d) => d.kind === "FORM_A5" && isConfirmed(d));
   const hea = first(
     !heaReady && { status: "locked", note: "Butuh Form A5 terkonfirmasi" },
@@ -160,18 +159,20 @@ export function procurementWorkStages(
     },
   );
 
+  const resultStage = (ready: boolean): ResultStage =>
+    latestHea?.status === "COMPLETE" && ready
+      ? { open: true }
+      : {
+          open: false,
+          note: latestHea?.status === "PARTIAL" ? "Peringkat Parsial" : "Butuh Hasil Evaluasi HEA",
+        };
+
   return {
     documents: { ...documentStage, oe, vendors: vendorRow },
     hea,
     priceDeviation,
-    whatIf:
-      latestHea?.status === "COMPLETE" && (extras.whatIfReady?.includes(procurementId) ?? true)
-        ? { open: true }
-        : {
-            open: false,
-            note:
-              latestHea?.status === "PARTIAL" ? "Peringkat Parsial" : "Butuh Hasil Evaluasi HEA",
-          },
+    whatIf: resultStage(extras.whatIfReady?.includes(procurementId) ?? true),
+    beritaAcara: resultStage(true),
   };
 }
 

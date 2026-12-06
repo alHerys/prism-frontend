@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createEvaluationsUseCases } from "./use-cases";
 import type { Snapshot } from "../domain/models";
 const snapshot: Snapshot = {
@@ -157,4 +157,73 @@ it("rejects ambiguous price ownership before downloading or recording export", a
   );
   expect(download).not.toHaveBeenCalled();
   expect(recordExport).not.toHaveBeenCalled();
+});
+
+describe("Berita Acara download", () => {
+  const heaResult = (id: string, status: Snapshot["status"], createdAt: string): Snapshot => ({
+    ...snapshot,
+    id,
+    status,
+    createdAt,
+    rows: [{ vendorId: "v1", vendorName: "PT Satu", hea: "1500000.5", rank: 1 }],
+  });
+  const setup = (snapshots: Snapshot[], downloadBeritaAcara = vi.fn(async () => {})) => {
+    const recordExport = vi.fn(async () => {});
+    const commands = createEvaluationsUseCases(
+      { recordExport },
+      {
+        getSnapshot: () => ({
+          procurements: [{ ...procurement, number: "PRC/2026/1" }],
+          vendors: [],
+          documents: [],
+          snapshots,
+          events: [],
+        }),
+        subscribe: () => () => {},
+      },
+      { download: vi.fn(), downloadBeritaAcara },
+    );
+    return { commands, recordExport, downloadBeritaAcara };
+  };
+
+  it("downloads the latest complete Hasil Evaluasi HEA, then records a Berita Acara", async () => {
+    const { commands, recordExport, downloadBeritaAcara } = setup([
+      heaResult("older", "COMPLETE", "2026-12-01T00:00:00Z"),
+      heaResult("latest", "COMPLETE", "2026-12-02T00:00:00Z"),
+      { ...heaResult("other", "COMPLETE", "2026-12-03T00:00:00Z"), procurementId: "p2" },
+    ]);
+    await commands.downloadBeritaAcara("proc");
+    expect(downloadBeritaAcara).toHaveBeenCalledWith(
+      {
+        workName: "Procurement",
+        functionName: "Asset Operation Kalimantan",
+        vendors: [{ name: "PT Satu", tkdn: "", hea: "Rp1.500.001,00", rank: "1" }],
+      },
+      "Berita Acara - PRC-2026-1.docx",
+    );
+    expect(recordExport).toHaveBeenCalledWith("latest", "BERITA_ACARA");
+  });
+
+  it("refuses when the latest result is partial, even with an older complete one", async () => {
+    const { commands, recordExport, downloadBeritaAcara } = setup([
+      heaResult("older", "COMPLETE", "2026-12-01T00:00:00Z"),
+      heaResult("latest", "PARTIAL", "2026-12-02T00:00:00Z"),
+    ]);
+    await expect(commands.downloadBeritaAcara("proc")).rejects.toThrow("lengkap");
+    await expect(setup([]).commands.downloadBeritaAcara("proc")).rejects.toThrow("lengkap");
+    expect(downloadBeritaAcara).not.toHaveBeenCalled();
+    expect(recordExport).not.toHaveBeenCalled();
+  });
+
+  it("does not record a Berita Acara whose file could not be made", async () => {
+    const failure = new Error("Berita Acara belum dapat dibuat.");
+    const { commands, recordExport } = setup(
+      [heaResult("latest", "COMPLETE", "2026-12-02T00:00:00Z")],
+      vi.fn(async () => {
+        throw failure;
+      }),
+    );
+    await expect(commands.downloadBeritaAcara("proc")).rejects.toBe(failure);
+    expect(recordExport).not.toHaveBeenCalled();
+  });
 });
