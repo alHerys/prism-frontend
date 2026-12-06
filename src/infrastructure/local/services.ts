@@ -41,6 +41,7 @@ import {
   saveWorkspaceDraft,
 } from "./historical/oe-workspace";
 import { bankReferences } from "./historical/bank-references";
+import { sampleSimilarity } from "./fixtures/synthetic/similar-rankings";
 import { recordExport } from "./evaluations/snapshots";
 import { processLocalDocument } from "./documents/process-document";
 import { availableDocuments } from "./documents/file-registry";
@@ -152,12 +153,18 @@ export function createLocalServices(store: LocalStore, extraction?: A5Extraction
       toDocument(await publishHistory(store, ...args)),
     setComparable: (...args: Parameters<HistoricalPricesGateway["setComparable"]>) =>
       setComparable(store, ...args),
-    estimate: (...args: Parameters<HistoricalPricesGateway["estimate"]>) =>
-      estimate(store, ...args),
+    // Acuan Mirip only for the sample words of the synthetic Bank Data OE, here and in OE Workspace.
+    estimate: (input) => estimate(store, input, sampleSimilarity),
     createBankSnapshot: (...args: Parameters<HistoricalPricesGateway["createBankSnapshot"]>) =>
       createBankSnapshot(store, ...args),
     unitPriceAids: async (requests) =>
-      requests.map((request) => unitPriceAid(bankReferences(store.state), request)),
+      requests.map((request) =>
+        unitPriceAid(
+          bankReferences(store.state),
+          request,
+          sampleSimilarity(request.description, request.unit),
+        ),
+      ),
     saveWorkspaceDraft: async (procurementId, tree) =>
       saveWorkspaceDraft(store, procurementId, tree),
     discardWorkspaceDraft: async (procurementId) => discardWorkspaceDraft(store, procurementId),

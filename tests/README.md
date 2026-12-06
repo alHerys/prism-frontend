@@ -4,8 +4,7 @@
 
 Run `npm run verify` from the frontend repository for formatting, TypeScript,
 architecture lint, the complete unit suite with two workers, and a production
-build. Browser suites require a separate preview and are not included in this
-command. Use `--update-snapshots=none` after structural
+build. Browser suites are not included in this command. Use `--update-snapshots=none` after structural
 changes.
 
 ## Private Pertamina workflow
@@ -42,9 +41,10 @@ zero, precision and tie cases. Default standard-runtime regressions remain intac
 
 ## Standard synthetic acceptance
 
-Run the frontend preview at `http://127.0.0.1:5175`, then `npm run test:desktop`.
-`PRISM_PREVIEW_URL` overrides that URL; `PRISM_BROWSER_PATH` overrides the local
-Chrome executable. This suite uses the installed `@playwright/test` runner and
+Run `npm run test:desktop`. It builds the app and serves its own preview on a port
+derived from the checkout folder, so worktrees run their suites side by side;
+`PRISM_PREVIEW_URL` points it at a preview that is already running instead.
+`PRISM_BROWSER_PATH` overrides the local Chrome executable. This suite uses the installed `@playwright/test` runner and
 Chrome, with desktop projects at 1366×768 and 1920×1080, Indonesian locale,
 Jakarta timezone and reduced motion. It does not cover mobile.
 
@@ -84,7 +84,11 @@ runtime: an OE typed in OE Workspace for a Pengadaan without an OE, priced from 
 Estimasi and one typed harga, finished into the confirmed OE Pengadaan, seen in Detail
 Pengadaan and found as an acuan by the Kalkulator OE; OE Historis from an upload and from
 the sample Drive folder `contoh-oe-historis`, completed and published; the Kalkulator OE with
-and without acuan; and the OE card of Detail Pengadaan while a Draft exists. The team's data
+and without acuan (Satuan Standar, "N acuan" with its range, Volume and Kelompok induk, every
+column fitting without sideways scroll) and with the sample Acuan Mirip "katup gerbang 6 inci"
+before and after "Pakai acuan mirip"; an OE Workspace Item that stays "Belum dihitung" until its
+Acuan Mirip are used, kept with the Draft; and the OE card of Detail Pengadaan while a Draft
+exists. The team's data
 lives in the tab, so the suite moves between pages with links or `openInApp`, never a reload.
 
 For final verification prefer the built Vite preview, so development hot reload

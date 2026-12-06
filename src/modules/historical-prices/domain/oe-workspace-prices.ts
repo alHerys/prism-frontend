@@ -1,5 +1,5 @@
 import { DomainError, decimal, normalize } from "../../../shared/kernel/validation";
-import { estimateAid } from "./estimate-aid";
+import { estimateAid, standardUnit } from "./estimate-aid";
 import { exact, plus, text, times, type Exact } from "./exact-decimal";
 import type { HistoricalItem } from "./models";
 import { checkedTree, findWork, oeRows, type OeNode, type OeRow } from "./oe-workspace";
@@ -10,15 +10,29 @@ export interface UnitPrice {
   service: string;
 }
 
-/** The uraian and satuan an Item asks a Bantuan Estimasi for; its quantity plays no part. */
+/**
+ * The uraian and satuan an Item asks a Bantuan Estimasi for; its quantity plays no part. The satuan
+ * may be as typed: the Bantuan Estimasi is that of its Satuan Standar.
+ */
 export interface AidRequest {
   description: string;
   unit: string;
+  /** "Pakai acuan mirip" was pressed for the Item: its Acuan Mirip go into the price. */
+  useSimilar?: boolean;
 }
 
-/** Bantuan Estimasi per satuan: the matching Referensi Historis and, with any, their price. */
+/**
+ * Bantuan Estimasi per satuan: the Referensi Historis the price comes from, the words' and once
+ * used the Acuan Mirip, and with any, their price.
+ */
 export interface UnitPriceAid {
   references: HistoricalItem[];
+  /** The Acuan Mirip among `references`; absent when none is used. */
+  similarIds?: string[];
+  /** Acuan Mirip found and not used yet; absent when there are none. */
+  similarCandidates?: HistoricalItem[];
+  /** The search by meaning failed; absent when it did not. */
+  similarUnavailable?: true;
   price?: UnitPrice;
 }
 
@@ -48,30 +62,65 @@ export interface PricedOe {
   items: number;
 }
 
-/** Uraian that differ only in capital letters or spaces get the same Bantuan Estimasi. */
-export const aidKey = ({ description, unit }: AidRequest) =>
-  `${unit}\u0000${description.toLocaleLowerCase("id-ID").split(/\s+/).filter(Boolean).join(" ")}`;
+/**
+ * Uraian that differ only in capital letters or spaces, with satuan of the same Satuan Standar, get
+ * the same Bantuan Estimasi, one with the Acuan Mirip used and one without.
+ */
+export const aidKey = ({ description, unit, useSimilar }: AidRequest) =>
+  `${standardUnit(unit)}\u0000${description.toLocaleLowerCase("id-ID").split(/\s+/).filter(Boolean).join(" ")}\u0000${useSimilar ? "mirip" : ""}`;
 
-/** Bantuan Estimasi per satuan from the same Referensi Historis and rule as Kalkulator OE. */
-export function unitPriceAid(
-  references: readonly HistoricalItem[],
-  request: AidRequest,
-): UnitPriceAid {
-  const found = estimateAid(references, { ...request, quantity: "1" });
-  return found.price
-    ? {
-        references: found.references,
-        price: { material: found.price.material, service: found.price.service },
-      }
-    : { references: found.references };
+/**
+ * The Bantuan Estimasi per satuan an estimate of one satuan gives, leaving out the Acuan Mirip it
+ * has none of.
+ */
+export function unitPriceAidOf({
+  references,
+  similarIds = [],
+  similarCandidates = [],
+  similarUnavailable = false,
+  price,
+}: {
+  references: HistoricalItem[];
+  similarIds?: string[] | undefined;
+  similarCandidates?: HistoricalItem[] | undefined;
+  similarUnavailable?: boolean;
+  price?: UnitPrice | undefined;
+}): UnitPriceAid {
+  return {
+    references,
+    ...(similarIds.length ? { similarIds } : {}),
+    ...(similarCandidates.length ? { similarCandidates } : {}),
+    ...(similarUnavailable ? { similarUnavailable } : {}),
+    ...(price ? { price: { material: price.material, service: price.service } } : {}),
+  };
 }
 
-/** One request for each uraian and satuan of the tree, in reading order. */
+/**
+ * Bantuan Estimasi per satuan from the same Referensi Historis and rule as Kalkulator OE.
+ * `scoreOf` tells how close an uraian means to the words; without it no Acuan Mirip are looked for.
+ */
+export const unitPriceAid = (
+  references: readonly HistoricalItem[],
+  request: AidRequest,
+  scoreOf?: (uraian: string) => number | undefined,
+) => unitPriceAidOf(estimateAid(references, { ...request, quantity: "1" }, scoreOf));
+
+/**
+ * What an Item asks its Bantuan Estimasi for: its uraian and Satuan Standar, with the Acuan Mirip
+ * once it uses them. The tree keeps the satuan as typed.
+ */
+const aidRequestOf = (item: OeNode): AidRequest => ({
+  description: item.description,
+  unit: standardUnit(item.unit ?? ""),
+  ...(item.useSimilar ? { useSimilar: true } : {}),
+});
+
+/** One request for each Bantuan Estimasi the Items of the tree ask for, in reading order. */
 export function aidRequests(tree: readonly OeNode[]): AidRequest[] {
   const requests = new Map<string, AidRequest>();
   for (const { node } of oeRows(tree)) {
     if (node.kind !== "item") continue;
-    const request = { description: node.description, unit: node.unit ?? "" };
+    const request = aidRequestOf(node);
     if (!requests.has(aidKey(request))) requests.set(aidKey(request), request);
   }
   return [...requests.values()];
@@ -107,7 +156,7 @@ export function pricedOe(
     const row = byId.get(node.id)!;
     if (node.kind === "item") {
       items++;
-      const aid = aids.get(aidKey({ description: node.description, unit: node.unit ?? "" }));
+      const aid = aids.get(aidKey(aidRequestOf(node)));
       if (aid) row.aid = aid;
       row.typed = Boolean(node.typed);
       const price = node.typed ?? finished?.[node.id] ?? aid?.price;
@@ -144,26 +193,41 @@ export function checkedPrice(price: UnitPrice): UnitPrice {
   return { material: normalize(price.material), service: normalize(price.service) };
 }
 
+/** Changes the harga of one Item of the tree; a Kelompok has none. */
+function changeItem(
+  tree: readonly OeNode[],
+  id: string,
+  change: (item: OeNode) => OeNode,
+): OeNode[] {
+  const node = findWork(tree, id);
+  if (!node) throw new DomainError("NOT_FOUND", "Pekerjaan tidak ditemukan.");
+  if (node.kind !== "item")
+    throw new DomainError("INVALID_TREE", "Harga hanya untuk item pekerjaan.");
+  const walk = (nodes: readonly OeNode[]): OeNode[] =>
+    nodes.map((n) => (n.id === id ? change(n) : { ...n, children: walk(n.children) }));
+  return walk(tree);
+}
+
 /** Types the harga satuan of an Item, or with nothing goes back to its Bantuan Estimasi. */
 export function setTypedPrice(
   tree: readonly OeNode[],
   id: string,
   typed: UnitPrice | undefined,
 ): OeNode[] {
-  const node = findWork(tree, id);
-  if (!node) throw new DomainError("NOT_FOUND", "Pekerjaan tidak ditemukan.");
-  if (node.kind !== "item")
-    throw new DomainError("INVALID_TREE", "Harga hanya untuk item pekerjaan.");
   const price = typed && checkedPrice(typed);
-  const change = (nodes: readonly OeNode[]): OeNode[] =>
-    nodes.map((n) => {
-      if (n.id !== id) return { ...n, children: change(n.children) };
-      const rest = { ...n };
-      delete rest.typed;
-      return price ? { ...rest, typed: price } : rest;
-    });
-  return change(tree);
+  return changeItem(tree, id, (item) => {
+    const rest = { ...item };
+    delete rest.typed;
+    return price ? { ...rest, typed: price } : rest;
+  });
 }
+
+/**
+ * "Pakai acuan mirip": the Item's Bantuan Estimasi uses its Acuan Mirip from now on. A typed harga
+ * still comes first.
+ */
+export const acceptSimilar = (tree: readonly OeNode[], id: string) =>
+  changeItem(tree, id, (item) => ({ ...item, useSimilar: true }));
 
 /** A harga as typed, "600.000" or "Rp 1.250,5", as decimal text; empty is 0. */
 export function typedAmount(value: string): string {

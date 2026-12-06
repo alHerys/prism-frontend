@@ -11,6 +11,10 @@ export interface HistoricalItem {
   functionName: string;
   period: string;
   unit: string;
+  /** Volume as printed, in `unit`, as decimal text; absent when the OE has none. */
+  volume?: string;
+  /** Uraian of the Kelompok directly above the Item; absent when there is none. Never matched. */
+  group?: string;
   material?: string;
   service?: string;
   /** Where the Item is printed in the file. */
@@ -39,5 +43,17 @@ export interface Estimate extends EstimatePrice {
   quantity: string;
   /** The Referensi Historis the price comes from. */
   referenceIds: string[];
+  /** The Acuan Mirip among `referenceIds`; absent when none was used. */
+  similarIds?: string[];
   createdAt: string;
+}
+
+/** What one Kalkulator OE estimate gives. */
+export interface EstimateOutcome {
+  /** The result, kept; absent when the words found nothing and the Acuan Mirip are not used yet. */
+  estimate?: Estimate;
+  /** Acuan Mirip found and not used yet; empty once used, or when there are none. */
+  similarCandidates: HistoricalItem[];
+  /** The search by meaning failed: the price rests on the words alone. */
+  similarUnavailable: boolean;
 }

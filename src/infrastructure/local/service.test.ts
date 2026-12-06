@@ -304,7 +304,7 @@ describe("historical references", () => {
         /tangki/i.test(item.description),
     );
     const input = { description: "Pengecatan tangki", unit: "m²", quantity: "10" };
-    const result = await s.estimate(input);
+    const { estimate: result } = await s.estimate(input);
     // Six OE Historis: Material 55.000, 60.000, 61.200, 64.800, 65.000 and 66.100, Jasa 30.000
     // three times, 32.800, 32.900 and 37.900 per m²; each middle value is the mean of two.
     expect(result).toMatchObject({

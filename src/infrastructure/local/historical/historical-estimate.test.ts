@@ -21,7 +21,7 @@ it("estimates from every matching reference and keeps earlier results", () => {
     { ...base, id: "e", description: "Pengecatan tangki", unit: "m", material: "1000" },
   ];
   const input = { description: "pengecatan TANGKI", unit: "m²", quantity: "2.5" };
-  const result = buildEstimate(store, input);
+  const result = buildEstimate(store, input).estimate!;
   // Material 0, 4, 30 → 4; Jasa 0, 6, 20 → 6.
   expect(result).toMatchObject({
     referenceIds: ["a", "b", "c"],
@@ -34,7 +34,7 @@ it("estimates from every matching reference and keeps earlier results", () => {
   });
   expect(store.state.events[0]).toMatchObject({ module: "BANK", type: "ESTIMATED" });
   store.state.historicalItems[0].material = "44";
-  const next = buildEstimate(store, input);
+  const next = buildEstimate(store, input).estimate!;
   // Material 0, 30, 44 → 30.
   expect(next.total).toBe("90");
   expect(store.state.estimates.map((e) => e.total)).toEqual(["90", "25"]);

@@ -225,9 +225,24 @@ Lihat [panduan Vite di Vercel](https://vercel.com/docs/frameworks/frontend/vite)
 ## Estimasi Bank Data OE
 
 Bank Data langsung menampilkan kebutuhan estimasi tanpa tab dokumen, pencarian,
-atau statistik harga. Seluruh referensi dengan satuan yang sama digunakan otomatis.
+atau statistik harga. Seluruh referensi dengan Satuan Standar yang sama digunakan
+otomatis: `m2`, `M2`, dan `m²` dianggap satu satuan, sedangkan satuan yang
+tersimpan tetap seperti ditulis. Setiap kata yang dicari harus ada di uraian;
+angka di dalamnya harus cocok utuh, sehingga "4" tidak menemukan "14" atau "4,5".
 Harga satuan estimasi adalah median semua harga tersebut; untuk jumlah genap,
 median adalah rata-rata dua nilai tengah. Total adalah median dikalikan kuantitas.
+Hasil Kalkulator OE menyebut jumlah acuan dan rentang harga satuan totalnya
+(Material + Jasa); tabel Acuan harga menampilkan volume dengan satuan asli acuan
+dan Kelompok induk langsungnya, yang tidak ikut dicocokkan.
+Bila kata menemukan kurang dari 3 acuan, Kalkulator OE juga menampilkan Acuan Mirip
+yang ditemukan server menurut makna (Satuan Standar dan angka ukuran sama, dari yang
+paling mirip sampai total 3 acuan). Harga baru memakainya setelah "Pakai acuan mirip",
+dan acuan itu berlabel "mirip" di hasil yang tersimpan. Di OE Workspace, Acuan Mirip
+tampil di rincian Item; "Pakai acuan mirip" disimpan bersama Draft (`similar_accepted`
+per Item di server) dan batal bila uraian atau Satuan Standar Item berubah. Harga
+ketikan tetap didahulukan. Mode tiruan hanya punya Acuan
+Mirip untuk kata contoh atas data sintetis: "katup gerbang 6 inci", "lampu tahan ledak",
+"sewa kantor lapangan", dan "pipa 4 inch".
 Perhitungan lokal memakai string desimal dan konteks decimal.js terisolasi.
 Tidak ada referensi dengan satuan cocok akan menonaktifkan aksi estimasi.
 Unggah, review metadata, konfirmasi, dan publikasi dokumen tetap tersedia.

@@ -1,5 +1,5 @@
 import type { DocumentRecord } from "../../documents/domain/models";
-import type { Estimate } from "../domain/models";
+import type { EstimateOutcome } from "../domain/models";
 import type { EstimateRequest } from "../domain/estimate-aid";
 import type { BinarySource } from "../../../shared/kernel/binary-source";
 import type { Snapshot } from "../../evaluations/domain/models";
@@ -42,10 +42,12 @@ export interface HistoricalPricesGateway {
   publishHistory(id: string, expectedRevision: number): Promise<DocumentRecord>;
   setComparable(id: string, value: boolean): Promise<void>;
   /**
-   * Bantuan Estimasi from every Referensi Historis in Bank Data OE. Without a matching reference
-   * it is refused with INSUFFICIENT_DATA.
+   * Bantuan Estimasi from every Referensi Historis in Bank Data OE, kept when the references used
+   * give a price. When the words find fewer than 3, the Acuan Mirip come too: unused until
+   * `useSimilar` asks for them. Refused with INSUFFICIENT_DATA when neither the words nor the
+   * meaning find a reference and nothing failed.
    */
-  estimate(input: EstimateRequest): Promise<Estimate>;
+  estimate(input: EstimateRequest): Promise<EstimateOutcome>;
   /**
    * Bantuan Estimasi per satuan for the Item Pekerjaan of an OE Workspace, in request order, from
    * the same Referensi Historis and rule as `estimate`. Nothing is kept.

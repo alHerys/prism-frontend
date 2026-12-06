@@ -136,6 +136,17 @@ describe("OE Workspace tree", () => {
       newWork(id(), { kind: "item", description: "Galian", quantity: "1", unit: " " }),
     ).toThrow("Satuan wajib diisi.");
   });
+
+  it("undoes Pakai acuan mirip for a new uraian or Satuan Standar, not for a new kuantitas", () => {
+    const valve: OeNode = { ...item("Katup gerbang"), unit: "m2", useSimilar: true };
+    const tree = [group("Peralatan", [valve])];
+    const used = (patch: Parameters<typeof updateWork>[2]) =>
+      updateWork(tree, valve.id, patch)[0].children[0].useSimilar;
+    expect(used({ quantity: "4" })).toBe(true);
+    expect(used({ description: " Katup gerbang ", unit: "m²" })).toBe(true);
+    expect(used({ description: "Katup gerbang baja" })).toBeUndefined();
+    expect(used({ unit: "m" })).toBeUndefined();
+  });
 });
 
 describe("OE status of a Pengadaan", () => {

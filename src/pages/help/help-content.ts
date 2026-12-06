@@ -73,7 +73,7 @@ export const HELP_FAQS = [
     topic: "history",
     title: "Bagaimana menelusuri aktivitas, statistik, dan estimasi?",
     answer:
-      "Riwayat & Statistik menyediakan aktivitas dan ringkasan menurut filter modul, pengadaan, atau rentang tanggal. Kalkulator OE memakai Referensi Historis dengan satuan sama dan uraian yang memuat semua kata yang diketik; tabel Acuan harga menunjukkan sumber setiap angka. Filter dan pengelompokan tanggal aktivitas mengikuti zona waktu di Profil.",
+      'Riwayat & Statistik menyediakan aktivitas dan ringkasan menurut filter modul, pengadaan, atau rentang tanggal. Filter dan pengelompokan tanggal aktivitas mengikuti zona waktu di Profil. Kalkulator OE memakai Referensi Historis dengan Satuan Standar yang sama (m2, M2, dan m² dihitung satu satuan) dan uraian yang memuat semua kata yang diketik; angka harus cocok utuh, jadi "pipa 4" tidak menemukan "Pipa 14 inch". Hasilnya menyebut jumlah acuan dan rentang harga satuannya, dan tabel Acuan harga menunjukkan sumber, tahun, volume, dan Kelompok induk setiap acuan. Bila kata menemukan kurang dari 3 acuan, Kalkulator OE dapat menampilkan Acuan Mirip: Referensi Historis yang uraiannya bermakna dekat. Acuan Mirip baru masuk harga setelah Anda memilih "Pakai acuan mirip", lalu ditandai "mirip". Rincian Item di OE Workspace memakai cara yang sama.',
     link: "/riwayat",
     action: "Telusuri riwayat",
   },
