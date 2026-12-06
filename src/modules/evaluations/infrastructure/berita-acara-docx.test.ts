@@ -62,7 +62,9 @@ async function open(bytes: Uint8Array) {
   const xml = await zip.file("word/document.xml")!.async("string");
   const paragraphs = [...xml.matchAll(/<w:p[ >][\s\S]*?<\/w:p>/g)].map((m) => m[0]);
   const text = (p: string) =>
-    [...p.matchAll(/<w:t(?: [^>]*)?>([^<]*)<\/w:t>/g)].map((t) => t[1]).join("");
+    [...p.matchAll(/<w:t(?: [^>]*)?>([^<]*)<\/w:t>/g)]
+      .map((t) => t[1].replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&"))
+      .join("");
   return {
     zip,
     xml,
@@ -130,5 +132,89 @@ describe("Berita Acara Word file", () => {
     expect(texts[texts.indexOf("10.234.567.890,00") - 1]).toBe("Rp");
     expect(sizes("41,23%")).toEqual([10, 10]);
     expectPortrait(xml);
+  });
+});
+
+/** Synthetic commercial figures for the OE and each Vendor of `content(count)`. */
+function withFigures(count: number, splitTitle = false) {
+  const base = content(count);
+  const rounded = ["Rp5.400.000.000,00", "Rp5.700.000.000,00", "Rp5.500.000.000,00"];
+  return {
+    ...base,
+    oe: {
+      primeCost: "Rp5.000.000.000,00",
+      totalWithMargin: "Rp5.500.000.000,50",
+      rounded: "Rp5.500.000.000,00",
+    },
+    vendors: base.vendors.map((vendor, i) => ({
+      ...vendor,
+      primeCost: `Rp4.10${i}.000.000,25`,
+      totalWithMargin: `Rp4.51${i}.000.000,28`,
+      rounded: rounded[i % 3],
+      position: (["Dibawah", "Diatas", ""] as const)[i % 3],
+    })),
+    table: { ...base.table, splitTitle },
+  };
+}
+
+/** The paragraphs that follow the first paragraph reading `label`. */
+const after = (texts: string[], label: string, count: number) => {
+  const at = texts.indexOf(label);
+  expect(at).toBeGreaterThan(-1);
+  return texts.slice(at + 1, at + 1 + count);
+};
+
+describe("Berita Acara Word file with commercial figures", () => {
+  it("fills the Rincian rows, the OE/HPS row and Aspek Komersial", async () => {
+    const { texts } = await open(await writeBeritaAcara(withFigures(3), await logo()));
+    expect(after(texts, "Prime Cost", 4)).toEqual([
+      "Rp5.000.000.000,00",
+      "Rp4.100.000.000,25",
+      "Rp4.101.000.000,25",
+      "Rp4.102.000.000,25",
+    ]);
+    expect(after(texts, "Total Harga + K&R", 4)).toEqual([
+      "Rp5.500.000.000,50",
+      "Rp4.510.000.000,28",
+      "Rp4.511.000.000,28",
+      "Rp4.512.000.000,28",
+    ]);
+    expect(after(texts, "Total Pembulatan Harga + K&R", 4)).toEqual([
+      "Rp5.500.000.000,00",
+      "Rp5.400.000.000,00",
+      "Rp5.700.000.000,00",
+      "Rp5.500.000.000,00",
+    ]);
+    // PRISM has no TKDN of the OE.
+    expect(after(texts, "TKDN", 4)).toEqual(["", "36,01%", "", "34,28%"]);
+    expect(after(texts, "Rincian Penawaran terhadap OE/HPS", 3)).toEqual(["Dibawah", "Diatas", ""]);
+    expect(after(texts, "Aspek Komersial", 4)).toEqual([
+      "(Rp5.500.000.000,00)",
+      "Rp5.400.000.000,00",
+      "Rp5.700.000.000,00",
+      "Rp5.500.000.000,00",
+    ]);
+  });
+
+  it("leaves the commercial cells empty and the label dotted without figures", async () => {
+    const { texts } = await open(await writeBeritaAcara(content(3), await logo()));
+    for (const label of ["Prime Cost", "Total Harga + K&R", "Total Pembulatan Harga + K&R"])
+      expect(after(texts, label, 4)).toEqual(["", "", "", ""]);
+    expect(after(texts, "Rincian Penawaran terhadap OE/HPS", 3)).toEqual(["", "", ""]);
+    expect(after(texts, "Aspek Komersial", 4)).toEqual(["(…………………)", "", "", ""]);
+  });
+
+  it("breaks the Aspek Komersial label after Rp when the layout says so", async () => {
+    const { texts } = await open(await writeBeritaAcara(withFigures(3, true), await logo()));
+    expect(after(texts, "Aspek Komersial", 2)).toEqual(["(Rp", "5.500.000.000,00)"]);
+  });
+
+  it("moves Rp to its own line in every rupiah cell of both tables", async () => {
+    const { texts, sizes } = await open(await writeBeritaAcara(withFigures(8), await logo()));
+    // HEA and Aspek Komersial of eight Vendors, three Rincian rows of the OE and eight Vendors.
+    expect(texts.filter((p) => p === "Rp")).toHaveLength(8 + 8 + 3 * 9);
+    expect(after(texts, "Prime Cost", 2)).toEqual(["Rp", "5.000.000.000,00"]);
+    expect(sizes("5.000.000.000,00")).toEqual([10]);
+    expectPortrait((await open(await writeBeritaAcara(withFigures(8), await logo()))).xml);
   });
 });

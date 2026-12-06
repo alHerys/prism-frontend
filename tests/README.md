@@ -81,7 +81,9 @@ app's links (`tests/helpers/synthetic.ts`) instead of fixed document IDs.
 
 `berita-acara.spec.ts` (also run by `npm run test:desktop`) downloads the Berita Acara of a
 synthetic Pengadaan with a complete Hasil Evaluasi HEA from the column of Tahap Kerja, opens the
-Word file, and finds "Berita Acara dibuat" in Riwayat Aktivitas.
+Word file, and finds "Berita Acara dibuat" in Riwayat Aktivitas. Its commercial cells stay empty:
+the synthetic OE and Rincian Penawaran print their recap chain only on a summary sheet, which
+PRISM does not read; unit tests cover the filled cells.
 
 `bank-data-oe.spec.ts` (also run by `npm run test:desktop`) walks Bank Data OE in the mock
 runtime: an OE typed in OE Workspace for a Pengadaan without an OE, priced from Bantuan
