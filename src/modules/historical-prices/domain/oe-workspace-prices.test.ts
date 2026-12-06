@@ -190,19 +190,31 @@ describe("Harga in OE Workspace", () => {
     expect(oe).toMatchObject({ total: "0", priced: 0, items: 1 });
   });
 
-  it("asks one Bantuan Estimasi per uraian and satuan", () => {
+  it("asks one Bantuan Estimasi per uraian and Satuan Standar", () => {
     const tree = [
-      group("A", [item("Mobilisasi", "1", "Ls"), item("Pengecatan", "1", "m²")]),
+      group("A", [item("Mobilisasi", "1", "Ls"), item("Pengecatan", "1", "M2")]),
       group("B", [
-        item("Mobilisasi", "3", "Ls"),
-        item("mobilisasi ", "2", "Ls"),
+        item("Mobilisasi", "3", "LS"),
+        item("mobilisasi ", "2", "ls"),
         item("Mobilisasi", "1", "unit"),
+        item("Pengecatan", "4", "m²"),
       ]),
     ];
     expect(aidRequests(tree)).toEqual([
-      { description: "Mobilisasi", unit: "Ls" },
+      { description: "Mobilisasi", unit: "ls" },
       { description: "Pengecatan", unit: "m²" },
       { description: "Mobilisasi", unit: "unit" },
+    ]);
+    // Each Item still finds the Bantuan Estimasi asked for its Satuan Standar.
+    expect(view(tree).rows.map((row) => row.price?.material)).toEqual([
+      undefined,
+      "0",
+      "65000",
+      undefined,
+      "0",
+      "0",
+      undefined,
+      "65000",
     ]);
   });
 

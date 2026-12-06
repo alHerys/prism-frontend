@@ -1,4 +1,5 @@
 import { DomainError, decimal, normalize, requireText } from "../../../shared/kernel/validation";
+import { standardUnit } from "./estimate-aid";
 
 /** OE of a Pengadaan as OE Workspace sees it: Belum ada, Draft, Selesai or Diunggah. */
 export type OeStatus = "none" | "draft" | "done" | "uploaded";
@@ -16,6 +17,11 @@ export interface OeNode {
   unit?: string;
   /** Harga satuan the Evaluator typed. */
   typed?: { material: string; service: string };
+  /**
+   * "Pakai acuan mirip" was pressed: the Item's Bantuan Estimasi uses its Acuan Mirip, until its
+   * uraian or Satuan Standar changes.
+   */
+  useSimilar?: true;
   children: OeNode[];
 }
 
@@ -194,22 +200,32 @@ function mapWork(tree: readonly OeNode[], id: string, change: (n: OeNode) => OeN
   );
 }
 
-/** Changes the uraian, and for an Item its kuantitas and satuan. */
+/**
+ * Changes the uraian, and for an Item its kuantitas and satuan. A new uraian or Satuan Standar
+ * undoes Pakai acuan mirip; a new kuantitas does not.
+ */
 export function updateWork(
   tree: readonly OeNode[],
   id: string,
   patch: Partial<Pick<OeNode, "description" | "quantity" | "unit">>,
 ): OeNode[] {
   if (!findWork(tree, id)) throw new DomainError("NOT_FOUND", "Pekerjaan tidak ditemukan.");
-  return mapWork(tree, id, (n) =>
-    checked({
+  return mapWork(tree, id, (n) => {
+    const next = checked({
       ...n,
       description: patch.description ?? n.description,
       ...(n.kind === "item"
         ? { quantity: patch.quantity ?? n.quantity, unit: patch.unit ?? n.unit }
         : {}),
-    }),
-  );
+    });
+    if (
+      next.useSimilar &&
+      (next.description !== n.description ||
+        standardUnit(next.unit ?? "") !== standardUnit(n.unit ?? ""))
+    )
+      delete next.useSimilar;
+    return next;
+  });
 }
 
 /**

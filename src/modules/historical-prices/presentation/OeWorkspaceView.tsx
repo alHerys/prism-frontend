@@ -12,8 +12,9 @@ import { MagnifyingGlass } from "@phosphor-icons/react/dist/csr/MagnifyingGlass"
 import { PencilSimple } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { Plus } from "@phosphor-icons/react/dist/csr/Plus";
 import { Trash } from "@phosphor-icons/react/dist/csr/Trash";
-import { Fragment, useId, useState } from "react";
+import { Fragment, useId, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
+import { flushSync } from "react-dom";
 import { Link } from "react-router";
 import { money } from "../../../shared/formatting/display";
 import { errorMessage } from "../../../shared/kernel/error-message";
@@ -23,8 +24,10 @@ import { Modal } from "../../../shared/ui/modal";
 import { SelectField } from "../../../shared/ui/select-field";
 import { SkipToContent } from "../../../shared/ui/skip-to-content";
 import { referencePrice } from "../domain/estimate-aid";
+import type { HistoricalItem } from "../domain/models";
 import { typedAmount, type PricedRow, type UnitPrice } from "../domain/oe-workspace-prices";
 import { oeStatusLabel, oeStatusTone } from "./oe-workspace-overview";
+import { ReferenceHead, ReferenceRow } from "./ReferenceRow";
 import { bankRoutes } from "./routes";
 import type { NewEntry, OeWorkspaceModel, WorkEntry } from "./useOeWorkspace";
 
@@ -634,6 +637,14 @@ function ItemDetail({ row, ...model }: OeWorkspaceModel & { row: PricedRow }) {
     }
   };
   const errorId = `oew-price-error-${node.id}`;
+  /** The words find nothing, while Acuan Mirip wait to be used. */
+  const similarOnly = Boolean(aid && !aid.references.length && aid.similarCandidates);
+  const acuanHeading = useRef<HTMLHeadingElement>(null);
+  /** "Pakai acuan mirip" goes away once pressed, so the keyboard goes on from the Acuan harga. */
+  const applySimilar = () => {
+    flushSync(() => model.applySimilar(node.id));
+    acuanHeading.current?.focus();
+  };
   return (
     <div className="oew-detail" role="row">
       <div className="oew-detail-cell" role="cell">
@@ -686,46 +697,88 @@ function ItemDetail({ row, ...model }: OeWorkspaceModel & { row: PricedRow }) {
           )}
         </section>
         <section className="oew-detail-refs" aria-label={`Acuan harga ${row.number}`}>
-          <h3>Acuan harga</h3>
+          {/* Acuan Mirip alone stand in for the Acuan harga until they are used. */}
+          {!similarOnly && (
+            <h3 ref={acuanHeading} tabIndex={-1}>
+              Acuan harga
+            </h3>
+          )}
           {!aid ? (
             <p className="muted">Menghitung…</p>
           ) : aid.references.length ? (
             <div className="table-scroll">
               <table className="table bank-reference-table">
-                <thead>
-                  <tr>
-                    <th>Sumber</th>
-                    <th>Tahun</th>
-                    <th className="numeric">Material / {unit}</th>
-                    <th className="numeric">Jasa / {unit}</th>
-                    <th className="numeric">Total / {unit}</th>
-                  </tr>
-                </thead>
+                <ReferenceHead unit={unit} />
                 <tbody>
                   {aid.references.map((item) => (
-                    <tr key={item.id}>
-                      <td>
-                        <span className="bank-reference-source">
-                          <strong>{item.documentName}</strong>
-                          <span>{item.description}</span>
-                        </span>
-                      </td>
-                      <td>{item.period}</td>
-                      <td className="numeric">{sum(item.material)}</td>
-                      <td className="numeric">{sum(item.service)}</td>
-                      <td className="numeric">
-                        <strong>{money(referencePrice(item))}</strong>
-                      </td>
-                    </tr>
+                    <ReferenceRow
+                      key={item.id}
+                      item={item}
+                      similar={aid.similarIds?.includes(item.id)}
+                    />
                   ))}
                 </tbody>
               </table>
             </div>
           ) : (
-            <p className="muted">Tidak ada acuan harga</p>
+            !similarOnly && <p className="muted">Tidak ada acuan harga</p>
+          )}
+          {aid?.similarCandidates && (
+            <SimilarReferences
+              id={`oew-similar-${node.id}`}
+              candidates={aid.similarCandidates}
+              unit={unit}
+              more={aid.references.length > 0}
+              onUse={model.readOnly ? undefined : applySimilar}
+            />
+          )}
+          {aid?.similarUnavailable && (
+            <p className="oew-similar-unavailable">Acuan mirip tidak tersedia</p>
           )}
         </section>
       </div>
+    </div>
+  );
+}
+
+/**
+ * The Acuan Mirip of an Item found and not used yet, with the columns of Acuan harga and one
+ * "Pakai acuan mirip". `more`: they come on top of a harga from the words' references.
+ */
+function SimilarReferences({
+  id,
+  candidates,
+  unit,
+  more,
+  onUse,
+}: {
+  id: string;
+  candidates: readonly HistoricalItem[];
+  unit: string;
+  more: boolean;
+  /** Absent where the OE only reads. */
+  onUse: (() => void) | undefined;
+}) {
+  return (
+    <div className="oew-detail-similar">
+      <h3 id={id}>{`${more ? "+" : ""}${candidates.length} acuan mirip`}</h3>
+      <div className="table-scroll">
+        <table className="table bank-reference-table" aria-labelledby={id}>
+          <ReferenceHead unit={unit} />
+          <tbody>
+            {candidates.map((item) => (
+              <ReferenceRow key={item.id} item={item} />
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {onUse && (
+        <div className="oew-similar-use">
+          <button type="button" className="btn small" onClick={onUse}>
+            Pakai acuan mirip
+          </button>
+        </div>
+      )}
     </div>
   );
 }

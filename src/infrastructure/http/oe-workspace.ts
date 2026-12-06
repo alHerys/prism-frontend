@@ -54,6 +54,13 @@ function oeStatus(value: unknown): OeStatus {
   return value as OeStatus;
 }
 
+/** Pakai acuan mirip of an Item; false or left out, as by a server without it, is not used. */
+function similarAccepted(value: unknown) {
+  if (absent(value)) return false;
+  if (typeof value !== "boolean") throw new Error("Invalid flag");
+  return value;
+}
+
 function readNode(value: unknown): OeNode {
   const raw = object(value);
   if (raw.kind !== "group" && raw.kind !== "item") throw new Error("Invalid kind");
@@ -65,8 +72,21 @@ function readNode(value: unknown): OeNode {
     ...(absent(raw.quantity) ? {} : { quantity: text(raw.quantity, 64) }),
     ...(absent(raw.unit) ? {} : { unit: text(raw.unit, 100) }),
     ...(absent(raw.typed) ? {} : { typed: price(raw.typed) }),
+    ...(similarAccepted(raw.similar_accepted) ? { useSimilar: true as const } : {}),
     children: list(raw.children ?? []).map(readNode),
   };
+}
+
+/**
+ * A tree as the server keeps it: Pakai acuan mirip goes as `similar_accepted`, only on an Item
+ * that uses it, so a server that does not know it yet still keeps every other tree.
+ */
+function serverTree(tree: readonly OeNode[]): unknown[] {
+  return tree.map(({ useSimilar, children, ...node }) => ({
+    ...node,
+    ...(useSimilar ? { similar_accepted: true } : {}),
+    children: serverTree(children),
+  }));
 }
 
 /** `GET`, `PUT` and `POST …/completion` of `/bank/workspaces/{procurement_id}`. */
@@ -196,7 +216,7 @@ export function createServerOeWorkspace(
       return command(() =>
         client.request(workspacePath(procurementId), {
           method: "PUT",
-          body: { expected_revision: revision(procurementId, status), tree: kept },
+          body: { expected_revision: revision(procurementId, status), tree: serverTree(kept) },
           read: readWorkspace,
         }),
       );
@@ -232,7 +252,7 @@ export function createServerOeWorkspace(
               method: "POST",
               body: {
                 expected_revision: revision(procurementId, status),
-                tree: oe.tree,
+                tree: serverTree(oe.tree),
                 prices: oe.prices,
                 filename: fileName,
                 stored_file: stored,

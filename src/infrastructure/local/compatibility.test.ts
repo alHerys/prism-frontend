@@ -12,9 +12,10 @@ it("preserves all seeded values, IDs, event order and prepared snapshots", () =>
       createTestSession(true, true).getState(),
     ];
     // The views count the confirmed OE Pengadaan of the example data in Bank Data OE, and the eight
-    // OE Historis 2022–2026 are seeded too; with three OE Historis the hash was 830ecdd7….
+    // OE Historis 2022–2026 are seeded too; with three OE Historis the hash was 830ecdd7…. Each
+    // Referensi Historis carries its Volume and Kelompok; without them the hash was 7c725f28….
     expect(createHash("sha256").update(JSON.stringify(states)).digest("hex")).toBe(
-      "7c725f28ee1d13de95c460f3061351ce7fc8381c778abd318a9fb39d895c83d4",
+      "d680f7e1a756aea222379704141b6a316df9de57e9977d5ced11d97a1d86d569",
     );
   } finally {
     vi.useRealTimers();

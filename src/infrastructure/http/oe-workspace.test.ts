@@ -189,6 +189,48 @@ describe("Draft OE Workspace on the server", () => {
     expect(new Set(asked)).toEqual(new Set(["GET /api/bank/workspaces/proc-2"]));
   });
 
+  it("keeps Pakai acuan mirip of an Item as similar_accepted and reads it back", async () => {
+    const backend = fakeBackend();
+    const first = connect(backend);
+    await first.reload();
+    const valve: OeNode = {
+      id: "i3",
+      kind: "item",
+      description: "Katup gerbang 6 inci",
+      quantity: "2",
+      unit: "bh",
+      useSimilar: true,
+      children: [],
+    };
+    await first.app.historicalPrices.commands.saveWorkspaceDraft("proc-1", [
+      group([painting, valve]),
+    ]);
+    // Only an Item that uses its Acuan Mirip says so; a server without the flag keeps the rest.
+    expect(sent(backend, "PUT")[0].body.tree[0].children).toEqual([
+      painting,
+      {
+        id: "i3",
+        kind: "item",
+        description: "Katup gerbang 6 inci",
+        quantity: "2",
+        unit: "bh",
+        similar_accepted: true,
+        children: [],
+      },
+    ]);
+    const other = connect(backend);
+    await other.reload();
+    expect(other.drafts()[0].tree).toEqual([group([painting, valve])]);
+
+    // false, as a server that unset it answers, and no flag at all both mean not used.
+    const unused: OeNode = { ...painting, id: "i3", description: "Katup gerbang 6 inci" };
+    backend.drafts.get("proc-1")!.tree = [
+      { ...group([]), children: [{ ...painting, similar_accepted: false }, unused] },
+    ];
+    await other.reload();
+    expect(other.drafts()[0].tree).toEqual([group([painting, unused])]);
+  });
+
   it("tells a save from another Akun in between, and shows the newer Draft", async () => {
     const backend = fakeBackend();
     const mine = connect(backend);

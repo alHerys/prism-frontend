@@ -8,6 +8,7 @@ import type { HistoricalPricesData } from "../../../modules/historical-prices/ap
 import type { EvaluationsData } from "../../../modules/evaluations/application/queries";
 import { projection } from "./projection";
 import { bankReferences } from "../historical/bank-references";
+import { standardUnit } from "../../../modules/historical-prices/domain/estimate-aid";
 import type { LocalStateSource } from "./projection";
 function selectProcurement(state: LocalState): ProcurementData {
   return {
@@ -54,7 +55,11 @@ function selectPriceDeviation(state: LocalState): PriceDeviationData {
 }
 function selectHistoricalPrices(state: LocalState): HistoricalPricesData {
   const references = bankReferences(state);
-  const units = state.bankSummary?.units ?? [...new Set(references.map((item) => item.unit))];
+  // One choice per Satuan Standar: the server's summary lists them, the mock runtime gathers them
+  // from its references.
+  const units = state.bankSummary?.units ?? [
+    ...new Set(references.map((item) => standardUnit(item.unit))),
+  ];
   return {
     historicalItems: references,
     referenceCount: state.bankSummary?.referenceCount ?? references.length,
