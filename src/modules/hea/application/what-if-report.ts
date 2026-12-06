@@ -1,8 +1,9 @@
 import type { Actor } from "../../../shared/kernel/actor";
 import { compareDecimals, subtractDecimals } from "../domain/what-if";
 import type { CostAmounts, CostLine, CostSection, TkdnAdjust } from "../domain/what-if";
-import type { HargaTarget, WhatIfVendor, WhatIfWorkspace } from "./what-if";
+import type { HargaTarget, ScenarioListing, WhatIfVendor, WhatIfWorkspace } from "./what-if";
 import {
+  OLD_SCENARIO,
   amount,
   percent,
   percentChange,
@@ -61,6 +62,8 @@ export interface WhatIfReportInput {
   printedAt: string;
   /** The time zone of the Profil. */
   timeZone: string;
+  /** The Skenario Tersimpan open, when the PDF is made from one. */
+  scenario?: ScenarioListing;
   /** The Harga Target the screen shows: of the Vendor and to the rank picked. */
   target?: { vendorId: string; rank: number; value: HargaTarget };
 }
@@ -84,6 +87,7 @@ export function buildWhatIfReport({
   printedAt,
   timeZone,
   target,
+  scenario,
 }: WhatIfReportInput): WhatIfReport {
   const { titikAwal, preferences, thresholds } = workspace;
   const rank = (row: { rank: number; tied: boolean }) =>
@@ -93,6 +97,7 @@ export function buildWhatIfReport({
     facts: [
       ["Pengadaan", procurement.name],
       ["Nomor Pengadaan", procurement.number],
+      ...(scenario ? scenarioFacts(scenario, timeZone) : []),
       ["Titik Awal", `Hasil Evaluasi HEA ${reportTime(titikAwal.createdAt, timeZone)}`],
       ...(titikAwal.actor ? [["Dihitung oleh", titikAwal.actor.name] as const] : []),
       [
@@ -271,6 +276,17 @@ function componentSection(workspace: WhatIfWorkspace, vendor: WhatIfVendor): Wha
       ...(lines.length && { lines }),
     },
   ];
+}
+
+/** Name, the label of an older Hasil Evaluasi, Catatan, when and by whom it was saved. */
+function scenarioFacts({ scenario, old }: ScenarioListing, timeZone: string) {
+  const facts: [string, string][] = [
+    ["Skenario Tersimpan", old ? `${scenario.name}\n${OLD_SCENARIO}` : scenario.name],
+  ];
+  if (scenario.note) facts.push(["Catatan", scenario.note]);
+  facts.push(["Disimpan", reportTime(scenario.savedAt, timeZone)]);
+  if (scenario.actor) facts.push(["Disimpan oleh", scenario.actor.name]);
+  return facts;
 }
 
 /**

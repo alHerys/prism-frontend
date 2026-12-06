@@ -10,7 +10,8 @@ import { CompositionCard, GapCard, RankingCard, SummaryCard } from "./WhatIfCard
 import { WhatIfExportDialog } from "./WhatIfExportDialog";
 import { WhatIfFormPanel } from "./WhatIfFormPanel";
 import { WhatIfSaveDialog } from "./WhatIfSaveDialog";
-import { OLD_SCENARIO, WhatIfScenarioTabs, tabId } from "./WhatIfScenarioTabs";
+import { OLD_SCENARIO } from "../application/what-if-format";
+import { WhatIfScenarioTabs, tabId } from "./WhatIfScenarioTabs";
 import { WhatIfSnackbar } from "./WhatIfSnackbar";
 import { WhatIfTargetBox } from "./WhatIfTargetBox";
 import { WhatIfWhiteboard } from "./WhatIfWhiteboard";

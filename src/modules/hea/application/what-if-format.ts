@@ -101,6 +101,9 @@ export function shortPercent(ratio: string) {
   return percent(ratio).replace(/,?0+%$/, "%");
 }
 
+/** The label of a Skenario Tersimpan made from an older Hasil Evaluasi than the latest. */
+export const OLD_SCENARIO = "Dibuat dari Hasil Evaluasi lama";
+
 /** Why a Harga Target cannot be reached, as the Harga Target box says it. */
 export const unreachableTarget: Record<
   Extract<HargaTarget, { status: "unreachable" }>["reason"],

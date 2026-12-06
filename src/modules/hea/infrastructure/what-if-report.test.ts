@@ -5,7 +5,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { createLocalRuntime } from "../../../infrastructure/local/runtime";
 import { createTestApplication } from "../../../testing/application";
 import { buildWhatIfReport, whatIfReportFilename } from "../application/what-if-report";
-import type { WhatIfWorkspace } from "../application/what-if";
+import type { ScenarioListing, WhatIfWorkspace } from "../application/what-if";
 import { pertaminaLogo } from "./pertamina-logo";
 import { renderWhatIfPdf } from "./what-if-pdf";
 
@@ -209,6 +209,51 @@ it("writes the Harga Target shown, but not one already applied", () => {
   ).toEqual([
     "PT Tanjung Arus Pipindo ke peringkat 1: tidak tercapai, KNB sudah melebihi HEA Vendor di peringkat ini.",
   ]);
+});
+
+it("writes a Skenario Tersimpan made from an older Hasil Evaluasi with who saved it and its note", async () => {
+  const { commands, procurement, typed } = typedTkdn();
+  const note = "Bila harga ≥ Rp6 M → potong 3%\nBaris kedua 😀";
+  const draft = commands.whatIf.scenarioDraft(typed, { name: "TKDN jasa Tanjung 45%", note });
+  const listing: ScenarioListing = {
+    scenario: { ...draft, id: "skenario-1", savedAt: "2026-12-05T02:05:00Z", actor: dewi },
+    old: true,
+    leaders: [],
+  };
+  const vendorId = "vendor-bumi-kenanga";
+  const report = buildWhatIfReport({
+    workspace: listing.scenario.simulation,
+    procurement,
+    printedBy: bayu,
+    ...printed,
+    scenario: listing,
+    // The Harga Target as saved, of the Vendor and rank shown.
+    target: { vendorId, rank: 1, value: listing.scenario.targets[vendorId][0] },
+  });
+  expect(report.facts.slice(0, 7)).toEqual([
+    ["Pengadaan", "Penggantian Pipa Penyalur BBM Terminal"],
+    ["Nomor Pengadaan", "PRC-2026-009"],
+    ["Skenario Tersimpan", "TKDN jasa Tanjung 45%\nDibuat dari Hasil Evaluasi lama"],
+    ["Catatan", note],
+    ["Disimpan", "5 Des 2026, 10.05 WITA"],
+    ["Disimpan oleh", "Dewi Anggraini"],
+    ["Titik Awal", "Hasil Evaluasi HEA 3 Des 2026, 14.20 WITA"],
+  ]);
+  expect(report.sections.at(-1)?.lines?.[0]).toMatch(
+    /^PT Bumi Kenanga Rekayasa ke peringkat 1: Jumlah Nilai Penawaran Rp6\.428\.784\.000 menjadi Rp/,
+  );
+
+  const bytes = await renderWhatIfPdf(report);
+  if (process.env.PRISM_REPORT_QA_DIR)
+    await writeFile(`${process.env.PRISM_REPORT_QA_DIR}/what-if-scenario-old.pdf`, bytes);
+  const [lines] = await pageTexts(bytes);
+  expect(lines).toEqual(
+    expect.arrayContaining([
+      "Dibuat dari Hasil Evaluasi lama",
+      "Bila harga >= Rp6 M ke potong 3%",
+      "Baris kedua ?",
+    ]),
+  );
 });
 
 it("writes the simulation as an A4 portrait PDF", async () => {

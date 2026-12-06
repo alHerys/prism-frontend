@@ -6,8 +6,8 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { Hint } from "../../../shared/ui/hint";
 import { useWorkspaceTimeParts } from "../../../shared/ui/workspace-time";
 import type { ScenarioListing } from "../application/what-if";
+import { OLD_SCENARIO } from "../application/what-if-format";
 
-export const OLD_SCENARIO = "Dibuat dari Hasil Evaluasi lama";
 export const tabId = (scenarioId?: string) =>
   scenarioId ? `what-if-tab-${scenarioId}` : "what-if-tab-simulation";
 
