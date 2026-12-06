@@ -2129,6 +2129,72 @@ describe("typing TKDN, what adjusts", () => {
     ]);
   });
 
+  it("names the figures a typed TKDN moved, per option, against the table without it", () => {
+    const start = edit(open([hasilEvaluasi()]), "borneo", { kind: "knb" }, "8000000");
+    const moved = (adjust: "total" | "foreign" | "domestic") =>
+      whatIf.tkdnMoved(
+        typeAdjusted(start, "borneo", "services", "95", adjust),
+        "borneo",
+        "services",
+      );
+    // Biaya Total tetap: Biaya Dalam Negeri and Biaya Luar Negeri trade places; Biaya Manajemen
+    // Proyek has no Biaya Luar Negeri, so its Biaya Total moves; the sub jumlah total does not.
+    expect(moved("total")).toEqual([
+      "line:services:0:domestic",
+      "line:services:0:total",
+      "line:services:1:domestic",
+      "line:services:1:foreign",
+      "line:services:1:total",
+      "line:services:2:domestic",
+      "line:services:2:foreign",
+      "line:services:2:total",
+      "subtotal:services:domestic",
+      "subtotal:services:foreign",
+      "combined:domestic",
+      "combined:foreign",
+    ]);
+    expect(moved("foreign")).toEqual([
+      "line:services:1:foreign",
+      "line:services:1:total",
+      "line:services:2:foreign",
+      "line:services:2:total",
+      "subtotal:services:foreign",
+      "subtotal:services:total",
+      "combined:foreign",
+      "combined:total",
+      "offerTotal",
+    ]);
+    expect(moved("domestic")).toEqual([
+      "line:services:0:domestic",
+      "line:services:0:total",
+      "line:services:1:domestic",
+      "line:services:1:total",
+      "line:services:2:domestic",
+      "line:services:2:total",
+      "subtotal:services:domestic",
+      "subtotal:services:total",
+      "combined:domestic",
+      "combined:total",
+      "offerTotal",
+    ]);
+    // No typed TKDN in that section: nothing moved, whatever else was typed.
+    expect(whatIf.tkdnMoved(start, "borneo", "services")).toEqual([]);
+    expect(
+      whatIf.tkdnMoved(typeAdjusted(start, "borneo", "services", "95", "total"), "borneo", "goods"),
+    ).toEqual([]);
+  });
+
+  it("names the HPB and HPJ figures a typed TKDN moved for a Vendor without Komponen Biaya", () => {
+    const workspace = typeAdjusted(open([hasilEvaluasi()]), "nusa", "goods", "60", "foreign");
+    expect(whatIf.tkdnMoved(workspace, "nusa", "goods")).toEqual([
+      "subtotal:goods:foreign",
+      "subtotal:goods:total",
+      "combined:foreign",
+      "combined:total",
+      "offerTotal",
+    ]);
+  });
+
   it("switching the option replaces the TKDN of that section instead of stacking on it", () => {
     const start = edit(open([hasilEvaluasi()]), "borneo", { kind: "knb" }, "8000000");
     let workspace = typeAdjusted(start, "borneo", "services", "95", "foreign");
