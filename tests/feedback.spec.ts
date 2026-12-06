@@ -1,4 +1,5 @@
 import { test, expect } from "./helpers/session";
+import { procurementRows } from "./helpers/procurement-list";
 import { FIRE, SYNTHETIC } from "./helpers/synthetic";
 
 test("history figures follow the activity filter and stay readable on short screens", async ({
@@ -85,13 +86,11 @@ test("list sorting, search and arrow selection work with existing procurement da
     }),
   ).toHaveCount(0);
   const panel = page.getByRole("region", { name: "Daftar pengadaan", exact: true });
-  const counted = panel.locator(".procurement-list-count");
-  await expect(counted).toHaveText(/^\d+ pengadaan$/);
-  const total = parseInt(await counted.innerText());
+  const rows = procurementRows(panel);
+  await expect(rows.first()).toBeVisible();
+  const total = await rows.count();
   // The synthetic Pengadaan and the Bank Data OE Pengadaan, all in one list without pages.
   expect(total).toBeGreaterThan(SYNTHETIC.length);
-  const rows = panel.locator(".procurement-row");
-  await expect(rows).toHaveCount(total);
   await expect(page.locator(".procurement-table")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Selanjutnya", exact: true })).toHaveCount(0);
   const search = panel.getByRole("textbox", { name: "Cari pengadaan", exact: true });
@@ -112,16 +111,16 @@ test("list sorting, search and arrow selection work with existing procurement da
   await expect(byName).toHaveAttribute("aria-pressed", "true");
   await expect(newest).toHaveAttribute("aria-pressed", "false");
   await expect(page).toHaveURL(/urut=nama/);
-  const names = await rows.locator("strong").allInnerTexts();
+  const names = await rows.allInnerTexts();
   expect(names).toHaveLength(total);
   expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, "id")));
   await newest.click();
   await expect(page).not.toHaveURL(/urut=/);
 
-  // Fungsi and Vendor names are searched; the count follows.
+  // Fungsi and Vendor names are searched.
   await search.fill(FIRE.name);
   await expect(rows).toHaveCount(1);
-  await expect(counted).toHaveText("1 pengadaan");
+  await expect(rows).toHaveText([FIRE.name]);
   await search.fill("");
   await expect(rows).toHaveCount(total);
 
@@ -132,7 +131,7 @@ test("list sorting, search and arrow selection work with existing procurement da
     await search.focus();
     await page.keyboard.press("ArrowDown");
     await expect(rows.nth(1)).toHaveAttribute("aria-current", "true");
-    const second = await rows.nth(1).locator("strong").innerText();
+    const second = await rows.nth(1).innerText();
     await expect(preview.getByRole("heading", { name: second, exact: true })).toBeVisible();
     await expect(page).toHaveURL(/pilih=/);
   }

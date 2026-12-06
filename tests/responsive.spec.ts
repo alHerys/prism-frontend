@@ -156,6 +156,17 @@ test("navigation, search and creation dialog preserve focus at breakpoint bounda
   await expect(search).toBeFocused();
   await page.keyboard.type("Dermaga");
   await expect(page).toHaveURL(/\/pengadaan\?cari=Dermaga$/);
+  // Per Fungsi works at every width: the group folds without sideways scrolling.
+  const list = page.getByRole("region", { name: "Daftar pengadaan", exact: true });
+  await list.getByRole("button", { name: "Per Fungsi", exact: true }).click();
+  await expect(page).toHaveURL(/urut=fungsi/);
+  const group = list.getByRole("button", { name: /^Sepinggan Group 1 pengadaan$/ });
+  await group.click();
+  await expect(group).toHaveAttribute("aria-expanded", "false");
+  await expect(list.getByRole("listitem")).toHaveCount(0);
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    .toBe(true);
   await page.getByRole("button", { name: "Tambah pengadaan", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Tambah pengadaan", exact: true });
   await expect(dialog).toBeVisible();

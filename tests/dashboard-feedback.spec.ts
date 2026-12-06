@@ -1,4 +1,5 @@
 import { test, expect } from "./helpers/session";
+import { procurementList, procurementRows } from "./helpers/procurement-list";
 import { FIRE, JETTY, SYNTHETIC } from "./helpers/synthetic";
 import { fillProcurementKind } from "./helpers/fungsi";
 
@@ -10,9 +11,9 @@ test("requested composition and honest counts fit desktop and breakpoint boundar
 }, info) => {
   // The Pengadaan count is the number of Pengadaan the list shows: the synthetic ones and Bank Data OE.
   await page.goto("/pengadaan");
-  const listed = page.locator(".procurement-list-count");
-  await expect(listed).toHaveText(/^\d+ pengadaan$/);
-  const total = parseInt(await listed.innerText());
+  const listed = procurementRows(procurementList(page));
+  await expect(listed.first()).toBeVisible();
+  const total = await listed.count();
   expect(total).toBeGreaterThan(SYNTHETIC.length);
   await page.goto("/");
   await page.evaluate(() => document.fonts.ready);
@@ -114,14 +115,14 @@ test("adding a real procurement increments the workspace count and preserves dri
   await count.getByRole("link", { name: "Pengadaan", exact: true }).click();
   await expect(page).toHaveURL(/\/pengadaan$/);
   await expect(
-    page.locator(".procurement-row").filter({ hasText: "Pengadaan statistik nyata" }),
+    procurementList(page).getByRole("button", { name: "Pengadaan statistik nyata", exact: true }),
   ).toBeVisible();
 });
 
 test("the procurement list keeps its search and sort above compact rows", async ({ page }) => {
   await page.goto("/pengadaan");
   const panel = page.getByRole("region", { name: "Daftar pengadaan", exact: true });
-  const rows = panel.locator(".procurement-row");
+  const rows = procurementRows(panel);
   await expect(rows.first()).toBeVisible();
   const sort = panel.getByRole("group", { name: "Urutkan pengadaan", exact: true });
   const search = panel.getByRole("textbox", { name: "Cari pengadaan", exact: true });
@@ -130,9 +131,14 @@ test("the procurement list keeps its search and sort above compact rows", async 
   );
   expect(sortBox!.y + sortBox!.height).toBeLessThanOrEqual(firstRow!.y);
   expect(searchBox!.y + searchBox!.height).toBeLessThanOrEqual(firstRow!.y);
-  const total = parseInt(await panel.locator(".procurement-list-count").innerText());
-  expect(total).toBeGreaterThan(SYNTHETIC.length);
-  await expect(rows).toHaveCount(total);
+  // The sort labels stay on one line.
+  for (const button of await sort.getByRole("button").all()) {
+    const box = (await button.boundingBox())!;
+    expect(box.height).toBeLessThanOrEqual(sortBox!.height);
+    expect(await button.evaluate((b) => b.scrollWidth <= b.clientWidth)).toBe(true);
+  }
+  expect(await rows.count()).toBeGreaterThan(SYNTHETIC.length);
+  // A row holds the name only, on one or two lines.
   for (const row of await rows.all()) {
     const height = (await row.boundingBox())!.height;
     expect(height).toBeGreaterThanOrEqual(44);
@@ -157,18 +163,18 @@ test("the procurement list keeps its search and sort above compact rows", async 
     .toBe(true);
 });
 
-test("the procurement list relies on its own search, counts honestly and opens whole rows", async ({
+test("the procurement list relies on its own search, shows no count and opens whole rows", async ({
   page,
 }) => {
   await page.goto("/pengadaan");
   const panel = page.getByRole("region", { name: "Daftar pengadaan", exact: true });
-  const rows = panel.locator(".procurement-row");
+  const rows = procurementRows(panel);
   const search = panel.getByRole("textbox", { name: "Cari pengadaan", exact: true });
-  const count = panel.locator(".procurement-list-count");
-  await expect(count).toHaveText(/^\d+ pengadaan$/);
-  const total = parseInt(await count.innerText());
+  await expect(rows.first()).toBeVisible();
+  const total = await rows.count();
   expect(total).toBeGreaterThan(SYNTHETIC.length);
-  await expect(rows).toHaveCount(total);
+  // The list shows no "N pengadaan" count.
+  await expect(panel.getByText(/\d+ pengadaan$/)).toHaveCount(0);
   // The topbar search is only on Bantuan.
   await expect(page.getByRole("search")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Buka profil ruang kerja" })).toBeVisible();
@@ -179,26 +185,25 @@ test("the procurement list relies on its own search, counts honestly and opens w
   await page.keyboard.press("/");
   await expect(search).toBeFocused();
 
-  await expect(count).toHaveText(`${total} pengadaan`);
+  await expect(rows).toHaveCount(total);
   // Two synthetic Pengadaan are repairs.
   await search.fill("Perbaikan");
   await expect(rows).toHaveCount(2);
-  await expect(count).toHaveText("2 pengadaan");
   for (const name of [FIRE.name, JETTY.name])
     await expect(rows.filter({ hasText: name })).toBeVisible();
   await search.fill("tidak ada yang cocok");
   await expect(panel.getByText("Pengadaan tidak ditemukan", { exact: true })).toBeVisible();
-  await expect(panel.getByText(/\d+ pengadaan$/)).toHaveCount(0);
+  await expect(rows).toHaveCount(0);
   await search.fill("");
   await expect(rows).toHaveCount(total);
 
   // A click selects a row for the preview with one Tab stop for the list; Enter and a
   // double click open the same Pengadaan as the preview's link.
   const row = rows.nth(1);
-  const name = await row.locator("strong").innerText();
+  const name = await row.innerText();
   await row.click();
   await expect(row).toHaveAttribute("aria-current", "true");
-  await expect(panel.locator('.procurement-row[tabindex="0"]')).toHaveCount(1);
+  expect(await rows.evaluateAll((all) => all.filter((r) => r.tabIndex === 0).length)).toBe(1);
   const preview = page.getByRole("region", { name: "Pratinjau pengadaan", exact: true });
   await expect(preview.getByRole("heading", { name, exact: true })).toBeVisible();
   const destination = await preview
@@ -216,14 +221,15 @@ test("the list controls stay reachable on a phone with 200% text", async ({ page
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/pengadaan");
   const panel = page.getByRole("region", { name: "Daftar pengadaan", exact: true });
-  const rows = panel.locator(".procurement-row");
+  const rows = procurementRows(panel);
   await expect(rows.first()).toBeVisible();
-  const total = parseInt(await panel.locator(".procurement-list-count").innerText());
-  await expect(rows).toHaveCount(total);
+  expect(await rows.count()).toBeGreaterThan(SYNTHETIC.length);
   await page.addStyleTag({ content: "html { font-size: 200%; }" });
   const panelBox = (await panel.boundingBox())!;
   for (const control of [
+    panel.getByRole("button", { name: "Terbaru", exact: true }),
     panel.getByRole("button", { name: "A–Z", exact: true }),
+    panel.getByRole("button", { name: "Per Fungsi", exact: true }),
     panel.getByRole("textbox", { name: "Cari pengadaan", exact: true }),
     rows.last(),
   ]) {

@@ -1,4 +1,5 @@
 import { test, expect } from "./helpers/session";
+import { procurementRows } from "./helpers/procurement-list";
 import type { Locator, Page } from "@playwright/test";
 import ExcelJS from "exceljs";
 import { selectPriceVendor } from "./helpers/price-vendor";
@@ -27,12 +28,19 @@ test("the Pengadaan list shows the synthetic Pengadaan and finds them by Fungsi 
 }) => {
   await page.goto("/pengadaan");
   const list = page.getByRole("region", { name: "Daftar pengadaan", exact: true });
-  const rows = list.locator(".procurement-row");
-  const row = (name: string) => rows.filter({ hasText: name });
+  const rows = procurementRows(list);
+  const row = (name: string) => list.getByRole("button", { name, exact: true });
+  const preview = page.getByRole("region", { name: "Pratinjau pengadaan", exact: true });
   const vendors = { [PIPELINE.id]: 4, [TANK.id]: 3, [GENSET.id]: 2, [FIRE.id]: 6, [JETTY.id]: 2 };
+  // A row names the Pengadaan alone; its number and Vendor count are in the preview.
   for (const procurement of SYNTHETIC) {
-    await expect(row(procurement.name)).toContainText(procurement.number);
-    await expect(row(procurement.name)).toContainText(`${vendors[procurement.id]} Vendor`);
+    await expect(row(procurement.name)).toHaveText(procurement.name);
+    await row(procurement.name).click();
+    await expect(preview.getByRole("heading", { level: 2 })).toHaveText(procurement.name);
+    await expect(preview).toContainText(procurement.number);
+    await expect(
+      preview.getByRole("heading", { level: 3, name: `Vendor ${vendors[procurement.id]}` }),
+    ).toBeVisible();
   }
   await fitsWidth(page);
 
@@ -49,12 +57,28 @@ test("the Pengadaan list shows the synthetic Pengadaan and finds them by Fungsi 
   // A–Z sorts the list by name.
   await list.getByRole("button", { name: "A–Z", exact: true }).click();
   await expect(page).toHaveURL(/urut=nama/);
-  const names = await rows.locator("strong").allInnerTexts();
+  const names = await rows.allInnerTexts();
   expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, "id")));
+
+  // Per Fungsi groups the list under fold buttons; a folded group hides its Pengadaan only.
+  await list.getByRole("button", { name: "Per Fungsi", exact: true }).click();
+  await expect(page).toHaveURL(/urut=fungsi/);
+  const sepinggan = list.getByRole("button", { name: /^Sepinggan Group \d+ pengadaan$/ });
+  await expect(sepinggan).toHaveAttribute("aria-expanded", "true");
+  await expect(
+    list.getByRole("list", { name: "Sepinggan Group", exact: true }).getByRole("button"),
+  ).toHaveText([JETTY.name]);
+  await expect(rows).toHaveCount(names.length);
+  await sepinggan.click();
+  await expect(sepinggan).toHaveAttribute("aria-expanded", "false");
+  await expect(row(JETTY.name)).toHaveCount(0);
+  await expect(rows).toHaveCount(names.length - 1);
+  await fitsWidth(page);
+  await sepinggan.click();
+  await expect(row(JETTY.name)).toBeVisible();
 
   // The long Vendor names are whole in the preview's Peringkat Vendor and in the Vendor tiles.
   await row(FIRE.name).click();
-  const preview = page.getByRole("region", { name: "Pratinjau pengadaan", exact: true });
   const ranking = preview.getByRole("list", { name: "Peringkat Vendor", exact: true });
   await expect(ranking.getByRole("listitem")).toHaveCount(vendors[FIRE.id]);
   await expect(ranking.getByText(FIRE.longVendor, { exact: true })).toBeVisible();

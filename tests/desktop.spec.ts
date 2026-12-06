@@ -1,4 +1,5 @@
 import { selectPriceVendor } from "./helpers/price-vendor";
+import { procurementList, procurementRows } from "./helpers/procurement-list";
 import { test, expect } from "./helpers/session";
 import type { Page, TestInfo } from "@playwright/test";
 import ExcelJS from "exceljs";
@@ -83,7 +84,7 @@ async function estimate(page: Page, uraian: string, unit: string, quantity: stri
 async function openProcurement(page: Page, name: string) {
   await page.getByRole("link", { name: "Semua pengadaan", exact: true }).click();
   // A row selects its Pengadaan for the preview; the preview opens it.
-  await page.locator(".procurement-row").filter({ hasText: name }).click();
+  await procurementList(page).getByRole("button", { name, exact: true }).click();
   const preview = page.getByRole("region", { name: "Pratinjau pengadaan", exact: true });
   await expect(preview.getByRole("heading", { name, exact: true })).toBeVisible();
   await preview.getByRole("link", { name: "Buka Pengadaan", exact: true }).click();
@@ -394,7 +395,7 @@ test("historical XLSX upload requires metadata and confirmation before publicati
 
 test("procurement search and sorting reflect created records", async ({ page }) => {
   await page.goto("/pengadaan");
-  const rows = page.locator(".procurement-row");
+  const rows = procurementRows(procurementList(page));
   await expect(rows.first()).toBeVisible();
   const before = await rows.count();
   for (let index = 1; index <= 4; index++) {
@@ -413,7 +414,7 @@ test("procurement search and sorting reflect created records", async ({ page }) 
     .getByRole("button", { name: "A–Z", exact: true })
     .click();
   await expect(page).toHaveURL(/urut=nama/);
-  const names = await rows.locator("strong").allInnerTexts();
+  const names = await rows.allInnerTexts();
   expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, "id")));
   await page
     .getByRole("region", { name: "Daftar pengadaan", exact: true })

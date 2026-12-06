@@ -41,8 +41,29 @@ const rows = () =>
   within(list())
     .getAllByRole("listitem")
     .map((item) => within(item).getByRole("button"));
-const rowNames = () => rows().map((row) => row.querySelector("strong")!.textContent);
-const row = (name: string) => rows().find((r) => r.querySelector("strong")!.textContent === name)!;
+/** A row shows the name of its Pengadaan and nothing else. */
+const rowNames = () => rows().map((row) => row.textContent);
+const row = (name: string) => rows().find((r) => r.textContent === name)!;
+const sortButton = (name: string) =>
+  within(within(list()).getByRole("group", { name: "Urutkan pengadaan" })).getByRole("button", {
+    name,
+  });
+/** The fold buttons heading each Fungsi in Per Fungsi, by name. */
+const groupHeads = () =>
+  within(list())
+    .queryAllByRole("button")
+    .filter((button) => button.hasAttribute("aria-expanded"));
+const groupHead = (name: string) =>
+  within(list()).getByRole("button", { name: new RegExp(`^${name} \\d+ pengadaan$`) });
+/** The Pengadaan listed under one Fungsi, named by the full Fungsi name. */
+const groupRows = (fungsi: string) =>
+  within(within(list()).getByRole("list", { name: fungsi }))
+    .getAllByRole("button")
+    .map((r) => r.textContent);
+const arrow = (key: "ArrowDown" | "ArrowUp") =>
+  act(async () => {
+    fireEvent.keyDown(search(), { key });
+  });
 const location = () => screen.getByTestId("location").textContent;
 const search = () => within(list()).getByRole("textbox", { name: "Cari pengadaan" });
 const stageItems = () =>
@@ -69,15 +90,21 @@ const stageLinks = () =>
 describe("Daftar pengadaan", () => {
   it("lists every Pengadaan by latest activity and previews the first one", () => {
     const { state } = renderList();
-    const { procurements, vendors } = state();
-    expect(rows()).toHaveLength(procurements.length);
-    expect(within(list()).getByText(`${procurements.length} pengadaan`)).toBeInTheDocument();
+    const { procurements } = state();
+    expect(rowNames()).toEqual([
+      "Perbaikan Dermaga dan Pengecatan",
+      "Perbaikan Sistem Proteksi Kebakaran",
+      "Pengadaan dan Pemasangan Genset",
+      "Pemeliharaan Tangki Timbun",
+      "Penggantian Pipa Penyalur BBM Terminal",
+      "Pengecatan Tangki Penyimpanan",
+    ]);
+    expect(within(list()).queryByText(/\d+ pengadaan$/)).toBeNull();
+    expect(sortButton("Terbaru")).toHaveAttribute("aria-pressed", "true");
+    expect(groupHeads()).toEqual([]);
     const first = procurements.find((p) => p.name === rowNames()[0])!;
     expect(rows()[0]).toHaveAttribute("aria-current", "true");
     expect(rows().map((r) => r.tabIndex)).toEqual(rows().map((_, i) => (i === 0 ? 0 : -1)));
-    expect(rows()[0]).toHaveTextContent(
-      `${first.number} · ${vendors.filter((v) => v.procurementId === first.id).length} Vendor`,
-    );
     expect(within(preview()).getByRole("heading", { level: 2 })).toHaveTextContent(first.name);
     expect(within(preview()).getByRole("link", { name: "Buka Pengadaan" })).toHaveAttribute(
       "href",
@@ -110,7 +137,6 @@ describe("Daftar pengadaan", () => {
     }
     fireEvent.change(search(), { target: { value: "tidak-ada-hasil" } });
     expect(within(list()).getByText("Pengadaan tidak ditemukan")).toBeInTheDocument();
-    expect(within(list()).queryByText(/\d+ pengadaan$/)).not.toBeInTheDocument();
     fireEvent.click(within(list()).getAllByRole("button", { name: "Hapus pencarian" })[0]);
     expect(rows()).toHaveLength(procurements.length);
     expect(location()).not.toContain("cari");
@@ -156,7 +182,10 @@ describe("Daftar pengadaan", () => {
         d.status !== "CONFIRMED",
     ).length;
     const vendorCount = vendors.filter((v) => v.procurementId === "proc-dermaga").length;
-    expect(row("Perbaikan Dermaga dan Pengecatan")).toHaveTextContent(`${pending} Draft`);
+    // The list row names the Pengadaan only; the Drafts show in the preview.
+    expect(row("Perbaikan Dermaga dan Pengecatan")).toHaveTextContent(
+      /^Perbaikan Dermaga dan Pengecatan$/,
+    );
     const [documentStage, heaStage, priceStage] = stageItems();
     expect(documentStage).toHaveTextContent(`Dokumen${pending} dari ${pending} perlu diperiksa`);
     expect(heaStage).toHaveTextContent("HEAButuh Form A5 terkonfirmasi");
@@ -248,6 +277,138 @@ describe("Daftar pengadaan", () => {
     const stages = within(preview()).getByRole("list", { name: "Tahap Kerja" });
     expect(stages).toHaveTextContent("HEAHasil lengkap");
     expect(stages).toHaveTextContent("Harga TimpangButuh OE terkonfirmasi");
+  });
+
+  it("groups by Fungsi with Per Fungsi, the newest group first, all open", () => {
+    renderList();
+    fireEvent.click(sortButton("Per Fungsi"));
+    expect(location()).toBe("/pengadaan?urut=fungsi");
+    expect(sortButton("Per Fungsi")).toHaveAttribute("aria-pressed", "true");
+    expect(sortButton("Terbaru")).toHaveAttribute("aria-pressed", "false");
+    expect(groupHeads().map((head) => head.textContent)).toEqual([
+      "Sepinggan Group1 pengadaan",
+      "HSSE1 pengadaan",
+      "Distribution Reliability & Engineering1 pengadaan",
+      "Asset Operation2 pengadaan",
+      "Supply & Distribution1 pengadaan",
+    ]);
+    expect(groupHeads().map((head) => head.getAttribute("aria-expanded"))).toEqual(
+      Array(5).fill("true"),
+    );
+    // The short name fits; the full name is on hover.
+    expect(groupHead("Asset Operation")).toHaveAttribute("title", "Asset Operation Kalimantan");
+    // Terbaru inside a group.
+    expect(groupRows("Asset Operation Kalimantan")).toEqual([
+      "Pemeliharaan Tangki Timbun",
+      "Pengecatan Tangki Penyimpanan",
+    ]);
+    expect(rowNames()).toEqual([
+      "Perbaikan Dermaga dan Pengecatan",
+      "Perbaikan Sistem Proteksi Kebakaran",
+      "Pengadaan dan Pemasangan Genset",
+      "Pemeliharaan Tangki Timbun",
+      "Pengecatan Tangki Penyimpanan",
+      "Penggantian Pipa Penyalur BBM Terminal",
+    ]);
+    fireEvent.click(sortButton("Terbaru"));
+    expect(location()).toBe("/pengadaan");
+    expect(groupHeads()).toEqual([]);
+  });
+
+  it("opens on the order in ?urut= and on Terbaru for anything else", () => {
+    renderList("/pengadaan?urut=fungsi");
+    expect(sortButton("Per Fungsi")).toHaveAttribute("aria-pressed", "true");
+    expect(groupHeads()).toHaveLength(5);
+    cleanup();
+    renderList("/pengadaan?urut=fungsi-lama");
+    expect(sortButton("Terbaru")).toHaveAttribute("aria-pressed", "true");
+    expect(groupHeads()).toEqual([]);
+  });
+
+  it("folds a Fungsi and keeps its chosen Pengadaan in the preview and the URL", () => {
+    renderList("/pengadaan?urut=fungsi&pilih=proc-tank");
+    const head = groupHead("Asset Operation");
+    fireEvent.click(head);
+    expect(head).toHaveAttribute("aria-expanded", "false");
+    expect(within(list()).queryByRole("list", { name: "Asset Operation Kalimantan" })).toBeNull();
+    expect(rowNames()).not.toContain("Pengecatan Tangki Penyimpanan");
+    expect(location()).toBe("/pengadaan?urut=fungsi&pilih=proc-tank");
+    expect(within(preview()).getByRole("heading", { level: 2 })).toHaveTextContent(
+      "Pengecatan Tangki Penyimpanan",
+    );
+    // A switch of order keeps the choice too.
+    fireEvent.click(sortButton("A–Z"));
+    expect(location()).toBe("/pengadaan?urut=nama&pilih=proc-tank");
+    expect(row("Pengecatan Tangki Penyimpanan")).toHaveAttribute("aria-current", "true");
+    fireEvent.click(sortButton("Per Fungsi"));
+    fireEvent.click(groupHead("Asset Operation"));
+    expect(groupHead("Asset Operation")).toHaveAttribute("aria-expanded", "true");
+    expect(groupRows("Asset Operation Kalimantan")).toHaveLength(2);
+  });
+
+  it("searches before grouping and shows only the Fungsi with results", () => {
+    renderList("/pengadaan?urut=fungsi");
+    fireEvent.change(search(), { target: { value: "Pengecatan" } });
+    expect(groupHeads().map((head) => head.textContent)).toEqual([
+      "Sepinggan Group1 pengadaan",
+      "Asset Operation1 pengadaan",
+    ]);
+    expect(rowNames()).toEqual([
+      "Perbaikan Dermaga dan Pengecatan",
+      "Pengecatan Tangki Penyimpanan",
+    ]);
+    fireEvent.change(search(), { target: { value: "tidak-ada-hasil" } });
+    expect(within(list()).getByText("Pengadaan tidak ditemukan")).toBeInTheDocument();
+    expect(groupHeads()).toEqual([]);
+  });
+
+  it("moves ↑/↓ in the order shown by Fungsi and skips folded groups", async () => {
+    renderList("/pengadaan?urut=fungsi&pilih=proc-tangki-timbun");
+    // Inside Asset Operation: Pengecatan Tangki comes next, before Supply & Distribution.
+    await arrow("ArrowDown");
+    expect(row("Pengecatan Tangki Penyimpanan")).toHaveAttribute("aria-current", "true");
+    await arrow("ArrowDown");
+    expect(row("Penggantian Pipa Penyalur BBM Terminal")).toHaveAttribute("aria-current", "true");
+
+    fireEvent.click(groupHead("Asset Operation"));
+    await arrow("ArrowUp");
+    expect(row("Pengadaan dan Pemasangan Genset")).toHaveAttribute("aria-current", "true");
+    await arrow("ArrowDown");
+    expect(row("Penggantian Pipa Penyalur BBM Terminal")).toHaveAttribute("aria-current", "true");
+  });
+
+  it("keeps one Tab stop in the rows while the chosen Pengadaan is folded away", () => {
+    renderList("/pengadaan?urut=fungsi&pilih=proc-tank");
+    fireEvent.click(groupHead("Asset Operation"));
+    expect(rows().filter((r) => r.tabIndex === 0)).toEqual([
+      row("Perbaikan Dermaga dan Pengecatan"),
+    ]);
+    expect(rows().some((r) => r.hasAttribute("aria-current"))).toBe(false);
+  });
+
+  it("moves ↑/↓ from a group head and takes the focus to the row", async () => {
+    renderList("/pengadaan?urut=fungsi&pilih=proc-genset");
+    const head = groupHead("Asset Operation");
+    fireEvent.click(head);
+    head.focus();
+    await act(async () => {
+      fireEvent.keyDown(head, { key: "ArrowDown" });
+      await new Promise(requestAnimationFrame);
+    });
+    expect(row("Penggantian Pipa Penyalur BBM Terminal")).toHaveAttribute("aria-current", "true");
+    expect(row("Penggantian Pipa Penyalur BBM Terminal")).toHaveFocus();
+  });
+
+  it("moves on from a chosen Pengadaan whose group is folded", async () => {
+    renderList("/pengadaan?urut=fungsi&pilih=proc-tangki-timbun");
+    fireEvent.click(groupHead("Asset Operation"));
+    await arrow("ArrowDown");
+    expect(row("Penggantian Pipa Penyalur BBM Terminal")).toHaveAttribute("aria-current", "true");
+    fireEvent.click(groupHead("Asset Operation"));
+    fireEvent.click(row("Pemeliharaan Tangki Timbun"));
+    fireEvent.click(groupHead("Asset Operation"));
+    await arrow("ArrowUp");
+    expect(row("Pengadaan dan Pemasangan Genset")).toHaveAttribute("aria-current", "true");
   });
 
   it("opens the add dialog from ?baru=1 and closes it without losing the search", () => {

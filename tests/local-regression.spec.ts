@@ -1,4 +1,5 @@
 import { test, expect } from "./helpers/session";
+import { procurementRows } from "./helpers/procurement-list";
 import type { Page, TestInfo } from "@playwright/test";
 import path from "node:path";
 import ExcelJS from "exceljs";
@@ -210,7 +211,7 @@ test("annotation cleanup: procurement list and one-page history", async ({ page 
     await page.goto("/pengadaan");
     // The list replaced the table: no table, columns or pagination remain.
     const list = page.getByRole("region", { name: "Daftar pengadaan", exact: true });
-    await expect(list.locator(".procurement-row").first()).toBeVisible();
+    await expect(procurementRows(list).first()).toBeVisible();
     await expect(page.locator(".procurement-table")).toHaveCount(0);
     await expect(list.getByRole("columnheader")).toHaveCount(0);
     await expect

@@ -22,17 +22,6 @@ import type { WorkStageKey, WorkStages } from "../application/stage";
 import { rankText } from "./procurement-overview";
 import type { ProcurementOverview } from "./procurement-overview";
 
-/** One small dot per Tahap Kerja, for a list row. */
-export function StageDots({ stages }: { stages: WorkStages }) {
-  return (
-    <span className="procurement-stage-dots" aria-hidden="true">
-      {workStageList(stages).map((stage) => (
-        <span key={stage.key} className="procurement-stage-status-dot" data-status={stage.status} />
-      ))}
-    </span>
-  );
-}
-
 /** The tab of Detail Pengadaan each Tahap Kerja opens. */
 const stageTab: Record<WorkStageKey, "dokumen" | "hea" | "harga"> = {
   documents: "dokumen",

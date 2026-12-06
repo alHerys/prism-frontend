@@ -1,30 +1,72 @@
+import { CaretDown } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { MagnifyingGlass } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import { Plus } from "@phosphor-icons/react/dist/csr/Plus";
 import { X } from "@phosphor-icons/react/dist/csr/X";
 import { useLayoutEffect, useRef } from "react";
 import "../../../shared/styles/focus.css";
 import { Button } from "../../../shared/ui/button";
+import { shortFungsi } from "../../../shared/kernel/fungsi";
+import { functionAccent } from "../../../shared/ui/function-accent";
 import { HeaderAction } from "../../../shared/ui/header-action";
-import { workStageList } from "../application/stage";
-import type { ProcurementSort } from "./procurement-overview";
+import { PROCUREMENT_SORTS } from "./procurement-overview";
+import type { ProcurementListItem, ProcurementSort } from "./procurement-overview";
 import { NewProcurementDialog } from "./NewProcurementDialog";
-import { ProcurementPreview, StageDots } from "./ProcurementPreview";
+import { ProcurementPreview } from "./ProcurementPreview";
 import type { ProcurementListModel } from "./view-models";
 import "./procurement.css";
 
-const sorts: [ProcurementSort, string][] = [
-  ["terbaru", "Terbaru"],
-  ["nama", "A–Z"],
-];
+const sortLabels: Record<ProcurementSort, string> = {
+  terbaru: "Terbaru",
+  nama: "A–Z",
+  fungsi: "Per Fungsi",
+};
+
+/** The fold button heading the Pengadaan of one Fungsi in Per Fungsi. */
+function GroupHead({
+  functionName,
+  count,
+  expanded,
+  toggle,
+}: {
+  functionName: string;
+  count: number;
+  expanded: boolean;
+  toggle: () => void;
+}) {
+  const { accent, icon: FunctionIcon } = functionAccent(functionName);
+  return (
+    <button
+      type="button"
+      className="procurement-group-head"
+      data-procurement-group
+      aria-expanded={expanded}
+      title={functionName}
+      onClick={toggle}
+    >
+      <span className="function-ink procurement-group-name" data-accent={accent}>
+        <FunctionIcon size={16} weight="bold" aria-hidden="true" />
+        <span>{shortFungsi(functionName)}</span>
+      </span>
+      <span className="procurement-group-count">
+        {count}
+        <span className="sr-only"> pengadaan</span>
+      </span>
+      <CaretDown size={14} aria-hidden="true" className="procurement-group-caret" />
+    </button>
+  );
+}
 
 export function ProcurementListView({
   items,
+  groups,
+  toggleGroup,
   total,
   search,
   setSearch,
   sort,
   setSort,
   selectedId,
+  tabStopId,
   select,
   openProcurement,
   preview,
@@ -38,6 +80,30 @@ export function ProcurementListView({
   useLayoutEffect(() => {
     if (previewRegion.current) previewRegion.current.scrollTop = 0;
   }, [previewedId]);
+  const row = (item: ProcurementListItem) => (
+    <li key={item.id}>
+      <button
+        type="button"
+        className="procurement-row"
+        data-procurement-row={item.id}
+        aria-current={item.id === selectedId ? "true" : undefined}
+        tabIndex={item.id === tabStopId ? 0 : -1}
+        onClick={() =>
+          window.matchMedia?.("(max-width: 1023px)").matches
+            ? openProcurement(item.id)
+            : select(item.id)
+        }
+        onDoubleClick={() => openProcurement(item.id)}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter") return;
+          event.preventDefault();
+          openProcurement(item.id);
+        }}
+      >
+        {item.name}
+      </button>
+    </li>
+  );
   return (
     <div className="page procurement-list-page">
       <HeaderAction>
@@ -69,69 +135,20 @@ export function ProcurementListView({
                 </button>
               )}
             </div>
-            <div className="procurement-list-tools">
-              <div className="procurement-sort" role="group" aria-label="Urutkan pengadaan">
-                {sorts.map(([key, label]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    aria-pressed={sort === key}
-                    onClick={() => setSort(key)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <span className="procurement-list-count" role="status">
-                {items.length > 0 && `${items.length} pengadaan`}
-              </span>
+            <div className="procurement-sort" role="group" aria-label="Urutkan pengadaan">
+              {PROCUREMENT_SORTS.map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={sort === key}
+                  onClick={() => setSort(key)}
+                >
+                  {sortLabels[key]}
+                </button>
+              ))}
             </div>
           </div>
-          {items.length ? (
-            <ul className="procurement-rows">
-              {items.map((item) => (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    className="procurement-row"
-                    data-procurement-row={item.id}
-                    aria-current={item.id === selectedId ? "true" : undefined}
-                    tabIndex={item.id === selectedId ? 0 : -1}
-                    onClick={() =>
-                      window.matchMedia?.("(max-width: 1023px)").matches
-                        ? openProcurement(item.id)
-                        : select(item.id)
-                    }
-                    onDoubleClick={() => openProcurement(item.id)}
-                    onKeyDown={(event) => {
-                      if (event.key !== "Enter") return;
-                      event.preventDefault();
-                      openProcurement(item.id);
-                    }}
-                  >
-                    <StageDots stages={item.stages} />
-                    <span className="procurement-row-main">
-                      <strong>{item.name}</strong>
-                      <small>
-                        {item.number} · {item.vendorCount} Vendor
-                        <span className="sr-only">
-                          {workStageList(item.stages).map(
-                            (stage) => ` · ${stage.label}: ${stage.note}`,
-                          )}
-                        </span>
-                      </small>
-                    </span>
-                    {item.pending > 0 && (
-                      <span className="procurement-review-badge" title="Draft">
-                        {item.pending}
-                        <span className="sr-only"> Draft</span>
-                      </span>
-                    )}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : (
+          {items.length === 0 ? (
             <div className="procurement-list-empty">
               <p role="status">{total ? "Pengadaan tidak ditemukan" : "Belum ada pengadaan"}</p>
               {search && (
@@ -140,6 +157,24 @@ export function ProcurementListView({
                 </button>
               )}
             </div>
+          ) : groups ? (
+            <div className="procurement-rows">
+              {groups.map((group) => (
+                <div key={group.functionName} className="procurement-group">
+                  <GroupHead
+                    functionName={group.functionName}
+                    count={group.items.length}
+                    expanded={group.expanded}
+                    toggle={() => toggleGroup(group.functionName)}
+                  />
+                  {group.expanded && (
+                    <ul aria-label={group.functionName}>{group.items.map(row)}</ul>
+                  )}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <ul className="procurement-rows">{items.map(row)}</ul>
           )}
         </section>
         {preview && (

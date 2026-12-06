@@ -1,20 +1,28 @@
 import type { ProcurementData } from "../application/queries";
+import { matchFungsi } from "../../../shared/kernel/fungsi";
 import { procurementWorkStages } from "../application/stage";
 import type { WorkStageExtras, WorkStages } from "../application/stage";
 import type { Procurement, Vendor } from "../domain/models";
 import type { DocumentRecord } from "../../documents/domain/models";
 import type { Activity, Snapshot } from "../../evaluations/domain/models";
 
-export type ProcurementSort = "terbaru" | "nama";
+/**
+ * Terbaru, A–Z, or Per Fungsi: grouped by Fungsi, Terbaru inside each group. Each is its value
+ * in `?urut=`, where no value means Terbaru.
+ */
+export const PROCUREMENT_SORTS = ["terbaru", "nama", "fungsi"] as const;
+export type ProcurementSort = (typeof PROCUREMENT_SORTS)[number];
 
 export interface ProcurementListItem {
   id: string;
   name: string;
-  number: string;
-  vendorCount: number;
-  stages: WorkStages;
-  /** Current documents of this Pengadaan that are not confirmed yet. */
-  pending: number;
+  functionName: string;
+}
+
+/** The Pengadaan of one Fungsi, in the order of the list. */
+export interface ProcurementGroup {
+  functionName: string;
+  items: ProcurementListItem[];
 }
 
 export interface VendorOverview {
@@ -92,7 +100,6 @@ export function procurementListItems(
   state: ProcurementData,
   search: string,
   sort: ProcurementSort,
-  extras: WorkStageExtras = {},
 ): ProcurementListItem[] {
   const needle = search.trim().toLocaleLowerCase("id-ID");
   const lastActivity = new Map(state.procurements.map((p) => [p.id, p.createdAt]));
@@ -102,6 +109,7 @@ export function procurementListItems(
       lastActivity.set(id, event.createdAt);
   }
   const byName = (a: Procurement, b: Procurement) => a.name.localeCompare(b.name, "id");
+  // Per Fungsi keeps Terbaru inside its groups.
   const ordered = [...state.procurements].sort((a, b) =>
     sort === "nama"
       ? byName(a, b)
@@ -109,7 +117,6 @@ export function procurementListItems(
   );
   return ordered.flatMap((procurement) => {
     const vendors = state.vendors.filter((v) => v.procurementId === procurement.id);
-    const documents = currentDocuments(state, procurement.id);
     const text = [
       procurement.name,
       procurement.number,
@@ -120,15 +127,22 @@ export function procurementListItems(
       .join(" ")
       .toLocaleLowerCase("id-ID");
     if (needle && !text.includes(needle)) return [];
-    return [
-      {
-        id: procurement.id,
-        name: procurement.name,
-        number: procurement.number,
-        vendorCount: vendors.length,
-        stages: procurementWorkStages(state, procurement.id, extras),
-        pending: documents.filter((d) => d.status !== "CONFIRMED").length,
-      },
-    ];
+    return [{ id: procurement.id, name: procurement.name, functionName: procurement.functionName }];
   });
+}
+
+/**
+ * Per Fungsi: the items grouped by Fungsi, keeping their order inside each group. Groups come in
+ * the order of their first item, so Terbaru items put the Fungsi with the newest Pengadaan first.
+ * A name outside the 15 Fungsi is a group of its own.
+ */
+export function procurementGroups(items: readonly ProcurementListItem[]): ProcurementGroup[] {
+  const groups = new Map<string, ProcurementGroup>();
+  for (const item of items) {
+    const functionName = matchFungsi(item.functionName) ?? item.functionName.trim();
+    const group = groups.get(functionName) ?? { functionName, items: [] };
+    group.items.push(item);
+    groups.set(functionName, group);
+  }
+  return [...groups.values()];
 }
