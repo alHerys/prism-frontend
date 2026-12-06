@@ -703,14 +703,15 @@
   vertical-align: top;
 }
 
+/* The file name may wrap, so Volume and every harga fit beside it at 1366 px. */
 .bank-reference-table td:first-child {
   width: 100%;
-  min-width: 200px;
+  min-width: 160px;
   white-space: normal;
 }
 
 .bank-reference-source strong {
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .bank-reference-source {

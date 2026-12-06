@@ -12,8 +12,9 @@ import { MagnifyingGlass } from "@phosphor-icons/react/dist/csr/MagnifyingGlass"
 import { PencilSimple } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { Plus } from "@phosphor-icons/react/dist/csr/Plus";
 import { Trash } from "@phosphor-icons/react/dist/csr/Trash";
-import { Fragment, useId, useState } from "react";
+import { Fragment, useId, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
+import { flushSync } from "react-dom";
 import { Link } from "react-router";
 import { money } from "../../../shared/formatting/display";
 import { errorMessage } from "../../../shared/kernel/error-message";
@@ -638,6 +639,12 @@ function ItemDetail({ row, ...model }: OeWorkspaceModel & { row: PricedRow }) {
   const errorId = `oew-price-error-${node.id}`;
   /** The words find nothing, while Acuan Mirip wait to be used. */
   const similarOnly = Boolean(aid && !aid.references.length && aid.similarCandidates);
+  const acuanHeading = useRef<HTMLHeadingElement>(null);
+  /** "Pakai acuan mirip" goes away once pressed, so the keyboard goes on from the Acuan harga. */
+  const applySimilar = () => {
+    flushSync(() => model.applySimilar(node.id));
+    acuanHeading.current?.focus();
+  };
   return (
     <div className="oew-detail" role="row">
       <div className="oew-detail-cell" role="cell">
@@ -691,7 +698,11 @@ function ItemDetail({ row, ...model }: OeWorkspaceModel & { row: PricedRow }) {
         </section>
         <section className="oew-detail-refs" aria-label={`Acuan harga ${row.number}`}>
           {/* Acuan Mirip alone stand in for the Acuan harga until they are used. */}
-          {!similarOnly && <h3>Acuan harga</h3>}
+          {!similarOnly && (
+            <h3 ref={acuanHeading} tabIndex={-1}>
+              Acuan harga
+            </h3>
+          )}
           {!aid ? (
             <p className="muted">Menghitung…</p>
           ) : aid.references.length ? (
@@ -718,7 +729,7 @@ function ItemDetail({ row, ...model }: OeWorkspaceModel & { row: PricedRow }) {
               candidates={aid.similarCandidates}
               unit={unit}
               more={aid.references.length > 0}
-              onUse={model.readOnly ? undefined : () => model.applySimilar(node.id)}
+              onUse={model.readOnly ? undefined : applySimilar}
             />
           )}
           {aid?.similarUnavailable && (

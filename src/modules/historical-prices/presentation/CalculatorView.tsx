@@ -4,6 +4,7 @@ import { Calculator } from "@phosphor-icons/react/dist/csr/Calculator";
 import { CircleNotch } from "@phosphor-icons/react/dist/csr/CircleNotch";
 import { FileXls } from "@phosphor-icons/react/dist/csr/FileXls";
 import { MagnifyingGlass } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
+import { useEffect, useRef, type RefObject } from "react";
 import { Link } from "react-router";
 import { money } from "../../../shared/formatting/display";
 import { Field } from "../../../shared/ui/field";
@@ -20,6 +21,15 @@ const amount = (value: string) => value.replace(".", ",");
 
 export function CalculatorView(model: CalculatorModel) {
   const { estimate, references, noMatch, error, similarCandidates, similarUnavailable } = model;
+  // "Pakai acuan mirip" goes away once pressed, so the keyboard goes on from the Acuan harga of
+  // the result it gives. The next result decides, whatever it is, so a failed Pakai moves nothing.
+  const referencesHeading = useRef<HTMLHeadingElement>(null);
+  const focusReferences = useRef(false);
+  useEffect(() => {
+    if (!focusReferences.current) return;
+    focusReferences.current = false;
+    if (estimate?.similarIds?.length) referencesHeading.current?.focus();
+  }, [estimate]);
   return (
     <div className="page bank-page">
       <Link className="bank-backlink" to={bankRoutes.home}>
@@ -48,14 +58,23 @@ export function CalculatorView(model: CalculatorModel) {
         {(estimate || similarCandidates.length > 0 || similarUnavailable) && (
           <div className="bank-calculator-result" data-stale={!!model.quantityError}>
             <div className="bank-calculator-references">
-              {estimate && <ReferenceTable estimate={estimate} references={references} />}
+              {estimate && (
+                <ReferenceTable
+                  estimate={estimate}
+                  references={references}
+                  heading={referencesHeading}
+                />
+              )}
               {similarCandidates.length > 0 && (
                 <SimilarTable
                   candidates={similarCandidates}
                   unit={estimate?.unit ?? model.unit}
                   more={!!estimate}
                   busy={model.busy}
-                  onUse={model.applySimilar}
+                  onUse={() => {
+                    focusReferences.current = true;
+                    return model.applySimilar();
+                  }}
                 />
               )}
               {similarUnavailable && (
@@ -126,13 +145,17 @@ function CalculatorForm(model: CalculatorModel) {
 function ReferenceTable({
   estimate,
   references,
+  heading,
 }: {
   estimate: Estimate;
   references: CalculatorReference[];
+  heading: RefObject<HTMLHeadingElement | null>;
 }) {
   return (
     <section className="bank-calculator-part" aria-labelledby="bank-references-title">
-      <h3 id="bank-references-title">Acuan harga</h3>
+      <h3 id="bank-references-title" ref={heading} tabIndex={-1}>
+        Acuan harga
+      </h3>
       <div className="table-scroll">
         <table className="table bank-reference-table" aria-labelledby="bank-references-title">
           <ReferenceHead unit={estimate.unit} />

@@ -86,6 +86,22 @@ async function estimate(page: Page, uraian: string, unit: string, quantity: stri
 const result = (page: Page) => page.getByRole("region", { name: "Hasil estimasi" });
 const references = (page: Page) => page.getByRole("table", { name: "Acuan harga" });
 
+/** The Volume of the first acuan in the Acuan harga. */
+const firstVolume = (page: Page) =>
+  references(page).getByRole("row").nth(1).getByRole("cell").nth(2);
+
+/** Every column of an Acuan harga table, up to Total, shows without scrolling it sideways. */
+async function noTableSideScroll(table: Locator) {
+  await expect
+    .poll(() =>
+      table.evaluate((t) => {
+        const box = t.closest(".table-scroll")!;
+        return box.scrollWidth <= box.clientWidth;
+      }),
+    )
+    .toBe(true);
+}
+
 async function noSideScroll(page: Page) {
   await expect
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
@@ -168,12 +184,16 @@ test("an OE made in OE Workspace becomes the OE Pengadaan and an acuan of the Ka
   await tools(page)
     .getByRole("link", { name: /Kalkulator OE/ })
     .click();
-  await estimate(page, "pembongkaran pos jaga", "Ls", "2");
+  // The Satuan list holds the Satuan Standar "ls"; the acuan keeps the "Ls" its OE was typed with.
+  await estimate(page, "pembongkaran pos jaga", "ls", "2");
   await expect(references(page).getByRole("row")).toHaveCount(2);
   await expect(references(page)).toContainText(`OE-${TANK.number}.xlsx`);
   await expect(references(page)).toContainText("2026");
+  await expect(references(page).getByRole("row").nth(1)).toContainText("PEKERJAAN PERSIAPAN");
+  await expect(firstVolume(page)).toHaveText("1 Ls");
   await expect(result(page).locator("strong", { hasText: "Rp9.000.000" })).toBeVisible();
-  await expect(result(page)).toContainText("2 Ls × Rp4.500.000 / Ls");
+  await expect(result(page)).toContainText("2 ls × Rp4.500.000 / ls");
+  await expect(result(page).getByText("1 acuan", { exact: true })).toBeVisible();
 });
 
 test("OE Historis from an upload and from the sample Drive folder become acuan once published", async ({
@@ -272,8 +292,41 @@ test("the Kalkulator OE estimates with acuan and says when none matches", async 
   await expect(result(page)).toContainText("Rp94.400 / m²");
   await expect(result(page)).toContainText("10 m² × Rp94.400 / m²");
   await expect(result(page).locator("strong", { hasText: "Rp944.000" })).toBeVisible();
+  await expect(
+    result(page).getByText("6 acuan · Rp85.000 – Rp104.000 / m²", { exact: true }),
+  ).toBeVisible();
+  await expect(references(page).getByRole("columnheader", { name: "Volume" })).toBeVisible();
+  await expect(firstVolume(page)).toHaveText(/^[\d.,]+ m²$/);
+  await noTableSideScroll(references(page));
   await noSideScroll(page);
   await page.screenshot({ path: info.outputPath("kalkulator.png"), fullPage: true });
+
+  // Words that find nothing list the Acuan Mirip, priced only once they are used.
+  await estimate(page, "katup gerbang 6 inci", "bh", "2");
+  const similar = page.getByRole("table", { name: "4 acuan mirip" });
+  await expect(similar.getByRole("row")).toHaveCount(5);
+  await noTableSideScroll(similar);
+  await expect(similar).toContainText("Gate valve 150# diameter 6 inci");
+  await expect(similar).toContainText("Gate valve ANSI 150 flanged dia. 6 inci");
+  await expect(similar).not.toContainText("8 inci");
+  await expect(result(page)).toHaveCount(0);
+  await noSideScroll(page);
+  await page.screenshot({ path: info.outputPath("kalkulator-acuan-mirip.png"), fullPage: true });
+  await button(page, "Pakai acuan mirip").click();
+  await expect(result(page)).toContainText("Rp15.148.150 / bh");
+  await expect(
+    result(page).getByText("4 acuan · Rp12.876.000 – Rp16.446.700 / bh", { exact: true }),
+  ).toBeVisible();
+  await expect(result(page).locator("strong", { hasText: "Rp30.296.300" })).toBeVisible();
+  await expect(references(page).getByText("mirip", { exact: true })).toHaveCount(4);
+  await expect(page.getByRole("table", { name: /acuan mirip/ })).toHaveCount(0);
+  await expect(page.getByRole("main")).not.toContainText(/\bAI\b|prediksi|skor|%/i);
+  await noTableSideScroll(references(page));
+  await noSideScroll(page);
+  await page.screenshot({
+    path: info.outputPath("kalkulator-acuan-mirip-dipakai.png"),
+    fullPage: true,
+  });
 
   await estimate(page, "Pengecatan tangki emas", "m²", "10");
   await expect(
@@ -284,6 +337,53 @@ test("the Kalkulator OE estimates with acuan and says when none matches", async 
   await button(page, "Reset").click();
   await expect(page.getByLabel("Uraian pekerjaan")).toHaveValue("");
   await expect(button(page, "Hitung estimasi")).toBeDisabled();
+});
+
+test("an OE Workspace Item waits for Pakai acuan mirip, which the Draft keeps", async ({
+  page,
+}, info) => {
+  await page.goto(`/bank/workspace/${TANK.id}`);
+  await button(page, "Tambah kelompok").click();
+  await typeRow(page, "PERALATAN");
+  await addItem(page, "I", "katup gerbang 6 inci", "2", "bh");
+
+  // The words find nothing: the Item is Belum dihitung while its Acuan Mirip wait.
+  await button(page, "Buka harga 1.1").click();
+  const acuan = page.getByRole("region", { name: "Acuan harga 1.1" });
+  const similar = acuan.getByRole("table", { name: "4 acuan mirip" });
+  await expect(similar.getByRole("row")).toHaveCount(5);
+  expect(await amounts(page, "1.1")).toEqual(["–", "–", "Belum dihitung"]);
+  await expect(footer(page)).toContainText("0 dari 1 item dihitung");
+  await noTableSideScroll(similar);
+  await noSideScroll(page);
+  await page.screenshot({ path: info.outputPath("oe-workspace-acuan-mirip.png"), fullPage: true });
+
+  await button(acuan, "Pakai acuan mirip").click();
+  await expect
+    .poll(() => amounts(page, "1.1"))
+    .toEqual(["Rp28.677.600", "Rp1.618.700", "Rp30.296.300"]);
+  await expect(acuan.getByText("mirip", { exact: true })).toHaveCount(4);
+  await expect(button(acuan, "Pakai acuan mirip")).toHaveCount(0);
+  await expect(footer(page)).toContainText("1 dari 1 item dihitung");
+  await noTableSideScroll(acuan.getByRole("table"));
+  await noSideScroll(page);
+  await page.screenshot({
+    path: info.outputPath("oe-workspace-acuan-mirip-dipakai.png"),
+    fullPage: true,
+  });
+
+  // Saved with the Draft: opened again, the Item is priced with the Acuan Mirip at once.
+  await button(page, "Simpan draft").click();
+  await expect(button(page, "Simpan draft")).toBeDisabled();
+  await openInApp(page, "/bank/workspace");
+  await openInApp(page, `/bank/workspace/${TANK.id}`);
+  await expect
+    .poll(() => amounts(page, "1.1"))
+    .toEqual(["Rp28.677.600", "Rp1.618.700", "Rp30.296.300"]);
+  await button(page, "Buka harga 1.1").click();
+  await expect(
+    page.getByRole("region", { name: "Acuan harga 1.1" }).getByText("mirip", { exact: true }),
+  ).toHaveCount(4);
 });
 
 test("Detail Pengadaan closes the OE upload while OE Workspace holds a Draft", async ({ page }) => {

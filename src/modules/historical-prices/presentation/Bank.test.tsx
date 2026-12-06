@@ -559,6 +559,8 @@ describe("Kalkulator OE", () => {
     ).toBeInTheDocument();
     expect(within(result()).getByText("Rp30.296.300", { selector: "strong" })).toBeInTheDocument();
     expect(uraianOf(references())).toEqual(Array(4).fill(expect.stringContaining("6 inci mirip")));
+    // The button is gone, so the keyboard goes on from the Acuan harga that now hold them.
+    expect(screen.getByRole("heading", { name: "Acuan harga" })).toHaveFocus();
     expect(screen.queryByRole("table", { name: /acuan mirip/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Pakai acuan mirip" })).toBeNull();
     const kept = service.getState().estimates[0];

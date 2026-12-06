@@ -598,10 +598,13 @@ describe("Acuan Mirip in OE Workspace", () => {
     expect(screen.getByRole("contentinfo")).toHaveTextContent("0 dari 1 item dihitung");
 
     await userEvent.click(within(acuan).getByRole("button", { name: "Pakai acuan mirip" }));
+    // The button is gone, so the keyboard goes on from the Acuan harga of the Item.
+    expect(within(acuan).getByRole("heading", { name: "Acuan harga" })).toHaveFocus();
     // Material (13.467.600 + 15.210.000) / 2, Jasa (796.900 + 821.800) / 2, times 2.
     await waitFor(() =>
       expect(cells("1.1")).toEqual(["Rp28.677.600", "Rp1.618.700", "Rp30.296.300"]),
     );
+    expect(within(acuan).getByRole("heading", { name: "Acuan harga" })).toHaveFocus();
     const prices = screen.getByRole("region", { name: "Harga satuan 1.1" });
     expect(within(prices).getByRole("textbox", { name: "Material / bh" })).toHaveValue(
       "14.338.800",
