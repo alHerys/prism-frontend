@@ -194,11 +194,11 @@ describe("Berita Acara download", () => {
     ]);
     await commands.downloadBeritaAcara("proc");
     expect(downloadBeritaAcara).toHaveBeenCalledWith(
-      {
+      expect.objectContaining({
         workName: "Procurement",
         functionName: "Asset Operation Kalimantan",
         vendors: [{ name: "PT Satu", tkdn: "", hea: "Rp1.500.001,00", rank: "1" }],
-      },
+      }),
       "Berita Acara - PRC-2026-1.docx",
     );
     expect(recordExport).toHaveBeenCalledWith("latest", "BERITA_ACARA");

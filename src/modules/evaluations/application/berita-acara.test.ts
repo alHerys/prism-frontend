@@ -72,6 +72,7 @@ describe("Berita Acara content", () => {
     expect(() =>
       buildBeritaAcara(result({ rows: [{ ...row("PT A", "1", 1), hea: undefined }] }), procurement),
     ).toThrow("Hasil Evaluasi HEA yang lengkap");
+    expect(() => buildBeritaAcara(result({ rows: [] }), procurement)).toThrow("lengkap");
     expect(() => buildBeritaAcara(result({ module: "PRICE_DEVIATION" }), procurement)).toThrow(
       "Hasil Evaluasi HEA",
     );
@@ -80,5 +81,56 @@ describe("Berita Acara content", () => {
   it("names the file after the Nomor Pengadaan", () => {
     expect(beritaAcaraFilename("PRC-2026-099")).toBe("Berita Acara - PRC-2026-099.docx");
     expect(beritaAcaraFilename("001/PPN/2026")).toBe("Berita Acara - 001-PPN-2026.docx");
+  });
+});
+
+describe("Berita Acara tables with a column per Vendor", () => {
+  // HEA of the synthetic Pengadaan "Perbaikan Sistem Proteksi Kebakaran" (six Vendors), plus two
+  // made-up Vendors, one above Rp10 M.
+  const six = [
+    "7142732506.9310208255747279",
+    "7049274317.0042392840320301",
+    "7365622296.9726093224411340",
+    "7152779612.7212362480563824",
+    "6944439253.8252311513221507",
+    "8115000000",
+  ];
+  const under10 = "9876543210.6";
+  const over10 = "10234567890.4";
+  const layoutOf = (heas: string[]) =>
+    buildBeritaAcara(
+      result({ rows: heas.map((hea, i) => row(`PT ${i + 1}`, hea, i + 1)) }),
+      procurement,
+    ).table;
+
+  it("shrinks the font until the widest HEA fits one line, then moves Rp to its own line", () => {
+    const fit = (heas: string[]) => {
+      const { size, splitRp } = layoutOf(heas);
+      return { size, splitRp };
+    };
+    expect(fit(six.slice(0, 3))).toEqual({ size: 18, splitRp: false });
+    expect(fit(six.slice(0, 4))).toEqual({ size: 18, splitRp: false });
+    expect(fit(six.slice(0, 5))).toEqual({ size: 15, splitRp: false });
+    expect(fit(six)).toEqual({ size: 12, splitRp: false });
+    expect(fit([...six, under10])).toEqual({ size: 12, splitRp: true });
+    expect(fit([...six, under10, over10])).toEqual({ size: 10, splitRp: true });
+  });
+
+  it("narrows the label columns and cell margins past three Vendors", () => {
+    expect(layoutOf(six.slice(0, 3))).toMatchObject({
+      margin: 50,
+      recap: { number: 400, label: 2200, vendor: 2142 },
+      detail: { label: 1500, column: 1882 },
+    });
+    expect(layoutOf(six)).toMatchObject({
+      margin: 30,
+      recap: { number: 400, label: 1500, vendor: 1188 },
+      detail: { label: 1300, column: 1104 },
+    });
+    expect(layoutOf([...six, under10, over10])).toMatchObject({
+      margin: 30,
+      recap: { number: 400, label: 1300, vendor: 916 },
+      detail: { label: 1100, column: 881 },
+    });
   });
 });

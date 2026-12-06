@@ -19,18 +19,14 @@ import {
   WidthType,
 } from "docx";
 import type { IRunOptions, ITableRowOptions } from "docx";
-import type { BeritaAcara } from "../application/berita-acara";
+import type { BeritaAcara, VendorTableLayout } from "../application/berita-acara";
 
 /** A blank the Evaluator fills in; in tables a blank is an empty cell. */
 const BLANK = "…………………";
 const FONT = "Arial";
 const HEAD_FILL = "D9D9D9";
-/** A4 portrait, margins 2.54 cm, in twips. */
-const PAGE = { width: 11906, height: 16838, content: 9026 };
-/** Font size of the tables with a column per Vendor, in half-points. */
-const VENDOR_TABLE_SIZE = 18;
-/** Cell margin of those tables, in twips. */
-const VENDOR_TABLE_PAD = 50;
+/** A4 portrait, in twips. */
+const PAGE = { width: 11906, height: 16838 };
 
 const ADMIN_DOCUMENTS = [
   "Surat Penawaran",
@@ -326,12 +322,14 @@ function commercialNotes(fpp: string) {
   ];
 }
 
+/** The font and cell margin the layout chose for the tables with a column per Vendor. */
+const vendorCell = (layout: VendorTableLayout) => ({ size: layout.size, pad: layout.margin });
+
 /** Rincian TKDN dan Komersial: a column for the OE and one per Vendor. */
 function commercialTable(content: BeritaAcara) {
-  const { vendors } = content;
-  const vs = { size: VENDOR_TABLE_SIZE, pad: VENDOR_TABLE_PAD };
-  const labelWidth = 1500;
-  const width = Math.round((PAGE.content - labelWidth) / (vendors.length + 1));
+  const { vendors, table: layout } = content;
+  const vs = vendorCell(layout);
+  const { label: labelWidth, column: width } = layout.detail;
   const blanks = () => vendors.map(() => cell("", vs));
   return table(
     [
@@ -372,11 +370,9 @@ function commercialTable(content: BeritaAcara) {
 
 /** Rekapitulasi: one column per Vendor, filled with Komitmen TKDN, HEA and Peringkat. */
 function recapTable(content: BeritaAcara) {
-  const { vendors } = content;
-  const vs = { size: VENDOR_TABLE_SIZE, pad: VENDOR_TABLE_PAD };
-  const numberWidth = 400;
-  const labelWidth = 2200;
-  const width = Math.round((PAGE.content - labelWidth - numberWidth) / vendors.length);
+  const { vendors, table: layout } = content;
+  const vs = vendorCell(layout);
+  const { number: numberWidth, label: labelWidth, vendor: width } = layout.recap;
   const blank = vendors.map(() => "");
   const recapRow = (no: string | undefined, label: string, values: string[]) =>
     row({
@@ -407,7 +403,8 @@ function recapTable(content: BeritaAcara) {
       recapRow(
         "VI",
         "HEA",
-        vendors.map((v) => v.hea),
+        // "Rp" on a line of its own when the HEA would not fit one line otherwise.
+        vendors.map((v) => (layout.splitRp ? v.hea.replace(/^Rp/, "Rp\n") : v.hea)),
       ),
       recapRow(undefined, "Keterangan", blank),
       recapRow(
