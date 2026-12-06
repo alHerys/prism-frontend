@@ -111,6 +111,13 @@ export function WhatIfWorkspaceView({
                     Lanjutkan dari sini
                   </button>
                 )}
+                <button
+                  type="button"
+                  className="what-if-secondary"
+                  onClick={() => setExporting(true)}
+                >
+                  Ekspor PDF
+                </button>
               </>
             ) : (
               <>
@@ -272,6 +279,8 @@ export function WhatIfWorkspaceView({
         <WhatIfExportDialog
           workspace={workspace}
           procurement={procurement}
+          scenario={scenario}
+          target={vendor && target && { vendorId: vendor.id, rank: targetRank, value: target }}
           onClose={() => setExporting(false)}
         />
       )}

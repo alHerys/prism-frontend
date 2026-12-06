@@ -3,21 +3,26 @@ import { actorOf } from "../../../shared/kernel/actor";
 import { PdfPreviewDialog } from "../../../shared/ui/pdf-preview-dialog";
 import { useSession } from "../../../shared/ui/session";
 import { useWorkspacePreferences } from "../../../shared/ui/workspace-preferences";
-import type { WhatIfWorkspace } from "../application/what-if";
+import type { ScenarioListing, WhatIfWorkspace } from "../application/what-if";
+import type { WhatIfReportInput } from "../application/what-if-report";
 import { whatIfReportFilename } from "../application/what-if-report";
 import { useHEACommands } from "./binding";
 
 /**
- * Ekspor PDF: previews the simulation as open, saved or not, printed now by the Akun signed in and
- * in the time zone of its Profil. Nothing is saved.
+ * Ekspor PDF: previews the simulation or the Skenario Tersimpan open, with the Harga Target shown,
+ * printed now by the Akun signed in and in the time zone of its Profil. Nothing is saved.
  */
 export function WhatIfExportDialog({
   workspace,
   procurement,
+  scenario,
+  target,
   onClose,
 }: {
   workspace: WhatIfWorkspace;
   procurement: { name: string; number: string };
+  scenario?: ScenarioListing;
+  target?: WhatIfReportInput["target"];
   onClose: () => void;
 }) {
   const { previewWhatIf } = useHEACommands();
@@ -32,6 +37,8 @@ export function WhatIfExportDialog({
         previewWhatIf({
           workspace,
           procurement,
+          scenario,
+          target,
           printedBy: account && actorOf(account),
           printedAt,
           timeZone,
