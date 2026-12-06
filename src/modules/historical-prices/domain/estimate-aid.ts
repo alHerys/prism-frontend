@@ -16,11 +16,64 @@ export interface EstimateAid {
 
 const words = (text: string) => text.toLocaleLowerCase("id-ID").split(/\s+/).filter(Boolean);
 
+/**
+ * Satuan Standar and the spellings taken as the same satuan, spaces at either end left out. Any
+ * other spelling is a Satuan Standar of its own; bh, Ea, pcs, unit, buah, m and m' stay apart.
+ */
+const SATUAN_STANDAR: Readonly<Record<string, readonly string[]>> = {
+  "m²": ["m2", "M2", "m²"],
+  "m³": ["m3", "M3", "m³"],
+  kg: ["kg", "Kg", "KG"],
+  l: ["ltr", "liter", "l", "L"],
+  ls: ["ls", "Ls", "LS"],
+};
+const STANDARD_OF = new Map(
+  Object.entries(SATUAN_STANDAR).flatMap(([standard, spellings]) =>
+    spellings.map((spelling) => [spelling, standard] as const),
+  ),
+);
+
+/**
+ * The Satuan Standar of a satuan as written, spaces at either end left out; a spelling outside the
+ * list stays as it is otherwise.
+ */
+export const standardUnit = (unit: string) => {
+  const spelling = unit.trim();
+  return STANDARD_OF.get(spelling) ?? spelling;
+};
+
 /** Harga satuan of a Referensi Historis: Material plus Jasa, an empty price counted as 0. */
 export const referencePrice = (item: Pick<HistoricalItem, "material" | "service">) =>
   text(plus(exact(item.material ?? "0"), exact(item.service ?? "0")));
 
-/** Same unit, and an uraian holding every word typed, without regard to capital letters. */
+const isDigit = (char: string | undefined) => char !== undefined && char >= "0" && char <= "9";
+const isSeparator = (char: string | undefined) => char === "," || char === ".";
+
+/**
+ * Whether `uraian` holds `word`. A word starting with a digit only matches where no digit, nor a
+ * "," or "." right after a digit, comes before it; a word ending with a digit only matches where no
+ * digit, nor a "," or "." right before a digit, comes after it. So "4" is not found in "14", "40",
+ * "4,5" or "4.000", while an end that is a letter may sit inside a longer word.
+ */
+function holdsWord(uraian: string, word: string) {
+  const startsWithDigit = isDigit(word[0]);
+  const endsWithDigit = isDigit(word[word.length - 1]);
+  for (let at = uraian.indexOf(word); at >= 0; at = uraian.indexOf(word, at + 1)) {
+    const before = uraian[at - 1];
+    const after = uraian[at + word.length];
+    if (startsWithDigit && (isDigit(before) || (isSeparator(before) && isDigit(uraian[at - 2]))))
+      continue;
+    if (
+      endsWithDigit &&
+      (isDigit(after) || (isSeparator(after) && isDigit(uraian[at + word.length + 1])))
+    )
+      continue;
+    return true;
+  }
+  return false;
+}
+
+/** Same Satuan Standar, and an uraian holding every word typed, without regard to capital letters. */
 export function matchingReferences(
   references: readonly HistoricalItem[],
   description: string,
@@ -28,10 +81,11 @@ export function matchingReferences(
 ): HistoricalItem[] {
   const wanted = words(description);
   if (!wanted.length) return [];
+  const standard = standardUnit(unit);
   return references.filter((item) => {
-    if (item.unit !== unit) return false;
+    if (standardUnit(item.unit) !== standard) return false;
     const uraian = item.description.toLocaleLowerCase("id-ID");
-    return wanted.every((word) => uraian.includes(word));
+    return wanted.every((word) => holdsWord(uraian, word));
   });
 }
 

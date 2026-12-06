@@ -130,6 +130,65 @@ describe("Bantuan Estimasi", () => {
     });
   });
 
+  it("matches every spelling of the same Satuan Standar", () => {
+    const rows = [
+      ["m²", ["m2", "M2", "m²"]],
+      ["m³", ["m3", "M3", "m³"]],
+      ["kg", ["kg", "Kg", "KG"]],
+      ["l", ["ltr", "liter", "l", "L"]],
+      ["ls", ["ls", "Ls", "LS"]],
+    ] as const;
+    for (const [standard, spellings] of rows) {
+      const references = spellings.map((unit) => reference(unit, "Pekerjaan uji", unit, "1000"));
+      for (const unit of [standard, ...spellings, ` ${spellings[0]} `])
+        expect(
+          estimateAid(references, { description: "pekerjaan", unit, quantity: "1" }).references,
+          `${unit} → ${standard}`,
+        ).toEqual(references);
+    }
+  });
+
+  it("keeps a spelling outside the list, and bh, Ea and m', apart", () => {
+    const units = ["bh", "buah", "Ea", "pcs", "unit", "m", "m'", "Set", "set", "m²"];
+    const references = units.map((unit) => reference(unit, "Pekerjaan uji", unit, "1000"));
+    const found = (unit: string) =>
+      estimateAid(references, { description: "pekerjaan", unit, quantity: "1" }).references.map(
+        (item) => item.unit,
+      );
+    for (const unit of units.slice(0, -1)) expect(found(unit)).toEqual([unit]);
+    // Spaces at either end never count; capital letters do outside the list.
+    expect(found(" Set ")).toEqual(["Set"]);
+    expect(found("M²")).toEqual([]);
+  });
+
+  it("matches a number in a typed word only whole, while letters may sit inside a longer word", () => {
+    const found = (description: string, uraian: string[]) =>
+      estimateAid(
+        uraian.map((text, index) => reference(String(index), text, "bh", "1000")),
+        { description, unit: "bh", quantity: "1" },
+      ).references.map((item) => item.description);
+    expect(
+      found("pipa 4", [
+        "Pipa 14 inch",
+        "Pipa 40 inch",
+        "Pipa 4,5 inch",
+        'Pipa 4" Sch 40',
+        "Pipa 4 inch",
+      ]),
+    ).toEqual(['Pipa 4" Sch 40', "Pipa 4 inch"]);
+    expect(found("4", ["Tangki 4.000 KL", "Tangki 14 KL", "Tangki 4 KL"])).toEqual(["Tangki 4 KL"]);
+    expect(found("1,5", ["Kabel 2x1,5mm", "Kabel 2x11,5mm", "Kabel 2x1,55mm"])).toEqual([
+      "Kabel 2x1,5mm",
+    ]);
+    expect(found("5", ["Pipa 4,5 inch"])).toEqual([]);
+    expect(found("dn50", ["Flange DN500", "Flange DN50", "Flange DN50 PN16"])).toEqual([
+      "Flange DN50",
+      "Flange DN50 PN16",
+    ]);
+    expect(found("cat", ["Pengecatan tangki"])).toEqual(["Pengecatan tangki"]);
+    expect(found("PIPA 4", ["pipa 4 inch"])).toEqual(["pipa 4 inch"]);
+  });
+
   it("keeps decimal precision and refuses a quantity that is not a number", () => {
     const references = [
       reference("a", "Kabel", "m", "9007199254740993.125"),

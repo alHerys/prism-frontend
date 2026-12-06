@@ -225,7 +225,10 @@ Lihat [panduan Vite di Vercel](https://vercel.com/docs/frameworks/frontend/vite)
 ## Estimasi Bank Data OE
 
 Bank Data langsung menampilkan kebutuhan estimasi tanpa tab dokumen, pencarian,
-atau statistik harga. Seluruh referensi dengan satuan yang sama digunakan otomatis.
+atau statistik harga. Seluruh referensi dengan Satuan Standar yang sama digunakan
+otomatis: `m2`, `M2`, dan `m²` dianggap satu satuan, sedangkan satuan yang
+tersimpan tetap seperti ditulis. Setiap kata yang dicari harus ada di uraian;
+angka di dalamnya harus cocok utuh, sehingga "4" tidak menemukan "14" atau "4,5".
 Harga satuan estimasi adalah median semua harga tersebut; untuk jumlah genap,
 median adalah rata-rata dua nilai tengah. Total adalah median dikalikan kuantitas.
 Perhitungan lokal memakai string desimal dan konteks decimal.js terisolasi.

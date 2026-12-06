@@ -1,5 +1,5 @@
 import { DomainError, decimal, normalize } from "../../../shared/kernel/validation";
-import { estimateAid } from "./estimate-aid";
+import { estimateAid, standardUnit } from "./estimate-aid";
 import { exact, plus, text, times, type Exact } from "./exact-decimal";
 import type { HistoricalItem } from "./models";
 import { checkedTree, findWork, oeRows, type OeNode, type OeRow } from "./oe-workspace";
@@ -10,7 +10,10 @@ export interface UnitPrice {
   service: string;
 }
 
-/** The uraian and satuan an Item asks a Bantuan Estimasi for; its quantity plays no part. */
+/**
+ * The uraian and satuan an Item asks a Bantuan Estimasi for; its quantity plays no part. The satuan
+ * may be as typed: the Bantuan Estimasi is that of its Satuan Standar.
+ */
 export interface AidRequest {
   description: string;
   unit: string;
@@ -48,9 +51,12 @@ export interface PricedOe {
   items: number;
 }
 
-/** Uraian that differ only in capital letters or spaces get the same Bantuan Estimasi. */
+/**
+ * Uraian that differ only in capital letters or spaces, with satuan of the same Satuan Standar, get
+ * the same Bantuan Estimasi.
+ */
 export const aidKey = ({ description, unit }: AidRequest) =>
-  `${unit}\u0000${description.toLocaleLowerCase("id-ID").split(/\s+/).filter(Boolean).join(" ")}`;
+  `${standardUnit(unit)}\u0000${description.toLocaleLowerCase("id-ID").split(/\s+/).filter(Boolean).join(" ")}`;
 
 /** Bantuan Estimasi per satuan from the same Referensi Historis and rule as Kalkulator OE. */
 export function unitPriceAid(
@@ -66,12 +72,15 @@ export function unitPriceAid(
     : { references: found.references };
 }
 
-/** One request for each uraian and satuan of the tree, in reading order. */
+/**
+ * One request for each uraian and Satuan Standar of the tree, in reading order. The satuan asked
+ * for is the Satuan Standar; the tree keeps the satuan as typed.
+ */
 export function aidRequests(tree: readonly OeNode[]): AidRequest[] {
   const requests = new Map<string, AidRequest>();
   for (const { node } of oeRows(tree)) {
     if (node.kind !== "item") continue;
-    const request = { description: node.description, unit: node.unit ?? "" };
+    const request = { description: node.description, unit: standardUnit(node.unit ?? "") };
     if (!requests.has(aidKey(request))) requests.set(aidKey(request), request);
   }
   return [...requests.values()];

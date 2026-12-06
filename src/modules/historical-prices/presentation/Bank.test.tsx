@@ -357,10 +357,12 @@ describe("Kalkulator OE", () => {
     const unit = screen.getByRole("combobox", { name: "Satuan" });
     unit.focus();
     await userEvent.keyboard("{Enter}");
-    const units = [...new Set(service.getState().historicalItems.map((i) => i.unit))];
-    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(
-      [...units].sort((a, b) => a.localeCompare(b, "id-ID")),
-    );
+    // One choice per Satuan Standar: the references write both Ls and ls, and ltr.
+    const units = screen.getAllByRole("option").map((o) => o.textContent);
+    expect(units).toEqual([...new Set(units)].sort((a, b) => a!.localeCompare(b!, "id-ID")));
+    expect(units).toEqual(expect.arrayContaining(["ls", "l", "m²", "m³"]));
+    expect(units).not.toContain("Ls");
+    expect(units).not.toContain("ltr");
     await userEvent.click(screen.getByRole("option", { name: "m³" }));
     await userEvent.clear(screen.getByLabelText("Uraian pekerjaan"));
     await userEvent.type(screen.getByLabelText("Uraian pekerjaan"), "GALIAN tanah");
@@ -384,6 +386,31 @@ describe("Kalkulator OE", () => {
       "status",
     );
     expect(screen.queryByRole("table", { name: "Acuan harga" })).toBeNull();
+  });
+
+  it("finds the references of every spelling of the chosen Satuan Standar", async () => {
+    renderBank(createLocalRuntime(true, true), "/bank/kalkulator");
+    screen.getByRole("combobox", { name: "Satuan" }).focus();
+    await userEvent.keyboard("{Enter}");
+    await userEvent.click(screen.getByRole("option", { name: "ls" }));
+    await userEvent.clear(screen.getByLabelText("Uraian pekerjaan"));
+    await userEvent.type(screen.getByLabelText("Uraian pekerjaan"), "kalibrasi");
+    await userEvent.clear(screen.getByLabelText("Kuantitas"));
+    await userEvent.type(screen.getByLabelText("Kuantitas"), "1");
+    await userEvent.click(screen.getByRole("button", { name: "Hitung estimasi" }));
+    // Kalibrasi instrumen level is written Ls; the other two ls. Jasa 3.450.600, 7.014.100 and
+    // 9.781.100; the middle is 7.014.100.
+    await waitFor(() => expect(line("Harga satuan acuan")).toHaveTextContent("Rp7.014.100 / ls"));
+    expect(
+      within(references())
+        .getAllByRole("row")
+        .slice(1)
+        .map((row) => within(row).getAllByRole("cell")[0].textContent),
+    ).toEqual([
+      "OE-Historis-2025-Revitalisasi-Tangki.xlsxKalibrasi instrumen levelLihat sumber OE-Historis-2025-Revitalisasi-Tangki.xlsx",
+      "OE-Penggantian-Pipa-Penyalur.xlsxKalibrasi instrumen tekanan dan suhuLihat sumber OE-Penggantian-Pipa-Penyalur.xlsx",
+      "OE-Penggantian-Pipa-Penyalur.xlsxKalibrasi alat pencatat tekananLihat sumber OE-Penggantian-Pipa-Penyalur.xlsx",
+    ]);
   });
 
   it("refuses a quantity that is not a number and keeps the earlier result", async () => {

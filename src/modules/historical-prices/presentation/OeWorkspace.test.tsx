@@ -433,6 +433,36 @@ describe("OE Workspace", () => {
     expect(footer).toHaveTextContent("Total OE sementara Rp1.194.000");
   }, 30_000);
 
+  it("lists each Satuan Standar once, prices a typed satuan by it and keeps the satuan as typed", async () => {
+    const { drafts } = renderBank(`/bank/workspace/${TANK}`);
+    await userEvent.click(screen.getByRole("button", { name: "Tambah kelompok" }));
+    await addRow("PEMELIHARAAN");
+    await userEvent.click(screen.getByRole("button", { name: "Item pekerjaan di awal I" }));
+    await addRow("Pengecatan tangki", "10", "M2");
+    const cells = () =>
+      within(within(table()).getAllByRole("row")[2])
+        .getAllByRole("cell")
+        .slice(2)
+        .map((cell) => cell.textContent);
+    // The same Acuan harga as for m²: Material 63.000 and Jasa 31.400 per satuan.
+    await waitFor(() => expect(cells()).toEqual(["M2", "Rp630.000", "Rp314.000", "Rp944.000"]));
+    await userEvent.click(screen.getByRole("button", { name: "Buka harga 1.1" }));
+    expect(
+      within(screen.getByRole("region", { name: "Acuan harga 1.1" })).getAllByRole("row"),
+    ).toHaveLength(7);
+    await userEvent.click(screen.getByRole("button", { name: "Simpan draft" }));
+    await waitFor(() => expect(drafts()[0].tree[0].children[0].unit).toBe("M2"));
+
+    // The satuan list holds each Satuan Standar once.
+    const units = [...document.querySelectorAll("datalist option")].map(
+      (option) => (option as HTMLOptionElement).value,
+    );
+    expect(units).toEqual([...new Set(units)]);
+    expect(units).toEqual(expect.arrayContaining(["ls", "m²", "l"]));
+    expect(units).not.toContain("Ls");
+    expect(units).not.toContain("ltr");
+  }, 30_000);
+
   it("deletes the Draft after confirming, back to Belum ada", async () => {
     const { drafts, path } = renderBank(`/bank/workspace/${TANK}`);
     await userEvent.click(screen.getByRole("button", { name: "Tambah kelompok" }));
