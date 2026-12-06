@@ -1,5 +1,6 @@
 import { resolvePriceSnapshotScope } from "../../../modules/price-deviation/application/queries";
 import type { Snapshot } from "../../../modules/evaluations/domain/models";
+import type { ExportKind } from "../../../modules/evaluations/application/ports";
 import type { LocalStore } from "../state/store";
 import { DomainError, copy } from "../../../shared/kernel/validation";
 export function snapshot(store: LocalStore, input: Omit<Snapshot, "id" | "createdAt" | "actor">) {
@@ -28,14 +29,18 @@ export function snapshot(store: LocalStore, input: Omit<Snapshot, "id" | "create
   store.emit();
   return copy(s);
 }
-export async function recordExport(store: LocalStore, snapshotId: string) {
+export async function recordExport(
+  store: LocalStore,
+  snapshotId: string,
+  kind: ExportKind = "EXCEL",
+) {
   const s = store.state.snapshots.find((s) => s.id === snapshotId);
   if (!s) throw new DomainError("NOT_FOUND", "Hasil tidak ditemukan.");
   store.event({
     procurementId: s.procurementId,
     module: s.module,
     type: "EXPORTED",
-    summary: "Laporan Excel dibuat",
+    summary: kind === "BERITA_ACARA" ? "Berita Acara dibuat" : "Laporan Excel dibuat",
     snapshotId,
   });
   store.emit();

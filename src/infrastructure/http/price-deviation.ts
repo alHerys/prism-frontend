@@ -196,9 +196,9 @@ export function createServerPriceExportGateway(
   base: EvaluationsGateway,
 ): EvaluationsGateway {
   return {
-    async recordExport(snapshotId) {
+    async recordExport(snapshotId, kind) {
       const snapshot = store.state.snapshots.find((s) => s.id === snapshotId);
-      if (snapshot?.module !== "PRICE_DEVIATION") return base.recordExport(snapshotId);
+      if (snapshot?.module !== "PRICE_DEVIATION") return base.recordExport(snapshotId, kind);
       await client
         .request(
           `${evaluationsPath(snapshot.procurementId)}/${encodeURIComponent(snapshotId)}/exports`,

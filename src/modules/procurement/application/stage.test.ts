@@ -85,6 +85,7 @@ describe("Tahap Kerja", () => {
       hea: { status: "locked", note: "Butuh Form A5 terkonfirmasi" },
       priceDeviation: { status: "locked", note: "Butuh OE terkonfirmasi" },
       whatIf: { open: false, note: "Butuh Hasil Evaluasi HEA" },
+      beritaAcara: { open: false, note: "Butuh Hasil Evaluasi HEA" },
     });
   });
 
@@ -141,6 +142,7 @@ describe("Tahap Kerja", () => {
     );
     expect(evaluated.hea).toEqual({ status: "pending", note: "Peringkat Parsial" });
     expect(evaluated.whatIf).toEqual({ open: false, note: "Peringkat Parsial" });
+    expect(evaluated.beritaAcara).toEqual({ open: false, note: "Peringkat Parsial" });
   });
 
   it("opens What-if only from the latest Hasil Evaluasi HEA when it is complete", () => {
@@ -156,12 +158,14 @@ describe("Tahap Kerja", () => {
       "p1",
     );
     expect(later.whatIf).toEqual({ open: false, note: "Peringkat Parsial" });
+    expect(later.beritaAcara).toEqual({ open: false, note: "Peringkat Parsial" });
     const done = procurementWorkStages(
       { ...complete(), snapshots: [hea("COMPLETE", "2026-11-02T00:00:00.000Z")] },
       "p1",
     );
     expect(done.hea).toEqual({ status: "done", note: "Hasil lengkap" });
     expect(done.whatIf).toEqual({ open: true });
+    expect(done.beritaAcara).toEqual({ open: true });
   });
 
   it("keeps What-if closed when the What-if page cannot start from the complete result", () => {
@@ -169,6 +173,8 @@ describe("Tahap Kerja", () => {
     const unreadable = procurementWorkStages(input, "p1", { whatIfReady: ["p2"] });
     expect(unreadable.hea).toEqual({ status: "done", note: "Hasil lengkap" });
     expect(unreadable.whatIf).toEqual({ open: false, note: "Butuh Hasil Evaluasi HEA" });
+    // Berita Acara reads only the saved values, so the What-if page's own condition does not apply.
+    expect(unreadable.beritaAcara).toEqual({ open: true });
     expect(procurementWorkStages(input, "p1", { whatIfReady: ["p1"] }).whatIf).toEqual({
       open: true,
     });

@@ -192,6 +192,25 @@
   background: none;
 }
 
+/* Berita Acara: a button that downloads, drawn as the What-if link. */
+.work-stage-rail-button {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Locked, it looks as a locked What-if, not as a dimmed button. */
+.work-stage-rail-button:disabled {
+  opacity: 1;
+}
+
+.work-stage-rail-button[aria-busy="true"] {
+  cursor: progress;
+}
+
 /* Riwayat Aktivitas, below the line. */
 .work-stage-rail-tool {
   display: flex;

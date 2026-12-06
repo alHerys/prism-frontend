@@ -573,6 +573,13 @@ describe("HEA in the server runtime", () => {
     expect(backend.commands.at(-1)).toBe(
       "POST /api/procurements/proc-1/hea/evaluations/eval-1/exports",
     );
+    // The Excel report goes without a body; a Berita Acara names its kind.
+    expect(backend.bodies.at(-1)).toEqual({});
+    await app.runtime.evaluations.gateway.recordExport(shown.id, "BERITA_ACARA");
+    expect(backend.commands.at(-1)).toBe(
+      "POST /api/procurements/proc-1/hea/evaluations/eval-1/exports",
+    );
+    expect(backend.bodies.at(-1)).toEqual({ kind: "BERITA_ACARA" });
   });
 });
 

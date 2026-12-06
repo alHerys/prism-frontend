@@ -3,7 +3,12 @@ import { previewServer, previewURL } from "./preview-server";
 
 export default defineConfig({
   testDir: "../tests",
-  testMatch: ["desktop.spec.ts", "synthetic-flows.spec.ts", "bank-data-oe.spec.ts"],
+  testMatch: [
+    "desktop.spec.ts",
+    "synthetic-flows.spec.ts",
+    "bank-data-oe.spec.ts",
+    "berita-acara.spec.ts",
+  ],
   timeout: 90_000,
   fullyParallel: false,
   workers: 1,
