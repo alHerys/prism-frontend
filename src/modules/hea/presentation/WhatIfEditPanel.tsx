@@ -2,7 +2,7 @@ import { ArrowCounterClockwise } from "@phosphor-icons/react/dist/csr/ArrowCount
 import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import type { WhatIfCell } from "../domain/what-if";
-import { percentChange, rupiah, rupiahDigits, sliderPercent } from "./what-if-format";
+import { percentChange, rupiah, rupiahDigits, sliderPercent } from "../application/what-if-format";
 
 /**
  * The rupiah field, the percent slider and the percent field for the selected cell. Each keystroke

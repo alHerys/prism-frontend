@@ -1466,6 +1466,7 @@ describe("Skenario Tersimpan", () => {
       async () => {},
       decimalHEACalculator,
       scenarios,
+      { pdf: unused },
     );
     return { scenarios, hea };
   }

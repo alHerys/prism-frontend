@@ -75,6 +75,7 @@ export function createApplication(
         runtime.delay,
         runtime.hea.calculator,
         runtime.hea.scenarios,
+        runtime.hea.report,
       ),
       queries: runtime.hea.queries,
     },

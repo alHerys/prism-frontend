@@ -54,6 +54,7 @@ it("composes only supplied ports and preserves query identity, errors and delay 
       queries: read,
       calculator: decimalHEACalculator,
       scenarios: { save: reject, remove: reject },
+      report: { pdf: reject },
     },
     priceDeviation: {
       gateway: {

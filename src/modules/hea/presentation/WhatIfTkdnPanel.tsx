@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Hint } from "../../../shared/ui/hint";
 import type { TkdnOption } from "../application/what-if";
 import type { CostSection, TkdnAdjust } from "../domain/what-if";
-import { percent } from "./what-if-format";
+import { percent } from "../application/what-if-format";
 
 const adjustNames: Record<TkdnAdjust, string> = {
   total: "Biaya Total tetap",

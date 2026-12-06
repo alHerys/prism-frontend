@@ -5,7 +5,7 @@ import { Info } from "@phosphor-icons/react/dist/csr/Info";
 import { Hint } from "../../../shared/ui/hint";
 import type { SimulatedResult, WhatIfResult } from "../application/what-if";
 import type { WhatIfForm } from "../domain/what-if";
-import { amount, millions, rupiah, rupiahSign, signedRupiah } from "./what-if-format";
+import { amount, millions, rupiah, rupiahSign, signedRupiah } from "../application/what-if-format";
 
 const ROW = 60;
 const tone = (sign: number) => (sign < 0 ? "is-good" : sign > 0 ? "is-bad" : undefined);

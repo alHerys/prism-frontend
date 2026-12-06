@@ -1,7 +1,7 @@
 import { act, screen, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { createLocalRuntime } from "../../infrastructure/local/runtime";
-import { amount, percent } from "../../modules/hea/presentation/what-if-format";
+import { amount, percent } from "../../modules/hea/application/what-if-format";
 import { openPrismTab, stubBrowserForPrism } from "../../testing/prism-tab";
 
 stubBrowserForPrism();

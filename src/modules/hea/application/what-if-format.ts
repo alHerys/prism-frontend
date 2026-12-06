@@ -93,3 +93,8 @@ export function rupiahDigits(value: string) {
   const { negative, whole } = rounded(value, 0);
   return (negative ? MINUS : "") + grouped(whole);
 }
+
+/** A ratio as a percentage without trailing zeros, as Preferensi and ambang show: "0.075" → "7,5%". */
+export function shortPercent(ratio: string) {
+  return percent(ratio).replace(/,?0+%$/, "%");
+}

@@ -70,8 +70,8 @@ export interface WhatIfVendor {
 
 export interface WhatIfWorkspace {
   procurementId: string;
-  /** The latest Hasil Evaluasi HEA, which the simulation starts from. */
-  titikAwal: { id: string; createdAt: string; results: WhatIfResult[] };
+  /** The latest Hasil Evaluasi HEA, which the simulation starts from, and who calculated it. */
+  titikAwal: { id: string; createdAt: string; actor: Actor | null; results: WhatIfResult[] };
   /** Preferensi barang and jasa of the Titik Awal, as ratios. */
   preferences: { goods: string; services: string };
   thresholds: { goods: string; services: string };
@@ -653,6 +653,7 @@ export function createWhatIf(calculator: HEACalculator) {
       titikAwal: {
         id: titikAwal.id,
         createdAt: titikAwal.createdAt,
+        actor: titikAwal.actor,
         results: titikAwal.rows.map((row) => {
           const printed = values.get(row.vendorId!)!;
           return result(row, titikAwal.rows, {
