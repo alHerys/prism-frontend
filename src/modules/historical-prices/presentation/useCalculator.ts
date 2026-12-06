@@ -1,12 +1,9 @@
 import { useMemo, useState } from "react";
-import { referencePrice } from "../domain/estimate-aid";
 import type { HistoricalItem } from "../domain/models";
 import { useHistoricalPricesCommands, useHistoricalPricesData } from "./binding";
 
 export interface CalculatorReference {
   item: HistoricalItem;
-  /** Material plus Jasa per unit. */
-  total: string;
   /** The original file, when it can be opened. */
   source?: { name: string; path: string };
 }
@@ -39,7 +36,6 @@ export function useCalculator() {
       return [
         {
           item,
-          total: referencePrice(item),
           ...(file ? { source: { name: item.documentName, path: file.path } } : {}),
         },
       ];

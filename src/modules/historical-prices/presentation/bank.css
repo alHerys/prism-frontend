@@ -703,6 +703,16 @@
   line-height: var(--prism-text-caption-line);
 }
 
+/* The Kelompok above the uraian, set apart from it by weight alone. */
+.bank-reference-source > .bank-reference-group {
+  font-weight: 600;
+}
+
+.bank-reference-spread {
+  color: var(--prism-color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .bank-source-link {
   display: inline-flex;
   justify-self: start;

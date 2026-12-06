@@ -42,9 +42,21 @@ export const standardUnit = (unit: string) => {
   return STANDARD_OF.get(spelling) ?? spelling;
 };
 
+type Priced = Pick<HistoricalItem, "material" | "service">;
+const unitPriceOf = (item: Priced) => plus(exact(item.material ?? "0"), exact(item.service ?? "0"));
+
 /** Harga satuan of a Referensi Historis: Material plus Jasa, an empty price counted as 0. */
-export const referencePrice = (item: Pick<HistoricalItem, "material" | "service">) =>
-  text(plus(exact(item.material ?? "0"), exact(item.service ?? "0")));
+export const referencePrice = (item: Priced) => text(unitPriceOf(item));
+
+/**
+ * The lowest and highest harga satuan of the references, each Material plus Jasa with an empty
+ * price counted as 0. Absent when there are none.
+ */
+export function priceRange(references: readonly Priced[]) {
+  const prices = references.map(unitPriceOf).sort(compare);
+  if (!prices.length) return undefined;
+  return { lowest: text(prices[0]), highest: text(prices[prices.length - 1]) };
+}
 
 const isDigit = (char: string | undefined) => char !== undefined && char >= "0" && char <= "9";
 const isSeparator = (char: string | undefined) => char === "," || char === ".";

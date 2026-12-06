@@ -25,6 +25,7 @@ import { SkipToContent } from "../../../shared/ui/skip-to-content";
 import { referencePrice } from "../domain/estimate-aid";
 import { typedAmount, type PricedRow, type UnitPrice } from "../domain/oe-workspace-prices";
 import { oeStatusLabel, oeStatusTone } from "./oe-workspace-overview";
+import { ReferenceHead, ReferenceRow } from "./ReferenceRow";
 import { bankRoutes } from "./routes";
 import type { NewEntry, OeWorkspaceModel, WorkEntry } from "./useOeWorkspace";
 
@@ -692,31 +693,10 @@ function ItemDetail({ row, ...model }: OeWorkspaceModel & { row: PricedRow }) {
           ) : aid.references.length ? (
             <div className="table-scroll">
               <table className="table bank-reference-table">
-                <thead>
-                  <tr>
-                    <th>Sumber</th>
-                    <th>Tahun</th>
-                    <th className="numeric">Material / {unit}</th>
-                    <th className="numeric">Jasa / {unit}</th>
-                    <th className="numeric">Total / {unit}</th>
-                  </tr>
-                </thead>
+                <ReferenceHead unit={unit} />
                 <tbody>
                   {aid.references.map((item) => (
-                    <tr key={item.id}>
-                      <td>
-                        <span className="bank-reference-source">
-                          <strong>{item.documentName}</strong>
-                          <span>{item.description}</span>
-                        </span>
-                      </td>
-                      <td>{item.period}</td>
-                      <td className="numeric">{sum(item.material)}</td>
-                      <td className="numeric">{sum(item.service)}</td>
-                      <td className="numeric">
-                        <strong>{money(referencePrice(item))}</strong>
-                      </td>
-                    </tr>
+                    <ReferenceRow key={item.id} item={item} />
                   ))}
                 </tbody>
               </table>

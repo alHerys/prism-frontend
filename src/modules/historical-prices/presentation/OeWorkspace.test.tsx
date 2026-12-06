@@ -359,37 +359,57 @@ describe("OE Workspace", () => {
             .map((c) => c.textContent),
         ),
     ).toEqual([
-      ["OE-Historis-2024.xlsxPengecatan tangki timbun", "2024", "Rp55.000", "Rp30.000", "Rp85.000"],
-      ["OE-Historis-2025.xlsxPengecatan tangki", "2025", "Rp60.000", "Rp30.000", "Rp90.000"],
       [
-        "OE-Historis-2026.xlsxPengecatan ulang tangki timbun",
+        "OE-Historis-2024.xlsxPengecatan TangkiPengecatan tangki timbun",
+        "2024",
+        "850 m²",
+        "Rp55.000",
+        "Rp30.000",
+        "Rp85.000",
+      ],
+      [
+        "OE-Historis-2025.xlsxPengecatanPengecatan tangki",
+        "2025",
+        "640 m²",
+        "Rp60.000",
+        "Rp30.000",
+        "Rp90.000",
+      ],
+      [
+        "OE-Historis-2026.xlsxPengecatan TangkiPengecatan ulang tangki timbun",
         "2026",
+        "900 m²",
         "Rp65.000",
         "Rp30.000",
         "Rp95.000",
       ],
       [
-        "OE-Historis-2023-Fasilitas-Avtur.xlsxPengecatan tangki timbun avtur",
+        "OE-Historis-2023-Fasilitas-Avtur.xlsxPengecatanPengecatan tangki timbun avtur",
         "2023",
+        "860 m²",
         "Rp61.200",
         "Rp32.800",
         "Rp94.000",
       ],
       [
-        "OE-Historis-2025-Revitalisasi-Tangki.xlsxPengecatan tangki sistem epoksi tiga lapis",
+        "OE-Historis-2025-Revitalisasi-Tangki.xlsxPelapisan dan PengecatanPengecatan tangki sistem epoksi tiga lapis",
         "2025",
+        "1.150 m²",
         "Rp64.800",
         "Rp32.900",
         "Rp97.700",
       ],
       [
-        "OE-Historis-2025-Bangunan-DPPU.xlsxPengecatan tangki avtur bagian luar",
+        "OE-Historis-2025-Bangunan-DPPU.xlsxPengecatan dan PerlengkapanPengecatan tangki avtur bagian luar",
         "2025",
+        // 280 m² in the fixture, every volume of that OE times 0,8.
+        "224 m²",
         "Rp66.100",
         "Rp37.900",
         "Rp104.000",
       ],
     ]);
+    expect(within(acuan).getByRole("columnheader", { name: "Volume" })).toBeVisible();
     const prices = screen.getByRole("region", { name: "Harga satuan 1.1" });
     const material = within(prices).getByRole("textbox", { name: "Material / m²" });
     expect(material).toHaveValue("63.000");

@@ -9,6 +9,8 @@ import { createTestApplication as createApplication } from "../../../testing/app
 import { ApplicationProviders } from "../../../app/providers/ApplicationProviders";
 import BankPage from "./BankPage";
 import CalculatorPage from "./CalculatorPage";
+import { CalculatorView } from "./CalculatorView";
+import type { CalculatorModel, CalculatorReference } from "./useCalculator";
 import { HistoricalDraft } from "./HistoricalDraft";
 import { DomainError } from "../../../shared/kernel/validation";
 import { SPREADSHEET_NOT_READ } from "../../documents/application/ports";
@@ -291,55 +293,64 @@ describe("Kalkulator OE", () => {
         .map((cell) => cell.textContent);
     expect(rows.map(cells)).toEqual([
       [
-        "OE-Historis-2024.xlsxPengecatan tangki timbunLihat sumber OE-Historis-2024.xlsx",
+        "OE-Historis-2024.xlsxPengecatan TangkiPengecatan tangki timbunLihat sumber OE-Historis-2024.xlsx",
         "2024",
+        "850 m²",
         "Rp55.000",
         "Rp30.000",
         "Rp85.000",
       ],
       [
-        "OE-Historis-2025.xlsxPengecatan tangkiLihat sumber OE-Historis-2025.xlsx",
+        "OE-Historis-2025.xlsxPengecatanPengecatan tangkiLihat sumber OE-Historis-2025.xlsx",
         "2025",
+        "640 m²",
         "Rp60.000",
         "Rp30.000",
         "Rp90.000",
       ],
       [
-        "OE-Historis-2026.xlsxPengecatan ulang tangki timbunLihat sumber OE-Historis-2026.xlsx",
+        "OE-Historis-2026.xlsxPengecatan TangkiPengecatan ulang tangki timbunLihat sumber OE-Historis-2026.xlsx",
         "2026",
+        "900 m²",
         "Rp65.000",
         "Rp30.000",
         "Rp95.000",
       ],
       [
-        "OE-Historis-2023-Fasilitas-Avtur.xlsxPengecatan tangki timbun avturLihat sumber OE-Historis-2023-Fasilitas-Avtur.xlsx",
+        "OE-Historis-2023-Fasilitas-Avtur.xlsxPengecatanPengecatan tangki timbun avturLihat sumber OE-Historis-2023-Fasilitas-Avtur.xlsx",
         "2023",
+        "860 m²",
         "Rp61.200",
         "Rp32.800",
         "Rp94.000",
       ],
       [
-        "OE-Historis-2025-Revitalisasi-Tangki.xlsxPengecatan tangki sistem epoksi tiga lapisLihat sumber OE-Historis-2025-Revitalisasi-Tangki.xlsx",
+        "OE-Historis-2025-Revitalisasi-Tangki.xlsxPelapisan dan PengecatanPengecatan tangki sistem epoksi tiga lapisLihat sumber OE-Historis-2025-Revitalisasi-Tangki.xlsx",
         "2025",
+        "1.150 m²",
         "Rp64.800",
         "Rp32.900",
         "Rp97.700",
       ],
       [
-        "OE-Historis-2025-Bangunan-DPPU.xlsxPengecatan tangki avtur bagian luarLihat sumber OE-Historis-2025-Bangunan-DPPU.xlsx",
+        "OE-Historis-2025-Bangunan-DPPU.xlsxPengecatan dan PerlengkapanPengecatan tangki avtur bagian luarLihat sumber OE-Historis-2025-Bangunan-DPPU.xlsx",
         "2025",
+        // 280 m² in the fixture, every volume of that OE times 0,8.
+        "224 m²",
         "Rp66.100",
         "Rp37.900",
         "Rp104.000",
       ],
     ]);
-    for (const header of ["Sumber", "Tahun", "Material / m²", "Jasa / m²", "Total / m²"])
+    for (const header of ["Sumber", "Tahun", "Volume", "Material / m²", "Jasa / m²", "Total / m²"])
       expect(within(references()).getByRole("columnheader", { name: header })).toBeVisible();
     const source = within(rows[0]).getByRole("link", {
       name: "Lihat sumber OE-Historis-2024.xlsx",
     });
     expect(source.getAttribute("href")).toMatch(/OE-Historis-2024\.xlsx$/);
     expect(line("Harga satuan acuan")).toHaveTextContent("Rp94.400 / m²");
+    // Six references, their Total per satuan from Rp85.000 to Rp104.000.
+    expect(within(result()).getByText("6 acuan · Rp85.000 – Rp104.000 / m²")).toBeInTheDocument();
     expect(line("Material / m²")).toHaveTextContent("Rp63.000");
     expect(line("Jasa / m²")).toHaveTextContent("Rp31.400");
     expect(within(result()).getByText("10 m² × Rp94.400 / m²")).toBeInTheDocument();
@@ -374,6 +385,8 @@ describe("Kalkulator OE", () => {
     // Penggantian Pipa Penyalur 92.800, 65.300 and 49.000; the middle is (84.900 + 92.800) / 2.
     await waitFor(() => expect(line("Harga satuan acuan")).toHaveTextContent("Rp88.850 / m³"));
     expect(within(references()).getAllByRole("row")).toHaveLength(9);
+    // No Material counts as 0: the Total per satuan is the Jasa alone.
+    expect(within(result()).getByText("8 acuan · Rp45.000 – Rp102.000 / m³")).toBeInTheDocument();
     expect(line("Material / m³")).toHaveTextContent("Rp0");
     expect(within(result()).getByText("2,5 m³ × Rp88.850 / m³")).toBeInTheDocument();
     expect(within(result()).getByText("Rp222.125", { selector: "strong" })).toBeInTheDocument();
@@ -402,15 +415,97 @@ describe("Kalkulator OE", () => {
     // 9.781.100; the middle is 7.014.100.
     await waitFor(() => expect(line("Harga satuan acuan")).toHaveTextContent("Rp7.014.100 / ls"));
     expect(
+      within(result()).getByText("3 acuan · Rp3.450.600 – Rp9.781.100 / ls"),
+    ).toBeInTheDocument();
+    expect(
       within(references())
         .getAllByRole("row")
         .slice(1)
         .map((row) => within(row).getAllByRole("cell")[0].textContent),
     ).toEqual([
-      "OE-Historis-2025-Revitalisasi-Tangki.xlsxKalibrasi instrumen levelLihat sumber OE-Historis-2025-Revitalisasi-Tangki.xlsx",
-      "OE-Penggantian-Pipa-Penyalur.xlsxKalibrasi instrumen tekanan dan suhuLihat sumber OE-Penggantian-Pipa-Penyalur.xlsx",
-      "OE-Penggantian-Pipa-Penyalur.xlsxKalibrasi alat pencatat tekananLihat sumber OE-Penggantian-Pipa-Penyalur.xlsx",
+      "OE-Historis-2025-Revitalisasi-Tangki.xlsxInstrumentasi TangkiKalibrasi instrumen levelLihat sumber OE-Historis-2025-Revitalisasi-Tangki.xlsx",
+      "OE-Penggantian-Pipa-Penyalur.xlsxPerlengkapan dan InstrumenKalibrasi instrumen tekanan dan suhuLihat sumber OE-Penggantian-Pipa-Penyalur.xlsx",
+      "OE-Penggantian-Pipa-Penyalur.xlsxPengujianKalibrasi alat pencatat tekananLihat sumber OE-Penggantian-Pipa-Penyalur.xlsx",
     ]);
+    // The Volume keeps each reference's own spelling of the satuan.
+    expect(
+      within(references())
+        .getAllByRole("row")
+        .slice(1)
+        .map((row) => within(row).getAllByRole("cell")[2].textContent),
+    ).toEqual(["1 Ls", "1 ls", "1 ls"]);
+  });
+
+  it("marks a harga that rests on one reference as 1 acuan, without a range", async () => {
+    renderBank(createLocalRuntime(true, true), "/bank/kalkulator");
+    screen.getByRole("combobox", { name: "Satuan" }).focus();
+    await userEvent.keyboard("{Enter}");
+    await userEvent.click(screen.getByRole("option", { name: "ls" }));
+    await userEvent.clear(screen.getByLabelText("Uraian pekerjaan"));
+    await userEvent.type(screen.getByLabelText("Uraian pekerjaan"), "kalibrasi instrumen level");
+    await userEvent.clear(screen.getByLabelText("Kuantitas"));
+    await userEvent.type(screen.getByLabelText("Kuantitas"), "1");
+    await userEvent.click(screen.getByRole("button", { name: "Hitung estimasi" }));
+    await waitFor(() => expect(line("Harga satuan acuan")).toHaveTextContent("Rp7.014.100 / ls"));
+    expect(within(result()).getByText("1 acuan")).toBeInTheDocument();
+    expect(within(result()).queryByText(/acuan ·/)).toBeNull();
+  });
+
+  it("shows one harga when every reference has the same Total per satuan", () => {
+    const reference = (id: string, material?: string, service?: string): CalculatorReference => ({
+      item: {
+        id,
+        documentId: `doc-${id}`,
+        documentName: `OE-${id}.xlsx`,
+        description: "Pengecatan tangki",
+        functionName: "Asset Operation Kalimantan",
+        period: "2025",
+        unit: "m2",
+        ...(material === undefined ? {} : { material }),
+        ...(service === undefined ? {} : { service }),
+        source: "OE · 1.1",
+        comparable: false,
+      },
+    });
+    const model = {
+      description: "Pengecatan tangki",
+      unit: "m²",
+      units: ["m²"],
+      quantity: "1",
+      quantityError: "",
+      canCalculate: true,
+      busy: false,
+      estimate: {
+        id: "estimate-1",
+        description: "Pengecatan tangki",
+        unit: "m²",
+        quantity: "1",
+        referenceIds: ["a", "b"],
+        material: "30000",
+        service: "60000",
+        unitPrice: "90000",
+        totalMaterial: "30000",
+        totalService: "60000",
+        total: "90000",
+        createdAt: "2026-12-06T00:00:00.000Z",
+      },
+      // 60.000 + 30.000, and 90.000 of Jasa alone with no Material.
+      references: [reference("a", "60000", "30000"), reference("b", undefined, "90000")],
+      noMatch: false,
+      error: "",
+    } as unknown as CalculatorModel;
+    render(
+      <MemoryRouter>
+        <CalculatorView {...model} />
+      </MemoryRouter>,
+    );
+    expect(within(result()).getByText("2 acuan · Rp90.000 / m²")).toBeInTheDocument();
+    // Without Volume or Kelompok, a reference still shows, those parts left empty.
+    expect(
+      within(within(references()).getAllByRole("row")[1])
+        .getAllByRole("cell")
+        .map((cell) => cell.textContent),
+    ).toEqual(["OE-a.xlsxPengecatan tangki", "2025", "", "Rp60.000", "Rp30.000", "Rp90.000"]);
   });
 
   it("refuses a quantity that is not a number and keeps the earlier result", async () => {

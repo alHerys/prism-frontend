@@ -8,14 +8,15 @@ import { Link } from "react-router";
 import { money } from "../../../shared/formatting/display";
 import { Field } from "../../../shared/ui/field";
 import { SelectField } from "../../../shared/ui/select-field";
+import { priceRange } from "../domain/estimate-aid";
 import type { Estimate } from "../domain/models";
 import "./bank.css";
+import { ReferenceHead, ReferenceRow } from "./ReferenceRow";
 import { bankRoutes } from "./routes";
 import type { CalculatorModel, CalculatorReference } from "./useCalculator";
 
 /** A quantity as Indonesians write it: 2.5 becomes 2,5. */
 const amount = (value: string) => value.replace(".", ",");
-const price = (value: string | undefined) => (value === undefined ? "–" : money(value));
 
 export function CalculatorView(model: CalculatorModel) {
   const { estimate, references, noMatch, error } = model;
@@ -47,7 +48,7 @@ export function CalculatorView(model: CalculatorModel) {
         {estimate && (
           <div className="bank-calculator-result" data-stale={!!model.quantityError}>
             <ReferenceTable estimate={estimate} references={references} />
-            <EstimateResult estimate={estimate} />
+            <EstimateResult estimate={estimate} references={references} />
           </div>
         )}
       </section>
@@ -115,44 +116,23 @@ function ReferenceTable({
   estimate: Estimate;
   references: CalculatorReference[];
 }) {
-  const unit = estimate.unit;
   return (
     <section className="bank-calculator-part" aria-labelledby="bank-references-title">
       <h3 id="bank-references-title">Acuan harga</h3>
       <div className="table-scroll">
         <table className="table bank-reference-table" aria-labelledby="bank-references-title">
-          <thead>
-            <tr>
-              <th>Sumber</th>
-              <th>Tahun</th>
-              <th className="numeric">Material / {unit}</th>
-              <th className="numeric">Jasa / {unit}</th>
-              <th className="numeric">Total / {unit}</th>
-            </tr>
-          </thead>
+          <ReferenceHead unit={estimate.unit} />
           <tbody>
-            {references.map(({ item, total, source }) => (
-              <tr key={item.id}>
-                <td>
-                  <span className="bank-reference-source">
-                    <strong>{item.documentName}</strong>
-                    <span>{item.description}</span>
-                    {source && (
-                      <a className="bank-source-link" href={source.path} download={source.name}>
-                        <FileXls size={16} aria-hidden="true" />
-                        Lihat sumber
-                        <span className="sr-only"> {source.name}</span>
-                      </a>
-                    )}
-                  </span>
-                </td>
-                <td>{item.period}</td>
-                <td className="numeric">{price(item.material)}</td>
-                <td className="numeric">{price(item.service)}</td>
-                <td className="numeric">
-                  <strong>{money(total)}</strong>
-                </td>
-              </tr>
+            {references.map(({ item, source }) => (
+              <ReferenceRow key={item.id} item={item}>
+                {source && (
+                  <a className="bank-source-link" href={source.path} download={source.name}>
+                    <FileXls size={16} aria-hidden="true" />
+                    Lihat sumber
+                    <span className="sr-only"> {source.name}</span>
+                  </a>
+                )}
+              </ReferenceRow>
             ))}
           </tbody>
         </table>
@@ -161,7 +141,29 @@ function ReferenceTable({
   );
 }
 
-function EstimateResult({ estimate }: { estimate: Estimate }) {
+/**
+ * How many references the harga comes from and how far the Total per satuan of those still shown
+ * spreads: "1 acuan" alone, one harga when they are all the same, otherwise the lowest to the
+ * highest.
+ */
+function referenceSpread(estimate: Estimate, references: readonly CalculatorReference[]) {
+  const used = estimate.referenceIds.length;
+  const range = priceRange(references.map((reference) => reference.item));
+  if (used < 2 || !range) return `${used} acuan`;
+  const prices =
+    range.lowest === range.highest
+      ? money(range.lowest)
+      : `${money(range.lowest)} – ${money(range.highest)}`;
+  return `${used} acuan · ${prices} / ${estimate.unit}`;
+}
+
+function EstimateResult({
+  estimate,
+  references,
+}: {
+  estimate: Estimate;
+  references: CalculatorReference[];
+}) {
   const unit = estimate.unit;
   return (
     <section
@@ -176,6 +178,7 @@ function EstimateResult({ estimate }: { estimate: Estimate }) {
           {money(estimate.unitPrice)} / {unit}
         </strong>
       </div>
+      <p className="bank-reference-spread">{referenceSpread(estimate, references)}</p>
       <dl className="bank-result-lines">
         <div>
           <dt>Material / {unit}</dt>

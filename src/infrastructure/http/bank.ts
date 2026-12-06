@@ -141,6 +141,9 @@ export function readReference(value: unknown): HistoricalItem {
   const raw = object(value);
   const material = money(raw.material);
   const service = money(raw.services);
+  // Decimal text like a price; null, or a server that does not send it yet, leaves it out.
+  const volume = money(raw.volume);
+  const group = raw.group === null || raw.group === undefined ? "" : printed(raw.group, 5000);
   if (raw.source !== "HISTORICAL_OE" && raw.source !== "PROCUREMENT_OE")
     throw new Error("Invalid source");
   return {
@@ -151,6 +154,9 @@ export function readReference(value: unknown): HistoricalItem {
     functionName: text(raw.function_name, 200),
     period: text(raw.period, 16),
     unit: text(raw.unit),
+    ...(volume === undefined ? {} : { volume }),
+    // A Kelompok printed blank is as good as none.
+    ...(group.trim() ? { group } : {}),
     ...(material === undefined ? {} : { material }),
     ...(service === undefined ? {} : { service }),
     source: typeof raw.location === "string" ? raw.location : "",

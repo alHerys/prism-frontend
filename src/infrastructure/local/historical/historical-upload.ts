@@ -21,16 +21,20 @@ const printed = (amount: { state: string; value: string | null } | undefined) =>
   amount?.state === "VALUE" && amount.value !== null ? amount.value : undefined;
 
 /**
- * Every Item Pekerjaan of a read OE that has a Satuan, with its Harga Satuan Material and Jasa as
- * printed. Bab and Kelompok Pekerjaan carry no Satuan; an empty price stays absent.
+ * Every Item Pekerjaan of a read OE that has a Satuan, with its Volume, the uraian of its parent
+ * row (its Kelompok), and its Harga Satuan Material and Jasa as printed. Bab and Kelompok Pekerjaan
+ * carry no Satuan; an empty Volume, Kelompok or price stays absent.
  */
 export function historicalItemsOf(
   sheet: SpreadsheetSheet,
   document: Pick<LocalDocumentRecord, "id" | "name">,
 ): HistoricalItem[] {
+  const descriptionOf = new Map(sheet.rows.map((row) => [row.id, row.description]));
   return sheet.rows.flatMap((row, index) => {
     const unit = printed(row.unit)?.trim();
     if (row.kind !== "ITEM" || !unit) return [];
+    const volume = printed(row.volume);
+    const group = row.parentId === undefined ? undefined : descriptionOf.get(row.parentId);
     const material = printed(row.unitPrice?.material);
     const service = printed(row.unitPrice?.services);
     return [
@@ -42,6 +46,8 @@ export function historicalItemsOf(
         functionName: "",
         period: "",
         unit,
+        ...(volume === undefined ? {} : { volume }),
+        ...(group?.trim() ? { group } : {}),
         ...(material === undefined ? {} : { material }),
         ...(service === undefined ? {} : { service }),
         source: `${sheet.name} · ${row.descriptionCells[0] ?? `baris ${row.sourceRow}`}`,

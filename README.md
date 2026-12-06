@@ -231,6 +231,9 @@ tersimpan tetap seperti ditulis. Setiap kata yang dicari harus ada di uraian;
 angka di dalamnya harus cocok utuh, sehingga "4" tidak menemukan "14" atau "4,5".
 Harga satuan estimasi adalah median semua harga tersebut; untuk jumlah genap,
 median adalah rata-rata dua nilai tengah. Total adalah median dikalikan kuantitas.
+Hasil Kalkulator OE menyebut jumlah acuan dan rentang harga satuan totalnya
+(Material + Jasa); tabel Acuan harga menampilkan volume dengan satuan asli acuan
+dan Kelompok induk langsungnya, yang tidak ikut dicocokkan.
 Perhitungan lokal memakai string desimal dan konteks decimal.js terisolasi.
 Tidak ada referensi dengan satuan cocok akan menonaktifkan aksi estimasi.
 Unggah, review metadata, konfirmasi, dan publikasi dokumen tetap tersedia.

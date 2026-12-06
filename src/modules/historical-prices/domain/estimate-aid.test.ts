@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estimateAid } from "./estimate-aid";
+import { estimateAid, priceRange } from "./estimate-aid";
 import type { HistoricalItem } from "./models";
 
 const reference = (
@@ -201,5 +201,21 @@ describe("Bantuan Estimasi", () => {
       expect(() =>
         estimateAid(painting, { description: "tangki", unit: "m²", quantity }),
       ).toThrow();
+  });
+
+  it("spreads from the lowest to the highest Material plus Jasa, exactly", () => {
+    const references = [
+      reference("a", "Kabel", "m", "9007199254740993.125", "0.5"),
+      reference("b", "Kabel", "m", undefined, "125000"),
+      reference("c", "Kabel", "m", "60000.75", "30000"),
+      reference("d", "Kabel", "m"),
+    ];
+    expect(priceRange(references)).toEqual({ lowest: "0", highest: "9007199254740993.625" });
+    expect(priceRange(references.slice(1, 3))).toEqual({
+      lowest: "90000.75",
+      highest: "125000",
+    });
+    expect(priceRange([references[1]])).toEqual({ lowest: "125000", highest: "125000" });
+    expect(priceRange([])).toBeUndefined();
   });
 });

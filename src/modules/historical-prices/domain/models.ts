@@ -11,6 +11,10 @@ export interface HistoricalItem {
   functionName: string;
   period: string;
   unit: string;
+  /** Volume as printed, in `unit`, as decimal text; absent when the OE has none. */
+  volume?: string;
+  /** Uraian of the Kelompok directly above the Item; absent when there is none. Never matched. */
+  group?: string;
   material?: string;
   service?: string;
   /** Where the Item is printed in the file. */

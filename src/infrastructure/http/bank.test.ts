@@ -86,6 +86,8 @@ const procurementReference = {
   period: "2026",
   description: "Pengecatan tangki timbun",
   unit: "m²",
+  volume: "1240.50",
+  group: "Pengecatan Tangki",
   material: "60000",
   services: "30000",
   total: "90000",
@@ -120,6 +122,8 @@ function fakeBackend() {
           function_name: d.function_name,
           period: d.period,
           ...item,
+          volume: null,
+          group: null,
           total: "0",
         })),
       );
@@ -543,6 +547,9 @@ describe("Bank Data OE on the server", () => {
         documentName: "OE Pengecatan.xlsx",
         functionName: "HSSE Kalimantan",
         period: "2026",
+        unit: "m²",
+        volume: "1240.50",
+        group: "Pengecatan Tangki",
         material: "60000",
         service: "30000",
       }),
@@ -626,8 +633,17 @@ describe("Bank Data OE on the server", () => {
     );
     await gateway.confirmHistorical(draft.id, 2, true);
     await gateway.publishHistory(draft.id, 3);
-    await gateway.unitPriceAids([paint]);
+    const [again] = await gateway.unitPriceAids([paint]);
     expect(asked()).toHaveLength(3);
+    // Each reference brings its Volume and Kelompok; one the server has none for leaves them out.
+    const historical = again.references.find((r) => r.documentId === draft.id)!;
+    expect(historical.description).toBe("Pengecatan tangki");
+    expect(historical).not.toHaveProperty("volume");
+    expect(historical).not.toHaveProperty("group");
+    expect(again.references.find((r) => r.id === "oe-proc-1:4")).toMatchObject({
+      volume: "1240.50",
+      group: "Pengecatan Tangki",
+    });
   });
 
   it("asks at most four Bantuan Estimasi at once, and again after a failure", async () => {
