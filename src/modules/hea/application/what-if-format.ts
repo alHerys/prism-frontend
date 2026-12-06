@@ -1,4 +1,4 @@
-import { costNames } from "../domain/what-if";
+import { costNames, percentText } from "../domain/what-if";
 import type { TkdnAdjust } from "../domain/what-if";
 import type { HargaTarget } from "./what-if";
 
@@ -46,12 +46,7 @@ export function rupiahSign(value: string) {
 }
 
 /** A ratio as a percentage with two decimals: "0.4" → "40,00%". */
-export function percent(ratio: string) {
-  const [whole, decimals = ""] = ratio.trim().split(".");
-  const shifted = `${whole}${decimals.slice(0, 2).padEnd(2, "0")}.${decimals.slice(2)}`;
-  const { whole: integer, decimals: fraction } = rounded(shifted, 2);
-  return `${integer.replace(/^0+(?=\d)/, "")},${fraction}%`;
-}
+export const percent = percentText;
 
 /** Whole rupiah as a number of millions, for chart scales only. */
 export function millions(value: string) {

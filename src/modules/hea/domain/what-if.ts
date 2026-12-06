@@ -400,13 +400,22 @@ function rupiahOf(a: string, numerator: bigint, denominator: bigint) {
 }
 
 /** A fraction as a percent with two decimals, half away from zero: "99,00%" or "−1,00%". */
-function percentText({ numerator, denominator }: Fraction) {
+function fractionPercent({ numerator, denominator }: Fraction) {
   const negative = numerator < 0n;
   const hundredths =
     ((negative ? -numerator : numerator) * 20000n + denominator) / (denominator * 2n);
   const digits = hundredths.toString().padStart(3, "0");
   const sign = negative && hundredths > 0n ? "\u2212" : "";
   return `${sign}${digits.slice(0, -2)},${digits.slice(-2)}%`;
+}
+
+/**
+ * A ratio as a percent with two decimals, half away from zero: "0.4" → "40,00%", "-0.01" →
+ * "−1,00%". The one percent text of What-if, for its refusals and for the screen and PDF.
+ */
+export function percentText(ratio: string) {
+  const { value, digits } = exact(ratio);
+  return fractionPercent({ numerator: value, denominator: 10n ** BigInt(digits) });
 }
 
 /**
@@ -426,13 +435,13 @@ function nextAmounts(
   const { numerator: n, denominator: d } = r;
   if (adjust === "foreign") {
     if (compareDecimals(now.domestic, "0") === 0) return "Biaya Dalam Negeri Rp0";
-    if (n === 0n) return `Harus di atas ${percentText(lowest)}`;
+    if (n === 0n) return `Harus di atas ${fractionPercent(lowest)}`;
     return { domestic: now.domestic, foreign: rupiahOf(now.domestic, d - n, n) };
   }
   if (adjust === "domestic") {
     if (compareDecimals(now.foreign, "0") === 0) return "Biaya Luar Negeri Rp0";
     if (n === d)
-      return `Harus di bawah ${percentText({
+      return `Harus di bawah ${fractionPercent({
         numerator: lowest.numerator + lowest.denominator,
         denominator: lowest.denominator,
       })}`;
