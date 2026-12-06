@@ -430,7 +430,7 @@
  */
 .what-if-table-a5 td.what-if-cell.is-tkdn-moved {
   background: var(--prism-color-accent-teal-soft);
-  box-shadow: inset 0 0 0 1px var(--prism-color-accent-teal);
+  box-shadow: inset 0 0 0 2px var(--prism-color-accent-teal);
 }
 
 .what-if-table-a5 td.what-if-cell.is-tkdn-moved.is-active {
