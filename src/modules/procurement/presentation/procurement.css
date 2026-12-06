@@ -84,15 +84,9 @@
   outline-offset: -2px;
 }
 
-.procurement-list-tools {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
 .procurement-sort {
   display: inline-flex;
+  justify-self: start;
   overflow: hidden;
   border: 1px solid var(--prism-color-line);
   border-radius: var(--prism-radius-control);
@@ -108,6 +102,7 @@
   font-size: var(--prism-text-caption-size);
   line-height: var(--prism-text-caption-line);
   font-weight: var(--prism-text-panel-weight);
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -129,7 +124,6 @@
   outline-offset: -2px;
 }
 
-.procurement-list-count,
 .procurement-preview-count {
   color: var(--prism-color-muted);
   font-size: var(--prism-text-caption-size);
@@ -144,27 +138,34 @@
   margin: 0;
   padding: 6px;
   overflow: auto;
+}
+
+.procurement-rows,
+.procurement-group ul {
   list-style: none;
 }
 
+/* Only the name of the Pengadaan; a long name wraps instead of being cut. */
 .procurement-row {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 10px;
+  display: block;
   width: 100%;
-  min-height: 52px;
-  padding: 8px 10px 8px 14px;
+  min-height: 44px;
+  padding: 10px 10px 10px 14px;
   border: 0;
   border-radius: var(--prism-radius-control);
   background: transparent;
   color: var(--prism-color-ink);
   font: inherit;
+  font-size: var(--prism-text-body-size);
+  line-height: var(--prism-text-body-line);
+  font-weight: var(--prism-text-panel-weight);
   text-align: left;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 
-.procurement-row:hover {
+.procurement-row:hover,
+.procurement-group-head:hover {
   background: var(--prism-color-row-hover);
 }
 
@@ -173,71 +174,62 @@
   box-shadow: inset 3px 0 0 var(--prism-color-brand);
 }
 
-.procurement-row:focus-visible {
+.procurement-row:focus-visible,
+.procurement-group-head:focus-visible {
   outline: 2px solid var(--prism-color-brand);
   outline-offset: -2px;
 }
 
-.procurement-row-main {
-  display: grid;
-  flex: 1;
-  gap: 1px;
-  min-width: 0;
+/* Per Fungsi: a fold button per Fungsi above its Pengadaan. */
+.procurement-group ul {
+  margin: 0 0 6px;
+  padding: 0;
 }
 
-.procurement-row-main strong {
-  overflow: hidden;
-  font-size: var(--prism-text-body-size);
-  line-height: var(--prism-text-body-line);
-  font-weight: var(--prism-text-panel-weight);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.procurement-row-main small {
-  overflow: hidden;
+.procurement-group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: var(--prism-radius-control);
+  background: transparent;
   color: var(--prism-color-muted);
+  font: inherit;
   font-size: var(--prism-text-caption-size);
   line-height: var(--prism-text-caption-line);
+  text-align: left;
+  cursor: pointer;
+}
+
+.procurement-group-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-weight: var(--prism-text-panel-weight);
+}
+
+.procurement-group-name > svg,
+.procurement-group-caret {
+  flex-shrink: 0;
+}
+
+.procurement-group-name > span {
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.procurement-stage-dots {
-  display: grid;
-  flex-shrink: 0;
-  gap: 3px;
-}
-
-.procurement-stage-status-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: var(--prism-radius-pill);
-  background: var(--prism-color-line-strong);
-}
-
-.procurement-stage-status-dot[data-status="done"] {
-  background: var(--prism-color-confirmed);
-}
-
-.procurement-stage-status-dot[data-status="pending"] {
-  background: var(--prism-color-pending);
-}
-
-.procurement-stage-status-dot[data-status="error"] {
-  background: var(--prism-color-error);
-}
-
-.procurement-review-badge {
-  flex-shrink: 0;
-  padding: 1px 8px;
-  border-radius: var(--prism-radius-pill);
-  background: var(--prism-color-pending-soft);
-  color: var(--prism-color-pending);
-  font-size: var(--prism-text-caption-size);
-  line-height: var(--prism-text-caption-line);
-  font-weight: var(--prism-text-panel-weight);
+.procurement-group-count {
+  margin-left: auto;
   font-variant-numeric: tabular-nums;
+}
+
+.procurement-group-head[aria-expanded="false"] .procurement-group-caret {
+  transform: rotate(-90deg);
 }
 
 .procurement-list-empty {
@@ -277,7 +269,7 @@
 
 .procurement-preview-body {
   display: grid;
-  gap: 22px;
+  gap: 20px;
 }
 
 .procurement-preview-head {
@@ -285,8 +277,6 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  padding-bottom: 18px;
-  border-bottom: 1px solid var(--prism-color-line);
 }
 
 .procurement-preview-head > .btn {
@@ -331,37 +321,45 @@
   font-weight: var(--prism-text-panel-weight);
 }
 
-.procurement-preview-section-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
+/* Each part under a thin line, titled with a Biru Tua icon. */
+.procurement-preview-section {
+  min-width: 0;
+  padding-top: 20px;
+  border-top: 1px solid var(--prism-color-line);
 }
 
-.procurement-preview-section-head h3 {
-  margin: 0;
+.procurement-preview-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
   color: var(--prism-color-ink);
-  font-size: var(--prism-text-body-size);
-  line-height: var(--prism-text-body-line);
+  font-size: var(--prism-text-panel-size);
+  line-height: var(--prism-text-panel-line);
   font-weight: var(--prism-text-panel-weight);
 }
 
-.procurement-preview-columns {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-  gap: 22px 28px;
+.procurement-preview-heading > svg {
+  flex-shrink: 0;
+  color: var(--prism-color-brand);
 }
 
-.procurement-preview-stack {
+.procurement-preview-heading .procurement-preview-count {
+  font-size: inherit;
+  line-height: inherit;
+  font-weight: var(--prism-text-body-weight);
+}
+
+/* OE beside Aktivitas terakhir. */
+.procurement-preview-pair {
   display: grid;
-  gap: 22px;
-  min-width: 0;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: start;
+  gap: 0 32px;
 }
 
 @container (max-width: 640px) {
-  .procurement-preview-columns {
+  .procurement-preview-pair {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -371,11 +369,93 @@
 }
 
 /* Tahap Kerja */
-.procurement-work-stages {
-  padding: 12px 16px 14px;
+/* Tahap Kerja strip: three stages side by side, the next one lit with Lanjutkan. */
+.procurement-stage-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
   border: 1px solid var(--prism-color-line);
   border-radius: var(--prism-radius-card);
   background: var(--prism-color-surface);
+  list-style: none;
+}
+
+.procurement-stage-strip > li {
+  display: grid;
+  align-content: space-between;
+  justify-items: start;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px 14px;
+}
+
+.procurement-stage-strip > li + li {
+  border-left: 1px solid var(--prism-color-line);
+}
+
+.procurement-stage-strip > li[data-next] {
+  background: var(--prism-color-selected);
+}
+
+.procurement-stage-link {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  border-radius: var(--prism-radius-control);
+  color: inherit;
+  text-decoration: none;
+}
+
+.procurement-stage-link > span:last-child {
+  display: grid;
+  min-width: 0;
+}
+
+.procurement-stage-link strong {
+  color: var(--prism-color-ink);
+  font-size: var(--prism-text-body-size);
+  line-height: var(--prism-text-body-line);
+  font-weight: var(--prism-text-panel-weight);
+}
+
+.procurement-stage-link small {
+  color: var(--prism-color-muted);
+  font-size: var(--prism-text-caption-size);
+  line-height: var(--prism-text-caption-line);
+}
+
+.procurement-stage-strip > li[data-status="pending"] small {
+  color: var(--prism-color-pending);
+}
+
+.procurement-stage-strip > li[data-status="error"] small {
+  color: var(--prism-color-error);
+}
+
+.procurement-stage-link:hover strong {
+  color: var(--prism-color-brand);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.procurement-stage-link:focus-visible {
+  outline: 2px solid var(--prism-color-brand);
+  outline-offset: 2px;
+}
+
+/* Stacked when the preview itself is too narrow for three stages and Lanjutkan. */
+@container (max-width: 520px) {
+  .procurement-stage-strip {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .procurement-stage-strip > li + li {
+    border-top: 1px solid var(--prism-color-line);
+    border-left: 0;
+  }
 }
 
 /* vendor table */
@@ -387,19 +467,23 @@
 }
 
 .procurement-vendor-table th {
-  padding: 6px 10px;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--prism-color-line);
+  background: var(--prism-color-canvas);
   color: var(--prism-color-muted);
   font-size: var(--prism-text-caption-size);
   line-height: var(--prism-text-caption-line);
   font-weight: var(--prism-text-panel-weight);
   text-align: left;
+  white-space: nowrap;
 }
 
 .procurement-vendor-table td {
-  padding: 9px 10px;
+  height: 44px;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--prism-color-line);
   vertical-align: middle;
+  overflow-wrap: break-word;
 }
 
 .procurement-vendor-table tr:last-child td {
@@ -407,8 +491,10 @@
 }
 
 .procurement-vendor-table .procurement-number {
+  width: 1%;
   text-align: right;
   font-variant-numeric: tabular-nums;
+  font-weight: var(--prism-text-panel-weight);
   white-space: nowrap;
 }
 
@@ -417,37 +503,25 @@
   white-space: nowrap;
 }
 
-.procurement-doc-list {
-  display: flex;
-  gap: 6px;
-}
-
-.procurement-doc-status {
+/* Vendor documents as an icon and a word. */
+.procurement-doc-word {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 1px 8px;
-  border: 1px solid transparent;
-  border-radius: var(--prism-radius-pill);
-  font-size: var(--prism-text-caption-size);
-  line-height: var(--prism-text-caption-line);
-  font-weight: 500;
-  white-space: nowrap;
+  gap: 6px;
+  color: var(--prism-color-muted);
 }
 
-.procurement-doc-status[data-state="ok"] {
-  background: var(--prism-color-confirmed-soft);
+.procurement-doc-word > svg {
+  flex-shrink: 0;
+}
+
+.procurement-doc-word[data-state="ok"] {
   color: var(--prism-color-confirmed);
 }
 
-.procurement-doc-status[data-state="review"] {
-  background: var(--prism-color-pending-soft);
+.procurement-doc-word[data-state="review"] {
   color: var(--prism-color-pending);
-}
-
-.procurement-doc-status[data-state="none"] {
-  border: 1px dashed var(--prism-color-line-strong);
-  color: var(--prism-color-muted);
+  font-weight: var(--prism-text-panel-weight);
 }
 
 /* HEA bars */
@@ -461,7 +535,7 @@
 
 .procurement-hea-bars li {
   display: grid;
-  grid-template-columns: auto minmax(0, 1.5fr) minmax(60px, 1fr) auto;
+  grid-template-columns: auto minmax(0, 2fr) minmax(80px, 1fr) auto;
   align-items: center;
   gap: 10px;
   font-size: var(--prism-text-body-size);
@@ -487,11 +561,10 @@
   color: var(--prism-color-on-brand);
 }
 
+/* A long Vendor name wraps instead of being cut. */
 .procurement-bar-name {
-  overflow: hidden;
   font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: break-word;
 }
 
 .procurement-bar-track {
@@ -520,6 +593,79 @@
   font-variant-numeric: tabular-nums;
   text-align: right;
   white-space: nowrap;
+}
+
+/* A narrow preview stacks each Vendor: name and Peringkat, then each document with its name. */
+@container (max-width: 520px) {
+  .procurement-vendor-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .procurement-vendor-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--prism-color-line);
+  }
+
+  .procurement-vendor-table tbody tr:first-child {
+    border-top: 1px solid var(--prism-color-line);
+  }
+
+  .procurement-vendor-table tr:last-child {
+    border-bottom: 0;
+  }
+
+  .procurement-vendor-table td {
+    display: block;
+    height: auto;
+    padding: 0;
+    border-bottom: 0;
+  }
+
+  .procurement-vendor-table td:first-child {
+    font-weight: var(--prism-text-panel-weight);
+  }
+
+  .procurement-vendor-table .procurement-number {
+    grid-row: 1;
+    grid-column: 2;
+    width: auto;
+  }
+
+  .procurement-vendor-table .procurement-doc-cell {
+    display: flex;
+    grid-column: 1 / -1;
+    justify-content: space-between;
+    gap: 12px;
+    width: auto;
+  }
+
+  .procurement-vendor-table .procurement-doc-cell::before {
+    content: attr(data-label);
+    color: var(--prism-color-muted);
+  }
+
+  /* The bar under the Vendor name and HEA. */
+  .procurement-hea-bars li {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 4px 10px;
+  }
+
+  .procurement-bar-track {
+    grid-row: 2;
+    grid-column: 2 / -1;
+  }
+
+  .procurement-bar-value {
+    min-width: 0;
+  }
 }
 
 /* OE file */
@@ -554,7 +700,6 @@
 }
 
 .procurement-oe-file small,
-.procurement-deviation-list small,
 .procurement-activity small {
   color: var(--prism-color-muted);
   font-size: var(--prism-text-caption-size);
@@ -566,31 +711,7 @@
   white-space: nowrap;
 }
 
-/* Harga Timpang and activity */
-.procurement-deviation-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.procurement-deviation-list li {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 7px 0;
-  border-bottom: 1px solid var(--prism-color-line);
-  font-size: var(--prism-text-body-size);
-  line-height: var(--prism-text-body-line);
-}
-
-.procurement-deviation-list li:last-child {
-  border-bottom: 0;
-}
-
-.procurement-deviation-list small {
-  white-space: nowrap;
-}
-
+/* activity */
 .procurement-activity {
   display: grid;
   gap: 12px;

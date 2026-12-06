@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 import { ApplicationProviders } from "../../../app/providers/ApplicationProviders";
+import { PRICE_GROUP } from "../../../infrastructure/local/fixtures/synthetic/price-files";
 import { createLocalRuntime } from "../../../infrastructure/local/runtime";
 import { createTestApplication as createApplication } from "../../../testing/application";
 import { ToastProvider } from "../../../shared/ui/toast-provider";
@@ -31,7 +32,7 @@ function renderList(path = "/pengadaan") {
       </ApplicationProviders>
     </MemoryRouter>,
   );
-  return { application, state: () => runtime.procurement.queries.getSnapshot() };
+  return { application, runtime, state: () => runtime.procurement.queries.getSnapshot() };
 }
 
 const list = () => screen.getByRole("region", { name: "Daftar pengadaan" });
@@ -40,23 +41,70 @@ const rows = () =>
   within(list())
     .getAllByRole("listitem")
     .map((item) => within(item).getByRole("button"));
-const rowNames = () => rows().map((row) => row.querySelector("strong")!.textContent);
-const row = (name: string) => rows().find((r) => r.querySelector("strong")!.textContent === name)!;
+/** A row shows the name of its Pengadaan and nothing else. */
+const rowNames = () => rows().map((row) => row.textContent);
+const row = (name: string) => rows().find((r) => r.textContent === name)!;
+const sortButton = (name: string) =>
+  within(within(list()).getByRole("group", { name: "Urutkan pengadaan" })).getByRole("button", {
+    name,
+  });
+/** The fold buttons heading each Fungsi in Per Fungsi, by name. */
+const groupHeads = () =>
+  within(list())
+    .queryAllByRole("button")
+    .filter((button) => button.hasAttribute("aria-expanded"));
+const groupHead = (name: string) =>
+  within(list()).getByRole("button", { name: new RegExp(`^${name} \\d+ pengadaan$`) });
+/** The Pengadaan listed under one Fungsi, named by the full Fungsi name. */
+const groupRows = (fungsi: string) =>
+  within(within(list()).getByRole("list", { name: fungsi }))
+    .getAllByRole("button")
+    .map((r) => r.textContent);
+const arrow = (key: "ArrowDown" | "ArrowUp") =>
+  act(async () => {
+    fireEvent.keyDown(search(), { key });
+  });
 const location = () => screen.getByTestId("location").textContent;
 const search = () => within(list()).getByRole("textbox", { name: "Cari pengadaan" });
+const stageItems = () =>
+  within(within(preview()).getByRole("list", { name: "Tahap Kerja" })).getAllByRole("listitem");
+const proceed = () => within(preview()).queryByRole("link", { name: "Lanjutkan" });
+/** The text of every cell in each row of the preview's Vendor table. */
+const vendorCells = () =>
+  within(within(preview()).getByRole("table"))
+    .getAllByRole("row")
+    .slice(1)
+    .map((tr) =>
+      within(tr)
+        .getAllByRole("cell")
+        .map((td) => td.textContent),
+    );
+/** The link of each Tahap Kerja to its stage, named by the stage and its note. */
+const stageLinks = () =>
+  stageItems().map((item) =>
+    within(item)
+      .getAllByRole("link")
+      .find((link) => link.textContent !== "Lanjutkan")!,
+  );
 
 describe("Daftar pengadaan", () => {
   it("lists every Pengadaan by latest activity and previews the first one", () => {
     const { state } = renderList();
-    const { procurements, vendors } = state();
-    expect(rows()).toHaveLength(procurements.length);
-    expect(within(list()).getByText(`${procurements.length} pengadaan`)).toBeInTheDocument();
+    const { procurements } = state();
+    expect(rowNames()).toEqual([
+      "Perbaikan Dermaga dan Pengecatan",
+      "Perbaikan Sistem Proteksi Kebakaran",
+      "Pengadaan dan Pemasangan Genset",
+      "Pemeliharaan Tangki Timbun",
+      "Penggantian Pipa Penyalur BBM Terminal",
+      "Pengecatan Tangki Penyimpanan",
+    ]);
+    expect(within(list()).queryByText(/\d+ pengadaan$/)).toBeNull();
+    expect(sortButton("Terbaru")).toHaveAttribute("aria-pressed", "true");
+    expect(groupHeads()).toEqual([]);
     const first = procurements.find((p) => p.name === rowNames()[0])!;
     expect(rows()[0]).toHaveAttribute("aria-current", "true");
     expect(rows().map((r) => r.tabIndex)).toEqual(rows().map((_, i) => (i === 0 ? 0 : -1)));
-    expect(rows()[0]).toHaveTextContent(
-      `${first.number} · ${vendors.filter((v) => v.procurementId === first.id).length} Vendor`,
-    );
     expect(within(preview()).getByRole("heading", { level: 2 })).toHaveTextContent(first.name);
     expect(within(preview()).getByRole("link", { name: "Buka Pengadaan" })).toHaveAttribute(
       "href",
@@ -89,7 +137,6 @@ describe("Daftar pengadaan", () => {
     }
     fireEvent.change(search(), { target: { value: "tidak-ada-hasil" } });
     expect(within(list()).getByText("Pengadaan tidak ditemukan")).toBeInTheDocument();
-    expect(within(list()).queryByText(/\d+ pengadaan$/)).not.toBeInTheDocument();
     fireEvent.click(within(list()).getAllByRole("button", { name: "Hapus pencarian" })[0]);
     expect(rows()).toHaveLength(procurements.length);
     expect(location()).not.toContain("cari");
@@ -135,26 +182,85 @@ describe("Daftar pengadaan", () => {
         d.status !== "CONFIRMED",
     ).length;
     const vendorCount = vendors.filter((v) => v.procurementId === "proc-dermaga").length;
-    expect(row("Perbaikan Dermaga dan Pengecatan")).toHaveTextContent(`${pending} Draft`);
-    const stages = within(preview()).getByRole("list", { name: "Tahap Kerja" });
-    const [documentStage, heaStage, priceStage] = within(stages)
-      .getAllByRole("listitem")
-      .filter((item) => item.parentElement === stages);
+    // The list row names the Pengadaan only; the Drafts show in the preview.
+    expect(row("Perbaikan Dermaga dan Pengecatan")).toHaveTextContent(
+      /^Perbaikan Dermaga dan Pengecatan$/,
+    );
+    const [documentStage, heaStage, priceStage] = stageItems();
     expect(documentStage).toHaveTextContent(`Dokumen${pending} dari ${pending} perlu diperiksa`);
-    expect(documentStage).toHaveTextContent("OEPerlu diperiksa");
-    expect(documentStage).toHaveTextContent(`Vendor${pending - 1} perlu diperiksa`);
     expect(heaStage).toHaveTextContent("HEAButuh Form A5 terkonfirmasi");
     expect(priceStage).toHaveTextContent("Harga TimpangButuh OE terkonfirmasi");
     expect(within(preview()).queryByText("Identitas & vendor")).toBeNull();
     expect(within(preview()).queryByText(/Pengadaan selesai/i)).toBeNull();
     const table = within(preview()).getByRole("table");
     expect(within(table).getAllByRole("row")).toHaveLength(vendorCount + 1);
-    expect(within(table).queryByRole("columnheader", { name: "Peringkat" })).toBeNull();
-    expect(within(preview()).getAllByTitle("Form A5: Draft")).toHaveLength(vendorCount);
-    expect(within(preview()).getAllByTitle("Form A5: Draft")[0]).toHaveTextContent(
-      "Form A5: Draft",
-    );
+    expect(
+      within(table)
+        .getAllByRole("columnheader")
+        .map((th) => th.textContent),
+    ).toEqual(["Vendor", "Form A5", "Rincian Penawaran"]);
     expect(within(preview()).queryByRole("list", { name: "Peringkat Vendor" })).toBeNull();
+    expect(within(preview()).getByText("Belum ada Hasil Evaluasi HEA")).toBeInTheDocument();
+  });
+
+  it("says the state of every Vendor document in words", () => {
+    renderList("/pengadaan?pilih=proc-dermaga");
+    expect(vendorCells()).toEqual([
+      ["PT Karang Bahari Wiratama", "Draft", "Draft"],
+      ["CV Lumut Samudra Catindo", "Draft", "Draft"],
+    ]);
+  });
+
+  it("titles each part of the preview, Vendor with its count", () => {
+    renderList("/pengadaan?pilih=proc-genset");
+    expect(
+      within(preview())
+        .getAllByRole("heading", { level: 3 })
+        .map((heading) => heading.textContent),
+    ).toEqual(["Vendor 2", "Hasil Evaluasi HEA", "OE", "Aktivitas terakhir"]);
+  });
+
+  it("marks a Seri in Peringkat Vendor and in the Vendor table", () => {
+    renderList("/pengadaan?pilih=proc-tangki-timbun");
+    const ranking = within(preview()).getByRole("list", { name: "Peringkat Vendor" });
+    expect(
+      within(ranking)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent?.startsWith("1 · Seri")),
+    ).toEqual([true, true, false]);
+    // Only Form A5 is in: confirmed, with no Rincian Penawaran yet.
+    expect(vendorCells()).toEqual([
+      ["PT Sungai Lebar Rekatama", "Terkonfirmasi", "Belum ada", "1 · Seri"],
+      ["PT Kayu Ara Teknindo", "Terkonfirmasi", "Belum ada", "1 · Seri"],
+      ["CV Bukit Lumpang Mandiri", "Terkonfirmasi", "Belum ada", "3"],
+    ]);
+  });
+
+  it("says what is missing for a Pengadaan without Vendor, HEA or OE", () => {
+    renderList("/pengadaan?pilih=proc-tank");
+    for (const text of ["Belum ada Vendor", "Belum ada Hasil Evaluasi HEA", "Belum ada OE"])
+      expect(within(preview()).getByText(text)).toBeInTheDocument();
+    expect(within(preview()).queryByRole("table")).toBeNull();
+  });
+
+  it("leaves Hasil Evaluasi Harga Timpang to the Tahap Kerja strip", () => {
+    const { state } = renderList("/pengadaan?pilih=proc-pipa-penyalur");
+    expect(
+      state().snapshots.some(
+        (s) => s.procurementId === "proc-pipa-penyalur" && s.module === "PRICE_DEVIATION",
+      ),
+    ).toBe(true);
+    expect(within(preview()).queryByRole("heading", { name: /Harga Timpang/ })).toBeNull();
+    expect(within(preview()).getByRole("list", { name: "Tahap Kerja" })).toHaveTextContent(
+      "Harga Timpang",
+    );
+  });
+
+  it("starts the preview from the top when another Pengadaan is chosen", () => {
+    renderList();
+    preview().scrollTop = 400;
+    fireEvent.click(row(rowNames()[2]!));
+    expect(preview().scrollTop).toBe(0);
   });
 
   it("shows Peringkat Vendor of the latest Hasil Evaluasi HEA", () => {
@@ -171,6 +277,138 @@ describe("Daftar pengadaan", () => {
     const stages = within(preview()).getByRole("list", { name: "Tahap Kerja" });
     expect(stages).toHaveTextContent("HEAHasil lengkap");
     expect(stages).toHaveTextContent("Harga TimpangButuh OE terkonfirmasi");
+  });
+
+  it("groups by Fungsi with Per Fungsi, the newest group first, all open", () => {
+    renderList();
+    fireEvent.click(sortButton("Per Fungsi"));
+    expect(location()).toBe("/pengadaan?urut=fungsi");
+    expect(sortButton("Per Fungsi")).toHaveAttribute("aria-pressed", "true");
+    expect(sortButton("Terbaru")).toHaveAttribute("aria-pressed", "false");
+    expect(groupHeads().map((head) => head.textContent)).toEqual([
+      "Sepinggan Group1 pengadaan",
+      "HSSE1 pengadaan",
+      "Distribution Reliability & Engineering1 pengadaan",
+      "Asset Operation2 pengadaan",
+      "Supply & Distribution1 pengadaan",
+    ]);
+    expect(groupHeads().map((head) => head.getAttribute("aria-expanded"))).toEqual(
+      Array(5).fill("true"),
+    );
+    // The short name fits; the full name is on hover.
+    expect(groupHead("Asset Operation")).toHaveAttribute("title", "Asset Operation Kalimantan");
+    // Terbaru inside a group.
+    expect(groupRows("Asset Operation Kalimantan")).toEqual([
+      "Pemeliharaan Tangki Timbun",
+      "Pengecatan Tangki Penyimpanan",
+    ]);
+    expect(rowNames()).toEqual([
+      "Perbaikan Dermaga dan Pengecatan",
+      "Perbaikan Sistem Proteksi Kebakaran",
+      "Pengadaan dan Pemasangan Genset",
+      "Pemeliharaan Tangki Timbun",
+      "Pengecatan Tangki Penyimpanan",
+      "Penggantian Pipa Penyalur BBM Terminal",
+    ]);
+    fireEvent.click(sortButton("Terbaru"));
+    expect(location()).toBe("/pengadaan");
+    expect(groupHeads()).toEqual([]);
+  });
+
+  it("opens on the order in ?urut= and on Terbaru for anything else", () => {
+    renderList("/pengadaan?urut=fungsi");
+    expect(sortButton("Per Fungsi")).toHaveAttribute("aria-pressed", "true");
+    expect(groupHeads()).toHaveLength(5);
+    cleanup();
+    renderList("/pengadaan?urut=fungsi-lama");
+    expect(sortButton("Terbaru")).toHaveAttribute("aria-pressed", "true");
+    expect(groupHeads()).toEqual([]);
+  });
+
+  it("folds a Fungsi and keeps its chosen Pengadaan in the preview and the URL", () => {
+    renderList("/pengadaan?urut=fungsi&pilih=proc-tank");
+    const head = groupHead("Asset Operation");
+    fireEvent.click(head);
+    expect(head).toHaveAttribute("aria-expanded", "false");
+    expect(within(list()).queryByRole("list", { name: "Asset Operation Kalimantan" })).toBeNull();
+    expect(rowNames()).not.toContain("Pengecatan Tangki Penyimpanan");
+    expect(location()).toBe("/pengadaan?urut=fungsi&pilih=proc-tank");
+    expect(within(preview()).getByRole("heading", { level: 2 })).toHaveTextContent(
+      "Pengecatan Tangki Penyimpanan",
+    );
+    // A switch of order keeps the choice too.
+    fireEvent.click(sortButton("A–Z"));
+    expect(location()).toBe("/pengadaan?urut=nama&pilih=proc-tank");
+    expect(row("Pengecatan Tangki Penyimpanan")).toHaveAttribute("aria-current", "true");
+    fireEvent.click(sortButton("Per Fungsi"));
+    fireEvent.click(groupHead("Asset Operation"));
+    expect(groupHead("Asset Operation")).toHaveAttribute("aria-expanded", "true");
+    expect(groupRows("Asset Operation Kalimantan")).toHaveLength(2);
+  });
+
+  it("searches before grouping and shows only the Fungsi with results", () => {
+    renderList("/pengadaan?urut=fungsi");
+    fireEvent.change(search(), { target: { value: "Pengecatan" } });
+    expect(groupHeads().map((head) => head.textContent)).toEqual([
+      "Sepinggan Group1 pengadaan",
+      "Asset Operation1 pengadaan",
+    ]);
+    expect(rowNames()).toEqual([
+      "Perbaikan Dermaga dan Pengecatan",
+      "Pengecatan Tangki Penyimpanan",
+    ]);
+    fireEvent.change(search(), { target: { value: "tidak-ada-hasil" } });
+    expect(within(list()).getByText("Pengadaan tidak ditemukan")).toBeInTheDocument();
+    expect(groupHeads()).toEqual([]);
+  });
+
+  it("moves ↑/↓ in the order shown by Fungsi and skips folded groups", async () => {
+    renderList("/pengadaan?urut=fungsi&pilih=proc-tangki-timbun");
+    // Inside Asset Operation: Pengecatan Tangki comes next, before Supply & Distribution.
+    await arrow("ArrowDown");
+    expect(row("Pengecatan Tangki Penyimpanan")).toHaveAttribute("aria-current", "true");
+    await arrow("ArrowDown");
+    expect(row("Penggantian Pipa Penyalur BBM Terminal")).toHaveAttribute("aria-current", "true");
+
+    fireEvent.click(groupHead("Asset Operation"));
+    await arrow("ArrowUp");
+    expect(row("Pengadaan dan Pemasangan Genset")).toHaveAttribute("aria-current", "true");
+    await arrow("ArrowDown");
+    expect(row("Penggantian Pipa Penyalur BBM Terminal")).toHaveAttribute("aria-current", "true");
+  });
+
+  it("keeps one Tab stop in the rows while the chosen Pengadaan is folded away", () => {
+    renderList("/pengadaan?urut=fungsi&pilih=proc-tank");
+    fireEvent.click(groupHead("Asset Operation"));
+    expect(rows().filter((r) => r.tabIndex === 0)).toEqual([
+      row("Perbaikan Dermaga dan Pengecatan"),
+    ]);
+    expect(rows().some((r) => r.hasAttribute("aria-current"))).toBe(false);
+  });
+
+  it("moves ↑/↓ from a group head and takes the focus to the row", async () => {
+    renderList("/pengadaan?urut=fungsi&pilih=proc-genset");
+    const head = groupHead("Asset Operation");
+    fireEvent.click(head);
+    head.focus();
+    await act(async () => {
+      fireEvent.keyDown(head, { key: "ArrowDown" });
+      await new Promise(requestAnimationFrame);
+    });
+    expect(row("Penggantian Pipa Penyalur BBM Terminal")).toHaveAttribute("aria-current", "true");
+    expect(row("Penggantian Pipa Penyalur BBM Terminal")).toHaveFocus();
+  });
+
+  it("moves on from a chosen Pengadaan whose group is folded", async () => {
+    renderList("/pengadaan?urut=fungsi&pilih=proc-tangki-timbun");
+    fireEvent.click(groupHead("Asset Operation"));
+    await arrow("ArrowDown");
+    expect(row("Penggantian Pipa Penyalur BBM Terminal")).toHaveAttribute("aria-current", "true");
+    fireEvent.click(groupHead("Asset Operation"));
+    fireEvent.click(row("Pemeliharaan Tangki Timbun"));
+    fireEvent.click(groupHead("Asset Operation"));
+    await arrow("ArrowUp");
+    expect(row("Pengadaan dan Pemasangan Genset")).toHaveAttribute("aria-current", "true");
   });
 
   it("opens the add dialog from ?baru=1 and closes it without losing the search", () => {
@@ -216,5 +454,65 @@ describe("Daftar pengadaan", () => {
     // The number is made when the Pengadaan is saved, never typed.
     expect(created.number).toMatch(/^PRC-\d{4}-\d{3,}$/);
     expect(location()).toBe(`/pengadaan/${created.id}`);
+  });
+
+  it("links every Tahap Kerja to its stage and points Lanjutkan at the next one", () => {
+    renderList("/pengadaan?pilih=proc-dermaga");
+    expect(stageLinks().map((link) => link.getAttribute("href"))).toEqual([
+      "/pengadaan/proc-dermaga?tab=dokumen",
+      "/pengadaan/proc-dermaga?tab=hea",
+      "/pengadaan/proc-dermaga?tab=harga",
+    ]);
+    // Every document still a Draft: Lanjutkan sits on Dokumen and opens it.
+    expect(proceed()).toHaveAttribute("href", "/pengadaan/proc-dermaga?tab=dokumen");
+    expect(within(stageItems()[0]).getByRole("link", { name: "Lanjutkan" })).toBe(proceed());
+    // A locked stage still opens, and still shows its condition.
+    expect(stageLinks()[1]).toHaveTextContent("HEAButuh Form A5 terkonfirmasi");
+  });
+
+  it("points Lanjutkan at HEA once every document is confirmed and HEA is not calculated", async () => {
+    const { runtime } = renderList("/pengadaan?pilih=proc-dermaga");
+    const documents = runtime.documents.gateway;
+    const current = () =>
+      runtime.procurement.queries
+        .getSnapshot()
+        .documents.filter((d) => d.procurementId === "proc-dermaga" && !d.supersededBy);
+    await act(async () => {
+      for (const d of current().filter((d) => d.kind === "FORM_A5"))
+        await documents.confirmDocument(d.id, d.revision);
+      const oe = current().find((d) => d.kind === "OE")!;
+      const grouped = await runtime.priceDeviation.gateway.selectGroup(
+        oe.id,
+        PRICE_GROUP,
+        oe.revision,
+      );
+      await documents.confirmDocument(grouped.id, grouped.revision);
+      for (const offer of current().filter((d) => d.kind === "OFFER")) {
+        const paired = await runtime.priceDeviation.gateway.selectGroup(
+          offer.id,
+          PRICE_GROUP,
+          offer.revision,
+        );
+        await runtime.priceDeviation.gateway.confirmPairs(paired.id, paired.revision);
+      }
+    });
+    expect(stageLinks()[0]).toHaveTextContent("DokumenTerkonfirmasi");
+    expect(proceed()).toHaveAttribute("href", "/pengadaan/proc-dermaga?tab=hea");
+    expect(within(stageItems()[1]).getByRole("link", { name: "Lanjutkan" })).toBe(proceed());
+  });
+
+  it("points Lanjutkan at Dokumen for a Pengadaan without documents", () => {
+    renderList("/pengadaan?pilih=proc-tank");
+    expect(stageItems()[0]).toHaveTextContent("DokumenBelum ada dokumen");
+    expect(proceed()).toHaveAttribute("href", "/pengadaan/proc-tank?tab=dokumen");
+  });
+
+  it("shows no Lanjutkan when every Tahap Kerja is done", () => {
+    renderList("/pengadaan?pilih=proc-pipa-penyalur");
+    expect(proceed()).toBeNull();
+    expect(within(preview()).getByRole("link", { name: "Buka Pengadaan" })).toHaveAttribute(
+      "href",
+      "/pengadaan/proc-pipa-penyalur",
+    );
   });
 });

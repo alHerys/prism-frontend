@@ -1,4 +1,5 @@
 import { test, expect } from "./helpers/session";
+import { procurementList } from "./helpers/procurement-list";
 import type { Page } from "@playwright/test";
 import path from "node:path";
 import { JETTY, PIPELINE, reviewPath } from "./helpers/synthetic";
@@ -133,7 +134,7 @@ test("notification controls affect actual creation while safety errors remain vi
   await page.keyboard.press("g");
   await page.keyboard.press("p");
   await expect(
-    page.locator(".procurement-row").filter({ hasText: "Uji preferensi notifikasi" }),
+    procurementList(page).getByRole("button", { name: "Uji preferensi notifikasi", exact: true }),
   ).toBeVisible();
   await ready(
     page,

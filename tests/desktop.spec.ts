@@ -1,4 +1,5 @@
 import { selectPriceVendor } from "./helpers/price-vendor";
+import { procurementList, procurementRows } from "./helpers/procurement-list";
 import { test, expect } from "./helpers/session";
 import type { Page, TestInfo } from "@playwright/test";
 import ExcelJS from "exceljs";
@@ -80,12 +81,13 @@ async function estimate(page: Page, uraian: string, unit: string, quantity: stri
   await page.getByLabel("Kuantitas", { exact: true }).fill(quantity);
   await click(page, "Hitung estimasi");
 }
-async function openProcurement(page: Page, name: string) {
+async function openProcurement(page: Page, name: string, captureList?: string) {
   await page.getByRole("link", { name: "Semua pengadaan", exact: true }).click();
   // A row selects its Pengadaan for the preview; the preview opens it.
-  await page.locator(".procurement-row").filter({ hasText: name }).click();
+  await procurementList(page).getByRole("button", { name, exact: true }).click();
   const preview = page.getByRole("region", { name: "Pratinjau pengadaan", exact: true });
   await expect(preview.getByRole("heading", { name, exact: true })).toBeVisible();
+  if (captureList) await capture(page, captureList);
   await preview.getByRole("link", { name: "Buka Pengadaan", exact: true }).click();
 }
 async function openA5Review(page: Page) {
@@ -147,7 +149,7 @@ test("desktop shell, sidebar, keyboard dialog and unsaved correction protection"
   ).toBeVisible();
   await capture(page, "dashboard-collapsed");
   await click(page, "Perluas navigasi");
-  await openProcurement(page, JETTY.name);
+  await openProcurement(page, JETTY.name, "procurement-list");
   await capture(page, "procurement-detail");
   await openA5Review(page);
   await expect(page.getByRole("navigation", { name: "Navigasi utama" })).toHaveCount(0);
@@ -394,7 +396,7 @@ test("historical XLSX upload requires metadata and confirmation before publicati
 
 test("procurement search and sorting reflect created records", async ({ page }) => {
   await page.goto("/pengadaan");
-  const rows = page.locator(".procurement-row");
+  const rows = procurementRows(procurementList(page));
   await expect(rows.first()).toBeVisible();
   const before = await rows.count();
   for (let index = 1; index <= 4; index++) {
@@ -413,7 +415,7 @@ test("procurement search and sorting reflect created records", async ({ page }) 
     .getByRole("button", { name: "A–Z", exact: true })
     .click();
   await expect(page).toHaveURL(/urut=nama/);
-  const names = await rows.locator("strong").allInnerTexts();
+  const names = await rows.allInnerTexts();
   expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, "id")));
   await page
     .getByRole("region", { name: "Daftar pengadaan", exact: true })

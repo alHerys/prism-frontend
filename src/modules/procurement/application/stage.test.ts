@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { DocumentRecord } from "../../documents/domain/models";
 import type { Snapshot } from "../../evaluations/domain/models";
 import type { ProcurementData } from "./queries";
-import { procurementWorkStages, workStageList } from "./stage";
+import { nextWorkStage, procurementWorkStages, workStageList } from "./stage";
 import type { WorkStageDraft } from "./stage";
 
 const document = (patch: Partial<DocumentRecord>): DocumentRecord => ({
@@ -331,5 +331,46 @@ describe("Tahap Kerja", () => {
         note: "Butuh OE terkonfirmasi",
       },
     ]);
+  });
+
+  describe("the next Tahap Kerja", () => {
+    const next = (state: ProcurementData, extras = {}) =>
+      nextWorkStage(procurementWorkStages(state, "p1", extras));
+
+    it("is Dokumen for an empty Pengadaan and while documents wait to be checked", () => {
+      expect(next(data({}))).toBe("documents");
+      expect(
+        next(data({ vendors: [vendor("v1")], documents: [document({ vendorId: "v1" })] })),
+      ).toBe("documents");
+    });
+
+    it("is HEA once Dokumen is done and no Hasil Evaluasi HEA exists", () => {
+      expect(next(complete())).toBe("hea");
+    });
+
+    it("puts a stage that needs work before one still to do", () => {
+      // Every document confirmed, the latest Hasil Evaluasi HEA partial: HEA needs work.
+      const partial = { ...complete(), snapshots: [hea("PARTIAL", "2026-11-02")] };
+      expect(next(partial)).toBe("hea");
+      // A Form A5 still a Draft keeps Dokumen first even with HEA still to do.
+      const base = complete();
+      const draftA5 = {
+        ...base,
+        documents: base.documents.map((d) =>
+          d.id === "a1" ? { ...d, status: "REVIEW_REQUIRED" as const } : d,
+        ),
+      };
+      expect(next(draftA5)).toBe("documents");
+    });
+
+    it("never picks a locked stage, and is none when nothing is left to do", () => {
+      // OE failed to read: Dokumen needs work, Harga Timpang locked.
+      const failed = data({ vendors: [vendor("v1")] });
+      expect(next(failed, { driveDrafts: [draft({ kind: "OE", failed: true })] })).toBe(
+        "documents",
+      );
+      const evaluated = { ...complete(), snapshots: [hea("COMPLETE", "2026-11-02")] };
+      expect(next(evaluated)).toBeUndefined();
+    });
   });
 });
