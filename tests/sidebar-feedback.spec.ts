@@ -136,8 +136,9 @@ const firstLevelPages = [
 ] as const;
 const primaryAction: Record<(typeof firstLevelPages)[number][0], string[]> = {
   "/": [],
-  // "Tambah pengadaan" is secondary; the preview's link is the page's one primary action.
-  "/pengadaan": ["Buka Pengadaan"],
+  // "Tambah pengadaan" and "Buka Pengadaan" are secondary; Lanjutkan on the next Tahap Kerja of
+  // the first Pengadaan is the page's one primary action.
+  "/pengadaan": ["Lanjutkan"],
   "/what-if": [],
   // "Tambah OE Historis" is secondary; the two tools are links.
   "/bank": [],

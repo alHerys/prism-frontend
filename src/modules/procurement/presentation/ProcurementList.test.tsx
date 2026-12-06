@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 import { ApplicationProviders } from "../../../app/providers/ApplicationProviders";
+import { PRICE_GROUP } from "../../../infrastructure/local/fixtures/synthetic/price-files";
 import { createLocalRuntime } from "../../../infrastructure/local/runtime";
 import { createTestApplication as createApplication } from "../../../testing/application";
 import { ToastProvider } from "../../../shared/ui/toast-provider";
@@ -31,7 +32,7 @@ function renderList(path = "/pengadaan") {
       </ApplicationProviders>
     </MemoryRouter>,
   );
-  return { application, state: () => runtime.procurement.queries.getSnapshot() };
+  return { application, runtime, state: () => runtime.procurement.queries.getSnapshot() };
 }
 
 const list = () => screen.getByRole("region", { name: "Daftar pengadaan" });
@@ -44,6 +45,16 @@ const rowNames = () => rows().map((row) => row.querySelector("strong")!.textCont
 const row = (name: string) => rows().find((r) => r.querySelector("strong")!.textContent === name)!;
 const location = () => screen.getByTestId("location").textContent;
 const search = () => within(list()).getByRole("textbox", { name: "Cari pengadaan" });
+const stageItems = () =>
+  within(within(preview()).getByRole("list", { name: "Tahap Kerja" })).getAllByRole("listitem");
+const proceed = () => within(preview()).queryByRole("link", { name: "Lanjutkan" });
+/** The link of each Tahap Kerja to its stage, named by the stage and its note. */
+const stageLinks = () =>
+  stageItems().map((item) =>
+    within(item)
+      .getAllByRole("link")
+      .find((link) => link.textContent !== "Lanjutkan")!,
+  );
 
 describe("Daftar pengadaan", () => {
   it("lists every Pengadaan by latest activity and previews the first one", () => {
@@ -136,13 +147,8 @@ describe("Daftar pengadaan", () => {
     ).length;
     const vendorCount = vendors.filter((v) => v.procurementId === "proc-dermaga").length;
     expect(row("Perbaikan Dermaga dan Pengecatan")).toHaveTextContent(`${pending} Draft`);
-    const stages = within(preview()).getByRole("list", { name: "Tahap Kerja" });
-    const [documentStage, heaStage, priceStage] = within(stages)
-      .getAllByRole("listitem")
-      .filter((item) => item.parentElement === stages);
+    const [documentStage, heaStage, priceStage] = stageItems();
     expect(documentStage).toHaveTextContent(`Dokumen${pending} dari ${pending} perlu diperiksa`);
-    expect(documentStage).toHaveTextContent("OEPerlu diperiksa");
-    expect(documentStage).toHaveTextContent(`Vendor${pending - 1} perlu diperiksa`);
     expect(heaStage).toHaveTextContent("HEAButuh Form A5 terkonfirmasi");
     expect(priceStage).toHaveTextContent("Harga TimpangButuh OE terkonfirmasi");
     expect(within(preview()).queryByText("Identitas & vendor")).toBeNull();
@@ -216,5 +222,65 @@ describe("Daftar pengadaan", () => {
     // The number is made when the Pengadaan is saved, never typed.
     expect(created.number).toMatch(/^PRC-\d{4}-\d{3,}$/);
     expect(location()).toBe(`/pengadaan/${created.id}`);
+  });
+
+  it("links every Tahap Kerja to its stage and points Lanjutkan at the next one", () => {
+    renderList("/pengadaan?pilih=proc-dermaga");
+    expect(stageLinks().map((link) => link.getAttribute("href"))).toEqual([
+      "/pengadaan/proc-dermaga?tab=dokumen",
+      "/pengadaan/proc-dermaga?tab=hea",
+      "/pengadaan/proc-dermaga?tab=harga",
+    ]);
+    // Every document still a Draft: Lanjutkan sits on Dokumen and opens it.
+    expect(proceed()).toHaveAttribute("href", "/pengadaan/proc-dermaga?tab=dokumen");
+    expect(within(stageItems()[0]).getByRole("link", { name: "Lanjutkan" })).toBe(proceed());
+    // A locked stage still opens, and still shows its condition.
+    expect(stageLinks()[1]).toHaveTextContent("HEAButuh Form A5 terkonfirmasi");
+  });
+
+  it("points Lanjutkan at HEA once every document is confirmed and HEA is not calculated", async () => {
+    const { runtime } = renderList("/pengadaan?pilih=proc-dermaga");
+    const documents = runtime.documents.gateway;
+    const current = () =>
+      runtime.procurement.queries
+        .getSnapshot()
+        .documents.filter((d) => d.procurementId === "proc-dermaga" && !d.supersededBy);
+    await act(async () => {
+      for (const d of current().filter((d) => d.kind === "FORM_A5"))
+        await documents.confirmDocument(d.id, d.revision);
+      const oe = current().find((d) => d.kind === "OE")!;
+      const grouped = await runtime.priceDeviation.gateway.selectGroup(
+        oe.id,
+        PRICE_GROUP,
+        oe.revision,
+      );
+      await documents.confirmDocument(grouped.id, grouped.revision);
+      for (const offer of current().filter((d) => d.kind === "OFFER")) {
+        const paired = await runtime.priceDeviation.gateway.selectGroup(
+          offer.id,
+          PRICE_GROUP,
+          offer.revision,
+        );
+        await runtime.priceDeviation.gateway.confirmPairs(paired.id, paired.revision);
+      }
+    });
+    expect(stageLinks()[0]).toHaveTextContent("DokumenTerkonfirmasi");
+    expect(proceed()).toHaveAttribute("href", "/pengadaan/proc-dermaga?tab=hea");
+    expect(within(stageItems()[1]).getByRole("link", { name: "Lanjutkan" })).toBe(proceed());
+  });
+
+  it("points Lanjutkan at Dokumen for a Pengadaan without documents", () => {
+    renderList("/pengadaan?pilih=proc-tank");
+    expect(stageItems()[0]).toHaveTextContent("DokumenBelum ada dokumen");
+    expect(proceed()).toHaveAttribute("href", "/pengadaan/proc-tank?tab=dokumen");
+  });
+
+  it("shows no Lanjutkan when every Tahap Kerja is done", () => {
+    renderList("/pengadaan?pilih=proc-pipa-penyalur");
+    expect(proceed()).toBeNull();
+    expect(within(preview()).getByRole("link", { name: "Buka Pengadaan" })).toHaveAttribute(
+      "href",
+      "/pengadaan/proc-pipa-penyalur",
+    );
   });
 });

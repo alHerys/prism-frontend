@@ -12,9 +12,9 @@ import { Status } from "../../../shared/ui/status";
 import { useWorkspaceTimeParts } from "../../../shared/ui/workspace-time";
 import type { DocumentRecord } from "../../documents/domain/models";
 import type { Snapshot } from "../../evaluations/domain/models";
-import { WorkStageSteps } from "../../../shared/ui/work-stages";
-import { workStageList } from "../application/stage";
-import type { WorkStages } from "../application/stage";
+import { WorkStageMark } from "../../../shared/ui/work-stages";
+import { nextWorkStage, workStageList } from "../application/stage";
+import type { WorkStageKey, WorkStages } from "../application/stage";
 import { rankText } from "./procurement-overview";
 import type { ProcurementOverview } from "./procurement-overview";
 
@@ -26,6 +26,49 @@ export function StageDots({ stages }: { stages: WorkStages }) {
         <span key={stage.key} className="procurement-stage-status-dot" data-status={stage.status} />
       ))}
     </span>
+  );
+}
+
+/** The tab of Detail Pengadaan each Tahap Kerja opens. */
+const stageTab: Record<WorkStageKey, "dokumen" | "hea" | "harga"> = {
+  documents: "dokumen",
+  hea: "hea",
+  priceDeviation: "harga",
+};
+
+/**
+ * Dokumen, HEA and Harga Timpang side by side, each a link to its stage in Detail Pengadaan. The
+ * next stage is lit and carries the page's one primary button.
+ */
+function StageStrip({ procurementId, stages }: { procurementId: string; stages: WorkStages }) {
+  const next = nextWorkStage(stages);
+  return (
+    <ol className="procurement-stage-strip" aria-label="Tahap Kerja">
+      {workStageList(stages).map((stage, index) => {
+        const href = `/pengadaan/${procurementId}?tab=${stageTab[stage.key]}`;
+        return (
+          <li
+            key={stage.key}
+            data-status={stage.status}
+            data-next={stage.key === next || undefined}
+          >
+            <Link className="procurement-stage-link" to={href}>
+              <WorkStageMark status={stage.status} number={index + 1} />
+              <span>
+                <strong>{stage.label}</strong>
+                <small>{stage.note}</small>
+              </span>
+            </Link>
+            {stage.key === next && (
+              <Link className="btn primary" to={href}>
+                Lanjutkan
+                <ArrowRight size={16} aria-hidden="true" />
+              </Link>
+            )}
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
@@ -126,15 +169,13 @@ export function ProcurementPreview({ overview }: { overview: ProcurementOverview
             <When value={procurement.createdAt} withTime={false} />
           </p>
         </div>
-        <Link className="btn primary" to={`/pengadaan/${procurement.id}`}>
+        <Link className="btn" to={`/pengadaan/${procurement.id}`}>
           Buka Pengadaan
           <ArrowRight size={16} aria-hidden="true" />
         </Link>
       </header>
 
-      <div className="procurement-work-stages">
-        <WorkStageSteps items={workStageList(stages)} />
-      </div>
+      <StageStrip procurementId={procurement.id} stages={stages} />
 
       <Section
         title="Vendor"

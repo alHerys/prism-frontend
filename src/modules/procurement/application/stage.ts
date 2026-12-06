@@ -192,3 +192,15 @@ export function workStageList(stages: WorkStages) {
       : stages[key]),
   }));
 }
+
+/**
+ * The Tahap Kerja the Evaluator should open next: the first that failed or needs work, else the
+ * first still to do. A done or locked stage is never next; with none left, there is no next.
+ */
+export function nextWorkStage(stages: WorkStages): WorkStageKey | undefined {
+  const list = workStageList(stages);
+  return (
+    list.find((stage) => stage.status === "error" || stage.status === "pending") ??
+    list.find((stage) => stage.status === "todo")
+  )?.key;
+}
