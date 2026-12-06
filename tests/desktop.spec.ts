@@ -81,12 +81,13 @@ async function estimate(page: Page, uraian: string, unit: string, quantity: stri
   await page.getByLabel("Kuantitas", { exact: true }).fill(quantity);
   await click(page, "Hitung estimasi");
 }
-async function openProcurement(page: Page, name: string) {
+async function openProcurement(page: Page, name: string, captureList?: string) {
   await page.getByRole("link", { name: "Semua pengadaan", exact: true }).click();
   // A row selects its Pengadaan for the preview; the preview opens it.
   await procurementList(page).getByRole("button", { name, exact: true }).click();
   const preview = page.getByRole("region", { name: "Pratinjau pengadaan", exact: true });
   await expect(preview.getByRole("heading", { name, exact: true })).toBeVisible();
+  if (captureList) await capture(page, captureList);
   await preview.getByRole("link", { name: "Buka Pengadaan", exact: true }).click();
 }
 async function openA5Review(page: Page) {
@@ -148,7 +149,7 @@ test("desktop shell, sidebar, keyboard dialog and unsaved correction protection"
   ).toBeVisible();
   await capture(page, "dashboard-collapsed");
   await click(page, "Perluas navigasi");
-  await openProcurement(page, JETTY.name);
+  await openProcurement(page, JETTY.name, "procurement-list");
   await capture(page, "procurement-detail");
   await openA5Review(page);
   await expect(page.getByRole("navigation", { name: "Navigasi utama" })).toHaveCount(0);
