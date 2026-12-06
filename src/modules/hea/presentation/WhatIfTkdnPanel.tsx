@@ -1,18 +1,30 @@
 import { ArrowCounterClockwise } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
 import { useEffect, useId, useRef, useState } from "react";
-import type { CostSection } from "../domain/what-if";
+import { Hint } from "../../../shared/ui/hint";
+import type { TkdnOption } from "../application/what-if";
+import type { CostSection, TkdnAdjust } from "../domain/what-if";
 import { percent } from "./what-if-format";
 
+const adjustNames: Record<TkdnAdjust, string> = {
+  total: "Biaya Total tetap",
+  foreign: "Biaya Luar Negeri",
+  domestic: "Biaya Dalam Negeri",
+};
+
 /**
- * The TKDN field of one section, in place of a cell's rupiah field. Each keystroke goes into the
- * simulation as the final TKDN; a refused one shows its reason and changes nothing.
+ * The TKDN field of one section, in place of a cell's rupiah field, and "Yang menyesuaikan". Each
+ * keystroke goes into the simulation as the final TKDN; a refused one shows its reason and changes
+ * nothing. An option that cannot reach the TKDN is disabled, its reason in a tooltip.
  */
 export function WhatIfTkdnPanel({
   section,
   current,
   titikAwal,
   typed,
+  adjust,
+  options,
   onEdit,
+  onChoose,
   onReset,
   onInvalid,
   onDone,
@@ -23,8 +35,14 @@ export function WhatIfTkdnPanel({
   titikAwal: string;
   /** Whether the Evaluator typed this TKDN, so it can be reset. */
   typed: boolean;
+  /** "Yang menyesuaikan" now. */
+  adjust: TkdnAdjust;
+  /** The options for TKDN `text`, or for the one typed before. */
+  options: (text?: string) => TkdnOption[];
   /** Returns why the TKDN was refused. */
   onEdit: (text: string) => string | undefined;
+  /** Picks what adjusts, for TKDN `text` or the one typed before; returns why it was refused. */
+  onChoose: (adjust: TkdnAdjust, text?: string) => string | undefined;
   onReset: () => void;
   /** Whether the field holds a refused TKDN, which blocks saving the simulation. */
   onInvalid: (invalid: boolean) => void;
@@ -34,10 +52,13 @@ export function WhatIfTkdnPanel({
   const word = section === "goods" ? "Barang" : "Jasa";
   const input = useRef<HTMLInputElement>(null);
   const errorId = useId();
+  const labelId = useId();
   const [draft, setDraft] = useState("");
   const [focused, setFocused] = useState(false);
   const [error, setError] = useState<string>();
   const formatted = percent(current).replace("%", "");
+  // A refused TKDN stays in the field: the options are for it, not for the TKDN in the table.
+  const pending = error ? draft : undefined;
 
   useEffect(() => onInvalid(!!error), [error, onInvalid]);
 
@@ -108,6 +129,36 @@ export function WhatIfTkdnPanel({
           {error}
         </p>
       )}
+      <div className="what-if-tkdn-adjust">
+        <span className="what-if-label" id={labelId}>
+          Yang menyesuaikan
+        </span>
+        <div className="what-if-segments" role="radiogroup" aria-labelledby={labelId}>
+          {options(pending).map((option) => {
+            const segment = (
+              <button
+                key={option.adjust}
+                type="button"
+                role="radio"
+                aria-checked={option.adjust === adjust}
+                aria-disabled={!!option.reason}
+                onClick={() => {
+                  if (!option.reason) setError(onChoose(option.adjust, pending));
+                }}
+              >
+                {adjustNames[option.adjust]}
+              </button>
+            );
+            return option.reason ? (
+              <Hint key={option.adjust} label={option.reason}>
+                {segment}
+              </Hint>
+            ) : (
+              segment
+            );
+          })}
+        </div>
+      </div>
     </div>
   );
 }

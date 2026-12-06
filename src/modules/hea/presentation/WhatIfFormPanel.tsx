@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { pct } from "../../../shared/formatting/display";
 import { useWorkspaceTimeParts } from "../../../shared/ui/workspace-time";
 import type {
+  TkdnOption,
   WhatIfEntry,
   WhatIfResult,
   WhatIfVendor,
@@ -16,6 +17,7 @@ import type {
   AmountColumn,
   CostAmounts,
   CostSection,
+  TkdnAdjust,
   WhatIfCell,
   WhatIfForm,
 } from "../domain/what-if";
@@ -362,6 +364,9 @@ export function WhatIfFormPanel({
   onEdit,
   onPercent,
   onEditTkdn,
+  tkdnAdjust,
+  tkdnOptions,
+  onChooseTkdnAdjust,
   onResetCell,
   onResetTkdn,
   onResetVendor,
@@ -386,6 +391,12 @@ export function WhatIfFormPanel({
   onPercent: (percent: string) => string | undefined;
   /** Returns why the TKDN was refused. */
   onEditTkdn: (text: string) => string | undefined;
+  /** "Yang menyesuaikan" of the open TKDN entry. */
+  tkdnAdjust: TkdnAdjust;
+  /** Its options for TKDN `text`, or the one typed before. */
+  tkdnOptions: (text?: string) => TkdnOption[];
+  /** Returns why the option was refused. */
+  onChooseTkdnAdjust: (adjust: TkdnAdjust, text?: string) => string | undefined;
   onResetCell: () => void;
   onResetTkdn: () => void;
   onResetVendor: () => void;
@@ -504,7 +515,10 @@ export function WhatIfFormPanel({
             current={now.tkdn[activeTkdn]}
             titikAwal={was.tkdn[activeTkdn]}
             typed={typed.has(tkdnKey(activeTkdn))}
+            adjust={tkdnAdjust}
+            options={tkdnOptions}
             onEdit={onEditTkdn}
+            onChoose={onChooseTkdnAdjust}
             onReset={onResetTkdn}
             onInvalid={onInvalid}
             onDone={() =>

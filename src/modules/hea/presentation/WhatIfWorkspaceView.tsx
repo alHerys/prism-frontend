@@ -40,6 +40,9 @@ export function WhatIfWorkspaceView({
   editCell,
   editPercent,
   editTkdn,
+  tkdnAdjust,
+  tkdnOptions,
+  chooseTkdnAdjust,
   resetCell,
   resetTkdn,
   resetVendor,
@@ -161,6 +164,9 @@ export function WhatIfWorkspaceView({
             onEdit={editCell}
             onPercent={editPercent}
             onEditTkdn={editTkdn}
+            tkdnAdjust={tkdnAdjust}
+            tkdnOptions={tkdnOptions}
+            onChooseTkdnAdjust={chooseTkdnAdjust}
             onResetCell={resetCell}
             onResetTkdn={resetTkdn}
             onResetVendor={resetVendor}
