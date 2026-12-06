@@ -7,6 +7,7 @@ import { SkipToContent } from "../../../shared/ui/skip-to-content";
 import { useToast } from "../../../shared/ui/toast-provider";
 import type { ScenarioListing } from "../application/what-if";
 import { CompositionCard, GapCard, RankingCard, SummaryCard } from "./WhatIfCards";
+import { WhatIfExportDialog } from "./WhatIfExportDialog";
 import { WhatIfFormPanel } from "./WhatIfFormPanel";
 import { WhatIfSaveDialog } from "./WhatIfSaveDialog";
 import { OLD_SCENARIO, WhatIfScenarioTabs, tabId } from "./WhatIfScenarioTabs";
@@ -67,6 +68,7 @@ export function WhatIfWorkspaceView({
   const toast = useToast();
   const [confirmReset, setConfirmReset] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [replacing, setReplacing] = useState(false);
   const [removing, setRemoving] = useState<ScenarioListing>();
   const before = vendor && workspace?.titikAwal.results.find((row) => row.vendorId === vendor.id);
@@ -126,6 +128,14 @@ export function WhatIfWorkspaceView({
                   onClick={() => setSaving(true)}
                 >
                   Simpan skenario
+                </button>
+                <button
+                  type="button"
+                  className="what-if-secondary"
+                  disabled={!canSave}
+                  onClick={() => setExporting(true)}
+                >
+                  Ekspor PDF
                 </button>
               </>
             ))}
@@ -257,6 +267,13 @@ export function WhatIfWorkspaceView({
           </button>
         </div>
       </Modal>
+      {exporting && workspace && procurement && (
+        <WhatIfExportDialog
+          workspace={workspace}
+          procurement={procurement}
+          onClose={() => setExporting(false)}
+        />
+      )}
       <WhatIfSaveDialog
         open={saving}
         onOpenChange={setSaving}
