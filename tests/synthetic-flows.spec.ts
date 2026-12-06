@@ -52,12 +52,18 @@ test("the Pengadaan list shows the synthetic Pengadaan and finds them by Fungsi 
   const names = await rows.locator("strong").allInnerTexts();
   expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, "id")));
 
-  // The long Vendor names stay inside the Vendor tiles.
+  // The long Vendor names are whole in the preview's Peringkat Vendor and in the Vendor tiles.
   await row(FIRE.name).click();
-  await page
-    .getByRole("region", { name: "Pratinjau pengadaan", exact: true })
-    .getByRole("link", { name: "Buka Pengadaan", exact: true })
-    .click();
+  const preview = page.getByRole("region", { name: "Pratinjau pengadaan", exact: true });
+  const ranking = preview.getByRole("list", { name: "Peringkat Vendor", exact: true });
+  await expect(ranking.getByRole("listitem")).toHaveCount(vendors[FIRE.id]);
+  await expect(ranking.getByText(FIRE.longVendor, { exact: true })).toBeVisible();
+  const cut = await ranking
+    .getByText(FIRE.longVendor, { exact: true })
+    .evaluate((n) => n.scrollWidth > n.clientWidth + 1 || n.scrollHeight > n.clientHeight + 1);
+  expect(cut).toBe(false);
+  await fitsWidth(page);
+  await preview.getByRole("link", { name: "Buka Pengadaan", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: FIRE.name })).toBeVisible();
   await expect(page.getByRole("heading", { name: FIRE.longVendor, exact: true })).toBeVisible();
   await fitsWidth(page);

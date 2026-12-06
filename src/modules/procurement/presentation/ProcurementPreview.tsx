@@ -1,7 +1,11 @@
+import type { Icon } from "@phosphor-icons/react";
 import { ArrowRight } from "@phosphor-icons/react/dist/csr/ArrowRight";
+import { ChartBar } from "@phosphor-icons/react/dist/csr/ChartBar";
 import { Check } from "@phosphor-icons/react/dist/csr/Check";
 import { Circle } from "@phosphor-icons/react/dist/csr/Circle";
+import { ClockCounterClockwise } from "@phosphor-icons/react/dist/csr/ClockCounterClockwise";
 import { FileXls } from "@phosphor-icons/react/dist/csr/FileXls";
+import { UsersThree } from "@phosphor-icons/react/dist/csr/UsersThree";
 import { WarningCircle } from "@phosphor-icons/react/dist/csr/WarningCircle";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
@@ -82,23 +86,30 @@ function When({ value, withTime = true }: { value: string; withTime?: boolean })
   );
 }
 
+/** One part of the preview under its Biru Tua icon and title. */
 function Section({
+  icon: SectionIcon,
   title,
-  aside,
-  className,
+  count,
   children,
 }: {
+  icon: Icon;
   title: string;
-  aside?: ReactNode;
-  className?: string;
+  count?: number;
   children: ReactNode;
 }) {
   return (
-    <section className={`procurement-preview-section ${className ?? ""}`}>
-      <div className="procurement-preview-section-head">
-        <h3>{title}</h3>
-        {aside}
-      </div>
+    <section className="procurement-preview-section">
+      <h3 className="procurement-preview-heading">
+        <SectionIcon size={18} aria-hidden="true" />
+        {title}
+        {count !== undefined && (
+          <>
+            {" "}
+            <span className="procurement-preview-count">{count}</span>
+          </>
+        )}
+      </h3>
       {children}
     </section>
   );
@@ -108,20 +119,20 @@ function Empty({ children }: { children: ReactNode }) {
   return <p className="procurement-preview-empty">{children}</p>;
 }
 
-function DocumentStatus({ label, document }: { label: string; document?: DocumentRecord }) {
+/** How the preview names the state of a Vendor document, with its icon. */
+const documentWords = {
+  ok: { word: "Terkonfirmasi", icon: <Check size={14} weight="bold" aria-hidden="true" /> },
+  review: { word: "Draft", icon: <WarningCircle size={15} weight="bold" aria-hidden="true" /> },
+  none: { word: "Belum ada", icon: <Circle size={14} aria-hidden="true" /> },
+};
+
+/** A Vendor document as an icon and a word: Terkonfirmasi, Draft or Belum ada. */
+function DocumentWord({ document }: { document?: DocumentRecord }) {
   const state = !document ? "none" : document.status === "CONFIRMED" ? "ok" : "review";
-  const word = state === "none" ? "belum ada" : state === "ok" ? "terkonfirmasi" : "Draft";
   return (
-    <span className="procurement-doc-status" data-state={state} title={`${label}: ${word}`}>
-      {state === "ok" ? (
-        <Check size={12} weight="bold" aria-hidden="true" />
-      ) : state === "review" ? (
-        <WarningCircle size={13} weight="bold" aria-hidden="true" />
-      ) : (
-        <Circle size={11} aria-hidden="true" />
-      )}
-      {label}
-      <span className="sr-only">: {word}</span>
+    <span className="procurement-doc-word" data-state={state}>
+      {documentWords[state].icon}
+      {documentWords[state].word}
     </span>
   );
 }
@@ -138,9 +149,7 @@ function HeaBars({ snapshot }: { snapshot: Snapshot }) {
       {rows.map((row, index) => (
         <li key={row.vendorId ?? index} data-first={row.rank === 1}>
           <span className="procurement-rank-badge">{rankText(row.rank, ranks) ?? "–"}</span>
-          <span className="procurement-bar-name" title={row.vendorName}>
-            {row.vendorName}
-          </span>
+          <span className="procurement-bar-name">{row.vendorName}</span>
           <span className="procurement-bar-track" aria-hidden="true">
             <span style={{ width: `${Math.max(4, (Number(row.hea) / max) * 100)}%` }} />
           </span>
@@ -152,7 +161,7 @@ function HeaBars({ snapshot }: { snapshot: Snapshot }) {
 }
 
 export function ProcurementPreview({ overview }: { overview: ProcurementOverview }) {
-  const { procurement, vendors, oe, hea, deviations, events, stages } = overview;
+  const { procurement, vendors, oe, hea, events, stages } = overview;
   const { accent, icon: FunctionIcon } = functionAccent(procurement.functionName);
   return (
     <article className="procurement-preview-body" aria-labelledby="procurement-preview-title">
@@ -177,34 +186,43 @@ export function ProcurementPreview({ overview }: { overview: ProcurementOverview
 
       <StageStrip procurementId={procurement.id} stages={stages} />
 
-      <Section
-        title="Vendor"
-        aside={<span className="procurement-preview-count">{vendors.length}</span>}
-      >
+      <Section icon={UsersThree} title="Vendor" count={vendors.length}>
         {vendors.length ? (
-          <table className="procurement-vendor-table">
-            <thead>
-              <tr>
-                <th scope="col">Vendor</th>
-                <th scope="col">Dokumen</th>
+          // Explicit roles keep the table a table where a narrow preview stacks its rows.
+          <table className="procurement-vendor-table" role="table">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th scope="col" role="columnheader">
+                  Vendor
+                </th>
+                <th scope="col" role="columnheader">
+                  Form A5
+                </th>
+                <th scope="col" role="columnheader">
+                  Rincian Penawaran
+                </th>
                 {hea && (
-                  <th scope="col" className="procurement-number">
+                  <th scope="col" role="columnheader" className="procurement-number">
                     Peringkat
                   </th>
                 )}
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {vendors.map(({ vendor, a5, offer, rank }) => (
-                <tr key={vendor.id}>
-                  <td>{vendor.name}</td>
-                  <td className="procurement-doc-cell">
-                    <span className="procurement-doc-list">
-                      <DocumentStatus label="Form A5" document={a5} />
-                      <DocumentStatus label="Rincian Penawaran" document={offer} />
-                    </span>
+                <tr key={vendor.id} role="row">
+                  <td role="cell">{vendor.name}</td>
+                  <td role="cell" className="procurement-doc-cell" data-label="Form A5">
+                    <DocumentWord document={a5} />
                   </td>
-                  {hea && <td className="procurement-number">{rank ?? "–"}</td>}
+                  <td role="cell" className="procurement-doc-cell" data-label="Rincian Penawaran">
+                    <DocumentWord document={offer} />
+                  </td>
+                  {hea && (
+                    <td role="cell" className="procurement-number">
+                      {rank ?? "–"}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -214,61 +232,28 @@ export function ProcurementPreview({ overview }: { overview: ProcurementOverview
         )}
       </Section>
 
-      {hea && (
-        <Section
-          title="Hasil Evaluasi HEA"
-          aside={
-            <small className="procurement-preview-count">
-              <When value={hea.createdAt} />
-            </small>
-          }
-        >
-          <HeaBars snapshot={hea} />
-        </Section>
-      )}
+      <Section icon={ChartBar} title="Hasil Evaluasi HEA">
+        {hea ? <HeaBars snapshot={hea} /> : <Empty>Belum ada Hasil Evaluasi HEA</Empty>}
+      </Section>
 
-      <div className="procurement-preview-columns">
-        <div className="procurement-preview-stack">
-          <Section title="OE">
-            {oe ? (
-              <div className="procurement-oe-file">
-                <FileXls size={20} aria-hidden="true" />
-                <div>
-                  <strong title={oe.name}>{oe.name}</strong>
-                  <small>
-                    <When value={oe.uploadedAt} />
-                  </small>
-                </div>
-                <Status value={oe.status} />
+      <div className="procurement-preview-pair">
+        <Section icon={FileXls} title="OE">
+          {oe ? (
+            <div className="procurement-oe-file">
+              <FileXls size={20} aria-hidden="true" />
+              <div>
+                <strong title={oe.name}>{oe.name}</strong>
+                <small>
+                  <When value={oe.uploadedAt} />
+                </small>
               </div>
-            ) : (
-              <Empty>Belum ada OE</Empty>
-            )}
-          </Section>
-          {!hea && (
-            <Section title="Hasil Evaluasi HEA">
-              <Empty>Belum ada</Empty>
-            </Section>
+              <Status value={oe.status} />
+            </div>
+          ) : (
+            <Empty>Belum ada OE</Empty>
           )}
-          {deviations.length > 0 && (
-            <Section
-              title="Harga Timpang"
-              aside={<span className="procurement-preview-count">{deviations.length}</span>}
-            >
-              <ul className="procurement-deviation-list">
-                {deviations.map((d) => (
-                  <li key={d.id}>
-                    <span>{d.vendorName ?? "Vendor"}</span>
-                    <small>
-                      <When value={d.createdAt} />
-                    </small>
-                  </li>
-                ))}
-              </ul>
-            </Section>
-          )}
-        </div>
-        <Section title="Aktivitas terakhir">
+        </Section>
+        <Section icon={ClockCounterClockwise} title="Aktivitas terakhir">
           {events.length ? (
             <ol className="procurement-activity">
               {events.slice(0, 5).map((event) => (

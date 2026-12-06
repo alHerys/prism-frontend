@@ -30,7 +30,6 @@ export interface ProcurementOverview {
   vendors: VendorOverview[];
   oe?: DocumentRecord;
   hea?: Snapshot;
-  deviations: Snapshot[];
   events: Activity[];
 }
 
@@ -58,11 +57,10 @@ export function procurementOverview(
   const procurement = state.procurements.find((p) => p.id === procurementId);
   if (!procurement) return undefined;
   const documents = newestFirst(currentDocuments(state, procurementId), (d) => d.uploadedAt);
-  const results = newestFirst(
-    state.snapshots.filter((s) => s.procurementId === procurementId),
+  const hea = newestFirst(
+    state.snapshots.filter((s) => s.procurementId === procurementId && s.module === "HEA"),
     (s) => s.createdAt,
-  );
-  const hea = results.find((s) => s.module === "HEA");
+  )[0];
   const ranks = hea?.rows.map((row) => row.rank) ?? [];
   const vendors = state.vendors
     .filter((v) => v.procurementId === procurementId)
@@ -82,7 +80,6 @@ export function procurementOverview(
     vendors,
     oe: documents.find((d) => d.kind === "OE"),
     hea,
-    deviations: results.filter((s) => s.module === "PRICE_DEVIATION"),
     events: newestFirst(
       state.events.filter((e) => e.procurementId === procurementId),
       (e) => e.createdAt,

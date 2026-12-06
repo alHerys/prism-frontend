@@ -1,6 +1,7 @@
 import { MagnifyingGlass } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import { Plus } from "@phosphor-icons/react/dist/csr/Plus";
 import { X } from "@phosphor-icons/react/dist/csr/X";
+import { useLayoutEffect, useRef } from "react";
 import "../../../shared/styles/focus.css";
 import { Button } from "../../../shared/ui/button";
 import { HeaderAction } from "../../../shared/ui/header-action";
@@ -31,6 +32,12 @@ export function ProcurementListView({
   setOpen,
   created,
 }: ProcurementListModel) {
+  // A newly chosen Pengadaan is previewed from its head and Tahap Kerja.
+  const previewRegion = useRef<HTMLElement>(null);
+  const previewedId = preview?.procurement.id;
+  useLayoutEffect(() => {
+    if (previewRegion.current) previewRegion.current.scrollTop = 0;
+  }, [previewedId]);
   return (
     <div className="page procurement-list-page">
       <HeaderAction>
@@ -136,7 +143,11 @@ export function ProcurementListView({
           )}
         </section>
         {preview && (
-          <section className="procurement-preview" aria-label="Pratinjau pengadaan">
+          <section
+            ref={previewRegion}
+            className="procurement-preview"
+            aria-label="Pratinjau pengadaan"
+          >
             <ProcurementPreview overview={preview} />
           </section>
         )}

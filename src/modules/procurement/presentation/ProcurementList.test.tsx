@@ -48,6 +48,16 @@ const search = () => within(list()).getByRole("textbox", { name: "Cari pengadaan
 const stageItems = () =>
   within(within(preview()).getByRole("list", { name: "Tahap Kerja" })).getAllByRole("listitem");
 const proceed = () => within(preview()).queryByRole("link", { name: "Lanjutkan" });
+/** The text of every cell in each row of the preview's Vendor table. */
+const vendorCells = () =>
+  within(within(preview()).getByRole("table"))
+    .getAllByRole("row")
+    .slice(1)
+    .map((tr) =>
+      within(tr)
+        .getAllByRole("cell")
+        .map((td) => td.textContent),
+    );
 /** The link of each Tahap Kerja to its stage, named by the stage and its note. */
 const stageLinks = () =>
   stageItems().map((item) =>
@@ -155,12 +165,73 @@ describe("Daftar pengadaan", () => {
     expect(within(preview()).queryByText(/Pengadaan selesai/i)).toBeNull();
     const table = within(preview()).getByRole("table");
     expect(within(table).getAllByRole("row")).toHaveLength(vendorCount + 1);
-    expect(within(table).queryByRole("columnheader", { name: "Peringkat" })).toBeNull();
-    expect(within(preview()).getAllByTitle("Form A5: Draft")).toHaveLength(vendorCount);
-    expect(within(preview()).getAllByTitle("Form A5: Draft")[0]).toHaveTextContent(
-      "Form A5: Draft",
-    );
+    expect(
+      within(table)
+        .getAllByRole("columnheader")
+        .map((th) => th.textContent),
+    ).toEqual(["Vendor", "Form A5", "Rincian Penawaran"]);
     expect(within(preview()).queryByRole("list", { name: "Peringkat Vendor" })).toBeNull();
+    expect(within(preview()).getByText("Belum ada Hasil Evaluasi HEA")).toBeInTheDocument();
+  });
+
+  it("says the state of every Vendor document in words", () => {
+    renderList("/pengadaan?pilih=proc-dermaga");
+    expect(vendorCells()).toEqual([
+      ["PT Karang Bahari Wiratama", "Draft", "Draft"],
+      ["CV Lumut Samudra Catindo", "Draft", "Draft"],
+    ]);
+  });
+
+  it("titles each part of the preview, Vendor with its count", () => {
+    renderList("/pengadaan?pilih=proc-genset");
+    expect(
+      within(preview())
+        .getAllByRole("heading", { level: 3 })
+        .map((heading) => heading.textContent),
+    ).toEqual(["Vendor 2", "Hasil Evaluasi HEA", "OE", "Aktivitas terakhir"]);
+  });
+
+  it("marks a Seri in Peringkat Vendor and in the Vendor table", () => {
+    renderList("/pengadaan?pilih=proc-tangki-timbun");
+    const ranking = within(preview()).getByRole("list", { name: "Peringkat Vendor" });
+    expect(
+      within(ranking)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent?.startsWith("1 · Seri")),
+    ).toEqual([true, true, false]);
+    // Only Form A5 is in: confirmed, with no Rincian Penawaran yet.
+    expect(vendorCells()).toEqual([
+      ["PT Sungai Lebar Rekatama", "Terkonfirmasi", "Belum ada", "1 · Seri"],
+      ["PT Kayu Ara Teknindo", "Terkonfirmasi", "Belum ada", "1 · Seri"],
+      ["CV Bukit Lumpang Mandiri", "Terkonfirmasi", "Belum ada", "3"],
+    ]);
+  });
+
+  it("says what is missing for a Pengadaan without Vendor, HEA or OE", () => {
+    renderList("/pengadaan?pilih=proc-tank");
+    for (const text of ["Belum ada Vendor", "Belum ada Hasil Evaluasi HEA", "Belum ada OE"])
+      expect(within(preview()).getByText(text)).toBeInTheDocument();
+    expect(within(preview()).queryByRole("table")).toBeNull();
+  });
+
+  it("leaves Hasil Evaluasi Harga Timpang to the Tahap Kerja strip", () => {
+    const { state } = renderList("/pengadaan?pilih=proc-pipa-penyalur");
+    expect(
+      state().snapshots.some(
+        (s) => s.procurementId === "proc-pipa-penyalur" && s.module === "PRICE_DEVIATION",
+      ),
+    ).toBe(true);
+    expect(within(preview()).queryByRole("heading", { name: /Harga Timpang/ })).toBeNull();
+    expect(within(preview()).getByRole("list", { name: "Tahap Kerja" })).toHaveTextContent(
+      "Harga Timpang",
+    );
+  });
+
+  it("starts the preview from the top when another Pengadaan is chosen", () => {
+    renderList();
+    preview().scrollTop = 400;
+    fireEvent.click(row(rowNames()[2]!));
+    expect(preview().scrollTop).toBe(0);
   });
 
   it("shows Peringkat Vendor of the latest Hasil Evaluasi HEA", () => {
