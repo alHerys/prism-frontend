@@ -28,6 +28,7 @@ export function WhatIfWorkspaceView({
   scenario,
   vendor,
   activeCell,
+  activeTkdn,
   blocker,
   dirty,
   canSave,
@@ -35,9 +36,12 @@ export function WhatIfWorkspaceView({
   selectVendor,
   showTab,
   selectCell,
+  selectTkdn,
   editCell,
   editPercent,
+  editTkdn,
   resetCell,
+  resetTkdn,
   resetVendor,
   resetAll,
   save,
@@ -149,12 +153,16 @@ export function WhatIfWorkspaceView({
             entries={entries}
             readOnly={!!scenario}
             activeCell={activeCell}
+            activeTkdn={activeTkdn}
             onProcurement={onProcurement}
             onVendor={selectVendor}
             onSelectCell={selectCell}
+            onSelectTkdn={selectTkdn}
             onEdit={editCell}
             onPercent={editPercent}
+            onEditTkdn={editTkdn}
             onResetCell={resetCell}
+            onResetTkdn={resetTkdn}
             onResetVendor={resetVendor}
             onInvalid={setInvalid}
           >

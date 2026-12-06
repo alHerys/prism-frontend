@@ -1,0 +1,113 @@
+import { ArrowCounterClockwise } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
+import { useEffect, useId, useRef, useState } from "react";
+import type { CostSection } from "../domain/what-if";
+import { percent } from "./what-if-format";
+
+/**
+ * The TKDN field of one section, in place of a cell's rupiah field. Each keystroke goes into the
+ * simulation as the final TKDN; a refused one shows its reason and changes nothing.
+ */
+export function WhatIfTkdnPanel({
+  section,
+  current,
+  titikAwal,
+  typed,
+  onEdit,
+  onReset,
+  onInvalid,
+  onDone,
+}: {
+  section: CostSection;
+  /** TKDN simulasi of the section now and at the Titik Awal, as ratios. */
+  current: string;
+  titikAwal: string;
+  /** Whether the Evaluator typed this TKDN, so it can be reset. */
+  typed: boolean;
+  /** Returns why the TKDN was refused. */
+  onEdit: (text: string) => string | undefined;
+  onReset: () => void;
+  /** Whether the field holds a refused TKDN, which blocks saving the simulation. */
+  onInvalid: (invalid: boolean) => void;
+  /** Enter: hand focus back to the TKDN card. */
+  onDone: () => void;
+}) {
+  const word = section === "goods" ? "Barang" : "Jasa";
+  const input = useRef<HTMLInputElement>(null);
+  const errorId = useId();
+  const [draft, setDraft] = useState("");
+  const [focused, setFocused] = useState(false);
+  const [error, setError] = useState<string>();
+  const formatted = percent(current).replace("%", "");
+
+  useEffect(() => onInvalid(!!error), [error, onInvalid]);
+
+  // Opening the entry puts the cursor in the field with the TKDN selected.
+  useEffect(() => {
+    input.current?.focus();
+    input.current?.select();
+  }, []);
+
+  return (
+    <div className="what-if-edit what-if-tkdn-entry">
+      <div className="what-if-tkdn-entry-top">
+        <div className="what-if-tkdn-input">
+          <span className="what-if-currency" aria-hidden="true">
+            TKDN {word}
+          </span>
+          <input
+            ref={input}
+            className="what-if-amount"
+            inputMode="decimal"
+            autoComplete="off"
+            aria-label={`TKDN ${word} baru`}
+            aria-invalid={!!error}
+            aria-describedby={error ? errorId : undefined}
+            value={focused || error ? draft : formatted}
+            onFocus={(event) => {
+              setFocused(true);
+              if (!error) setDraft(formatted);
+              event.currentTarget.select();
+            }}
+            onBlur={() => setFocused(false)}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter") return;
+              event.preventDefault();
+              onDone();
+            }}
+            onChange={(event) => {
+              setDraft(event.target.value);
+              setError(onEdit(event.target.value));
+            }}
+          />
+          <span className="what-if-tkdn-suffix" aria-hidden="true">
+            %
+          </span>
+        </div>
+        <div className="what-if-edit-meta">
+          <span className="what-if-edit-was">
+            <span className="what-if-label">Titik Awal</span>
+            {percent(titikAwal)}
+          </span>
+          <button
+            type="button"
+            className="what-if-link"
+            disabled={!typed}
+            onClick={() => {
+              setError(undefined);
+              onReset();
+              // The button turns disabled; keep focus in the field once the Titik Awal is shown.
+              requestAnimationFrame(() => input.current?.focus());
+            }}
+          >
+            <ArrowCounterClockwise size={16} aria-hidden="true" /> Reset TKDN
+          </button>
+        </div>
+      </div>
+      {error && (
+        <p className="what-if-edit-error" id={errorId} role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}

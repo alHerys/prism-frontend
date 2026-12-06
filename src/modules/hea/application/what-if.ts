@@ -9,16 +9,27 @@ import {
   cellValue,
   compareDecimals,
   divideDecimals,
+  editKey,
   editedForm,
   lockedCells,
   percentAmount,
   readRupiah,
+  readTkdn,
+  refusedTkdn,
   scaleToRupiah,
   simulatedTkdn,
   subtractDecimals,
+  tkdnKey,
   whatIfForm,
 } from "../domain/what-if";
-import type { WhatIfCell, WhatIfEdit, WhatIfForm } from "../domain/what-if";
+import type {
+  CostSection,
+  TkdnAdjust,
+  TkdnEdit,
+  WhatIfCell,
+  WhatIfEdit,
+  WhatIfForm,
+} from "../domain/what-if";
 
 /** One Vendor's outcome, at the Titik Awal or in the simulation. */
 export interface WhatIfResult {
@@ -49,7 +60,7 @@ export interface WhatIfVendor {
   form: WhatIfForm;
   /** The Form A5 table at the Titik Awal. */
   titikAwalForm: WhatIfForm;
-  /** The cells the Evaluator typed, by cellKey. */
+  /** What the Evaluator typed, by editKey: cells and TKDN. */
   typed: readonly string[];
   /** Figures whose parts are all zero, by cellKey: only their parts can change. */
   locked: readonly string[];
@@ -66,7 +77,7 @@ export interface WhatIfWorkspace {
   vendors: WhatIfVendor[];
   /** Simulation results in rank order. */
   results: SimulatedResult[];
-  /** One new value per typed cell, oldest first. */
+  /** One new value per typed cell or TKDN, oldest first. */
   edits: readonly WhatIfEdit[];
 }
 
@@ -77,6 +88,15 @@ export interface WhatIfWorkspace {
 export type WhatIfChange = { vendorId: string; cell: WhatIfCell } & (
   { text: string } | { percent: string }
 );
+
+/** A typed TKDN barang or jasa of one Vendor, and what adjusts to reach it. */
+export interface TkdnChange {
+  vendorId: string;
+  section: CostSection;
+  /** "95", "95,5" or "95,00%". */
+  text: string;
+  adjust: TkdnAdjust;
+}
 
 export type EditOutcome = { workspace: WhatIfWorkspace } | { error: string };
 
@@ -256,9 +276,17 @@ export function createWhatIf(calculator: HEACalculator) {
     },
   });
 
+  /** TKDN barang and jasa of the Vendor at the Titik Awal, as printed on its Form A5. */
+  const printedTkdn = (workspace: WhatIfWorkspace, vendorId: string) =>
+    workspace.titikAwal.results.find((row) => row.vendorId === vendorId)!.tkdn;
+
+  /** The Vendor's Titik Awal table with these edits of its own. */
+  const formOf = (workspace: WhatIfWorkspace, vendor: WhatIfVendor, own: readonly WhatIfEdit[]) =>
+    editedForm(vendor.titikAwalForm, own, printedTkdn(workspace, vendor.id));
+
   /** TKDN simulasi of a Vendor with its table as it is in `vendor.form` (DEC-022). */
   function tkdnOf(workspace: WhatIfWorkspace, vendor: WhatIfVendor): WhatIfResult["tkdn"] {
-    const was = workspace.titikAwal.results.find((row) => row.vendorId === vendor.id)!.tkdn;
+    const was = printedTkdn(workspace, vendor.id);
     const { titikAwalForm: before, form: now } = vendor;
     return {
       goods: simulatedTkdn(was.goods, before.goodsTotal, now.goodsTotal),
@@ -272,9 +300,9 @@ export function createWhatIf(calculator: HEACalculator) {
       const own = edits.filter((edit) => edit.vendorId === vendor.id);
       return {
         ...vendor,
-        form: editedForm(vendor.titikAwalForm, own),
-        typed: own.map((edit) => cellKey(edit.cell)),
-        locked: lockedCells(vendor.titikAwalForm, own),
+        form: formOf(workspace, vendor, own),
+        typed: own.map(editKey),
+        locked: lockedCells(vendor.titikAwalForm, own, printedTkdn(workspace, vendor.id)),
       };
     });
     const tkdn = new Map(vendors.map((vendor) => [vendor.id, tkdnOf(workspace, vendor)]));
@@ -312,7 +340,7 @@ export function createWhatIf(calculator: HEACalculator) {
       "percent" in change ? percentAmount(titikAwal, change.percent) : readRupiah(change.text);
     if ("error" in amount) return amount;
     const others = workspace.edits.filter(
-      (other) => other.vendorId !== change.vendorId || cellKey(other.cell) !== key,
+      (other) => other.vendorId !== change.vendorId || editKey(other) !== key,
     );
     return {
       workspace: simulate(workspace, [
@@ -320,6 +348,30 @@ export function createWhatIf(calculator: HEACalculator) {
         { vendorId: change.vendorId, cell: change.cell, value: amount.value },
       ]),
     };
+  }
+
+  /**
+   * Stores a typed TKDN for one section of one Vendor (DEC-022, Pembaruan 6 Desember 2026). It
+   * replaces an earlier TKDN of that section and applies to the table the other edits leave. A
+   * refused TKDN changes nothing.
+   */
+  function editTkdn(workspace: WhatIfWorkspace, change: TkdnChange): EditOutcome {
+    const vendor = workspace.vendors.find((item) => item.id === change.vendorId);
+    if (!vendor) throw new Error("Vendor tidak ditemukan.");
+    const typed = readTkdn(change.text);
+    if ("error" in typed) return typed;
+    const key = tkdnKey(change.section);
+    const others = workspace.edits.filter(
+      (other) => other.vendorId !== change.vendorId || editKey(other) !== key,
+    );
+    const edit: TkdnEdit = {
+      vendorId: change.vendorId,
+      tkdn: { section: change.section, value: typed.value, adjust: change.adjust },
+    };
+    const own = others.filter((other) => other.vendorId === vendor.id);
+    const refused = refusedTkdn(vendor.titikAwalForm, own, printedTkdn(workspace, vendor.id), edit);
+    if (refused) return { error: refused };
+    return { workspace: simulate(workspace, [...others, edit]) };
   }
 
   /**
@@ -363,7 +415,7 @@ export function createWhatIf(calculator: HEACalculator) {
   const jumlah: WhatIfCell = { kind: "combined", column: "total" };
   /** The edits without the Vendor's typed jumlah barang dan jasa, which Terapkan replaces. */
   const withoutJumlah = (edits: readonly WhatIfEdit[], vendorId: string) =>
-    edits.filter((edit) => edit.vendorId !== vendorId || cellKey(edit.cell) !== cellKey(jumlah));
+    edits.filter((edit) => edit.vendorId !== vendorId || editKey(edit) !== cellKey(jumlah));
 
   /** Whether the Vendor with these edits of its own holds the rank alone; the others stay put. */
   function holds(
@@ -372,7 +424,7 @@ export function createWhatIf(calculator: HEACalculator) {
     own: readonly WhatIfEdit[],
     rank: number,
   ) {
-    const moved = { ...vendor, form: editedForm(vendor.titikAwalForm, own) };
+    const moved = { ...vendor, form: formOf(workspace, vendor, own) };
     const [row] = calculator.simulate(
       [inputOf(moved, tkdnOf(workspace, moved))],
       preferencesOf(workspace),
@@ -400,7 +452,7 @@ export function createWhatIf(calculator: HEACalculator) {
     const own = withoutJumlah(workspace.edits, vendor.id).filter(
       (edit) => edit.vendorId === vendor.id,
     );
-    const base = { ...vendor, form: editedForm(vendor.titikAwalForm, own) };
+    const base = { ...vendor, form: formOf(workspace, vendor, own) };
     const scaled = withoutKnb(workspace, base);
     if (compareDecimals(scaled, "0") === 0) return undefined;
     let value = scaleToRupiah(base.form.combined.total, room, scaled, up ? "down" : "up");
@@ -457,13 +509,16 @@ export function createWhatIf(calculator: HEACalculator) {
     };
   }
 
+  /** The new value of an edit: rupiah of a cell, or a TKDN with what adjusts to it. */
+  const valueOf = (edit: WhatIfEdit) =>
+    "cell" in edit ? edit.value : `${edit.tkdn.value} ${edit.tkdn.adjust}`;
   const sameEdits = (a: readonly WhatIfEdit[], b: readonly WhatIfEdit[]) =>
     a.length === b.length &&
     a.every(
       (edit, index) =>
         edit.vendorId === b[index].vendorId &&
-        cellKey(edit.cell) === cellKey(b[index].cell) &&
-        edit.value === b[index].value,
+        editKey(edit) === editKey(b[index]) &&
+        valueOf(edit) === valueOf(b[index]),
     );
 
   /** Urungkan is available while the simulation is still as Terapkan left it. */
@@ -474,14 +529,14 @@ export function createWhatIf(calculator: HEACalculator) {
   const undoTarget = (workspace: WhatIfWorkspace, applied: AppliedTarget) =>
     canUndoTarget(workspace, applied) ? simulate(workspace, applied.before) : undefined;
 
-  /** Back to the Titik Awal: one cell, one Vendor, or the whole simulation. */
+  /** The edits without one edit of the Vendor, by editKey. */
+  const without = (workspace: WhatIfWorkspace, vendorId: string, key: string) =>
+    workspace.edits.filter((other) => other.vendorId !== vendorId || editKey(other) !== key);
+  /** Back to the Titik Awal: one cell, one typed TKDN, one Vendor, or the whole simulation. */
   const resetCell = (workspace: WhatIfWorkspace, vendorId: string, cell: WhatIfCell) =>
-    simulate(
-      workspace,
-      workspace.edits.filter(
-        (other) => other.vendorId !== vendorId || cellKey(other.cell) !== cellKey(cell),
-      ),
-    );
+    simulate(workspace, without(workspace, vendorId, cellKey(cell)));
+  const resetTkdn = (workspace: WhatIfWorkspace, vendorId: string, section: CostSection) =>
+    simulate(workspace, without(workspace, vendorId, tkdnKey(section)));
   const resetVendor = (workspace: WhatIfWorkspace, vendorId: string) =>
     simulate(
       workspace,
@@ -605,7 +660,9 @@ export function createWhatIf(calculator: HEACalculator) {
     sameEdits,
     simulate,
     edit,
+    editTkdn,
     resetCell,
+    resetTkdn,
     resetVendor,
     resetAll,
     target,

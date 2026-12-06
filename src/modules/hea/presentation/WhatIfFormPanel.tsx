@@ -11,7 +11,7 @@ import type {
   WhatIfVendor,
   WhatIfWorkspace,
 } from "../application/what-if";
-import { cellKey, cellValue, compareDecimals } from "../domain/what-if";
+import { cellKey, cellValue, compareDecimals, tkdnKey } from "../domain/what-if";
 import type {
   AmountColumn,
   CostAmounts,
@@ -21,6 +21,7 @@ import type {
 } from "../domain/what-if";
 import { WhatIfEditPanel } from "./WhatIfEditPanel";
 import { WhatIfPicker } from "./WhatIfPicker";
+import { WhatIfTkdnPanel } from "./WhatIfTkdnPanel";
 import { amount, percent } from "./what-if-format";
 import "./what-if-edit.css";
 
@@ -278,24 +279,52 @@ function cellLabel(form: WhatIfForm, cell: WhatIfCell) {
   return `${columnNames[cell.column]} ${row}`.trim();
 }
 
+/**
+ * TKDN barang or jasa of the Vendor. In the simulation the whole card opens its TKDN entry, like a
+ * Form A5 cell; a typed TKDN is tinted like a typed cell.
+ */
 function TkdnCard({
   kind,
   now,
   was,
   threshold,
   preference,
+  active,
+  typed,
+  onOpen,
 }: {
-  kind: "goods" | "services";
+  kind: CostSection;
   now: WhatIfResult;
   was: WhatIfResult;
   threshold: string;
   preference: string;
+  active: boolean;
+  typed: boolean;
+  /** Unset on a Skenario Tersimpan: the card is read-only. */
+  onOpen?: () => void;
 }) {
   const word = kind === "goods" ? "barang" : "jasa";
   const reached = now.preference[kind];
   const flipped = reached !== was.preference[kind];
+  const className = [
+    "what-if-tkdn",
+    onOpen && "is-editable",
+    typed && "is-typed",
+    active && "is-active",
+  ]
+    .filter(Boolean)
+    .join(" ");
   return (
-    <section className="what-if-tkdn" aria-label={`TKDN ${word}`}>
+    <section className={className} aria-label={`TKDN ${word}`}>
+      {onOpen && (
+        <button
+          type="button"
+          className="what-if-tkdn-open"
+          aria-pressed={active}
+          aria-label={`Ubah TKDN ${word}`}
+          onClick={onOpen}
+        />
+      )}
       <div className="what-if-tkdn-head">
         <h3>TKDN {kind === "goods" ? "Barang" : "Jasa"}</h3>
         {flipped ? (
@@ -325,12 +354,16 @@ export function WhatIfFormPanel({
   entries,
   readOnly,
   activeCell,
+  activeTkdn,
   onProcurement,
   onVendor,
   onSelectCell,
+  onSelectTkdn,
   onEdit,
   onPercent,
+  onEditTkdn,
   onResetCell,
+  onResetTkdn,
   onResetVendor,
   onInvalid,
   children,
@@ -341,14 +374,20 @@ export function WhatIfFormPanel({
   /** A Skenario Tersimpan is shown: only the Vendor and the Harga Target rank can be chosen. */
   readOnly: boolean;
   activeCell?: WhatIfCell;
+  /** The section whose TKDN entry is open in place of a cell's. */
+  activeTkdn?: CostSection;
   onProcurement: (procurementId: string) => void;
   onVendor: (vendorId: string) => void;
   onSelectCell: (cell: WhatIfCell) => void;
+  onSelectTkdn: (section: CostSection) => void;
   /** Returns why the amount was refused. */
   onEdit: (text: string) => string | undefined;
   /** Returns why the percent was refused. */
   onPercent: (percent: string) => string | undefined;
+  /** Returns why the TKDN was refused. */
+  onEditTkdn: (text: string) => string | undefined;
   onResetCell: () => void;
+  onResetTkdn: () => void;
   onResetVendor: () => void;
   /** Whether the rupiah or percent field holds a refused value. */
   onInvalid: (invalid: boolean) => void;
@@ -458,20 +497,36 @@ export function WhatIfFormPanel({
       {children}
       <div ref={marker} className="what-if-dock-marker" aria-hidden="true" />
       <div ref={dock} className={`what-if-dock${stuck ? " is-stuck" : ""}`}>
-        <WhatIfEditPanel
-          cell={activeCell}
-          label={activeCell && cellLabel(vendor.form, activeCell)}
-          value={activeCell && cellValue(vendor.form, activeCell)}
-          titikAwal={activeCell && cellValue(vendor.titikAwalForm, activeCell)}
-          typed={!!activeKey && typed.has(activeKey)}
-          onEdit={onEdit}
-          onPercent={onPercent}
-          onReset={onResetCell}
-          onInvalid={onInvalid}
-          onDone={() =>
-            panel.current?.querySelector<HTMLElement>(".what-if-cell.is-active > button")?.focus()
-          }
-        />
+        {activeTkdn ? (
+          <WhatIfTkdnPanel
+            key={activeTkdn}
+            section={activeTkdn}
+            current={now.tkdn[activeTkdn]}
+            titikAwal={was.tkdn[activeTkdn]}
+            typed={typed.has(tkdnKey(activeTkdn))}
+            onEdit={onEditTkdn}
+            onReset={onResetTkdn}
+            onInvalid={onInvalid}
+            onDone={() =>
+              panel.current?.querySelector<HTMLElement>(".what-if-tkdn.is-active > button")?.focus()
+            }
+          />
+        ) : (
+          <WhatIfEditPanel
+            cell={activeCell}
+            label={activeCell && cellLabel(vendor.form, activeCell)}
+            value={activeCell && cellValue(vendor.form, activeCell)}
+            titikAwal={activeCell && cellValue(vendor.titikAwalForm, activeCell)}
+            typed={!!activeKey && typed.has(activeKey)}
+            onEdit={onEdit}
+            onPercent={onPercent}
+            onReset={onResetCell}
+            onInvalid={onInvalid}
+            onDone={() =>
+              panel.current?.querySelector<HTMLElement>(".what-if-cell.is-active > button")?.focus()
+            }
+          />
+        )}
       </div>
       <FormTable vendor={vendor} table={table} />
       <div className="what-if-tkdn-row">
@@ -481,6 +536,9 @@ export function WhatIfFormPanel({
           was={was}
           threshold={workspace.thresholds.goods}
           preference={workspace.preferences.goods}
+          active={activeTkdn === "goods"}
+          typed={typed.has(tkdnKey("goods"))}
+          onOpen={readOnly ? undefined : () => onSelectTkdn("goods")}
         />
         <TkdnCard
           kind="services"
@@ -488,6 +546,9 @@ export function WhatIfFormPanel({
           was={was}
           threshold={workspace.thresholds.services}
           preference={workspace.preferences.services}
+          active={activeTkdn === "services"}
+          typed={typed.has(tkdnKey("services"))}
+          onOpen={readOnly ? undefined : () => onSelectTkdn("services")}
         />
       </div>
     </aside>
