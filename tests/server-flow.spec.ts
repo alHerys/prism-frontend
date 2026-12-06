@@ -4,13 +4,13 @@ import path from "node:path";
 import ExcelJS from "exceljs";
 import { fillProcurementKind } from "./helpers/fungsi";
 import { selectPriceVendor } from "./helpers/price-vendor";
-import { leaderboardWhatIf } from "./helpers/work-stages";
+import { leaderboardWhatIf, workStages } from "./helpers/work-stages";
 import { serverAccounts } from "./helpers/server-accounts";
 import { signInOnMasuk } from "./helpers/session";
 
 // The mandatory flow on the HTTP runtime, against the local backend, with synthetic files only:
 // Masuk → Pengadaan → Vendor → Form A5 → Preferensi → Hasil Evaluasi HEA → What-if → ekspor →
-// Riwayat, then a reload and a second Akun that sees the same result.
+// Berita Acara → Riwayat, then a reload and a second Akun that sees the same result.
 const file = (name: string) => path.resolve("public/files", name);
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const run = process.env.PRISM_SERVER_RUN ?? "";
@@ -70,6 +70,8 @@ test("the mandatory flow is kept on the server and seen by a second Akun", async
     await fillProcurementKind(page);
     await button(page, "Buat pengadaan").click();
     await expect(page.getByRole("heading", { level: 1, name: procurement.name })).toBeVisible();
+    // A new Pengadaan opens on Drive; Vendors are added under "Unggah manual".
+    await page.getByRole("tab", { name: "Unggah manual", exact: true }).click();
     for (const vendor of VENDORS) {
       await button(page, "Tambah vendor").click();
       await button(page, "Isi nama vendor secara manual").click();
@@ -82,7 +84,10 @@ test("the mandatory flow is kept on the server and seen by a second Akun", async
   await test.step("unggah, isi dan konfirmasi Form A5", async () => {
     for (const vendor of VENDORS) {
       await page.getByRole("link", { name: `${vendor.name} · Buka dokumen`, exact: true }).click();
-      await page.getByLabel("Unggah Form A5", { exact: true }).setInputFiles(file(vendor.a5));
+      await page
+        .getByRole("dialog", { name: "Pilih Dokumen", exact: true })
+        .getByLabel("Unggah Form A5", { exact: true })
+        .setInputFiles(file(vendor.a5));
       await expect(page).toHaveURL(/\/review\//);
       await expect(page.getByText("Form A5 belum dapat dibaca otomatis.")).toBeVisible();
       const { hpb, hpj, knb, tkdnBarang, tkdnJasa } = vendor.values;
@@ -108,6 +113,7 @@ test("the mandatory flow is kept on the server and seen by a second Akun", async
 
   const board = page.getByRole("table", { name: "Leaderboard HEA", exact: true });
   await test.step("preferensi dan Hasil Evaluasi HEA", async () => {
+    await (await workStages(page)).getByRole("link", { name: /^HEA/ }).click();
     await page.getByLabel("Preferensi barang (%)").fill("10");
     await page.getByLabel("Preferensi jasa (%)").fill("5");
     await expect(button(page, "Simpan")).toBeEnabled();
@@ -142,10 +148,21 @@ test("the mandatory flow is kept on the server and seen by a second Akun", async
     }
   });
 
+  await test.step("Berita Acara", async () => {
+    const pending = page.waitForEvent("download");
+    const rail = await workStages(page);
+    await rail.getByRole("button", { name: /^Berita Acara/ }).click();
+    // The Nomor Pengadaan is given by the server.
+    expect((await pending).suggestedFilename()).toMatch(/^Berita Acara - PRC-\d{4}-\d+\.docx$/);
+    // Ready again once the server has noted the download.
+    await expect(rail.getByRole("button", { name: "Berita Acara Siap diunduh" })).toBeEnabled();
+  });
+
   const history = async (who: Page) => {
     await who.goto("/riwayat");
     const row = who.getByRole("row").filter({ hasText: procurement.name });
     await expect(row.filter({ hasText: "Laporan Excel dibuat" })).toContainText(first.name);
+    await expect(row.filter({ hasText: "Berita Acara dibuat" })).toContainText(first.name);
   };
   await test.step("Riwayat", () => history(page));
 
@@ -157,6 +174,7 @@ test("the mandatory flow is kept on the server and seen by a second Akun", async
       .getByRole("region", { name: "Pratinjau pengadaan", exact: true })
       .getByRole("link", { name: "Buka Pengadaan", exact: true })
       .click();
+    await (await workStages(page)).getByRole("link", { name: /^HEA/ }).click();
     await expect(board.locator("tbody tr").first()).toContainText(VENDORS[0].name);
     await expect(page.getByText(`Dihitung oleh ${first.name}`)).toBeVisible();
     await expect(page.getByLabel("Preferensi barang (%)")).toHaveValue("10");
@@ -179,6 +197,7 @@ test("the mandatory flow is kept on the server and seen by a second Akun", async
   await test.step("hasil ikut perintah; muat ulang yang gagal diberitahukan", async () => {
     // The Vendor and the new Hasil Evaluasi are saved together; only reading them back fails.
     await page.route("**/api/hea/evaluations", (route) => route.abort("connectionrefused"));
+    await (await workStages(page)).getByRole("link", { name: /^Dokumen/ }).click();
     await button(page, "Tambah vendor").click();
     await button(page, "Isi nama vendor secara manual").click();
     await page.getByLabel("Nama badan usaha").fill("PT Tanpa Form A5");
@@ -190,6 +209,7 @@ test("the mandatory flow is kept on the server and seen by a second Akun", async
     );
     await page.unroute("**/api/hea/evaluations");
     await page.reload();
+    await (await workStages(page)).getByRole("link", { name: /^HEA/ }).click();
     await expect(
       page.getByText("Hasil parsial · Belum dievaluasi: PT Tanpa Form A5."),
     ).toBeVisible();

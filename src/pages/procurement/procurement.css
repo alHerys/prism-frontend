@@ -202,6 +202,11 @@
   cursor: pointer;
 }
 
+/* Locked, it looks as a locked What-if, not as a dimmed button. */
+.work-stage-rail-button:disabled {
+  opacity: 1;
+}
+
 .work-stage-rail-button[aria-busy="true"] {
   cursor: progress;
 }

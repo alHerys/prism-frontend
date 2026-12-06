@@ -55,7 +55,7 @@ export const HELP_FAQS = [
     topic: "evaluation",
     title: "Bagaimana membuka dan mengekspor hasil evaluasi?",
     answer:
-      "Buka hasil dari tahap HEA atau Harga Timpang di halaman pengadaan. Periksa status lengkap atau parsial, sumber, dan rincian snapshot sebelum memilih ekspor Excel. Snapshot menyimpan hasil saat evaluasi dilakukan; koreksi sumber tidak mengganti hasil lama. What-if di kolom Tahap Kerja membuka simulasi dari Hasil Evaluasi HEA yang lengkap, dan Riwayat Aktivitas menampilkan aktivitas pengadaan itu.",
+      "Buka hasil dari tahap HEA atau Harga Timpang di halaman pengadaan. Periksa status lengkap atau parsial, sumber, dan rincian snapshot sebelum memilih ekspor Excel. Snapshot menyimpan hasil saat evaluasi dilakukan; koreksi sumber tidak mengganti hasil lama. What-if di kolom Tahap Kerja membuka simulasi dari Hasil Evaluasi HEA yang lengkap, dan Riwayat Aktivitas menampilkan aktivitas pengadaan itu. Berita Acara di kolom Tahap Kerja mengunduh Berita Acara Rekapitulasi (F-03) dalam Word dari Hasil Evaluasi HEA terakhir yang lengkap.",
     link: "/pengadaan",
     action: "Buka Pengadaan",
   },
