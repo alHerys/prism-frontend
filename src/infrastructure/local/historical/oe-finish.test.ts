@@ -105,13 +105,13 @@ describe("Selesaikan OE", () => {
     expect(bank().referenceCount).toBe(before + 2);
     expect(bank().units).toContain("m²");
 
-    const estimate = await app.historicalPrices.commands.estimate({
+    const { estimate } = await app.historicalPrices.commands.estimate({
       description: "pos jaga",
       unit: "m²",
       quantity: "2",
     });
     expect(estimate).toMatchObject({ unitPrice: "60000", total: "120000" });
-    expect(estimate.referenceIds).toEqual(
+    expect(estimate!.referenceIds).toEqual(
       references(oe.id)
         .slice(0, 1)
         .map((r) => r.id),

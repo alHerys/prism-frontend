@@ -65,6 +65,12 @@ function money(value: unknown) {
 }
 const optionalText = (value: unknown, max = 1000) =>
   value === null || value === undefined ? undefined : text(value, max);
+/** A yes or no the server may leave out, as an older server does: then no. */
+function flag(value: unknown) {
+  if (value === null || value === undefined) return false;
+  if (typeof value !== "boolean") throw new Error("Invalid flag");
+  return value;
+}
 
 const STATUSES = ["DRAFT", "CONFIRMED", "PUBLISHED"] as const;
 type HistoricalStatus = (typeof STATUSES)[number];
@@ -164,13 +170,36 @@ export function readReference(value: unknown): HistoricalItem {
   };
 }
 
+/** A Bantuan Estimasi as the server answers it, Acuan Mirip included. */
 interface ServerEstimate {
+  /** The references of the price: the words' and, once used, the Acuan Mirip. */
   references: HistoricalItem[];
-  price?: Omit<Estimate, "id" | "description" | "unit" | "quantity" | "referenceIds" | "createdAt">;
+  /** The Acuan Mirip among `references`. */
+  similarIds: string[];
+  /** Acuan Mirip found and not used yet. */
+  similarCandidates: HistoricalItem[];
+  /** The search by meaning failed. */
+  similarUnavailable: boolean;
+  price?: Omit<
+    Estimate,
+    "id" | "description" | "unit" | "quantity" | "referenceIds" | "similarIds" | "createdAt"
+  >;
 }
 export function readEstimate(value: unknown): ServerEstimate {
   const raw = object(value);
-  const references = list(raw.references).map(readReference);
+  const marked = list(raw.references).map((reference) => ({
+    item: readReference(reference),
+    similar: flag(object(reference).similar),
+  }));
+  const references = marked.map(({ item }) => item);
+  const similar = {
+    similarIds: marked.filter((reference) => reference.similar).map(({ item }) => item.id),
+    similarCandidates:
+      raw.similar_candidates === null || raw.similar_candidates === undefined
+        ? []
+        : list(raw.similar_candidates).map(readReference),
+    similarUnavailable: flag(raw.similar_unavailable),
+  };
   const figures = [
     raw.material_unit_price,
     raw.services_unit_price,
@@ -182,11 +211,12 @@ export function readEstimate(value: unknown): ServerEstimate {
   if (figures.some((f) => f === undefined)) {
     if (figures.some((f) => f !== undefined) || references.length)
       throw new Error("Incomplete estimate");
-    return { references };
+    return { references, ...similar };
   }
   const [material, service, unitPrice, totalMaterial, totalService, total] = figures as string[];
   return {
     references,
+    ...similar,
     price: { material, service, unitPrice, totalMaterial, totalService, total },
   };
 }
@@ -511,20 +541,33 @@ export function createServerHistoricalPrices(
       const found = await client
         .request("/bank/estimate", {
           method: "POST",
-          body: { description: input.description, unit: input.unit, quantity: input.quantity },
+          body: {
+            description: input.description,
+            unit: input.unit,
+            quantity: input.quantity,
+            use_similar: input.useSimilar ?? false,
+          },
           read: readEstimate,
         })
         .catch((error: unknown) => {
           throw explained(error);
         });
-      if (!found.price)
-        throw new DomainError("INSUFFICIENT_DATA", "Tidak ada acuan harga yang cocok.");
+      const similar = {
+        similarCandidates: found.similarCandidates,
+        similarUnavailable: found.similarUnavailable,
+      };
+      if (!found.price) {
+        if (!found.similarCandidates.length && !found.similarUnavailable)
+          throw new DomainError("INSUFFICIENT_DATA", "Tidak ada acuan harga yang cocok.");
+        return similar;
+      }
       const estimate: Estimate = {
         id: store.id("estimate"),
         description: input.description,
         unit: input.unit,
         quantity: input.quantity,
         referenceIds: found.references.map((r) => r.id),
+        ...(found.similarIds.length ? { similarIds: found.similarIds } : {}),
         ...found.price,
         createdAt: new Date().toISOString(),
       };
@@ -538,7 +581,7 @@ export function createServerHistoricalPrices(
         store.state.estimates.unshift(estimate);
         store.emit();
       });
-      return copy(estimate);
+      return { estimate: copy(estimate), ...similar };
     },
   };
 }

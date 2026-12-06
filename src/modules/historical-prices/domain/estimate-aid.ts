@@ -5,12 +5,21 @@ export interface EstimateRequest {
   description: string;
   unit: string;
   quantity: string;
+  /** "Pakai acuan mirip": the Acuan Mirip go into the price with the words' references. */
+  useSimilar?: boolean;
 }
 
 export interface EstimateAid {
-  /** The Referensi Historis the price comes from, in Bank Data OE order. */
+  /**
+   * The Referensi Historis the price comes from: the words' in Bank Data OE order, then the Acuan
+   * Mirip when they are used.
+   */
   references: HistoricalItem[];
-  /** Absent when no reference matches. */
+  /** The Acuan Mirip among `references`; absent when none is used. */
+  similarIds?: string[];
+  /** Acuan Mirip found but not used yet; absent when there are none or they are used. */
+  similarCandidates?: HistoricalItem[];
+  /** Absent when no reference is used. */
   price?: EstimatePrice;
 }
 
@@ -108,22 +117,38 @@ const middle = (values: readonly Exact[]) => {
 };
 
 /**
- * Bantuan Estimasi: Material and Jasa are each the middle value of the matching references, an
- * empty price counted as 0; the harga satuan acuan is their sum and the totals are the quantity
- * times each.
+ * Bantuan Estimasi: Material and Jasa are each the middle value of the references used, an empty
+ * price counted as 0; the harga satuan acuan is their sum and the totals are the quantity times
+ * each. The references used are those the words match and, once asked for, the Acuan Mirip.
+ * `scoreOf` tells how close an uraian means to the words; without it no Acuan Mirip are looked for.
  */
 export function estimateAid(
   references: readonly HistoricalItem[],
   request: EstimateRequest,
+  scoreOf?: (uraian: string) => number | undefined,
 ): EstimateAid {
   const quantity = exact(request.quantity);
   const matched = matchingReferences(references, request.description, request.unit);
-  if (!matched.length) return { references: [] };
-  const material = middle(matched.map((item) => exact(item.material ?? "0")));
-  const service = middle(matched.map((item) => exact(item.service ?? "0")));
+  const similar = scoreOf
+    ? similarReferences(
+        request.description,
+        matched.length,
+        scoredCandidates(references, matched, request.unit, scoreOf),
+      )
+    : [];
+  const used = request.useSimilar ? [...matched, ...similar] : matched;
+  const marks = !similar.length
+    ? {}
+    : request.useSimilar
+      ? { similarIds: similar.map((item) => item.id) }
+      : { similarCandidates: similar };
+  if (!used.length) return { references: [], ...marks };
+  const material = middle(used.map((item) => exact(item.material ?? "0")));
+  const service = middle(used.map((item) => exact(item.service ?? "0")));
   const unitPrice = plus(material, service);
   return {
-    references: matched,
+    references: used,
+    ...marks,
     price: {
       material: text(material),
       service: text(service),
@@ -133,4 +158,81 @@ export function estimateAid(
       total: text(times(unitPrice, quantity)),
     },
   };
+}
+
+/** Every reference of the Satuan Standar the words did not find, with the score of its uraian. */
+function scoredCandidates(
+  references: readonly HistoricalItem[],
+  matched: readonly HistoricalItem[],
+  unit: string,
+  scoreOf: (uraian: string) => number | undefined,
+): SimilarCandidate[] {
+  const standard = standardUnit(unit);
+  const found = new Set(matched);
+  return references.flatMap((item) => {
+    if (found.has(item) || standardUnit(item.unit) !== standard) return [];
+    const score = scoreOf(item.description);
+    return score === undefined ? [] : [{ item, score }];
+  });
+}
+
+/** A Referensi Historis that may be an Acuan Mirip, with how close its uraian means to the words. */
+export interface SimilarCandidate {
+  item: HistoricalItem;
+  score: number;
+}
+
+/** Acuan Mirip top the references up to this many, words and Acuan Mirip together. */
+const SIMILAR_UP_TO = 3;
+/** The lowest score an Acuan Mirip may have, for now. */
+const SIMILAR_THRESHOLD = 0.75;
+
+const SIZE_FOLLOWED = /(\d+(?:[.,/]\d+)?)\s*(?:inci|inch|"|mm|cm)/g;
+const SIZE_AFTER_MARK = /(?:dia\.|diameter|ø|dn)\s*(\d+(?:[.,/]\d+)?)/g;
+
+/**
+ * The size numbers of a text: a number followed by inci, inch, ", mm (mm2, mm²) or cm, or
+ * preceded by dia., diameter, Ø or DN, a decimal comma read as a point. Other numbers, such as
+ * K-275 or 1 PC : 3, are not sizes.
+ */
+export function sizeNumbers(text: string): ReadonlySet<string> {
+  const lower = text.toLowerCase();
+  return new Set(
+    [...lower.matchAll(SIZE_FOLLOWED), ...lower.matchAll(SIZE_AFTER_MARK)].map((match) =>
+      match[1].replace(",", "."),
+    ),
+  );
+}
+
+/**
+ * The Acuan Mirip for the words typed, given how many references the words `found` and the
+ * candidates of the same Satuan Standar that the words did not find. Only when the words found
+ * fewer than 3: candidates below the threshold are left out; the rest, grouped by uraian (capital
+ * letters aside), come a whole uraian at a time from the highest score, until words and Acuan
+ * Mirip make 3 or more. An uraian without every size number of the words is passed over.
+ */
+export function similarReferences(
+  description: string,
+  found: number,
+  candidates: readonly SimilarCandidate[],
+): HistoricalItem[] {
+  if (found >= SIMILAR_UP_TO) return [];
+  const sizes = [...sizeNumbers(description)];
+  const groups = new Map<string, HistoricalItem[]>();
+  for (const { item } of candidates
+    .filter((candidate) => candidate.score >= SIMILAR_THRESHOLD)
+    .sort((a, b) => b.score - a.score)) {
+    const uraian = item.description.toLowerCase();
+    groups.set(uraian, [...(groups.get(uraian) ?? []), item]);
+  }
+  const picked: HistoricalItem[] = [];
+  let total = found;
+  for (const [uraian, members] of groups) {
+    if (total >= SIMILAR_UP_TO) break;
+    const held = sizeNumbers(uraian);
+    if (!sizes.every((size) => held.has(size))) continue;
+    picked.push(...members);
+    total += members.length;
+  }
+  return picked;
 }

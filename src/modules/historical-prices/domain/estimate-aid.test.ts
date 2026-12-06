@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estimateAid, priceRange } from "./estimate-aid";
+import { estimateAid, priceRange, similarReferences, sizeNumbers } from "./estimate-aid";
 import type { HistoricalItem } from "./models";
 
 const reference = (
@@ -217,5 +217,161 @@ describe("Bantuan Estimasi", () => {
     });
     expect(priceRange([references[1]])).toEqual({ lowest: "125000", highest: "125000" });
     expect(priceRange([])).toBeUndefined();
+  });
+});
+
+describe("Acuan Mirip", () => {
+  // The same cases as the backend's rule tests: a case that differs makes both wrong.
+  const candidate = (id: string, description: string, score: number, unit = "bh") => ({
+    item: reference(id, description, unit, "1"),
+    score,
+  });
+  const picked = (...args: Parameters<typeof similarReferences>) =>
+    similarReferences(...args).map((item) => item.id);
+
+  it.each([
+    ["katup gerbang 6 inci", ["6"]],
+    ["Gate valve 150# diameter 6 inci", ["6"]],
+    ["Gate valve ANSI 150 flanged dia. 6 inci", ["6"]],
+    ['Gate valve 6"', ["6"]],
+    ["Flange Ø6", ["6"]],
+    ["Flange DN50 PN16", ["50"]],
+    ["pipa 4 inch", ["4"]],
+    ["Pipa baja 4 INCH", ["4"]],
+    ["Gate valve diameter 8 inci", ["8"]],
+    ["Gate valve dia. 14 inci", ["14"]],
+    ["Kabel NYY 4x50 mm2", ["50"]],
+    ["Kabel NYY 4x50 mm²", ["50"]],
+    ["Kabel 2x1,5mm", ["1.5"]],
+    ["Pelat tebal 1.5 mm", ["1.5"]],
+    ["Pipa 1/2 inci", ["1/2"]],
+    ["Urugan pasir tebal 10 cm", ["10"]],
+    // Not size numbers: mutu beton, campuran, a weight, a power.
+    ["Beton mutu K-275", []],
+    ["Plesteran 1 PC : 3 Psr", []],
+    ["Alat pemadam api ringan powder 6 kg", []],
+    ["Lampu LED kedap ledakan 40 W", []],
+    ["genset", []],
+  ])("reads the size numbers of %s as %j", (text, sizes) => {
+    expect(sizeNumbers(text)).toEqual(new Set(sizes));
+  });
+
+  it("is not looked for once the words found 3 references", () => {
+    expect(picked("katup gerbang 6 inci", 3, [candidate("a", "Gate valve 6 inci", 0.9)])).toEqual(
+      [],
+    );
+  });
+
+  it("takes a score at the threshold 0,75, and none below it", () => {
+    expect(picked("katup gerbang 6 inci", 0, [candidate("a", "Gate valve 6 inci", 0.75)])).toEqual([
+      "a",
+    ]);
+    expect(picked("katup gerbang 6 inci", 0, [candidate("a", "Gate valve 6 inci", 0.749)])).toEqual(
+      [],
+    );
+  });
+
+  it("takes only an uraian holding every size number of the words", () => {
+    const candidates = [
+      candidate("eight", "Gate valve diameter 8 inci", 0.81),
+      candidate("fourteen", "Gate valve dia. 14 inci", 0.8),
+      candidate("diameter", "Gate valve 150# diameter 6 inci", 0.79),
+      candidate("dia", "Gate valve ANSI 150 flanged dia. 6 inci", 0.78),
+      candidate("quote", 'Gate valve 6"', 0.77),
+      candidate("slashed", "Flange Ø6", 0.76),
+    ];
+    expect(picked("katup gerbang 6 inci", 0, candidates)).toEqual(["diameter", "dia", "quote"]);
+  });
+
+  it("needs no other number to match", () => {
+    const beton = candidate("beton", "Beton mutu K-250 campuran 1 PC : 2", 0.8, "m³");
+    expect(picked("beton K-275 campuran 1 PC : 3", 0, [beton])).toEqual(["beton"]);
+    // "50 mm2" asks for the size 50.
+    const kabel35 = candidate("kabel 35", "Kabel NYY 4x35 mm²", 0.9, "m");
+    const kabel50 = candidate("kabel 50", "Kabel NYY 4x50 mm²", 0.8, "m");
+    expect(picked("kabel 50 mm2", 0, [kabel35])).toEqual([]);
+    expect(picked("kabel 50 mm2", 0, [kabel50])).toEqual(["kabel 50"]);
+  });
+
+  it("tops up to 3 references, a whole uraian at a time, the most similar first", () => {
+    const twoAndTwo = [
+      candidate("a1", "Gate valve 150# diameter 6 inci", 0.807),
+      candidate("a2", "Gate valve 150# diameter 6 inci", 0.807),
+      candidate("b1", "Gate valve ANSI 150 flanged dia. 6 inci", 0.8033),
+      candidate("b2", "Gate valve ANSI 150 flanged dia. 6 inci", 0.8033),
+      candidate("tee", "Tee diameter 6 inci", 0.7673),
+    ];
+    // No word found: two uraian of two references each, four in all.
+    expect(picked("katup gerbang 6 inci", 0, twoAndTwo)).toEqual(["a1", "a2", "b1", "b2"]);
+    const oneEach = [
+      candidate("a", "Gate valve 6 inci", 0.8),
+      candidate("b", "Gate valve dia. 6 inci", 0.79),
+    ];
+    // Two found by words and an uraian of one reference make three: no more.
+    expect(picked("katup gerbang 6 inci", 2, oneEach)).toEqual(["a"]);
+    // One found by words: two more.
+    expect(picked("katup gerbang 6 inci", 1, oneEach)).toEqual(["a", "b"]);
+  });
+
+  it("takes every reference of an uraian together, capital letters aside", () => {
+    const candidates = [
+      candidate("a", "Gate valve 6 inci", 0.8),
+      candidate("b", "Gate valve dia. 6 inci", 0.79),
+      candidate("A", "GATE VALVE 6 INCI", 0.78),
+      candidate("c", "Gate valve 6 inci flanged", 0.77),
+    ];
+    expect(picked("katup gerbang 6 inci", 1, candidates)).toEqual(["a", "A"]);
+  });
+
+  it("leaves out a reference below the threshold even when its uraian is taken", () => {
+    const candidates = [
+      candidate("a", "Gate valve 6 inci", 0.8),
+      candidate("a below", "Gate Valve 6 Inci", 0.6),
+      candidate("b", "Gate valve dia. 6 inci", 0.79),
+    ];
+    expect(picked("katup gerbang 6 inci", 0, candidates)).toEqual(["a", "b"]);
+  });
+
+  it("takes nothing when nothing is close enough", () => {
+    const candidates = [
+      candidate("pompa", "Overhaul pompa", 0.61, "unit"),
+      candidate("meter", "Kalibrasi meter arus", 0.61, "unit"),
+    ];
+    expect(picked("genset", 0, candidates)).toEqual([]);
+  });
+
+  it("prices from the Acuan Mirip of the same Satuan Standar only once they are asked for", () => {
+    const references = [
+      reference("word", "Katup gerbang 6 inci", "bh", "1000", "100"),
+      reference("near", "Gate valve 6 inci", "bh", "3000", "300"),
+      reference("other-unit", "Gate valve 6 inci", "m", "9000"),
+      reference("far", "Gate valve 6 inci kuningan", "bh", "5000"),
+    ];
+    const scores: Record<string, number> = {
+      "gate valve 6 inci": 0.8,
+      "gate valve 6 inci kuningan": 0.7,
+    };
+    const scoreOf = (uraian: string) => scores[uraian.toLowerCase()];
+    const request = { description: "katup gerbang 6 inci", unit: "bh", quantity: "2" };
+    const before = estimateAid(references, request, scoreOf);
+    expect(before.references.map((item) => item.id)).toEqual(["word"]);
+    expect(before.similarCandidates?.map((item) => item.id)).toEqual(["near"]);
+    expect(before.similarIds).toBeUndefined();
+    expect(before.price).toMatchObject({ material: "1000", service: "100" });
+
+    const used = estimateAid(references, { ...request, useSimilar: true }, scoreOf);
+    expect(used.references.map((item) => item.id)).toEqual(["word", "near"]);
+    expect(used.similarIds).toEqual(["near"]);
+    expect(used.similarCandidates).toBeUndefined();
+    expect(used.price).toMatchObject({ material: "2000", service: "200", total: "4400" });
+
+    // Words that find nothing leave only the Acuan Mirip to show, without a price.
+    expect(
+      estimateAid(references, { ...request, description: "katup sorong 6 inci" }, scoreOf),
+    ).toEqual({ references: [], similarCandidates: [references[1]] });
+    // Without a search by meaning there are no Acuan Mirip.
+    expect(estimateAid(references, { ...request, useSimilar: true })).toMatchObject({
+      references: [references[0]],
+    });
   });
 });

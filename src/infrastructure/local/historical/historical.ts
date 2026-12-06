@@ -2,7 +2,7 @@ import {
   reviewedMetadata,
   assertPublishable,
 } from "../../../modules/historical-prices/domain/publication";
-import type { Estimate } from "../../../modules/historical-prices/domain/models";
+import type { Estimate, EstimateOutcome } from "../../../modules/historical-prices/domain/models";
 import {
   estimateAid,
   referencePrice,
@@ -70,20 +70,49 @@ export async function setComparable(store: LocalStore, id: string, value: boolea
   item.comparable = value;
   store.emit();
 }
-export async function estimate(store: LocalStore, input: EstimateRequest) {
-  return buildEstimate(store, input);
+/**
+ * How close each uraian means to the words and satuan asked, as a search by meaning scores it;
+ * absent for words it has no scores for.
+ */
+export type Similarity = (
+  description: string,
+  unit: string,
+) => ((uraian: string) => number | undefined) | undefined;
+
+export async function estimate(store: LocalStore, input: EstimateRequest, similarity?: Similarity) {
+  return buildEstimate(store, input, similarity);
 }
-export function buildEstimate(store: LocalStore, input: EstimateRequest) {
+/**
+ * Bantuan Estimasi from every Referensi Historis, kept when the references used give a price. The
+ * Acuan Mirip come from `similarity`; without it there are none, and here the search by meaning
+ * never fails.
+ */
+export function buildEstimate(
+  store: LocalStore,
+  input: EstimateRequest,
+  similarity?: Similarity,
+): EstimateOutcome {
   requireText(input.description, "Uraian pekerjaan");
   // Every Referensi Historis in Bank Data OE is considered; the caller cannot narrow the selection.
-  const { references, price } = estimateAid(bankReferences(store.state), input);
-  if (!price) throw new DomainError("INSUFFICIENT_DATA", "Tidak ada acuan harga yang cocok.");
+  const {
+    references,
+    similarIds,
+    similarCandidates = [],
+    price,
+  } = estimateAid(bankReferences(store.state), input, similarity?.(input.description, input.unit));
+  const similar = { similarCandidates: copy(similarCandidates), similarUnavailable: false };
+  if (!price) {
+    if (!similarCandidates.length)
+      throw new DomainError("INSUFFICIENT_DATA", "Tidak ada acuan harga yang cocok.");
+    return similar;
+  }
   const e: Estimate = {
     id: store.id("estimate"),
     description: input.description,
     unit: input.unit,
     quantity: input.quantity,
     referenceIds: references.map((item) => item.id),
+    ...(similarIds ? { similarIds } : {}),
     ...price,
     createdAt: new Date().toISOString(),
   };
@@ -94,7 +123,7 @@ export function buildEstimate(store: LocalStore, input: EstimateRequest) {
     summary: `Estimasi ${input.description} selesai`,
   });
   store.emit();
-  return copy(e);
+  return { estimate: copy(e), ...similar };
 }
 export async function createBankSnapshot(store: LocalStore, referenceIds: string[]) {
   return buildBankSnapshot(store, referenceIds);

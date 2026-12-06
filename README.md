@@ -234,6 +234,12 @@ median adalah rata-rata dua nilai tengah. Total adalah median dikalikan kuantita
 Hasil Kalkulator OE menyebut jumlah acuan dan rentang harga satuan totalnya
 (Material + Jasa); tabel Acuan harga menampilkan volume dengan satuan asli acuan
 dan Kelompok induk langsungnya, yang tidak ikut dicocokkan.
+Bila kata menemukan kurang dari 3 acuan, Kalkulator OE juga menampilkan Acuan Mirip
+yang ditemukan server menurut makna (Satuan Standar dan angka ukuran sama, dari yang
+paling mirip sampai total 3 acuan). Harga baru memakainya setelah "Pakai acuan mirip",
+dan acuan itu berlabel "mirip" di hasil yang tersimpan. Mode tiruan hanya punya Acuan
+Mirip untuk kata contoh atas data sintetis: "katup gerbang 6 inci", "lampu tahan ledak",
+"sewa kantor lapangan", dan "pipa 4 inch".
 Perhitungan lokal memakai string desimal dan konteks decimal.js terisolasi.
 Tidak ada referensi dengan satuan cocok akan menonaktifkan aksi estimasi.
 Unggah, review metadata, konfirmasi, dan publikasi dokumen tetap tersedia.

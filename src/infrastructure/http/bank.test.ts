@@ -518,7 +518,7 @@ describe("Bank Data OE on the server", () => {
     const { runtime, reload } = connect(backend);
     await reload();
     const gateway = runtime.historicalPrices.gateway;
-    const estimate = await gateway.estimate({
+    const outcome = await gateway.estimate({
       description: "pengecatan TANGKI",
       unit: "m²",
       quantity: "10",
@@ -528,7 +528,12 @@ describe("Bank Data OE on the server", () => {
       description: "pengecatan TANGKI",
       unit: "m²",
       quantity: "10",
+      use_similar: false,
     });
+    // A server that sends no Acuan Mirip leaves none.
+    expect(outcome).toMatchObject({ similarCandidates: [], similarUnavailable: false });
+    const estimate = outcome.estimate!;
+    expect(estimate).not.toHaveProperty("similarIds");
     expect(estimate).toMatchObject({
       referenceIds: ["oe-proc-1:4"],
       material: "60000",
@@ -568,6 +573,138 @@ describe("Bank Data OE on the server", () => {
       path: `/api/bank/historical-documents/${draft.id}/content`,
       kind: "HISTORICAL_OE",
     });
+  });
+
+  it("asks for the Acuan Mirip with use_similar and reads what the server found by meaning", async () => {
+    const backend = fakeBackend();
+    const { runtime, reload } = connect(backend);
+    await reload();
+    const valve = (id: string, description: string, similar: boolean) => ({
+      ...procurementReference,
+      id,
+      description,
+      unit: "bh",
+      volume: null,
+      group: null,
+      material: "2500000",
+      services: "150000",
+      total: "2650000",
+      similar,
+    });
+    const word = { ...valve("oe-proc-1:6", "Katup gerbang 6 inci", false), material: "2300000" };
+    // Acuan Mirip, used or not, come marked similar.
+    const near = [
+      valve("oe-proc-1:7", "Gate valve 150# diameter 6 inci", true),
+      valve("oe-proc-1:8", "Gate valve ANSI 150 flanged dia. 6 inci", true),
+    ];
+    const none = {
+      material_unit_price: null,
+      services_unit_price: null,
+      unit_price: null,
+      material_total: null,
+      services_total: null,
+      total: null,
+    };
+    const priced = {
+      material_unit_price: "2500000",
+      services_unit_price: "150000",
+      unit_price: "2650000",
+      material_total: "5000000",
+      services_total: "300000",
+      total: "5300000",
+    };
+    const serve = backend.request.getMockImplementation()!;
+    backend.request.mockImplementation(async (url, init) => {
+      if (url !== "/api/bank/estimate") return serve(url, init);
+      const body = JSON.parse(String(init.body)) as { description: string; use_similar: boolean };
+      if (body.description === "katup gerbang 6 inci")
+        return Response.json(
+          body.use_similar
+            ? {
+                references: near,
+                similar_candidates: [],
+                similar_unavailable: false,
+                ...priced,
+              }
+            : {
+                references: [],
+                similar_candidates: near,
+                similar_unavailable: false,
+                ...none,
+              },
+        );
+      if (body.description === "katup gerbang")
+        return Response.json({
+          references: body.use_similar ? [word, ...near] : [word],
+          similar_candidates: body.use_similar ? [] : near,
+          similar_unavailable: false,
+          ...priced,
+        });
+      return Response.json({
+        references: [],
+        similar_candidates: [],
+        similar_unavailable: true,
+        ...none,
+      });
+    });
+    const gateway = runtime.historicalPrices.gateway;
+    const estimates = () => runtime.historicalPrices.queries.getSnapshot().estimates;
+    const asked = () =>
+      backend.request.mock.calls
+        .filter(([url]) => url === "/api/bank/estimate")
+        .map(([, init]) => JSON.parse(String(init.body)) as unknown);
+    const request = { description: "katup gerbang 6 inci", unit: "bh", quantity: "2" };
+
+    // The words found nothing: the Acuan Mirip come unused, without a price, and nothing is kept.
+    const found = await gateway.estimate(request);
+    expect(found).toEqual({
+      similarCandidates: [
+        expect.objectContaining({
+          id: "oe-proc-1:7",
+          description: "Gate valve 150# diameter 6 inci",
+        }),
+        expect.objectContaining({ id: "oe-proc-1:8", unit: "bh", material: "2500000" }),
+      ],
+      similarUnavailable: false,
+    });
+    expect(estimates()).toEqual([]);
+
+    // "Pakai acuan mirip": they are in the price, and the result keeps which they are.
+    const used = await gateway.estimate({ ...request, useSimilar: true });
+    expect(used.similarCandidates).toEqual([]);
+    expect(used.estimate).toMatchObject({
+      referenceIds: ["oe-proc-1:7", "oe-proc-1:8"],
+      similarIds: ["oe-proc-1:7", "oe-proc-1:8"],
+      unitPrice: "2650000",
+      total: "5300000",
+    });
+    expect(estimates()[0]).toEqual(used.estimate);
+
+    // Found by words too: only the Acuan Mirip are marked.
+    const both = await gateway.estimate({ ...request, description: "katup gerbang" });
+    expect(both.estimate).not.toHaveProperty("similarIds");
+    expect(both.similarCandidates.map((r) => r.id)).toEqual(["oe-proc-1:7", "oe-proc-1:8"]);
+    const all = await gateway.estimate({
+      ...request,
+      description: "katup gerbang",
+      useSimilar: true,
+    });
+    expect(all.estimate).toMatchObject({
+      referenceIds: ["oe-proc-1:6", "oe-proc-1:7", "oe-proc-1:8"],
+      similarIds: ["oe-proc-1:7", "oe-proc-1:8"],
+    });
+
+    // The search by meaning failed and the words found nothing: said, not refused.
+    await expect(
+      gateway.estimate({ description: "genset", unit: "unit", quantity: "1" }),
+    ).resolves.toEqual({ similarCandidates: [], similarUnavailable: true });
+    expect(asked()).toEqual([
+      { ...request, use_similar: false },
+      { ...request, use_similar: true },
+      { ...request, description: "katup gerbang", use_similar: false },
+      { ...request, description: "katup gerbang", use_similar: true },
+      { description: "genset", unit: "unit", quantity: "1", use_similar: false },
+    ]);
   });
 
   it("reads a published OE Historis from the list alone and a blank uraian as printed", async () => {

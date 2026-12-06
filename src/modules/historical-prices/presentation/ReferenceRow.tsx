@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { money } from "../../../shared/formatting/display";
+import { Badge } from "../../../shared/ui/badge";
 import { normalize } from "../../../shared/kernel/validation";
 import { referencePrice } from "../domain/estimate-aid";
 import type { HistoricalItem } from "../domain/models";
@@ -34,16 +35,33 @@ function volumeText({ volume, unit }: HistoricalItem) {
 
 /**
  * One reference of an Acuan harga table: the OE it comes from, the Kelompok above the Item when
- * there is one, the Item's uraian and what `children` add under it, then its year, Volume and harga.
+ * there is one, the Item's uraian, marked "mirip" for an Acuan Mirip the price uses, and what
+ * `children` add under it, then its year, Volume and harga.
  */
-export function ReferenceRow({ item, children }: { item: HistoricalItem; children?: ReactNode }) {
+export function ReferenceRow({
+  item,
+  similar = false,
+  children,
+}: {
+  item: HistoricalItem;
+  similar?: boolean;
+  children?: ReactNode;
+}) {
   return (
     <tr>
       <td>
         <span className="bank-reference-source">
           <strong>{item.documentName}</strong>
           {item.group && <span className="bank-reference-group">{item.group}</span>}
-          <span>{item.description}</span>
+          <span>
+            {item.description}
+            {similar && (
+              <>
+                {" "}
+                <Badge tone="info">mirip</Badge>
+              </>
+            )}
+          </span>
           {children}
         </span>
       </td>

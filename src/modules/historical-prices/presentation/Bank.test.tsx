@@ -491,6 +491,8 @@ describe("Kalkulator OE", () => {
       },
       // 60.000 + 30.000, and 90.000 of Jasa alone with no Material.
       references: [reference("a", "60000", "30000"), reference("b", undefined, "90000")],
+      similarCandidates: [],
+      similarUnavailable: false,
       noMatch: false,
       error: "",
     } as unknown as CalculatorModel;
@@ -506,6 +508,165 @@ describe("Kalkulator OE", () => {
         .getAllByRole("cell")
         .map((cell) => cell.textContent),
     ).toEqual(["OE-a.xlsxPengecatan tangki", "2025", "", "Rp60.000", "Rp30.000", "Rp90.000"]);
+  });
+
+  /** Types an uraian, chooses its Satuan and quantity, and presses Hitung estimasi. */
+  const estimateFor = async (description: string, unit: string, quantity = "1") => {
+    screen.getByRole("combobox", { name: "Satuan" }).focus();
+    await userEvent.keyboard("{Enter}");
+    await userEvent.click(screen.getByRole("option", { name: unit }));
+    await userEvent.clear(screen.getByLabelText("Uraian pekerjaan"));
+    await userEvent.type(screen.getByLabelText("Uraian pekerjaan"), description);
+    await userEvent.clear(screen.getByLabelText("Kuantitas"));
+    await userEvent.type(screen.getByLabelText("Kuantitas"), quantity);
+    await userEvent.click(screen.getByRole("button", { name: "Hitung estimasi" }));
+  };
+  /** The mock runtime without its pause before each estimate, for tests that estimate twice. */
+  const withoutPause = (runtime: ReturnType<typeof createLocalRuntime>) => ({
+    ...runtime,
+    delay: async () => {},
+  });
+  const uraianOf = (table: HTMLElement) =>
+    within(table)
+      .getAllByRole("row")
+      .slice(1)
+      .map((row) => within(row).getAllByRole("cell")[0].textContent);
+
+  it("lists the Acuan Mirip of words that find nothing, and prices with them once used", async () => {
+    const runtime = createLocalRuntime(true, true),
+      service = createTestSession(true, false, runtime);
+    renderBank(withoutPause(runtime), "/bank/kalkulator");
+    await estimateFor("katup gerbang 6 inci", "bh", "2");
+    const similar = await screen.findByRole("table", { name: "4 acuan mirip" });
+    // Two uraian of 2 references each; the 8 inci and the Tee are left out.
+    expect(uraianOf(similar)).toEqual([
+      expect.stringContaining("Gate valve 150# diameter 6 inci"),
+      expect.stringContaining("Gate valve 150# diameter 6 inci"),
+      expect.stringContaining("Gate valve ANSI 150 flanged dia. 6 inci"),
+      expect.stringContaining("Gate valve ANSI 150 flanged dia. 6 inci"),
+    ]);
+    for (const header of ["Sumber", "Tahun", "Material / bh", "Jasa / bh", "Total / bh"])
+      expect(within(similar).getByRole("columnheader", { name: header })).toBeVisible();
+    expect(screen.queryByRole("region", { name: "Hasil estimasi" })).toBeNull();
+    expect(screen.queryByText("Tidak ada acuan harga yang cocok.")).toBeNull();
+    expect(service.getState().estimates).toHaveLength(1);
+
+    await userEvent.click(screen.getByRole("button", { name: "Pakai acuan mirip" }));
+    // Material (13.467.600 + 15.210.000) / 2, Jasa (796.900 + 821.800) / 2.
+    await waitFor(() => expect(line("Harga satuan acuan")).toHaveTextContent("Rp15.148.150 / bh"));
+    expect(
+      within(result()).getByText("4 acuan · Rp12.876.000 – Rp16.446.700 / bh"),
+    ).toBeInTheDocument();
+    expect(within(result()).getByText("Rp30.296.300", { selector: "strong" })).toBeInTheDocument();
+    expect(uraianOf(references())).toEqual(Array(4).fill(expect.stringContaining("6 inci mirip")));
+    expect(screen.queryByRole("table", { name: /acuan mirip/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Pakai acuan mirip" })).toBeNull();
+    const kept = service.getState().estimates[0];
+    expect(kept.similarIds).toEqual(kept.referenceIds);
+    expect(document.body.textContent).not.toMatch(/\bAI\b|prediksi|skor|%/i);
+  });
+
+  it("keeps the mirip labels of a result opened again, until the uraian changes", async () => {
+    const runtime = createLocalRuntime(true, true),
+      service = createTestSession(true, false, runtime);
+    await service.estimate({
+      description: "katup gerbang 6 inci",
+      unit: "bh",
+      quantity: "2",
+      useSimilar: true,
+    });
+    renderBank(runtime, "/bank/kalkulator");
+    expect(uraianOf(references())).toEqual(Array(4).fill(expect.stringContaining("6 inci mirip")));
+    // Changing the uraian goes back to before Pakai acuan mirip: no price yet.
+    await userEvent.type(screen.getByLabelText("Uraian pekerjaan"), " baja");
+    expect(screen.queryByRole("region", { name: "Hasil estimasi" })).toBeNull();
+    expect(screen.queryByText("mirip")).toBeNull();
+  });
+
+  it.each([
+    ["lampu tahan ledak", "bh", "5 acuan mirip", "Lampu LED kedap ledakan 40 W"],
+    [
+      "sewa kantor lapangan",
+      "ls",
+      "1 acuan mirip",
+      "Kantor lapangan dan gudang material sementara",
+    ],
+    ["pipa 4 inch", "m", "3 acuan mirip", "Pipa PVC diameter 4 inci"],
+  ])("lists %s (%s) as %s", async (description, unit, title, uraian) => {
+    renderBank(withoutPause(createLocalRuntime(true, true)), "/bank/kalkulator");
+    await estimateFor(description, unit);
+    const similar = await screen.findByRole("table", { name: title });
+    const rows = uraianOf(similar);
+    expect(rows).toHaveLength(Number(title.split(" ")[0]));
+    expect(rows).toEqual(rows.map(() => expect.stringContaining(uraian)));
+    expect(screen.getByRole("button", { name: "Pakai acuan mirip" })).toBeEnabled();
+  });
+
+  it("finds no Acuan Mirip for other words, nor once the words find 3 references", async () => {
+    renderBank(withoutPause(createLocalRuntime(true, true)), "/bank/kalkulator");
+    await estimateFor("genset", "unit");
+    expect(await screen.findByText("Tidak ada acuan harga yang cocok.")).toBeInTheDocument();
+    expect(screen.queryByText(/acuan mirip/i)).toBeNull();
+    await estimateFor("pengecatan tangki", "m²", "10");
+    await waitFor(() => expect(line("Harga satuan acuan")).toHaveTextContent("Rp94.400 / m²"));
+    expect(screen.queryByText(/acuan mirip/i)).toBeNull();
+  });
+
+  /**
+   * The Kalkulator with a server that answers as the mock runtime does, then adds two Acuan Mirip,
+   * or none because its search by meaning failed.
+   */
+  const renderWithSimilar = (unavailable: boolean) => {
+    const runtime = createLocalRuntime(true, true);
+    const real = runtime.historicalPrices.gateway.estimate;
+    const near = runtime.historicalPrices.queries
+      .getSnapshot()
+      .historicalItems.filter((item) => item.description === "Direksi keet dan gudang sementara")
+      .slice(0, 2);
+    const estimate: typeof real = async (input) => ({
+      ...(await real(input).catch(() => ({ similarCandidates: [], similarUnavailable: false }))),
+      similarCandidates: unavailable ? [] : near,
+      similarUnavailable: unavailable,
+    });
+    renderBank(
+      {
+        ...withoutPause(runtime),
+        historicalPrices: {
+          ...runtime.historicalPrices,
+          gateway: { ...runtime.historicalPrices.gateway, estimate },
+        },
+      },
+      "/bank/kalkulator",
+    );
+  };
+
+  it("adds +N acuan mirip under a harga from 1 or 2 references", async () => {
+    renderWithSimilar(false);
+    await estimateFor("kalibrasi instrumen level", "ls");
+    await waitFor(() => expect(line("Harga satuan acuan")).toHaveTextContent("Rp7.014.100 / ls"));
+    const similar = screen.getByRole("table", { name: "+2 acuan mirip" });
+    expect(uraianOf(similar)).toEqual([
+      expect.stringContaining("Direksi keet dan gudang sementara"),
+      expect.stringContaining("Direksi keet dan gudang sementara"),
+    ]);
+    expect(within(result()).getByText("1 acuan")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Pakai acuan mirip" })).toBeEnabled();
+  });
+
+  it("says Acuan mirip tidak tersedia under a harga from the words alone", async () => {
+    renderWithSimilar(true);
+    await estimateFor("kalibrasi instrumen level", "ls");
+    expect(await screen.findByText("Acuan mirip tidak tersedia")).toBeInTheDocument();
+    expect(line("Harga satuan acuan")).toHaveTextContent("Rp7.014.100 / ls");
+    expect(screen.queryByRole("table", { name: /acuan mirip/ })).toBeNull();
+  });
+
+  it("says Acuan mirip tidak tersedia when the words find nothing either", async () => {
+    renderWithSimilar(true);
+    await estimateFor("genset", "unit");
+    expect(await screen.findByText("Tidak ada acuan harga yang cocok.")).toBeInTheDocument();
+    expect(screen.getByText("Acuan mirip tidak tersedia")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Hasil estimasi" })).toBeNull();
   });
 
   it("refuses a quantity that is not a number and keeps the earlier result", async () => {

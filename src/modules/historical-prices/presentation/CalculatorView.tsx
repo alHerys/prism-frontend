@@ -19,7 +19,7 @@ import type { CalculatorModel, CalculatorReference } from "./useCalculator";
 const amount = (value: string) => value.replace(".", ",");
 
 export function CalculatorView(model: CalculatorModel) {
-  const { estimate, references, noMatch, error } = model;
+  const { estimate, references, noMatch, error, similarCandidates, similarUnavailable } = model;
   return (
     <div className="page bank-page">
       <Link className="bank-backlink" to={bankRoutes.home}>
@@ -45,10 +45,24 @@ export function CalculatorView(model: CalculatorModel) {
             Tidak ada acuan harga yang cocok.
           </p>
         )}
-        {estimate && (
+        {(estimate || similarCandidates.length > 0 || similarUnavailable) && (
           <div className="bank-calculator-result" data-stale={!!model.quantityError}>
-            <ReferenceTable estimate={estimate} references={references} />
-            <EstimateResult estimate={estimate} references={references} />
+            <div className="bank-calculator-references">
+              {estimate && <ReferenceTable estimate={estimate} references={references} />}
+              {similarCandidates.length > 0 && (
+                <SimilarTable
+                  candidates={similarCandidates}
+                  unit={estimate?.unit ?? model.unit}
+                  more={!!estimate}
+                  busy={model.busy}
+                  onUse={model.applySimilar}
+                />
+              )}
+              {similarUnavailable && (
+                <p className="bank-similar-unavailable">Acuan mirip tidak tersedia</p>
+              )}
+            </div>
+            {estimate && <EstimateResult estimate={estimate} references={references} />}
           </div>
         )}
       </section>
@@ -123,19 +137,66 @@ function ReferenceTable({
         <table className="table bank-reference-table" aria-labelledby="bank-references-title">
           <ReferenceHead unit={estimate.unit} />
           <tbody>
-            {references.map(({ item, source }) => (
-              <ReferenceRow key={item.id} item={item}>
-                {source && (
-                  <a className="bank-source-link" href={source.path} download={source.name}>
-                    <FileXls size={16} aria-hidden="true" />
-                    Lihat sumber
-                    <span className="sr-only"> {source.name}</span>
-                  </a>
-                )}
-              </ReferenceRow>
+            {references.map((reference) => (
+              <CalculatorReferenceRow key={reference.item.id} {...reference} />
             ))}
           </tbody>
         </table>
+      </div>
+    </section>
+  );
+}
+
+/** A reference with the link to its original file, when it can be opened. */
+function CalculatorReferenceRow({ item, source, similar }: CalculatorReference) {
+  return (
+    <ReferenceRow item={item} similar={!!similar}>
+      {source && (
+        <a className="bank-source-link" href={source.path} download={source.name}>
+          <FileXls size={16} aria-hidden="true" />
+          Lihat sumber
+          <span className="sr-only"> {source.name}</span>
+        </a>
+      )}
+    </ReferenceRow>
+  );
+}
+
+/**
+ * The Acuan Mirip found and not used yet, with the columns of Acuan harga and one "Pakai acuan
+ * mirip". `more`: they come on top of a harga from the words' references.
+ */
+function SimilarTable({
+  candidates,
+  unit,
+  more,
+  busy,
+  onUse,
+}: {
+  candidates: CalculatorReference[];
+  unit: string;
+  more: boolean;
+  busy: boolean;
+  onUse: () => Promise<void>;
+}) {
+  const title = `${more ? "+" : ""}${candidates.length} acuan mirip`;
+  return (
+    <section className="bank-calculator-part" aria-labelledby="bank-similar-title">
+      <h3 id="bank-similar-title">{title}</h3>
+      <div className="table-scroll">
+        <table className="table bank-reference-table" aria-labelledby="bank-similar-title">
+          <ReferenceHead unit={unit} />
+          <tbody>
+            {candidates.map((reference) => (
+              <CalculatorReferenceRow key={reference.item.id} {...reference} />
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="bank-similar-use">
+        <button type="button" className="btn" disabled={busy} onClick={() => void onUse()}>
+          Pakai acuan mirip
+        </button>
       </div>
     </section>
   );
