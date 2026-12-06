@@ -23,6 +23,8 @@ import {
   whatIfForm,
 } from "../domain/what-if";
 import type {
+  AmountColumn,
+  CostAmounts,
   CostSection,
   TkdnAdjust,
   TkdnEdit,
@@ -105,6 +107,30 @@ export const tkdnAdjusts: readonly TkdnAdjust[] = ["total", "foreign", "domestic
 export interface TkdnOption {
   adjust: TkdnAdjust;
   reason?: string;
+}
+
+/** The key tkdnMoved gives Jumlah Nilai Penawaran, a figure without a cell of its own. */
+export const offerTotalKey = "offerTotal";
+
+/** Every figure of a table that can move, in table order: its key and its value. */
+function figures(form: WhatIfForm): [string, string][] {
+  const columns: AmountColumn[] = ["domestic", "foreign", "total"];
+  const row = (cell: (column: AmountColumn) => WhatIfCell, values: CostAmounts) =>
+    columns.map((column): [string, string] => [cellKey(cell(column)), values[column]]);
+  return [
+    ...(["goods", "services"] as const).flatMap((section) => [
+      ...form[section].flatMap((line, index) =>
+        row((column) => ({ kind: "line", section, index, column }), line),
+      ),
+      ...row(
+        (column) => ({ kind: "subtotal", section, column }),
+        form[section === "goods" ? "goodsTotal" : "servicesTotal"],
+      ),
+    ]),
+    ...row((column) => ({ kind: "combined", column }), form.combined),
+    [cellKey({ kind: "knb" }), form.knb],
+    [offerTotalKey, form.offerTotal],
+  ];
 }
 
 export type EditOutcome = { workspace: WhatIfWorkspace } | { error: string };
@@ -428,6 +454,26 @@ export function createWhatIf(calculator: HEACalculator) {
   }
 
   /**
+   * The figures of the Vendor's table that its typed TKDN of a section moved, in table order: those
+   * that differ from the table without that TKDN, by cellKey, and offerTotalKey for Jumlah Nilai
+   * Penawaran. Empty when no TKDN of that section was typed.
+   */
+  function tkdnMoved(workspace: WhatIfWorkspace, vendorId: string, section: CostSection) {
+    const vendor = workspace.vendors.find((item) => item.id === vendorId);
+    if (!vendor) throw new Error("Vendor tidak ditemukan.");
+    const own = without(workspace, vendorId, tkdnKey(section)).filter(
+      (edit) => edit.vendorId === vendorId,
+    );
+    const before = new Map(figures(formOf(workspace, vendor, own)));
+    return figures(vendor.form)
+      .filter(([key, value]) => {
+        const was = before.get(key);
+        return was === undefined || compareDecimals(was, value) !== 0;
+      })
+      .map(([key]) => key);
+  }
+
+  /**
    * Where the Harga Target to a rank aims. Moving up, the reference is the Vendor now holding that
    * rank among the others: the Vendor goes just under it. Moving down, it is the Vendor just above:
    * the Vendor goes just over it. room = HEA acuan − KNB.
@@ -715,6 +761,7 @@ export function createWhatIf(calculator: HEACalculator) {
     edit,
     editTkdn,
     tkdnOptions,
+    tkdnMoved,
     resetCell,
     resetTkdn,
     resetVendor,

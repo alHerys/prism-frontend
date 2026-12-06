@@ -37,6 +37,8 @@ export function WhatIfWorkspaceView({
   showTab,
   selectCell,
   selectTkdn,
+  closeTkdn,
+  tkdnMoved,
   editCell,
   editPercent,
   editTkdn,
@@ -161,6 +163,8 @@ export function WhatIfWorkspaceView({
             onVendor={selectVendor}
             onSelectCell={selectCell}
             onSelectTkdn={selectTkdn}
+            onCloseTkdn={closeTkdn}
+            tkdnMoved={tkdnMoved}
             onEdit={editCell}
             onPercent={editPercent}
             onEditTkdn={editTkdn}
