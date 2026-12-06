@@ -5,7 +5,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { createLocalRuntime } from "../../../infrastructure/local/runtime";
 import { createTestApplication } from "../../../testing/application";
 import { buildWhatIfReport, whatIfReportFilename } from "../application/what-if-report";
-import type { WhatIfWorkspace } from "../application/what-if";
+import type { ScenarioListing, WhatIfWorkspace } from "../application/what-if";
 import { pertaminaLogo } from "./pertamina-logo";
 import { renderWhatIfPdf } from "./what-if-pdf";
 
@@ -28,6 +28,29 @@ function simulation() {
   // PT Tanjung Arus Pipindo, second at the Titik Awal, moves to its Harga Target for peringkat 1.
   const moved = commands.whatIf.applyTarget(titikAwal, titikAwal.vendors[1].id, 1)!.workspace;
   return { commands, procurement, titikAwal, moved };
+}
+
+/**
+ * PT Tanjung Arus Pipindo with its Bahan Baku Biaya Dalam Negeri typed as Rp1.200.000.000, then its
+ * TKDN jasa typed as 45% with Biaya Luar Negeri adjusting.
+ */
+function typedTkdn() {
+  const { commands, procurement, titikAwal } = simulation();
+  const vendorId = "vendor-tanjung-arus";
+  const cell = commands.whatIf.edit(titikAwal, {
+    vendorId,
+    cell: { kind: "line", section: "goods", index: 0, column: "domestic" },
+    text: "1.200.000.000",
+  });
+  if (!("workspace" in cell)) throw new Error(cell.error);
+  const tkdn = commands.whatIf.editTkdn(cell.workspace, {
+    vendorId,
+    section: "services",
+    text: "45",
+    adjust: "foreign",
+  });
+  if (!("workspace" in tkdn)) throw new Error(tkdn.error);
+  return { commands, procurement, typed: tkdn.workspace };
 }
 
 /** The lines of text drawn on each page of a PDF, in drawing order. */
@@ -60,9 +83,9 @@ it("tells the reader which Titik Awal the simulation starts from and how every V
     ["Preferensi barang", "11% (ambang TKDN 25%)"],
     ["Preferensi jasa", "7% (ambang TKDN 30%)"],
   ]);
-  const [ranking] = report.tables;
-  expect(ranking.heading).toBe("HEA dan Peringkat Vendor");
-  expect(ranking.columns.map((column) => column.label)).toEqual([
+  const [{ heading, table: ranking }] = report.sections;
+  expect(heading).toBe("HEA dan Peringkat Vendor");
+  expect(ranking!.columns.map((column) => column.label)).toEqual([
     "Peringkat Simulasi",
     "Vendor",
     "HEA Titik Awal",
@@ -71,7 +94,7 @@ it("tells the reader which Titik Awal the simulation starts from and how every V
     "Peringkat Titik Awal",
   ]);
   // In simulated rank order; the Vendors nobody changed keep their HEA.
-  expect(ranking.rows.map((row) => [row[0], row[1], row[2], row[4], row[5]])).toEqual([
+  expect(ranking!.rows.map((row) => [row[0], row[1], row[2], row[4], row[5]])).toEqual([
     ["1", "PT Tanjung Arus Pipindo", "Rp5.784.728.897", expect.stringMatching(/^−Rp/), "2"],
     ["2", "CV Lintang Pesisir Mekanikal", "Rp5.756.453.829", "Rp0", "1"],
     ["3", "PT Bumi Kenanga Rekayasa", "Rp6.145.076.416", "Rp0", "3"],
@@ -82,13 +105,244 @@ it("tells the reader which Titik Awal the simulation starts from and how every V
   );
 });
 
-it("writes the simulation as an A4 portrait PDF", async () => {
-  const { commands, procurement, moved } = simulation();
-  const bytes = await commands.previewWhatIf({
-    workspace: moved,
+it("shows how each changed Vendor moved and only the Komponen Biaya that changed", () => {
+  const { procurement, typed } = typedTkdn();
+  const report = buildWhatIfReport({ workspace: typed, procurement, printedBy: bayu, ...printed });
+  const [, changed, components, ...rest] = report.sections;
+  expect(rest).toEqual([]);
+
+  expect(changed.heading).toBe("Vendor yang diubah");
+  expect(changed.table!.columns.map((column) => [column.group, column.label])).toEqual([
+    [undefined, "Vendor"],
+    ["Jumlah Nilai Penawaran", "Titik Awal"],
+    ["Jumlah Nilai Penawaran", "Simulasi"],
+    ["Jumlah Nilai Penawaran", "Selisih"],
+    ["TKDN barang", "Titik Awal"],
+    ["TKDN barang", "Simulasi"],
+    ["TKDN jasa", "Titik Awal"],
+    ["TKDN jasa", "Simulasi"],
+  ]);
+  // Worked out by hand: Biaya Luar Negeri jasa becomes 784.980.924 × (1 − r) ÷ r, r = 45% + the
+  // Titik Awal share of Biaya Dalam Negeri jasa − 36,4%.
+  expect(changed.table!.rows).toEqual([
+    [
+      "PT Tanjung Arus Pipindo",
+      "Rp6.003.232.000",
+      "Rp5.693.348.053",
+      "−Rp309.883.947 (−5,16%)",
+      "41,80%",
+      "43,34%",
+      "36,40%",
+      "45,00%",
+    ],
+  ]);
+
+  expect(components.heading).toBe("Komponen Biaya yang berubah · PT Tanjung Arus Pipindo");
+  expect(components.table!.columns.map((column) => [column.group, column.label])).toEqual([
+    [undefined, "Komponen Biaya (Rp)"],
+    ["Titik Awal", "Dalam Negeri"],
+    ["Titik Awal", "Luar Negeri"],
+    ["Titik Awal", "Total"],
+    ["Simulasi", "Dalam Negeri"],
+    ["Simulasi", "Luar Negeri"],
+    ["Simulasi", "Total"],
+  ]);
+  const rows = components.table!.rows;
+  // Barang Jadi / Peralatan did not change, so it is left out.
+  expect(rows.map((row) => row[0])).toEqual([
+    "Bahan Baku / Material Langsung",
+    "Sub jumlah barang (HPB)",
+    "Manajemen Proyek dan Perekayasaan",
+    "Alat Kerja dan Fasilitas Kerja",
+    "Konstruksi dan Fabrikasi",
+    "Jasa Umum",
+    "Sub jumlah jasa (HPJ)",
+  ]);
+  expect(rows[0]).toEqual([
+    "Bahan Baku / Material Langsung",
+    "1.097.745.000",
+    "1.303.337.000",
+    "2.401.082.000",
+    "1.200.000.000",
+    "1.303.337.000",
+    "2.503.337.000",
+  ]);
+  expect(rows[6]).toEqual([
+    "Sub jumlah jasa (HPJ)",
+    "784.980.924",
+    "1.371.560.076",
+    "2.156.541.000",
+    "784.980.924",
+    "959.421.129",
+    "1.744.402.053",
+  ]);
+  expect(components.table!.summaryRows).toEqual([1, 6]);
+  expect(components.lines).toEqual(["TKDN jasa diketik 45,00% (Biaya Luar Negeri menyesuaikan)"]);
+});
+
+it("names what adjusted to each TKDN typed", () => {
+  const { commands, procurement, titikAwal } = simulation();
+  const vendorId = "vendor-tanjung-arus";
+  const goods = commands.whatIf.editTkdn(titikAwal, {
+    vendorId,
+    section: "goods",
+    text: "50",
+    adjust: "total",
+  });
+  if (!("workspace" in goods)) throw new Error(goods.error);
+  const services = commands.whatIf.editTkdn(goods.workspace, {
+    vendorId,
+    section: "services",
+    text: "40,5",
+    adjust: "domestic",
+  });
+  if (!("workspace" in services)) throw new Error(services.error);
+  const report = buildWhatIfReport({
+    workspace: services.workspace,
     procurement,
     printedBy: bayu,
     ...printed,
+  });
+  expect(report.sections.at(-1)?.lines).toEqual([
+    "TKDN barang diketik 50,00% (Biaya Total tetap)",
+    "TKDN jasa diketik 40,50% (Biaya Dalam Negeri menyesuaikan)",
+  ]);
+});
+
+it("uses the HPB and HPJ rows for a Vendor without Komponen Biaya, and writes a changed KNB", () => {
+  const { commands, procurement, titikAwal } = simulation();
+  const vendorId = "vendor-tanjung-arus";
+  const bare = (form: WhatIfWorkspace["vendors"][number]["form"]) => ({
+    ...form,
+    withoutComponents: true,
+    goods: [],
+    services: [],
+  });
+  const start = commands.whatIf.simulate(
+    {
+      ...titikAwal,
+      vendors: titikAwal.vendors.map((vendor) =>
+        vendor.id === vendorId
+          ? { ...vendor, form: bare(vendor.form), titikAwalForm: bare(vendor.titikAwalForm) }
+          : vendor,
+      ),
+    },
+    [],
+  );
+  const workspace = commands.whatIf.simulate(start, [
+    {
+      vendorId,
+      cell: { kind: "subtotal", section: "goods", column: "total" },
+      value: "3500000000",
+    },
+    { vendorId, cell: { kind: "knb" }, value: "100000000" },
+  ]);
+  const report = buildWhatIfReport({ workspace, procurement, printedBy: bayu, ...printed });
+  const components = report.sections.find((section) =>
+    section.heading.startsWith("Komponen Biaya yang berubah"),
+  )!;
+  expect(components.table!.rows.map((row) => [row[0], row[3], row[6]])).toEqual([
+    ["Barang (HPB)", "3.751.691.000", "3.500.000.000"],
+    ["Komponen Bukan Biaya (KNB)", "95.000.000", "100.000.000"],
+  ]);
+  expect(components.table!.rows[1]).toEqual([
+    "Komponen Bukan Biaya (KNB)",
+    "",
+    "",
+    "95.000.000",
+    "",
+    "",
+    "100.000.000",
+  ]);
+  expect(components.table!.summaryRows).toEqual([0]);
+  expect(components.lines).toBeUndefined();
+});
+
+it("writes the Harga Target shown, but not one already applied", () => {
+  const { commands, procurement, titikAwal, moved } = simulation();
+  const vendorId = "vendor-tanjung-arus";
+  const shown = (workspace: WhatIfWorkspace, rank: number) =>
+    buildWhatIfReport({
+      workspace,
+      procurement,
+      printedBy: bayu,
+      ...printed,
+      target: { vendorId, rank, value: commands.whatIf.target(workspace, vendorId, rank) },
+    }).sections.find((section) => section.heading === "Harga Target");
+
+  // Terapkan of the same Harga Target gives Rp5.973.871.082: 29.360.918 ÷ 6.003.232.000 = 0,49%.
+  expect(shown(titikAwal, 1)?.lines).toEqual([
+    "PT Tanjung Arus Pipindo ke peringkat 1: Jumlah Nilai Penawaran Rp6.003.232.000 menjadi Rp5.973.871.082 (−0,49%).",
+  ]);
+  // Once applied, the Vendor holds peringkat 1 and the change shows among the changed Vendors.
+  expect(shown(moved, 1)).toBeUndefined();
+  expect(
+    buildWhatIfReport({
+      workspace: moved,
+      procurement,
+      printedBy: bayu,
+      ...printed,
+      target: { vendorId, rank: 1, value: { status: "unreachable", reason: "knb" } },
+    }).sections.find((section) => section.heading === "Harga Target")?.lines,
+  ).toEqual([
+    "PT Tanjung Arus Pipindo ke peringkat 1: tidak tercapai, KNB sudah melebihi HEA Vendor di peringkat ini.",
+  ]);
+});
+
+it("writes a Skenario Tersimpan made from an older Hasil Evaluasi with who saved it and its note", async () => {
+  const { commands, procurement, typed } = typedTkdn();
+  const note = "Bila harga ≥ Rp6 M → potong 3%\nBaris kedua 😀";
+  const draft = commands.whatIf.scenarioDraft(typed, { name: "TKDN jasa Tanjung 45%", note });
+  const listing: ScenarioListing = {
+    scenario: { ...draft, id: "skenario-1", savedAt: "2026-12-05T02:05:00Z", actor: dewi },
+    old: true,
+    leaders: [],
+  };
+  const vendorId = "vendor-bumi-kenanga";
+  const report = buildWhatIfReport({
+    workspace: listing.scenario.simulation,
+    procurement,
+    printedBy: bayu,
+    ...printed,
+    scenario: listing,
+    // The Harga Target as saved, of the Vendor and rank shown.
+    target: { vendorId, rank: 1, value: listing.scenario.targets[vendorId][0] },
+  });
+  expect(report.facts.slice(0, 7)).toEqual([
+    ["Pengadaan", "Penggantian Pipa Penyalur BBM Terminal"],
+    ["Nomor Pengadaan", "PRC-2026-009"],
+    ["Skenario Tersimpan", "TKDN jasa Tanjung 45%\nDibuat dari Hasil Evaluasi lama"],
+    ["Catatan", note],
+    ["Disimpan", "5 Des 2026, 10.05 WITA"],
+    ["Disimpan oleh", "Dewi Anggraini"],
+    ["Titik Awal", "Hasil Evaluasi HEA 3 Des 2026, 14.20 WITA"],
+  ]);
+  expect(report.sections.at(-1)?.lines?.[0]).toMatch(
+    /^PT Bumi Kenanga Rekayasa ke peringkat 1: Jumlah Nilai Penawaran Rp6\.428\.784\.000 menjadi Rp/,
+  );
+
+  const bytes = await renderWhatIfPdf(report);
+  if (process.env.PRISM_REPORT_QA_DIR)
+    await writeFile(`${process.env.PRISM_REPORT_QA_DIR}/what-if-scenario-old.pdf`, bytes);
+  const [lines] = await pageTexts(bytes);
+  expect(lines).toEqual(
+    expect.arrayContaining([
+      "Dibuat dari Hasil Evaluasi lama",
+      "Bila harga >= Rp6 M ke potong 3%",
+      "Baris kedua ?",
+    ]),
+  );
+});
+
+it("writes the simulation as an A4 portrait PDF", async () => {
+  const { commands, procurement, typed } = typedTkdn();
+  const vendorId = "vendor-bumi-kenanga";
+  const bytes = await commands.previewWhatIf({
+    workspace: typed,
+    procurement,
+    printedBy: bayu,
+    ...printed,
+    target: { vendorId, rank: 1, value: commands.whatIf.target(typed, vendorId, 1) },
   });
   const pdf = await PDFDocument.load(bytes);
   expect(pdf.getPageCount()).toBe(1);
@@ -98,31 +352,69 @@ it("writes the simulation as an A4 portrait PDF", async () => {
     await writeFile(`${process.env.PRISM_REPORT_QA_DIR}/what-if.pdf`, bytes);
 });
 
-it("puts the footer and the page number on every page of a long PDF, repeating the table head", async () => {
-  const { procurement, moved } = simulation();
+it("continues a long PDF over pages without cutting a row, with the head and footer on every page", async () => {
+  const { commands, procurement, typed } = typedTkdn();
+  // Every Vendor cuts its sub jumlah barang and jasa by 3%, so every Komponen Biaya changes.
+  let workspace = typed;
+  for (const vendor of typed.vendors)
+    for (const section of ["goods", "services"] as const) {
+      const outcome = commands.whatIf.edit(workspace, {
+        vendorId: vendor.id,
+        cell: { kind: "subtotal", section, column: "total" },
+        percent: "-3",
+      });
+      if (!("workspace" in outcome)) throw new Error(outcome.error);
+      workspace = outcome.workspace;
+    }
+  // Six times as many Vendors, each copy changed the same way.
+  const copies = [1, 2, 3, 4, 5, 6];
+  const copy = <T extends { vendorId: string; vendorName?: string }>(rows: readonly T[]) =>
+    copies.flatMap((n) =>
+      rows.map((row) => ({
+        ...row,
+        vendorId: `${row.vendorId}-${n}`,
+        ...(row.vendorName && { vendorName: `${row.vendorName} ${n}` }),
+      })),
+    );
   const many: WhatIfWorkspace = {
-    ...moved,
-    results: Array.from({ length: 60 }, (_, index) => ({
-      ...moved.results[index % moved.results.length],
-      rank: index + 1,
-    })),
+    ...workspace,
+    titikAwal: { ...workspace.titikAwal, results: copy(workspace.titikAwal.results) },
+    vendors: copies.flatMap((n) =>
+      workspace.vendors.map((vendor) => ({
+        ...vendor,
+        id: `${vendor.id}-${n}`,
+        name: `${vendor.name} ${n}`,
+      })),
+    ),
+    results: copy(workspace.results),
+    edits: copy(workspace.edits),
   };
   const report = buildWhatIfReport({ workspace: many, procurement, printedBy: bayu, ...printed });
   const bytes = await renderWhatIfPdf(report);
   if (process.env.PRISM_REPORT_QA_DIR)
     await writeFile(`${process.env.PRISM_REPORT_QA_DIR}/what-if-long.pdf`, bytes);
   const pages = await pageTexts(bytes);
-  expect(pages.length).toBeGreaterThan(1);
+  expect(pages.length).toBeGreaterThan(3);
+  const headings = report.sections.map((section) => section.heading);
   pages.forEach((lines, index) => {
     expect(lines).toContain(
       "Simulasi What-if PRISM · bukan Hasil Evaluasi · dicetak 6 Des 2026, 17.40 WITA oleh Bayu Pratama",
     );
     expect(lines).toContain(`Halaman ${index + 1} dari ${pages.length}`);
-    expect(lines).toContain("HEA Titik Awal");
+    // Each page goes on with a heading, or with the head of the table it continues.
+    if (index > 0)
+      expect([...headings, "Peringkat Simulasi", "Vendor", "Komponen Biaya (Rp)"]).toContain(
+        lines[0],
+      );
   });
-  // Every row is written once: none is cut between pages.
-  const ranks = pages.flat().filter((line) => /^\d+$/.test(line));
-  for (let rank = 1; rank <= 60; rank++) expect(ranks).toContain(String(rank));
+  // Every Vendor's table is written once, its rows whole: one Sub jumlah jasa each.
+  const text = pages.flat();
+  for (const vendor of many.vendors)
+    expect(
+      text.filter((line) => line === `Komponen Biaya yang berubah · ${vendor.name}`),
+    ).toHaveLength(1);
+  expect(text.filter((line) => line === "Sub jumlah jasa (HPJ)")).toHaveLength(24);
+  expect(text.filter((line) => line === "Jasa Umum")).toHaveLength(24);
   expect(pages[0]).toContain("HASIL SIMULASI WHAT-IF");
   expect(pages[1]).not.toContain("HASIL SIMULASI WHAT-IF");
 });

@@ -10,7 +10,8 @@ import { CompositionCard, GapCard, RankingCard, SummaryCard } from "./WhatIfCard
 import { WhatIfExportDialog } from "./WhatIfExportDialog";
 import { WhatIfFormPanel } from "./WhatIfFormPanel";
 import { WhatIfSaveDialog } from "./WhatIfSaveDialog";
-import { OLD_SCENARIO, WhatIfScenarioTabs, tabId } from "./WhatIfScenarioTabs";
+import { OLD_SCENARIO } from "../application/what-if-format";
+import { WhatIfScenarioTabs, tabId } from "./WhatIfScenarioTabs";
 import { WhatIfSnackbar } from "./WhatIfSnackbar";
 import { WhatIfTargetBox } from "./WhatIfTargetBox";
 import { WhatIfWhiteboard } from "./WhatIfWhiteboard";
@@ -110,6 +111,13 @@ export function WhatIfWorkspaceView({
                     Lanjutkan dari sini
                   </button>
                 )}
+                <button
+                  type="button"
+                  className="what-if-secondary"
+                  onClick={() => setExporting(true)}
+                >
+                  Ekspor PDF
+                </button>
               </>
             ) : (
               <>
@@ -271,6 +279,8 @@ export function WhatIfWorkspaceView({
         <WhatIfExportDialog
           workspace={workspace}
           procurement={procurement}
+          scenario={scenario}
+          target={vendor && target && { vendorId: vendor.id, rank: targetRank, value: target }}
           onClose={() => setExporting(false)}
         />
       )}

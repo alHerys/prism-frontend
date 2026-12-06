@@ -66,3 +66,44 @@ it("exports the open simulation to a PDF preview once it has a valid change, wit
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Simpan skenario" })).toBeEnabled();
 });
+
+it("exports a Skenario Tersimpan made from an older Hasil Evaluasi, with the Harga Target saved", async () => {
+  const prism = openPrismTab({
+    signedInAs: "akun-dewi",
+    runtime: (account) => createLocalRuntime(true, true, undefined, undefined, account),
+  });
+  const { commands, queries } = prism.application.hea;
+  const preview = vi.spyOn(commands, "previewWhatIf");
+  const procurementId = "proc-pipa-penyalur";
+  // Saved from a Hasil Evaluasi other than the latest one.
+  const scenario = await act(async () => {
+    const opened = commands.whatIf.open(queries.getSnapshot().snapshots, procurementId);
+    if (opened.status !== "ready") throw new Error("What-if belum bisa dibuka.");
+    const { workspace } = opened;
+    const changed = commands.whatIf.edit(workspace, {
+      vendorId: workspace.vendors[1].id,
+      cell: { kind: "knb" },
+      text: "1",
+    });
+    if ("error" in changed) throw new Error(changed.error);
+    return commands.saveScenario(
+      { ...changed.workspace, titikAwal: { ...changed.workspace.titikAwal, id: "hea-lama" } },
+      { name: "KNB Tanjung", note: "Catatan" },
+    );
+  });
+  await act(() => prism.router.navigate(`/what-if/${procurementId}?skenario=${scenario.id}`));
+  expect(await screen.findByText("Dibuat dari Hasil Evaluasi lama")).toBeInTheDocument();
+
+  const exportPdf = screen.getByRole("button", { name: "Ekspor PDF" });
+  expect(exportPdf).toBeEnabled();
+  await prism.user.click(exportPdf);
+  const dialog = screen.getByRole("dialog", { name: "Pratinjau PDF What-if" });
+  await within(dialog).findByTitle("PDF Hasil Simulasi What-if");
+  const [input] = preview.mock.calls[0];
+  expect(input.workspace).toBe(scenario.simulation);
+  expect(input.scenario).toMatchObject({ old: true, scenario: { id: scenario.id } });
+  // The Vendor shown is the one changed, and its Harga Target to peringkat 1 as saved.
+  const vendorId = scenario.simulation.vendors[1].id;
+  expect(input.target).toEqual({ vendorId, rank: 1, value: scenario.targets[vendorId][0] });
+  await prism.user.click(within(dialog).getByRole("button", { name: "Tutup" }));
+});

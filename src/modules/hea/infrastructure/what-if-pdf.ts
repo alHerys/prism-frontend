@@ -1,6 +1,10 @@
 import { PDFDocument, PageSizes, StandardFonts, rgb } from "pdf-lib";
 import type { PDFFont, PDFPage } from "pdf-lib";
-import type { WhatIfReport, WhatIfReportTable } from "../application/what-if-report";
+import type {
+  WhatIfReport,
+  WhatIfReportColumn,
+  WhatIfReportTable,
+} from "../application/what-if-report";
 import { pertaminaLogo } from "./pertamina-logo";
 
 const [WIDTH, HEIGHT] = PageSizes.A4;
@@ -14,6 +18,7 @@ const BOTTOM = 58;
 const BLACK = rgb(0, 0, 0);
 const GRAY = rgb(0.27, 0.27, 0.27);
 const HEAD_FILL = rgb(217 / 255, 217 / 255, 217 / 255);
+const SUM_FILL = rgb(242 / 255, 242 / 255, 242 / 255);
 const TEXT = 9.5;
 const LINE = 12.5;
 const CELL = 8.5;
@@ -30,20 +35,27 @@ const REPLACEMENTS: Record<string, string> = {
 
 /**
  * Every text of the PDF passes here: Helvetica writes only WinAnsi, and one character it cannot
- * write would fail the whole PDF. Narrow and other spaces become a space; the rest becomes "?".
+ * write would fail the whole PDF. Line breaks stay, narrow and other spaces become a space; the rest
+ * becomes "?".
  */
 function cleaner(font: PDFFont) {
   const known = new Set(font.getCharacterSet());
   return (text: string) =>
-    Array.from(text, (character) => {
+    Array.from(text.replace(/\r\n?/g, "\n"), (character) => {
       if (REPLACEMENTS[character]) return REPLACEMENTS[character];
+      if (character === "\n") return character;
       if (/\s/.test(character)) return " ";
       return known.has(character.codePointAt(0)!) ? character : "?";
     }).join("");
 }
 
-/** Lines of `text` within `width`; a word longer than the width is broken where it must. */
-function wrap(text: string, width: number, font: PDFFont, size: number) {
+/**
+ * Lines of `text` within `width`, keeping its line breaks; a word longer than the width is broken
+ * where it must.
+ */
+function wrap(text: string, width: number, font: PDFFont, size: number): string[] {
+  if (text.includes("\n"))
+    return text.split("\n").flatMap((paragraph) => wrap(paragraph, width, font, size));
   const fits = (line: string) => font.widthOfTextAtSize(line, size) <= width;
   const lines: string[] = [];
   let line = "";
@@ -107,88 +119,230 @@ export async function renderWhatIfPdf(report: WhatIfReport): Promise<Uint8Array>
   });
   y -= 28;
 
+  /** Starts a new page unless `height` still fits above the footer. */
+  const room = (height: number) => {
+    if (y - height < BOTTOM) newPage();
+  };
+
   const labelWidth = 118;
   for (const [label, value] of report.facts) {
-    const lines = wrap(clean(value), CONTENT - labelWidth - 12, normal, TEXT);
-    write(clean(label), MARGIN, normal, TEXT);
-    write(":", MARGIN + labelWidth, normal, TEXT);
-    for (const line of lines) {
+    wrap(clean(value), CONTENT - labelWidth - 12, normal, TEXT).forEach((line, index) => {
+      room(LINE);
+      if (index === 0) {
+        write(clean(label), MARGIN, normal, TEXT);
+        write(":", MARGIN + labelWidth, normal, TEXT);
+      }
       write(line, MARGIN + labelWidth + 12, normal, TEXT);
+      y -= LINE;
+    });
+  }
+
+  for (const section of report.sections) {
+    y -= 16;
+    const heading = wrap(clean(section.heading), CONTENT, bold, TEXT + 0.5);
+    const lines = (section.lines ?? []).flatMap((line) => wrap(clean(line), CONTENT, normal, TEXT));
+    const table = section.table && layTable(section.table);
+    // The heading stays with what comes first under it.
+    room(heading.length * LINE + (table ? table.first : LINE));
+    for (const line of heading) {
+      write(line, MARGIN, bold, TEXT + 0.5);
+      y -= LINE;
+    }
+    if (table) {
+      y += LINE - 8;
+      table.draw();
+      // The first line under a table sits as far below it as a heading's first line.
+      if (lines.length) y -= LINE;
+    }
+    for (const line of lines) {
+      room(LINE);
+      write(line, MARGIN, normal, TEXT);
       y -= LINE;
     }
   }
 
-  for (const table of report.tables) {
-    y -= 12;
-    drawTable(table);
+  /** One bordered cell whose top is at `y`, its lines in the middle. */
+  function drawCell(
+    x: number,
+    width: number,
+    height: number,
+    lines: string[],
+    font: PDFFont,
+    align: WhatIfReportColumn["align"],
+    fill?: typeof HEAD_FILL,
+  ) {
+    page.drawRectangle({
+      x,
+      y: y - height,
+      width,
+      height,
+      color: fill,
+      borderWidth: 0.5,
+      borderColor: BLACK,
+    });
+    const top = (height - lines.length * CELL_LINE) / 2;
+    lines.forEach((line, row) => {
+      const textWidth = font.widthOfTextAtSize(line, CELL);
+      const offset =
+        align === "left"
+          ? PAD
+          : align === "right"
+            ? width - PAD - textWidth
+            : (width - textWidth) / 2;
+      page.drawText(line, {
+        x: x + offset,
+        y: y - top - CELL - row * CELL_LINE + 2,
+        font,
+        size: CELL,
+        color: BLACK,
+      });
+    });
   }
 
-  function drawTable(table: WhatIfReportTable) {
-    const share = table.columns.reduce((total, column) => total + column.width, 0);
-    const widths = table.columns.map((column) => (column.width / share) * CONTENT);
-    const cells = (texts: readonly string[], font: PDFFont) =>
-      texts.map((text, index) => wrap(clean(text), widths[index] - PAD * 2, font, CELL));
+  /** The widest word of a cell: a number or a word is only broken when nothing else fits. */
+  function longestWord(text: string, font: PDFFont) {
+    const words = clean(text).split(/\s+/);
+    return Math.max(...words.map((word) => font.widthOfTextAtSize(word, CELL))) + PAD * 2;
+  }
+
+  /**
+   * Widens the columns too narrow for their widest word, taking the room from the columns that
+   * have some to spare, as far as it goes.
+   */
+  function fitWidths(widths: number[], needs: number[]) {
+    const short = widths.reduce(
+      (total, width, index) => total + Math.max(needs[index] - width, 0),
+      0,
+    );
+    const spare = widths.reduce(
+      (total, width, index) => total + Math.max(width - needs[index], 0),
+      0,
+    );
+    if (!short || !spare) return widths;
+    const taken = Math.min(short, spare);
+    return widths.map((width, index) =>
+      width < needs[index]
+        ? width + ((needs[index] - width) / short) * taken
+        : width - ((width - needs[index]) / spare) * taken,
+    );
+  }
+
+  /** Measures a table; `draw` writes it from `y`, `first` is the height of its head and first row. */
+  function layTable(table: WhatIfReportTable) {
+    const { columns } = table;
+    const share = columns.reduce((total, column) => total + column.width, 0);
+    const widths = fitWidths(
+      columns.map((column) => (column.width / share) * CONTENT),
+      columns.map((column, index) =>
+        Math.max(
+          longestWord(column.label, bold),
+          ...table.rows.map((row, at) =>
+            longestWord(row[index], table.summaryRows?.includes(at) ? bold : normal),
+          ),
+        ),
+      ),
+    );
+    const lefts = widths.map(
+      (_, index) => MARGIN + widths.slice(0, index).reduce((a, b) => a + b, 0),
+    );
+    const fit = (text: string, width: number, font: PDFFont) =>
+      wrap(clean(text), width - PAD * 2, font, CELL);
     const heightOf = (lines: string[][]) =>
       Math.max(...lines.map((cell) => cell.length)) * CELL_LINE + PAD * 2 - 2;
-    const head = cells(
-      table.columns.map((column) => column.label),
-      bold,
-    );
-    const headHeight = heightOf(head);
 
-    const drawRow = (lines: string[][], height: number, font: PDFFont, fill?: typeof HEAD_FILL) => {
-      let x = MARGIN;
-      lines.forEach((cell, index) => {
-        const width = widths[index];
-        page.drawRectangle({
-          x,
-          y: y - height,
-          width,
-          height,
-          color: fill,
-          borderWidth: 0.5,
-          borderColor: BLACK,
-        });
-        const align = fill ? "center" : table.columns[index].align;
-        // Lines sit in the middle of the row, whichever cell is taller.
-        const top = (height - cell.length * CELL_LINE) / 2;
-        cell.forEach((line, row) => {
-          const textWidth = font.widthOfTextAtSize(line, CELL);
-          const offset =
-            align === "left"
-              ? PAD
-              : align === "right"
-                ? width - PAD - textWidth
-                : (width - textWidth) / 2;
-          page.drawText(line, {
-            x: x + offset,
-            y: y - top - CELL - row * CELL_LINE + 2,
-            font,
-            size: CELL,
-            color: BLACK,
-          });
-        });
-        x += width;
+    // A group heading spans its columns; a column without a group spans both rows of the head.
+    const groups: { start: number; end: number; label: string }[] = [];
+    columns.forEach((column, index) => {
+      const last = groups.at(-1);
+      if (!column.group) return;
+      if (last && last.end === index && last.label === column.group) last.end = index + 1;
+      else groups.push({ start: index, end: index + 1, label: column.group });
+    });
+    const labels = columns.map((column, index) => fit(column.label, widths[index], bold));
+    const groupLines = groups.map((group) =>
+      fit(group.label, lefts[group.end - 1] + widths[group.end - 1] - lefts[group.start], bold),
+    );
+    const groupHeight = groups.length ? heightOf(groupLines) : 0;
+    const labelHeight = heightOf(
+      labels.filter((_, index) => !groups.length || columns[index].group),
+    );
+    const headHeight = Math.max(
+      groupHeight + labelHeight,
+      heightOf(labels.filter((_, index) => !columns[index].group)),
+    );
+
+    const drawHead = () => {
+      columns.forEach((column, index) => {
+        if (!column.group)
+          drawCell(
+            lefts[index],
+            widths[index],
+            headHeight,
+            labels[index],
+            bold,
+            "center",
+            HEAD_FILL,
+          );
       });
-      y -= height;
+      groups.forEach((group, index) => {
+        const width = lefts[group.end - 1] + widths[group.end - 1] - lefts[group.start];
+        drawCell(
+          lefts[group.start],
+          width,
+          groupHeight,
+          groupLines[index],
+          bold,
+          "center",
+          HEAD_FILL,
+        );
+      });
+      y -= groupHeight;
+      columns.forEach((column, index) => {
+        if (column.group)
+          drawCell(
+            lefts[index],
+            widths[index],
+            headHeight - groupHeight,
+            labels[index],
+            bold,
+            "center",
+            HEAD_FILL,
+          );
+      });
+      y -= headHeight - groupHeight;
     };
 
-    // The heading stays with the table head and its first row.
-    const first = table.rows[0] ? heightOf(cells(table.rows[0], normal)) : 0;
-    if (y - LINE - headHeight - first < BOTTOM) newPage();
-    write(clean(table.heading), MARGIN, bold, TEXT + 0.5);
-    y -= 8;
-    drawRow(head, headHeight, bold, HEAD_FILL);
-    for (const row of table.rows) {
-      const lines = cells(row, normal);
-      const height = heightOf(lines);
-      // A row never splits across pages; the next page repeats the table head.
-      if (y - height < BOTTOM) {
-        newPage();
-        drawRow(head, headHeight, bold, HEAD_FILL);
-      }
-      drawRow(lines, height, normal);
-    }
+    const rows = table.rows.map((texts, index) => {
+      const summary = table.summaryRows?.includes(index) ?? false;
+      const font = summary ? bold : normal;
+      const lines = texts.map((text, column) => fit(text, widths[column], font));
+      return { lines, font, summary, height: heightOf(lines) };
+    });
+    return {
+      first: headHeight + (rows[0]?.height ?? 0),
+      draw: () => {
+        drawHead();
+        for (const row of rows) {
+          // A row never splits across pages; the next page repeats the table head.
+          if (y - row.height < BOTTOM) {
+            newPage();
+            drawHead();
+          }
+          row.lines.forEach((cell, index) =>
+            drawCell(
+              lefts[index],
+              widths[index],
+              row.height,
+              cell,
+              row.font,
+              columns[index].align,
+              row.summary ? SUM_FILL : undefined,
+            ),
+          );
+          y -= row.height;
+        }
+      },
+    };
   }
 
   const pages = document.getPages();
