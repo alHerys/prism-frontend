@@ -170,6 +170,8 @@ export function useOeWorkspace(procurementId: string) {
     setCollapsed(open);
     setQuery("");
   };
+  /** The save that starts the Draft is on its way; rows added meanwhile wait for Simpan draft. */
+  const starting = useRef(false);
   const startAdding = (rowId: string | null, kind: OeNode["kind"]) => {
     if (readOnly) return;
     setEditing(null);
@@ -188,7 +190,10 @@ export function useOeWorkspace(procurementId: string) {
     }
     setTree(next);
     setAdding(null);
-    if (!draft) await save(next, false);
+    if (draft || starting.current) return;
+    starting.current = true;
+    await save(next, false);
+    starting.current = false;
   };
   const startEditing = (id: string) => {
     const node = findWork(tree, id);
