@@ -4,6 +4,10 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { transferableAbortController } from "node:util";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApplicationProviders } from "../../../app/providers/ApplicationProviders";
+import { createHttpClient } from "../../../infrastructure/http/client";
+import { oeWorkspaceServerModule } from "../../../infrastructure/http/oe-workspace";
+import { procurementServerModule } from "../../../infrastructure/http/procurement";
+import { createServerRuntime } from "../../../infrastructure/http/runtime";
 import { createLocalRuntime } from "../../../infrastructure/local/runtime";
 import WorkspacePickerPage from "../../../pages/bank/WorkspacePickerPage";
 import { ToastProvider } from "../../../shared/ui/toast-provider";
@@ -78,6 +82,75 @@ async function addRow(description: string, quantity?: string, unit?: string) {
   if (quantity) await userEvent.type(screen.getByRole("textbox", { name: "Kuantitas" }), quantity);
   if (unit) await userEvent.type(screen.getByRole("combobox", { name: "Satuan" }), unit);
   await userEvent.keyboard("{Enter}");
+}
+
+/**
+ * A backend with the Tank Pengadaan, answering as `/api/procurements` and `/api/bank/workspaces`
+ * do. It takes each save as it comes, but holds its answer until `answer`, as a slow connection.
+ */
+function slowWorkspaceServer() {
+  const at = "2026-12-06T01:00:00+00:00";
+  const actor = { account_id: "acc-dewi", name: "Dewi Evaluator" };
+  let draft: { revision: number; tree: unknown } | undefined;
+  let waiting: (() => void)[] | undefined = [];
+  const saves: (number | null)[] = [];
+  const workspace = () => ({
+    procurement_id: TANK,
+    oe_status: draft ? "draft" : "none",
+    draft: draft && {
+      ...draft,
+      status: "DRAFT",
+      document_id: null,
+      prices: null,
+      created_at: at,
+      created_by: actor,
+      updated_at: at,
+      updated_by: actor,
+      finished_at: null,
+      finished_by: null,
+    },
+  });
+  const refuse = (status: number, code: string) =>
+    Response.json({ error: { code, message: "refused", issues: [] } }, { status });
+  async function request(url: string, init: RequestInit) {
+    if (url === "/api/procurements")
+      return Response.json({
+        items: [
+          {
+            id: TANK,
+            name: "Pengecatan Tangki Penyimpanan",
+            number: "PRC-2026-002",
+            function_name: "HSSE Kalimantan",
+            category: "Jasa",
+            created_at: at,
+            vendors: [],
+            oe_status: workspace().oe_status,
+          },
+        ],
+      });
+    if (url === "/api/activities") return Response.json({ items: [] });
+    if (url !== `/api/bank/workspaces/${TANK}`) return refuse(404, "NOT_FOUND");
+    if (init.method !== "PUT") return Response.json(workspace());
+    const body = JSON.parse(String(init.body)) as {
+      expected_revision: number | null;
+      tree: unknown;
+    };
+    saves.push(body.expected_revision);
+    const stale = body.expected_revision !== (draft?.revision ?? null);
+    if (!stale) draft = { revision: (draft?.revision ?? 0) + 1, tree: body.tree };
+    if (waiting) await new Promise<void>((go) => waiting?.push(go));
+    return stale ? refuse(409, "STALE_REVISION") : Response.json(workspace());
+  }
+  return {
+    request,
+    /** The `expected_revision` of every save sent. */
+    saves,
+    /** Answers the saves held and every later one right away. */
+    answer() {
+      waiting?.forEach((go) => go());
+      waiting = undefined;
+    },
+  };
 }
 
 describe("Pilih Pengadaan", () => {
@@ -200,6 +273,30 @@ describe("OE Workspace", () => {
     expect(screen.getByRole("link", { name: /OE Workspace/ })).toHaveTextContent(
       "1 Draft · 0 Selesai",
     );
+  });
+
+  it("starts the Draft on the server once when the next row comes before it is answered", async () => {
+    const server = slowWorkspaceServer();
+    const { runtime, reload } = createServerRuntime({
+      client: createHttpClient({ request: server.request }),
+      modules: [procurementServerModule, oeWorkspaceServerModule],
+    });
+    await reload();
+    const { drafts } = renderBank(`/bank/workspace/${TANK}`, runtime);
+    await userEvent.click(await screen.findByRole("button", { name: "Tambah kelompok" }));
+    await addRow("PERSIAPAN");
+    await userEvent.click(screen.getByRole("button", { name: "Item pekerjaan di awal I" }));
+    await addRow("Mobilisasi", "1", "Ls");
+    server.answer();
+    await waitFor(() => expect(drafts()).toHaveLength(1));
+    expect(server.saves).toEqual([null]);
+    expect(screen.queryByRole("alert")).toBeNull();
+    // The later row stays an unsaved change until Simpan draft.
+    expect(rows()).toEqual(["I PERSIAPAN", "1.1 Mobilisasi"]);
+    expect(drafts()[0].tree[0].children).toEqual([]);
+    await userEvent.click(screen.getByRole("button", { name: "Simpan draft" }));
+    await waitFor(() => expect(drafts()[0].tree[0].children).toHaveLength(1));
+    expect(server.saves).toEqual([null, 1]);
   });
 
   it("types rows straight into the table, numbers them by position and keeps them as a Draft", async () => {
