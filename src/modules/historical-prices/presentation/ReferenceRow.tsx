@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { money } from "../../../shared/formatting/display";
+import { money, roundedMoney as rupiah } from "../../../shared/formatting/display";
 import { Badge } from "../../../shared/ui/badge";
 import { normalize } from "../../../shared/kernel/validation";
 import { referencePrice } from "../domain/estimate-aid";
@@ -21,7 +21,7 @@ export function ReferenceHead({ unit }: { unit: string }) {
   );
 }
 
-const price = (value: string | undefined) => (value === undefined ? "–" : money(value));
+const price = (value: string | undefined) => (value === undefined ? "–" : rupiah(value));
 
 /**
  * A Volume with the satuan the OE writes, grouped as Rupiah are: 1240.5 m² shows as 1.240,5 m².
@@ -70,7 +70,7 @@ export function ReferenceRow({
       <td className="numeric">{price(item.material)}</td>
       <td className="numeric">{price(item.service)}</td>
       <td className="numeric">
-        <strong>{money(referencePrice(item))}</strong>
+        <strong>{rupiah(referencePrice(item))}</strong>
       </td>
     </tr>
   );

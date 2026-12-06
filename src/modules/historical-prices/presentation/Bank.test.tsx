@@ -510,6 +510,83 @@ describe("Kalkulator OE", () => {
     ).toEqual(["OE-a.xlsxPengecatan tangki", "2025", "", "Rp60.000", "Rp30.000", "Rp90.000"]);
   });
 
+  it("shows every harga in whole Rupiah, rounding half up, however many decimals it has", () => {
+    const reference = (id: string, material: string, service?: string): CalculatorReference => ({
+      item: {
+        id,
+        documentId: `doc-${id}`,
+        documentName: `OE-${id}.xlsx`,
+        description: "Bekisting",
+        functionName: "Asset Operation Kalimantan",
+        period: "2025",
+        unit: "m2",
+        material,
+        ...(service === undefined ? {} : { service }),
+        source: "OE · 1.1",
+        comparable: false,
+      },
+    });
+    // Harga Satuan from an OE that divides a total by its Volume, as production holds them.
+    const model = {
+      description: "Bekisting",
+      unit: "m²",
+      units: ["m²"],
+      quantity: "100",
+      quantityError: "",
+      canCalculate: true,
+      busy: false,
+      estimate: {
+        id: "estimate-1",
+        description: "Bekisting",
+        unit: "m²",
+        quantity: "100",
+        referenceIds: ["a", "b"],
+        material: "270245.090711044",
+        service: "200000",
+        unitPrice: "470245.090711044",
+        totalMaterial: "27024509.0711044",
+        totalService: "20000000",
+        total: "47024509.0711044",
+        createdAt: "2026-12-06T00:00:00.000Z",
+      },
+      references: [
+        reference("a", "351810.577506782"),
+        reference("b", "590903.479649953", "200000.2"),
+      ],
+      similarCandidates: [],
+      similarUnavailable: false,
+      noMatch: false,
+      error: "",
+    } as unknown as CalculatorModel;
+    render(
+      <MemoryRouter>
+        <CalculatorView {...model} />
+      </MemoryRouter>,
+    );
+    expect(line("Harga satuan acuan")).toHaveTextContent("Rp470.245 / m²");
+    expect(within(result()).getByText("2 acuan · Rp351.811 – Rp790.904 / m²")).toBeInTheDocument();
+    expect(line("Material / m²")).toHaveTextContent("Rp270.245");
+    expect(line("Jasa / m²")).toHaveTextContent("Rp200.000");
+    expect(within(result()).getByText("100 m² × Rp470.245 / m²")).toBeInTheDocument();
+    expect(within(result()).getByText("Rp47.024.509", { selector: "strong" })).toBeInTheDocument();
+    expect(line("Total material")).toHaveTextContent("Rp27.024.509");
+    expect(line("Total jasa")).toHaveTextContent("Rp20.000.000");
+    expect(
+      within(references())
+        .getAllByRole("row")
+        .slice(1)
+        .map((row) =>
+          within(row)
+            .getAllByRole("cell")
+            .slice(3)
+            .map((cell) => cell.textContent),
+        ),
+    ).toEqual([
+      ["Rp351.811", "–", "Rp351.811"],
+      ["Rp590.903", "Rp200.000", "Rp790.904"],
+    ]);
+  });
+
   /** Types an uraian, chooses its Satuan and quantity, and presses Hitung estimasi. */
   const estimateFor = async (description: string, unit: string, quantity = "1") => {
     screen.getByRole("combobox", { name: "Satuan" }).focus();

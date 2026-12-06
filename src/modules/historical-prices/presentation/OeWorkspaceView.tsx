@@ -16,7 +16,7 @@ import { Fragment, useId, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { flushSync } from "react-dom";
 import { Link } from "react-router";
-import { money } from "../../../shared/formatting/display";
+import { money, roundedMoney as rupiah } from "../../../shared/formatting/display";
 import { errorMessage } from "../../../shared/kernel/error-message";
 import { Badge } from "../../../shared/ui/badge";
 import { FunctionChip } from "../../../shared/ui/function-accent";
@@ -99,7 +99,7 @@ export function OeWorkspaceView(model: OeWorkspaceModel) {
               />
             </span>
             <span className="oew-ws-total">
-              {totalLabel} <strong>{money(model.total)}</strong>
+              {totalLabel} <strong>{rupiah(model.total)}</strong>
             </span>
             <button type="button" className="btn" onClick={model.toggleAll} disabled={!rows.length}>
               {model.allOpen ? (
@@ -185,7 +185,7 @@ export function OeWorkspaceView(model: OeWorkspaceModel) {
           {model.pricedCount} dari {model.itemCount} item dihitung
         </span>
         <span className="oew-ws-total">
-          {totalLabel} <strong>{money(model.total)}</strong>
+          {totalLabel} <strong>{rupiah(model.total)}</strong>
         </span>
         {!readOnly && model.hasDraft && (
           <button
@@ -309,7 +309,7 @@ export function OeWorkspaceView(model: OeWorkspaceModel) {
 
 const indent = (depth: number) => ({ paddingLeft: `calc(12px + ${depth} * 20px)` });
 
-const sum = (value: string | undefined) => (value === undefined ? "–" : money(value));
+const sum = (value: string | undefined) => (value === undefined ? "–" : rupiah(value));
 
 function WorkRow({ row, ...model }: OeWorkspaceModel & { row: PricedRow }) {
   const { node } = row;
@@ -668,7 +668,7 @@ function ItemDetail({ row, ...model }: OeWorkspaceModel & { row: PricedRow }) {
           ))}
           <div className="oew-price-total">
             <span>Total / {unit}</span>
-            <strong>{row.price ? money(referencePrice(row.price)) : "–"}</strong>
+            <strong>{row.price ? rupiah(referencePrice(row.price)) : "–"}</strong>
           </div>
           {error && (
             <p className="oew-entry-error" id={errorId} role="alert">

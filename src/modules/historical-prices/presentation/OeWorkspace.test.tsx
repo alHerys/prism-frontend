@@ -548,6 +548,15 @@ describe("OE Workspace", () => {
     expect(cells("1.2")).toEqual(["Rp0", "Rp250.000", "DiketikRp250.000"]);
     expect(footer).toHaveTextContent("2 dari 2 item dihitung");
     expect(footer).toHaveTextContent("Total OE sementara Rp1.194.000");
+
+    // A harga with decimals stays as typed in its field, and shows in whole Rupiah elsewhere.
+    const service = within(clean).getByRole("textbox", { name: "Jasa / Ls" });
+    await userEvent.clear(service);
+    await userEvent.type(service, "250.000,5");
+    expect(service).toHaveValue("250.000,5");
+    expect(within(clean).getByText("Total / Ls").nextElementSibling).toHaveTextContent("Rp250.001");
+    expect(cells("1.2")).toEqual(["Rp0", "Rp250.001", "DiketikRp250.001"]);
+    expect(footer).toHaveTextContent("Total OE sementara Rp1.194.001");
   }, 30_000);
 
   it("lists each Satuan Standar once, prices a typed satuan by it and keeps the satuan as typed", async () => {

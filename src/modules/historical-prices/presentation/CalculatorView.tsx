@@ -6,7 +6,7 @@ import { FileXls } from "@phosphor-icons/react/dist/csr/FileXls";
 import { MagnifyingGlass } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import { useEffect, useRef, type RefObject } from "react";
 import { Link } from "react-router";
-import { money } from "../../../shared/formatting/display";
+import { roundedMoney as rupiah } from "../../../shared/formatting/display";
 import { Field } from "../../../shared/ui/field";
 import { SelectField } from "../../../shared/ui/select-field";
 import { priceRange } from "../domain/estimate-aid";
@@ -236,8 +236,8 @@ function referenceSpread(estimate: Estimate, references: readonly CalculatorRefe
   if (used < 2 || !range) return `${used} acuan`;
   const prices =
     range.lowest === range.highest
-      ? money(range.lowest)
-      : `${money(range.lowest)} – ${money(range.highest)}`;
+      ? rupiah(range.lowest)
+      : `${rupiah(range.lowest)} – ${rupiah(range.highest)}`;
   return `${used} acuan · ${prices} / ${estimate.unit}`;
 }
 
@@ -259,37 +259,37 @@ function EstimateResult({
       <div className="bank-unit-price">
         <span>Harga satuan acuan</span>
         <strong>
-          {money(estimate.unitPrice)} / {unit}
+          {rupiah(estimate.unitPrice)} / {unit}
         </strong>
       </div>
       <p className="bank-reference-spread">{referenceSpread(estimate, references)}</p>
       <dl className="bank-result-lines">
         <div>
           <dt>Material / {unit}</dt>
-          <dd>{money(estimate.material)}</dd>
+          <dd>{rupiah(estimate.material)}</dd>
         </div>
         <div>
           <dt>Jasa / {unit}</dt>
-          <dd>{money(estimate.service)}</dd>
+          <dd>{rupiah(estimate.service)}</dd>
         </div>
       </dl>
       <div className="bank-result-total">
         <div>
           <strong>Total estimasi</strong>
           <span>
-            {amount(estimate.quantity)} {unit} × {money(estimate.unitPrice)} / {unit}
+            {amount(estimate.quantity)} {unit} × {rupiah(estimate.unitPrice)} / {unit}
           </span>
         </div>
-        <strong className="bank-result-big">{money(estimate.total)}</strong>
+        <strong className="bank-result-big">{rupiah(estimate.total)}</strong>
       </div>
       <dl className="bank-result-lines">
         <div>
           <dt>Total material</dt>
-          <dd>{money(estimate.totalMaterial)}</dd>
+          <dd>{rupiah(estimate.totalMaterial)}</dd>
         </div>
         <div>
           <dt>Total jasa</dt>
-          <dd>{money(estimate.totalService)}</dd>
+          <dd>{rupiah(estimate.totalService)}</dd>
         </div>
       </dl>
     </section>
