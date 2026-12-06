@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useHEACommands, useHEAData } from "./binding";
 import { useLeaveGuard } from "./useLeaveGuard";
 import type { AppliedTarget } from "../application/what-if";
-import type { WhatIfCell, WhatIfEdit } from "../domain/what-if";
+import type { CostSection, WhatIfCell, WhatIfEdit } from "../domain/what-if";
 import type { Procurement } from "../../procurement/domain/models";
 
 export function useWhatIfWorkspace({
@@ -46,6 +46,12 @@ export function useWhatIfWorkspace({
   // A Skenario Tersimpan opens on the first Vendor it changed.
   const [vendorId, setVendorId] = useState(() => scenario?.scenario.simulation.edits[0]?.vendorId);
   const [activeCell, setActiveCell] = useState<WhatIfCell>();
+  // The TKDN card whose entry is open in place of a cell's.
+  const [activeTkdn, setActiveTkdn] = useState<CostSection>();
+  const select = (cell?: WhatIfCell, tkdn?: CostSection) => {
+    setActiveCell(cell);
+    setActiveTkdn(tkdn);
+  };
   // The Vendor ranked first at the Titik Awal until the Evaluator picks another.
   const vendor = view?.vendors.find((item) => item.id === vendorId) ?? view?.vendors[0];
   // Back at the Titik Awal nothing is lost by leaving, even after continuing a Skenario Tersimpan.
@@ -72,7 +78,7 @@ export function useWhatIfWorkspace({
   const selectVendor = (id: string | undefined) => {
     if (id && id !== vendor?.id) setTargetRank(1);
     if (id) setVendorId(id);
-    setActiveCell(undefined);
+    select();
   };
   /** Opens the Simulasi tab, or a Skenario Tersimpan on the first Vendor it changed. */
   const showTab = (id?: string) => {
@@ -92,6 +98,8 @@ export function useWhatIfWorkspace({
     scenario,
     vendor,
     activeCell: scenario ? undefined : activeCell,
+    /** The TKDN section whose entry is open; none on a Skenario Tersimpan. */
+    activeTkdn: scenario ? undefined : activeTkdn,
     blocker,
     /** The simulation has changes that are not in a Skenario Tersimpan it was saved as. */
     dirty,
@@ -100,7 +108,11 @@ export function useWhatIfWorkspace({
     setInvalid,
     selectVendor: (id: string) => selectVendor(id),
     showTab,
-    selectCell: setActiveCell,
+    selectCell: (cell: WhatIfCell) => select(cell),
+    /** Opens the TKDN entry of a section of the selected Vendor in place of a cell's. */
+    selectTkdn(section: CostSection) {
+      if (!scenario) select(undefined, section);
+    },
     /** Applies a typed amount to the selected cell; returns why it was refused. */
     editCell(text: string): string | undefined {
       if (scenario || !workspace || !vendor || !activeCell || !text.trim()) return;
@@ -115,18 +127,34 @@ export function useWhatIfWorkspace({
       if ("error" in outcome) return outcome.error;
       setEdits(outcome.workspace.edits);
     },
+    /** Applies a typed TKDN to the open section, Biaya Total tetap; returns why it was refused. */
+    editTkdn(text: string): string | undefined {
+      if (scenario || !workspace || !vendor || !activeTkdn || !text.trim()) return;
+      const outcome = whatIf.editTkdn(workspace, {
+        vendorId: vendor.id,
+        section: activeTkdn,
+        text,
+        adjust: "total",
+      });
+      if ("error" in outcome) return outcome.error;
+      setEdits(outcome.workspace.edits);
+    },
     resetCell() {
       if (!scenario && workspace && vendor && activeCell)
         setEdits(whatIf.resetCell(workspace, vendor.id, activeCell).edits);
     },
+    resetTkdn() {
+      if (!scenario && workspace && vendor && activeTkdn)
+        setEdits(whatIf.resetTkdn(workspace, vendor.id, activeTkdn).edits);
+    },
     resetVendor() {
       if (!scenario && workspace && vendor)
         setEdits(whatIf.resetVendor(workspace, vendor.id).edits);
-      setActiveCell(undefined);
+      select();
     },
     resetAll() {
       setEdits([]);
-      setActiveCell(undefined);
+      select();
     },
     /** Saves the simulation as a new Skenario Tersimpan; the Evaluator stays on the simulation. */
     async save(input: { name: string; note: string }) {
@@ -160,7 +188,7 @@ export function useWhatIfWorkspace({
       if (!outcome) return false;
       setApplied({ ...outcome.applied, serial: (applied?.serial ?? 0) + 1 });
       setEdits(outcome.workspace.edits);
-      setActiveCell({ kind: "combined", column: "total" });
+      select({ kind: "combined", column: "total" });
       return true;
     },
     /** Urungkan: the simulation as it was before the last Terapkan, on that Terapkan's Vendor. */
@@ -171,7 +199,7 @@ export function useWhatIfWorkspace({
       setEdits(before.edits);
       setVendorId(undoable.vendorId);
       setApplied(undefined);
-      setActiveCell(undefined);
+      select();
       return true;
     },
   };

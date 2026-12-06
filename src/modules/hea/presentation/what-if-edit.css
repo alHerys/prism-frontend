@@ -304,3 +304,69 @@
   line-height: var(--prism-text-caption-line);
   font-weight: var(--prism-text-body-weight);
 }
+
+/* The TKDN cards open their TKDN entry like a Form A5 cell: the whole card is the button. */
+.what-if-tkdn {
+  position: relative;
+}
+
+.what-if-tkdn.is-editable:hover {
+  border-color: var(--prism-color-brand);
+}
+
+.what-if-tkdn.is-typed {
+  background: var(--prism-color-info-soft);
+}
+
+.what-if-tkdn.is-active {
+  outline: 2px solid var(--prism-color-brand);
+  outline-offset: -2px;
+}
+
+.what-if-tkdn-open {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--prism-radius-card);
+  background: transparent;
+  cursor: pointer;
+}
+
+/* The TKDN entry: the field with Titik Awal and Reset TKDN beside it on one row when it fits. */
+.what-if-tkdn-entry {
+  font-variant-numeric: tabular-nums;
+}
+
+.what-if-tkdn-entry-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.what-if-tkdn-input {
+  display: grid;
+  flex: 1 1 200px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.what-if-tkdn-input .what-if-currency {
+  white-space: nowrap;
+}
+
+.what-if-tkdn-suffix {
+  color: var(--prism-color-muted);
+  font-weight: var(--prism-text-panel-weight);
+}
+
+.what-if-tkdn-entry .what-if-edit-meta {
+  flex: none;
+  gap: 16px;
+}
+
+.what-if-tkdn-entry .what-if-link {
+  white-space: nowrap;
+}
