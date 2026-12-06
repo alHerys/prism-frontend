@@ -8,7 +8,11 @@ import type { DocumentsUseCases } from "../../modules/documents/application/comm
 import type { DocumentsGateway } from "../../modules/documents/application/ports";
 import type { DocumentsData, DocumentsQueries } from "../../modules/documents/application/queries";
 import type { HEAUseCases } from "../../modules/hea/application/commands";
-import type { HEAGateway, SavedScenarioGateway } from "../../modules/hea/application/ports";
+import type {
+  HEAGateway,
+  SavedScenarioGateway,
+  WhatIfReportWriter,
+} from "../../modules/hea/application/ports";
 import type { HEAData, HEAQueries } from "../../modules/hea/application/queries";
 import type { HEACalculator } from "../../modules/hea/application/calculation";
 import type { PriceDeviationUseCases } from "../../modules/price-deviation/application/commands";
@@ -67,6 +71,8 @@ export interface ApplicationDependencies {
     queries: HEAQueries;
     calculator: HEACalculator;
     scenarios: SavedScenarioGateway;
+    /** Writes the What-if PDF. */
+    report: WhatIfReportWriter;
   };
   priceDeviation: { gateway: PriceDeviationGateway; queries: PriceDeviationQueries };
   historicalPrices: {

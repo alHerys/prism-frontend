@@ -1,5 +1,6 @@
 import { createModuleQueries } from "./state/module-queries";
 import { decimalHEACalculator } from "../../modules/hea/infrastructure/decimal-calculator";
+import { createWhatIfReportWriter } from "../../modules/hea/infrastructure/what-if-report-writer";
 import {
   createSessionScenarios,
   withSavedScenarios,
@@ -65,6 +66,7 @@ export function createLocalRuntime(
       queries: withSavedScenarios(queries.hea, scenarios),
       calculator: decimalHEACalculator,
       scenarios,
+      report: createWhatIfReportWriter(),
     },
     priceDeviation: {
       gateway: priceDeviationGateway,

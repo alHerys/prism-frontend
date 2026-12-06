@@ -25,7 +25,7 @@ import type {
 import { WhatIfEditPanel } from "./WhatIfEditPanel";
 import { WhatIfPicker } from "./WhatIfPicker";
 import { WhatIfTkdnPanel } from "./WhatIfTkdnPanel";
-import { amount, percent } from "./what-if-format";
+import { amount, percent } from "../application/what-if-format";
 import "./what-if-edit.css";
 
 /** The selected cell, and the typed and locked cells of the Vendor shown, by cellKey. */

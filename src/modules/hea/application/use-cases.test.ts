@@ -27,6 +27,7 @@ function setup() {
       async () => {},
       decimalHEACalculator,
       createSessionScenarios(),
+      { pdf: vi.fn() },
     ),
   };
 }

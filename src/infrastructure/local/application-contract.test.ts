@@ -33,6 +33,7 @@ it("uses the same HEA and price-deviation argument/exception contracts with fake
         delay,
         decimalHEACalculator,
         runtime.hea.scenarios,
+        runtime.hea.report,
       ).evaluateHEA("missing", ["a5"]),
     ).rejects.toMatchObject({ code: "NOT_FOUND", message: error.message });
     await expect(

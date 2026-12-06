@@ -26,6 +26,34 @@
   outline-offset: 2px;
 }
 
+/* Ekspor PDF: outlined beside the one filled action of the topbar. */
+.what-if-secondary {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--prism-color-on-brand);
+  border-radius: var(--prism-radius-control);
+  background: transparent;
+  color: var(--prism-color-on-brand);
+  font: inherit;
+  font-weight: var(--prism-text-panel-weight);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.what-if-secondary:hover:not(:disabled) {
+  background: var(--prism-color-brand-lifted);
+}
+
+.what-if-secondary:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.what-if-secondary:focus-visible {
+  outline: 2px solid var(--prism-color-on-brand);
+  outline-offset: 2px;
+}
+
 .what-if-saved-by {
   overflow: hidden;
   min-width: 0;

@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 import { Hint } from "../../../shared/ui/hint";
 import { SelectField } from "../../../shared/ui/select-field";
 import type { HargaTarget } from "../application/what-if";
-import { percent, rupiah } from "./what-if-format";
+import { percent, rupiah } from "../application/what-if-format";
 import "./what-if-target.css";
 
 const unreachable: Record<Extract<HargaTarget, { status: "unreachable" }>["reason"], string> = {

@@ -1,5 +1,6 @@
 import type { HEAUseCases } from "./commands";
-import type { HEAGateway, SavedScenarioGateway } from "./ports";
+import type { HEAGateway, SavedScenarioGateway, WhatIfReportWriter } from "./ports";
+import { buildWhatIfReport } from "./what-if-report";
 import type { HEACalculator } from "./calculation";
 import { createWhatIf } from "./what-if";
 import type { Delay } from "../../../shared/kernel/binary-source";
@@ -10,6 +11,7 @@ export function createHEAUseCases(
   delay: Delay,
   calculator: HEACalculator,
   scenarios: SavedScenarioGateway,
+  report: WhatIfReportWriter,
 ): HEAUseCases {
   const whatIf = createWhatIf(calculator);
   return {
@@ -17,6 +19,7 @@ export function createHEAUseCases(
     saveScenario: async (workspace, input) =>
       scenarios.save(whatIf.scenarioDraft(workspace, input)),
     removeScenario: (id) => scenarios.remove(id),
+    previewWhatIf: (input) => report.pdf(buildWhatIfReport(input)),
     setPreferences: (...args: Parameters<HEAGateway["setPreferences"]>) =>
       gateway.setPreferences(...args),
     confirmPreferences: (...args: Parameters<HEAGateway["confirmPreferences"]>) =>
