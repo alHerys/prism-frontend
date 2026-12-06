@@ -13,7 +13,7 @@ import type {
   WhatIfWorkspace,
 } from "../application/what-if";
 import { offerTotalKey } from "../application/what-if";
-import { cellKey, cellValue, compareDecimals, tkdnKey } from "../domain/what-if";
+import { cellKey, cellValue, compareDecimals, sectionTotal, tkdnKey } from "../domain/what-if";
 import type {
   AmountColumn,
   CostAmounts,
@@ -153,7 +153,7 @@ function Group({
   totalLabel: string;
   table: TableState;
 }) {
-  const total = section === "goods" ? "goodsTotal" : "servicesTotal";
+  const total = sectionTotal(section);
   return (
     <>
       <tr className="what-if-group" data-tkdn-section={section}>

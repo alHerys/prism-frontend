@@ -17,6 +17,7 @@ import {
   readTkdn,
   refusedTkdn,
   scaleToRupiah,
+  sectionTotal,
   simulatedTkdn,
   subtractDecimals,
   tkdnKey,
@@ -128,10 +129,7 @@ function figures(form: WhatIfForm): [string, string][] {
       ...form[section].flatMap((line, index) =>
         row((column) => ({ kind: "line", section, index, column }), line),
       ),
-      ...row(
-        (column) => ({ kind: "subtotal", section, column }),
-        form[section === "goods" ? "goodsTotal" : "servicesTotal"],
-      ),
+      ...row((column) => ({ kind: "subtotal", section, column }), form[sectionTotal(section)]),
     ]),
     ...row((column) => ({ kind: "combined", column }), form.combined),
     [cellKey({ kind: "knb" }), form.knb],

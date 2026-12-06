@@ -1,5 +1,5 @@
 import type { Actor } from "../../../shared/kernel/actor";
-import { compareDecimals, editKey, subtractDecimals } from "../domain/what-if";
+import { compareDecimals, editKey, sectionTotal, subtractDecimals } from "../domain/what-if";
 import type { CostAmounts, CostLine, CostSection } from "../domain/what-if";
 import type { HargaTarget, ScenarioListing, WhatIfVendor, WhatIfWorkspace } from "./what-if";
 import {
@@ -214,7 +214,7 @@ function componentSection(workspace: WhatIfWorkspace, vendor: WhatIfVendor): Wha
     ...[was, now].flatMap((values) => [values.domestic, values.foreign, values.total].map(amount)),
   ];
   for (const section of ["goods", "services"] as const) {
-    const total = section === "goods" ? "goodsTotal" : "servicesTotal";
+    const total = sectionTotal(section);
     const lines = after[section]
       .map((line, index): [CostLine, CostLine] => [before[section][index], line])
       .filter(([was, now]) => differs(was, now));

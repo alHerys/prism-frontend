@@ -152,6 +152,10 @@ export function whatIfForm(values: A5Values): WhatIfForm {
 }
 
 export type CostSection = "goods" | "services";
+
+/** The field of WhatIfForm holding a section's sub jumlah: HPB for barang, HPJ for jasa. */
+export const sectionTotal = (section: CostSection) =>
+  section === "goods" ? ("goodsTotal" as const) : ("servicesTotal" as const);
 export type CostColumn = "domestic" | "foreign";
 /** Biaya Dalam Negeri, Biaya Luar Negeri or Biaya Total. */
 export type AmountColumn = CostColumn | "total";
@@ -224,8 +228,7 @@ export interface PrintedTkdn {
 export function cellValue(form: WhatIfForm, cell: WhatIfCell): string | undefined {
   if (cell.kind === "knb") return form.knb;
   if (cell.kind === "combined") return form.combined[cell.column];
-  if (cell.kind === "subtotal")
-    return form[cell.section === "goods" ? "goodsTotal" : "servicesTotal"][cell.column];
+  if (cell.kind === "subtotal") return form[sectionTotal(cell.section)][cell.column];
   return form[cell.section][cell.index]?.[cell.column];
 }
 
@@ -470,7 +473,7 @@ function applyTkdn(
   const cell = (column: CostColumn): WhatIfCell => ({ kind: "subtotal", section, column });
   const now = { domestic: read(leaves, cell("domestic")), foreign: read(leaves, cell("foreign")) };
   if (compareDecimals(add(now.domestic, now.foreign), "0") === 0) return "Biaya Total Rp0";
-  const start = titikAwal[section === "goods" ? "goodsTotal" : "servicesTotal"];
+  const start = titikAwal[sectionTotal(section)];
   const r = neededRatio(start, printed[section], value);
   if (r.numerator < 0n || r.numerator > r.denominator) return "TKDN tidak tercapai";
   const next = nextAmounts(now, r, adjust, lowestTkdn(start, printed[section]));
