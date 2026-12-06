@@ -153,12 +153,18 @@ export function createLocalServices(store: LocalStore, extraction?: A5Extraction
       toDocument(await publishHistory(store, ...args)),
     setComparable: (...args: Parameters<HistoricalPricesGateway["setComparable"]>) =>
       setComparable(store, ...args),
-    // Acuan Mirip only for the sample words of the synthetic Bank Data OE.
+    // Acuan Mirip only for the sample words of the synthetic Bank Data OE, here and in OE Workspace.
     estimate: (input) => estimate(store, input, sampleSimilarity),
     createBankSnapshot: (...args: Parameters<HistoricalPricesGateway["createBankSnapshot"]>) =>
       createBankSnapshot(store, ...args),
     unitPriceAids: async (requests) =>
-      requests.map((request) => unitPriceAid(bankReferences(store.state), request)),
+      requests.map((request) =>
+        unitPriceAid(
+          bankReferences(store.state),
+          request,
+          sampleSimilarity(request.description, request.unit),
+        ),
+      ),
     saveWorkspaceDraft: async (procurementId, tree) =>
       saveWorkspaceDraft(store, procurementId, tree),
     discardWorkspaceDraft: async (procurementId) => discardWorkspaceDraft(store, procurementId),

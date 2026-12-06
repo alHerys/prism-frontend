@@ -555,3 +555,191 @@ describe("OE Workspace", () => {
     expect(screen.getByRole("button", { name: "Ekspor Excel" })).toBeEnabled();
   }, 30_000);
 });
+
+describe("Acuan Mirip in OE Workspace", () => {
+  /** Material, Jasa and Total of a row, as the table reads. */
+  const cells = (number: string) => {
+    const row = within(table())
+      .getAllByRole("row")
+      .find((r) => r.querySelector(".oew-num")?.textContent === number)!;
+    return within(row)
+      .getAllByRole("cell")
+      .slice(3)
+      .map((cell) => cell.textContent);
+  };
+  const uraianOf = (references: HTMLElement) =>
+    within(references)
+      .getAllByRole("row")
+      .slice(1)
+      .map((row) => within(row).getAllByRole("cell")[0].textContent);
+  /** A Kelompok with one Item, its row opened. */
+  const addValve = async (description = "katup gerbang 6 inci", unit = "bh") => {
+    await userEvent.click(screen.getByRole("button", { name: "Tambah kelompok" }));
+    await addRow("PERALATAN");
+    await userEvent.click(screen.getByRole("button", { name: "Item pekerjaan di awal I" }));
+    await addRow(description, "2", unit);
+    await userEvent.click(screen.getByRole("button", { name: "Buka harga 1.1" }));
+  };
+
+  it("keeps an Item whose words find nothing Belum dihitung until Pakai acuan mirip", async () => {
+    renderBank(`/bank/workspace/${TANK}`);
+    await addValve();
+    const acuan = screen.getByRole("region", { name: "Acuan harga 1.1" });
+    const similar = await within(acuan).findByRole("table", { name: "4 acuan mirip" });
+    // Two uraian of 2 references each; the 8 inci and the Tee are left out.
+    expect(uraianOf(similar)).toEqual([
+      expect.stringContaining("Gate valve 150# diameter 6 inci"),
+      expect.stringContaining("Gate valve 150# diameter 6 inci"),
+      expect.stringContaining("Gate valve ANSI 150 flanged dia. 6 inci"),
+      expect.stringContaining("Gate valve ANSI 150 flanged dia. 6 inci"),
+    ]);
+    expect(within(acuan).queryByText("Tidak ada acuan harga")).toBeNull();
+    expect(cells("1.1")).toEqual(["–", "–", "Belum dihitung"]);
+    expect(screen.getByRole("contentinfo")).toHaveTextContent("0 dari 1 item dihitung");
+
+    await userEvent.click(within(acuan).getByRole("button", { name: "Pakai acuan mirip" }));
+    // Material (13.467.600 + 15.210.000) / 2, Jasa (796.900 + 821.800) / 2, times 2.
+    await waitFor(() =>
+      expect(cells("1.1")).toEqual(["Rp28.677.600", "Rp1.618.700", "Rp30.296.300"]),
+    );
+    const prices = screen.getByRole("region", { name: "Harga satuan 1.1" });
+    expect(within(prices).getByRole("textbox", { name: "Material / bh" })).toHaveValue(
+      "14.338.800",
+    );
+    const used = within(acuan).getByRole("table");
+    expect(uraianOf(used)).toEqual(Array(4).fill(expect.stringContaining("6 inci mirip")));
+    expect(within(acuan).queryByRole("table", { name: /acuan mirip/ })).toBeNull();
+    expect(within(acuan).queryByRole("button", { name: "Pakai acuan mirip" })).toBeNull();
+    expect(acuan.textContent).not.toMatch(/\bAI\b|prediksi|skor|%/i);
+  });
+
+  it("finds no Acuan Mirip for other words, nor once the words find 3 references", async () => {
+    renderBank(`/bank/workspace/${TANK}`);
+    await userEvent.click(screen.getByRole("button", { name: "Tambah kelompok" }));
+    await addRow("PERALATAN");
+    await userEvent.click(screen.getByRole("button", { name: "Item pekerjaan di awal I" }));
+    await addRow("genset", "1", "unit");
+    await userEvent.click(screen.getByRole("button", { name: "Item pekerjaan setelah 1.1" }));
+    await addRow("pengecatan tangki", "10", "m²");
+    await waitFor(() => expect(cells("1.2")[2]).toBe("Rp944.000"));
+    await userEvent.click(screen.getByRole("button", { name: "Buka harga 1.1" }));
+    await userEvent.click(screen.getByRole("button", { name: "Buka harga 1.2" }));
+    expect(
+      within(screen.getByRole("region", { name: "Acuan harga 1.1" })).getByText(
+        "Tidak ada acuan harga",
+      ),
+    ).toBeVisible();
+    expect(cells("1.1")).toEqual(["–", "–", "Belum dihitung"]);
+    expect(screen.queryByText(/acuan mirip/i)).toBeNull();
+  });
+
+  it("keeps Pakai acuan mirip with the Draft, through a new kuantitas, until the uraian changes", async () => {
+    const runtime = createLocalRuntime(true, true);
+    const { drafts } = renderBank(`/bank/workspace/${TANK}`, runtime);
+    await addValve();
+    const acuan = screen.getByRole("region", { name: "Acuan harga 1.1" });
+    await userEvent.click(await within(acuan).findByRole("button", { name: "Pakai acuan mirip" }));
+    await userEvent.click(screen.getByRole("button", { name: "Simpan draft" }));
+    await waitFor(() => expect(drafts()[0].tree[0].children[0].useSimilar).toBe(true));
+
+    // Opened again: priced with the Acuan Mirip without asking.
+    cleanup();
+    renderBank(`/bank/workspace/${TANK}`, runtime);
+    await waitFor(() =>
+      expect(cells("1.1")).toEqual(["Rp28.677.600", "Rp1.618.700", "Rp30.296.300"]),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Buka harga 1.1" }));
+    expect(
+      uraianOf(within(screen.getByRole("region", { name: "Acuan harga 1.1" })).getByRole("table")),
+    ).toEqual(Array(4).fill(expect.stringContaining("mirip")));
+
+    // A new kuantitas keeps it.
+    await userEvent.click(screen.getByRole("button", { name: "Ubah 1.1" }));
+    const quantity = screen.getByRole("textbox", { name: "Kuantitas" });
+    await userEvent.clear(quantity);
+    await userEvent.type(quantity, "3{Enter}");
+    await waitFor(() => expect(cells("1.1")[2]).toBe("Rp45.444.450"));
+
+    // A new uraian, even in capital letters only, undoes it: Belum dihitung until used again.
+    await userEvent.click(screen.getByRole("button", { name: "Ubah 1.1" }));
+    const uraian = screen.getByRole("textbox", { name: "Uraian pekerjaan" });
+    await userEvent.clear(uraian);
+    await userEvent.type(uraian, "Katup gerbang 6 inci{Enter}");
+    await waitFor(() => expect(cells("1.1")).toEqual(["–", "–", "Belum dihitung"]));
+    expect(
+      within(screen.getByRole("region", { name: "Acuan harga 1.1" })).getByRole("table", {
+        name: "4 acuan mirip",
+      }),
+    ).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Simpan draft" }));
+    await waitFor(() => expect(drafts()[0].tree[0].children[0]).not.toHaveProperty("useSimilar"));
+  }, 30_000);
+
+  it("keeps a typed harga over the Acuan Mirip, and Pakai acuan goes back to them", async () => {
+    renderBank(`/bank/workspace/${TANK}`);
+    await addValve();
+    const prices = screen.getByRole("region", { name: "Harga satuan 1.1" });
+    await userEvent.type(within(prices).getByRole("textbox", { name: "Jasa / bh" }), "100000");
+    expect(cells("1.1")).toEqual(["Rp0", "Rp200.000", "DiketikRp200.000"]);
+    const acuan = screen.getByRole("region", { name: "Acuan harga 1.1" });
+    await userEvent.click(await within(acuan).findByRole("button", { name: "Pakai acuan mirip" }));
+    await waitFor(() => expect(within(acuan).getAllByText("mirip")).toHaveLength(4));
+    expect(cells("1.1")).toEqual(["Rp0", "Rp200.000", "DiketikRp200.000"]);
+
+    await userEvent.click(within(prices).getByRole("button", { name: "Pakai acuan" }));
+    expect(cells("1.1")).toEqual(["Rp28.677.600", "Rp1.618.700", "Rp30.296.300"]);
+  });
+
+  /**
+   * OE Workspace with a server that answers as the mock runtime does, then adds two Acuan Mirip
+   * before Pakai acuan mirip, or none because its search by meaning failed.
+   */
+  const renderWithSimilar = (unavailable: boolean) => {
+    const runtime = createLocalRuntime(true, true);
+    const real = runtime.historicalPrices.gateway.unitPriceAids;
+    const near = runtime.historicalPrices.queries
+      .getSnapshot()
+      .historicalItems.filter((item) => item.description === "Direksi keet dan gudang sementara")
+      .slice(0, 2);
+    const unitPriceAids: typeof real = async (requests) =>
+      (await real(requests)).map((aid, i) =>
+        unavailable
+          ? { ...aid, similarUnavailable: true }
+          : requests[i].useSimilar
+            ? aid
+            : { ...aid, similarCandidates: near },
+      );
+    renderBank(`/bank/workspace/${TANK}`, {
+      ...runtime,
+      historicalPrices: {
+        ...runtime.historicalPrices,
+        gateway: { ...runtime.historicalPrices.gateway, unitPriceAids },
+      },
+    });
+  };
+
+  it("adds +N acuan mirip under the Acuan harga of 1 or 2 references", async () => {
+    renderWithSimilar(false);
+    await addValve("kalibrasi instrumen level", "ls");
+    const acuan = screen.getByRole("region", { name: "Acuan harga 1.1" });
+    const similar = await within(acuan).findByRole("table", { name: "+2 acuan mirip" });
+    expect(uraianOf(similar)).toEqual([
+      expect.stringContaining("Direksi keet dan gudang sementara"),
+      expect.stringContaining("Direksi keet dan gudang sementara"),
+    ]);
+    expect(within(acuan).getByText("Acuan harga")).toBeVisible();
+    expect(uraianOf(within(acuan).getAllByRole("table")[0])).toHaveLength(1);
+    // Priced from the words' reference meanwhile: 2 × Rp7.014.100.
+    expect(cells("1.1")[2]).toBe("Rp14.028.200");
+    expect(within(acuan).getByRole("button", { name: "Pakai acuan mirip" })).toBeEnabled();
+  });
+
+  it("says Acuan mirip tidak tersedia under the Acuan harga", async () => {
+    renderWithSimilar(true);
+    await addValve("kalibrasi instrumen level", "ls");
+    const acuan = screen.getByRole("region", { name: "Acuan harga 1.1" });
+    expect(await within(acuan).findByText("Acuan mirip tidak tersedia")).toBeVisible();
+    expect(within(acuan).getAllByRole("table")).toHaveLength(1);
+    expect(within(acuan).queryByRole("button", { name: "Pakai acuan mirip" })).toBeNull();
+  });
+});

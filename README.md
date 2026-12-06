@@ -237,7 +237,10 @@ dan Kelompok induk langsungnya, yang tidak ikut dicocokkan.
 Bila kata menemukan kurang dari 3 acuan, Kalkulator OE juga menampilkan Acuan Mirip
 yang ditemukan server menurut makna (Satuan Standar dan angka ukuran sama, dari yang
 paling mirip sampai total 3 acuan). Harga baru memakainya setelah "Pakai acuan mirip",
-dan acuan itu berlabel "mirip" di hasil yang tersimpan. Mode tiruan hanya punya Acuan
+dan acuan itu berlabel "mirip" di hasil yang tersimpan. Di OE Workspace, Acuan Mirip
+tampil di rincian Item; "Pakai acuan mirip" disimpan bersama Draft (`similar_accepted`
+per Item di server) dan batal bila uraian atau Satuan Standar Item berubah. Harga
+ketikan tetap didahulukan. Mode tiruan hanya punya Acuan
 Mirip untuk kata contoh atas data sintetis: "katup gerbang 6 inci", "lampu tahan ledak",
 "sewa kantor lapangan", dan "pipa 4 inch".
 Perhitungan lokal memakai string desimal dan konteks decimal.js terisolasi.

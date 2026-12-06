@@ -260,6 +260,15 @@ function connect(backend: ReturnType<typeof fakeBackend>) {
 }
 const calls = (backend: ReturnType<typeof fakeBackend>) =>
   backend.request.mock.calls.map(([url, init]) => `${init.method} ${url}`);
+/** The figures of an estimate without a price. */
+const NO_PRICE = {
+  material_unit_price: null,
+  services_unit_price: null,
+  unit_price: null,
+  material_total: null,
+  services_total: null,
+  total: null,
+};
 
 describe("Bank Data OE on the server", () => {
   it("offers the Drive folder of OE Historis next to the upload", () => {
@@ -753,8 +762,8 @@ describe("Bank Data OE on the server", () => {
     expect(aids[1]).toEqual({ references: [] });
     expect(aids[2]).toBe(aids[0]);
     expect(asked()).toEqual([
-      { ...paint, quantity: "1" },
-      { ...dig, quantity: "1" },
+      { ...paint, quantity: "1", use_similar: false },
+      { ...dig, quantity: "1", use_similar: false },
     ]);
     // Known Bantuan Estimasi are not asked again, and nothing joins the Kalkulator's results.
     await gateway.unitPriceAids([dig, paint]);
@@ -781,6 +790,82 @@ describe("Bank Data OE on the server", () => {
       volume: "1240.50",
       group: "Pengecatan Tangki",
     });
+  });
+
+  it("asks an OE Workspace Item's Bantuan Estimasi with or without its Acuan Mirip, each kept apart", async () => {
+    const backend = fakeBackend();
+    const { runtime, reload } = connect(backend);
+    await reload();
+    const near = ["oe-proc-1:7", "oe-proc-1:8"].map((id) => ({
+      ...procurementReference,
+      id,
+      description: "Gate valve 150# diameter 6 inci",
+      unit: "bh",
+      material: "2500000",
+      services: "150000",
+      total: "2650000",
+      similar: true,
+    }));
+    const serve = backend.request.getMockImplementation()!;
+    backend.request.mockImplementation(async (url, init) => {
+      if (url !== "/api/bank/estimate") return serve(url, init);
+      const body = JSON.parse(String(init.body)) as { description: string; use_similar: boolean };
+      if (body.description === "genset")
+        return Response.json({ references: [], similar_unavailable: true, ...NO_PRICE });
+      return Response.json(
+        body.use_similar
+          ? {
+              references: near,
+              similar_candidates: [],
+              similar_unavailable: false,
+              material_unit_price: "2500000",
+              services_unit_price: "150000",
+              unit_price: "2650000",
+              material_total: "2500000",
+              services_total: "150000",
+              total: "2650000",
+            }
+          : { references: [], similar_candidates: near, similar_unavailable: false, ...NO_PRICE },
+      );
+    });
+    const asked = () =>
+      backend.request.mock.calls
+        .filter(([url]) => url === "/api/bank/estimate")
+        .map(([, init]) => JSON.parse(String(init.body)) as unknown);
+    const valve = { description: "katup gerbang 6 inci", unit: "bh" };
+    const gateway = runtime.historicalPrices.gateway;
+
+    // Before Pakai acuan mirip: no price, the Acuan Mirip found.
+    const [before] = await gateway.unitPriceAids([valve]);
+    expect(before).toEqual({
+      references: [],
+      similarCandidates: [
+        expect.objectContaining({ id: "oe-proc-1:7", unit: "bh", material: "2500000" }),
+        expect.objectContaining({ id: "oe-proc-1:8" }),
+      ],
+    });
+    // After: priced with them, marked; known apart from the one before.
+    const [after] = await gateway.unitPriceAids([{ ...valve, useSimilar: true }]);
+    expect(after).toEqual({
+      references: [
+        expect.objectContaining({ id: "oe-proc-1:7" }),
+        expect.objectContaining({ id: "oe-proc-1:8" }),
+      ],
+      similarIds: ["oe-proc-1:7", "oe-proc-1:8"],
+      price: { material: "2500000", service: "150000" },
+    });
+    await gateway.unitPriceAids([valve, { ...valve, useSimilar: true }]);
+    expect(asked()).toEqual([
+      { ...valve, quantity: "1", use_similar: false },
+      { ...valve, quantity: "1", use_similar: true },
+    ]);
+    // The search by meaning failed: said, and asked again next time rather than kept.
+    const genset = { description: "genset", unit: "unit" };
+    expect(await gateway.unitPriceAids([genset])).toEqual([
+      { references: [], similarUnavailable: true },
+    ]);
+    await gateway.unitPriceAids([genset]);
+    expect(asked()).toHaveLength(4);
   });
 
   it("asks at most four Bantuan Estimasi at once, and again after a failure", async () => {

@@ -23,6 +23,7 @@ import { Modal } from "../../../shared/ui/modal";
 import { SelectField } from "../../../shared/ui/select-field";
 import { SkipToContent } from "../../../shared/ui/skip-to-content";
 import { referencePrice } from "../domain/estimate-aid";
+import type { HistoricalItem } from "../domain/models";
 import { typedAmount, type PricedRow, type UnitPrice } from "../domain/oe-workspace-prices";
 import { oeStatusLabel, oeStatusTone } from "./oe-workspace-overview";
 import { ReferenceHead, ReferenceRow } from "./ReferenceRow";
@@ -635,6 +636,8 @@ function ItemDetail({ row, ...model }: OeWorkspaceModel & { row: PricedRow }) {
     }
   };
   const errorId = `oew-price-error-${node.id}`;
+  /** The words find nothing, while Acuan Mirip wait to be used. */
+  const similarOnly = Boolean(aid && !aid.references.length && aid.similarCandidates);
   return (
     <div className="oew-detail" role="row">
       <div className="oew-detail-cell" role="cell">
@@ -687,7 +690,8 @@ function ItemDetail({ row, ...model }: OeWorkspaceModel & { row: PricedRow }) {
           )}
         </section>
         <section className="oew-detail-refs" aria-label={`Acuan harga ${row.number}`}>
-          <h3>Acuan harga</h3>
+          {/* Acuan Mirip alone stand in for the Acuan harga until they are used. */}
+          {!similarOnly && <h3>Acuan harga</h3>}
           {!aid ? (
             <p className="muted">Menghitung…</p>
           ) : aid.references.length ? (
@@ -696,16 +700,74 @@ function ItemDetail({ row, ...model }: OeWorkspaceModel & { row: PricedRow }) {
                 <ReferenceHead unit={unit} />
                 <tbody>
                   {aid.references.map((item) => (
-                    <ReferenceRow key={item.id} item={item} />
+                    <ReferenceRow
+                      key={item.id}
+                      item={item}
+                      similar={aid.similarIds?.includes(item.id)}
+                    />
                   ))}
                 </tbody>
               </table>
             </div>
           ) : (
-            <p className="muted">Tidak ada acuan harga</p>
+            !similarOnly && <p className="muted">Tidak ada acuan harga</p>
+          )}
+          {aid?.similarCandidates && (
+            <SimilarReferences
+              id={`oew-similar-${node.id}`}
+              candidates={aid.similarCandidates}
+              unit={unit}
+              more={aid.references.length > 0}
+              onUse={model.readOnly ? undefined : () => model.applySimilar(node.id)}
+            />
+          )}
+          {aid?.similarUnavailable && (
+            <p className="oew-similar-unavailable">Acuan mirip tidak tersedia</p>
           )}
         </section>
       </div>
+    </div>
+  );
+}
+
+/**
+ * The Acuan Mirip of an Item found and not used yet, with the columns of Acuan harga and one
+ * "Pakai acuan mirip". `more`: they come on top of a harga from the words' references.
+ */
+function SimilarReferences({
+  id,
+  candidates,
+  unit,
+  more,
+  onUse,
+}: {
+  id: string;
+  candidates: readonly HistoricalItem[];
+  unit: string;
+  more: boolean;
+  /** Absent where the OE only reads. */
+  onUse: (() => void) | undefined;
+}) {
+  return (
+    <div className="oew-detail-similar">
+      <h3 id={id}>{`${more ? "+" : ""}${candidates.length} acuan mirip`}</h3>
+      <div className="table-scroll">
+        <table className="table bank-reference-table" aria-labelledby={id}>
+          <ReferenceHead unit={unit} />
+          <tbody>
+            {candidates.map((item) => (
+              <ReferenceRow key={item.id} item={item} />
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {onUse && (
+        <div className="oew-similar-use">
+          <button type="button" className="btn small" onClick={onUse}>
+            Pakai acuan mirip
+          </button>
+        </div>
+      )}
     </div>
   );
 }

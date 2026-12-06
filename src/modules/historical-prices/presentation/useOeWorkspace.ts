@@ -18,6 +18,7 @@ import {
   type OeSlot,
 } from "../domain/oe-workspace";
 import {
+  acceptSimilar,
   aidKey,
   aidRequests,
   pricedOe,
@@ -110,17 +111,19 @@ export function useOeWorkspace(procurementId: string) {
 
   const asked = useUnitPriceAids(tree);
   // A finished OE keeps the harga it was finished with, whatever Bank Data OE gives now, and its
-  // own Items, now in Bank Data OE, are no acuan for it.
+  // own Items, now in Bank Data OE, are no acuan for it. Its Acuan Mirip can no longer be used.
   const finished = draft?.status === "done" ? draft.prices : undefined;
   const own = draft?.status === "done" ? draft.documentId : undefined;
   const aids = useMemo(
     () =>
       own
         ? new Map(
-            [...asked].map(([key, aid]) => [
-              key,
-              { references: aid.references.filter((r) => r.documentId !== own) },
-            ]),
+            [...asked].map(([key, aid]): [string, UnitPriceAid] => {
+              const references = aid.references.filter((r) => r.documentId !== own);
+              const kept = new Set(references.map((r) => r.id));
+              const similarIds = aid.similarIds?.filter((id) => kept.has(id)) ?? [];
+              return [key, { references, ...(similarIds.length ? { similarIds } : {}) }];
+            }),
           )
         : asked,
     [asked, own],
@@ -299,6 +302,11 @@ export function useOeWorkspace(procurementId: string) {
     setPrice: (id: string, price: UnitPrice | undefined) => {
       if (readOnly) return;
       setTree(setTypedPrice(tree, id, price));
+    },
+    /** "Pakai acuan mirip": the Item's Bantuan Estimasi uses its Acuan Mirip, kept with the Draft. */
+    applySimilar: (id: string) => {
+      if (readOnly) return;
+      setTree(acceptSimilar(tree, id));
     },
     /** Total OE sementara and "x dari y item dihitung". */
     total: priced.total,

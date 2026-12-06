@@ -17,6 +17,8 @@ import { currentResultStore } from "./result-store";
 import { copy } from "../../shared/kernel/validation";
 import { addVendor } from "../local/procurement/procurement";
 import { estimate } from "../local/historical/historical";
+import { bankReferences } from "../local/historical/bank-references";
+import { unitPriceAid } from "../../modules/historical-prices/domain/oe-workspace-prices";
 import type { SignedInAccount } from "../../shared/kernel/actor";
 
 export function createPertaminaRuntime(
@@ -42,6 +44,8 @@ export function createPertaminaRuntime(
       historicalPricesGateway: {
         ...base.historicalPricesGateway,
         estimate: (input) => estimate(store, input),
+        unitPriceAids: async (requests) =>
+          requests.map((request) => unitPriceAid(bankReferences(store.state), request)),
       },
       reviewWorkflow: "SAVE_CONFIRMS",
       ownerEstimate,

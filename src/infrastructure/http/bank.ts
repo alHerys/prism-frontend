@@ -3,6 +3,7 @@ import { assertPublishable } from "../../modules/historical-prices/domain/public
 import type { Estimate, HistoricalItem } from "../../modules/historical-prices/domain/models";
 import {
   aidKey,
+  unitPriceAidOf,
   type AidRequest,
   type UnitPriceAid,
 } from "../../modules/historical-prices/domain/oe-workspace-prices";
@@ -317,14 +318,15 @@ export function createUnitPriceAids(client: HttpClient, store: LocalStore) {
     limited(() =>
       client.request("/bank/estimate", {
         method: "POST",
-        body: { description: request.description, unit: request.unit, quantity: "1" },
+        body: {
+          description: request.description,
+          unit: request.unit,
+          quantity: "1",
+          use_similar: request.useSimilar ?? false,
+        },
         read: readEstimate,
       }),
-    ).then(({ references, price }): UnitPriceAid =>
-      price
-        ? { references, price: { material: price.material, service: price.service } }
-        : { references },
-    );
+    ).then(unitPriceAidOf);
   return (requests: readonly AidRequest[]): Promise<UnitPriceAid[]> => {
     const now = bankVersion(store.state);
     if (now !== version) {
@@ -336,11 +338,21 @@ export function createUnitPriceAids(client: HttpClient, store: LocalStore) {
         const key = aidKey(request);
         let aid = known.get(key);
         if (!aid) {
-          aid = ask(request).catch((error: unknown) => {
-            // A failed request is asked again next time.
+          const forget = () => {
             if (known.get(key) === aid) known.delete(key);
-            throw explained(error);
-          });
+          };
+          aid = ask(request).then(
+            (found) => {
+              // A search by meaning that failed may work next time.
+              if (found.similarUnavailable) forget();
+              return found;
+            },
+            (error: unknown) => {
+              // A failed request is asked again next time.
+              forget();
+              throw explained(error);
+            },
+          );
           known.set(key, aid);
         }
         return aid;
