@@ -1,7 +1,7 @@
 import type { Actor } from "../../../shared/kernel/actor";
 import { compareDecimals, subtractDecimals } from "../domain/what-if";
 import type { CostAmounts, CostLine, CostSection, TkdnAdjust } from "../domain/what-if";
-import type { WhatIfVendor, WhatIfWorkspace } from "./what-if";
+import type { HargaTarget, WhatIfVendor, WhatIfWorkspace } from "./what-if";
 import {
   amount,
   percent,
@@ -10,6 +10,8 @@ import {
   rupiahSign,
   shortPercent,
   signedRupiah,
+  targetChange,
+  unreachableTarget,
 } from "./what-if-format";
 
 export interface WhatIfReportColumn {
@@ -59,6 +61,8 @@ export interface WhatIfReportInput {
   printedAt: string;
   /** The time zone of the Profil. */
   timeZone: string;
+  /** The Harga Target the screen shows: of the Vendor and to the rank picked. */
+  target?: { vendorId: string; rank: number; value: HargaTarget };
 }
 
 /** A moment as the screen writes it: "6 Des 2026, 17.40 WITA". */
@@ -79,6 +83,7 @@ export function buildWhatIfReport({
   printedBy,
   printedAt,
   timeZone,
+  target,
 }: WhatIfReportInput): WhatIfReport {
   const { titikAwal, preferences, thresholds } = workspace;
   const rank = (row: { rank: number; tied: boolean }) =>
@@ -125,6 +130,7 @@ export function buildWhatIfReport({
         },
       },
       ...changedSections(workspace),
+      ...targetSection(workspace, target),
     ],
     footer: `Simulasi What-if PRISM · bukan Hasil Evaluasi · dicetak ${reportTime(printedAt, timeZone)}${printedBy ? ` oleh ${printedBy.name}` : ""}`,
   };
@@ -264,6 +270,27 @@ function componentSection(workspace: WhatIfWorkspace, vendor: WhatIfVendor): Wha
       }),
       ...(lines.length && { lines }),
     },
+  ];
+}
+
+/**
+ * The Harga Target shown. One the Vendor already holds, such as one applied, is left out: an
+ * applied one shows among the changes.
+ */
+function targetSection(
+  workspace: WhatIfWorkspace,
+  target: WhatIfReportInput["target"],
+): WhatIfReportSection[] {
+  if (!target || target.value.status === "held") return [];
+  const { value } = target;
+  const vendor = workspace.vendors.find((item) => item.id === target.vendorId);
+  if (!vendor) return [];
+  const outcome =
+    value.status === "unreachable"
+      ? `tidak tercapai, ${unreachableTarget[value.reason]}`
+      : `Jumlah Nilai Penawaran ${rupiah(value.offerTotal.now)} menjadi ${rupiah(value.offerTotal.target)} (${targetChange(value)})`;
+  return [
+    { heading: "Harga Target", lines: [`${vendor.name} ke peringkat ${target.rank}: ${outcome}.`] },
   ];
 }
 

@@ -180,6 +180,37 @@ it("shows how each changed Vendor moved and only the Komponen Biaya that changed
   expect(components.lines).toEqual(["TKDN jasa diketik 45,00% (Biaya Luar Negeri menyesuaikan)"]);
 });
 
+it("writes the Harga Target shown, but not one already applied", () => {
+  const { commands, procurement, titikAwal, moved } = simulation();
+  const vendorId = "vendor-tanjung-arus";
+  const shown = (workspace: WhatIfWorkspace, rank: number) =>
+    buildWhatIfReport({
+      workspace,
+      procurement,
+      printedBy: bayu,
+      ...printed,
+      target: { vendorId, rank, value: commands.whatIf.target(workspace, vendorId, rank) },
+    }).sections.find((section) => section.heading === "Harga Target");
+
+  // Terapkan of the same Harga Target gives Rp5.973.871.082: 29.360.918 ÷ 6.003.232.000 = 0,49%.
+  expect(shown(titikAwal, 1)?.lines).toEqual([
+    "PT Tanjung Arus Pipindo ke peringkat 1: Jumlah Nilai Penawaran Rp6.003.232.000 menjadi Rp5.973.871.082 (−0,49%).",
+  ]);
+  // Once applied, the Vendor holds peringkat 1 and the change shows among the changed Vendors.
+  expect(shown(moved, 1)).toBeUndefined();
+  expect(
+    buildWhatIfReport({
+      workspace: moved,
+      procurement,
+      printedBy: bayu,
+      ...printed,
+      target: { vendorId, rank: 1, value: { status: "unreachable", reason: "knb" } },
+    }).sections.find((section) => section.heading === "Harga Target")?.lines,
+  ).toEqual([
+    "PT Tanjung Arus Pipindo ke peringkat 1: tidak tercapai, KNB sudah melebihi HEA Vendor di peringkat ini.",
+  ]);
+});
+
 it("writes the simulation as an A4 portrait PDF", async () => {
   const { commands, procurement, moved } = simulation();
   const bytes = await commands.previewWhatIf({
@@ -258,7 +289,7 @@ it("continues a long PDF over pages without cutting a row, with the head and foo
       text.filter((line) => line === `Komponen Biaya yang berubah · ${vendor.name}`),
     ).toHaveLength(1);
   expect(text.filter((line) => line === "Sub jumlah jasa (HPJ)")).toHaveLength(24);
-  expect(text.filter((line) => line === "Alat Kerja dan Fasilitas Kerja")).toHaveLength(24);
+  expect(text.filter((line) => line === "Jasa Umum")).toHaveLength(24);
   expect(pages[0]).toContain("HASIL SIMULASI WHAT-IF");
   expect(pages[1]).not.toContain("HASIL SIMULASI WHAT-IF");
 });

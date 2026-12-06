@@ -1,3 +1,5 @@
+import type { HargaTarget } from "./what-if";
+
 // Display only: values arrive as exact decimal strings and are rounded half up for people.
 const MINUS = "−";
 const grouped = (digits: string) => digits.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
@@ -97,4 +99,20 @@ export function rupiahDigits(value: string) {
 /** A ratio as a percentage without trailing zeros, as Preferensi and ambang show: "0.075" → "7,5%". */
 export function shortPercent(ratio: string) {
   return percent(ratio).replace(/,?0+%$/, "%");
+}
+
+/** Why a Harga Target cannot be reached, as the Harga Target box says it. */
+export const unreachableTarget: Record<
+  Extract<HargaTarget, { status: "unreachable" }>["reason"],
+  string
+> = {
+  knb: "KNB sudah melebihi HEA Vendor di peringkat ini",
+  tied: "Dua Vendor di sekitar peringkat ini Seri, tidak ada celah di antaranya",
+  zero: "Semua biaya Rp0, tidak ada yang dapat diubah",
+  rounding: "Tidak ada nilai rupiah penuh yang menempatkan Vendor sendiri di peringkat ini",
+};
+
+/** The change of a reachable Harga Target: "−0,49%" when costs go down, "+1,20%" when up. */
+export function targetChange(target: Extract<HargaTarget, { status: "reachable" }>) {
+  return `${target.costs === "up" ? "+" : MINUS}${percent(target.offerChange.replace(/^-/, ""))}`;
 }
