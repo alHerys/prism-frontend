@@ -148,15 +148,16 @@ export async function renderWhatIfPdf(report: WhatIfReport): Promise<Uint8Array>
       write(line, MARGIN, bold, TEXT + 0.5);
       y -= LINE;
     }
-    y += LINE - 8;
-    if (table) table.draw();
-    else y -= LINE - 8;
-    if (lines.length) y -= 6;
+    if (table) {
+      y += LINE - 8;
+      table.draw();
+      // The first line under a table sits as far below it as a heading's first line.
+      if (lines.length) y -= LINE;
+    }
     for (const line of lines) {
       room(LINE);
-      y -= LINE - 3;
       write(line, MARGIN, normal, TEXT);
-      y -= 3;
+      y -= LINE;
     }
   }
 

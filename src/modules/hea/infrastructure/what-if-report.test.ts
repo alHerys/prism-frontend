@@ -180,6 +180,55 @@ it("shows how each changed Vendor moved and only the Komponen Biaya that changed
   expect(components.lines).toEqual(["TKDN jasa diketik 45,00% (Biaya Luar Negeri menyesuaikan)"]);
 });
 
+it("uses the HPB and HPJ rows for a Vendor without Komponen Biaya, and writes a changed KNB", () => {
+  const { commands, procurement, titikAwal } = simulation();
+  const vendorId = "vendor-tanjung-arus";
+  const bare = (form: WhatIfWorkspace["vendors"][number]["form"]) => ({
+    ...form,
+    withoutComponents: true,
+    goods: [],
+    services: [],
+  });
+  const start = commands.whatIf.simulate(
+    {
+      ...titikAwal,
+      vendors: titikAwal.vendors.map((vendor) =>
+        vendor.id === vendorId
+          ? { ...vendor, form: bare(vendor.form), titikAwalForm: bare(vendor.titikAwalForm) }
+          : vendor,
+      ),
+    },
+    [],
+  );
+  const workspace = commands.whatIf.simulate(start, [
+    {
+      vendorId,
+      cell: { kind: "subtotal", section: "goods", column: "total" },
+      value: "3500000000",
+    },
+    { vendorId, cell: { kind: "knb" }, value: "100000000" },
+  ]);
+  const report = buildWhatIfReport({ workspace, procurement, printedBy: bayu, ...printed });
+  const components = report.sections.find((section) =>
+    section.heading.startsWith("Komponen Biaya yang berubah"),
+  )!;
+  expect(components.table!.rows.map((row) => [row[0], row[3], row[6]])).toEqual([
+    ["Barang (HPB)", "3.751.691.000", "3.500.000.000"],
+    ["Komponen Bukan Biaya (KNB)", "95.000.000", "100.000.000"],
+  ]);
+  expect(components.table!.rows[1]).toEqual([
+    "Komponen Bukan Biaya (KNB)",
+    "",
+    "",
+    "95.000.000",
+    "",
+    "",
+    "100.000.000",
+  ]);
+  expect(components.table!.summaryRows).toEqual([0]);
+  expect(components.lines).toBeUndefined();
+});
+
 it("writes the Harga Target shown, but not one already applied", () => {
   const { commands, procurement, titikAwal, moved } = simulation();
   const vendorId = "vendor-tanjung-arus";
@@ -257,12 +306,14 @@ it("writes a Skenario Tersimpan made from an older Hasil Evaluasi with who saved
 });
 
 it("writes the simulation as an A4 portrait PDF", async () => {
-  const { commands, procurement, moved } = simulation();
+  const { commands, procurement, typed } = typedTkdn();
+  const vendorId = "vendor-bumi-kenanga";
   const bytes = await commands.previewWhatIf({
-    workspace: moved,
+    workspace: typed,
     procurement,
     printedBy: bayu,
     ...printed,
+    target: { vendorId, rank: 1, value: commands.whatIf.target(typed, vendorId, 1) },
   });
   const pdf = await PDFDocument.load(bytes);
   expect(pdf.getPageCount()).toBe(1);
