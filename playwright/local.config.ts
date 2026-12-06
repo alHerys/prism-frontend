@@ -1,4 +1,5 @@
 import { defineConfig } from "@playwright/test";
+import { previewServer, previewURL } from "./preview-server";
 
 export default defineConfig({
   testDir: "../tests",
@@ -10,7 +11,7 @@ export default defineConfig({
   outputDir: "../test-results/local",
   expect: { timeout: 10_000 },
   use: {
-    baseURL: process.env.PRISM_PREVIEW_URL || "http://127.0.0.1:5175",
+    baseURL: previewURL,
     browserName: "chromium",
     launchOptions: {
       executablePath:
@@ -25,6 +26,7 @@ export default defineConfig({
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
+  webServer: previewServer,
   projects: [
     { name: "local-1366", use: { viewport: { width: 1366, height: 768 } } },
     { name: "local-1920", use: { viewport: { width: 1920, height: 1080 } } },
